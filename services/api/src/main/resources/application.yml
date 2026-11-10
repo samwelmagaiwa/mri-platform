@@ -69,6 +69,21 @@ fhir:
   # Maximum cache duration for patient demographics (FR-016 / UC-16)
   cache-ttl-minutes: 60
 
+# ── OpenAPI / Swagger UI ──────────────────────────────────────────────────────
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    enabled: true
+  swagger-ui:
+    path: /swagger-ui/index.html
+    operations-sorter: alpha
+    tags-sorter: alpha
+    display-request-duration: true
+    # Persist auth token across page refreshes in Swagger UI
+    persist-authorization: true
+  # Group all endpoints under one spec
+  packages-to-scan: org.example.mri
+
 # ── Actuator (health check for Docker and monitoring) ─────────────────────────
 management:
   endpoints:

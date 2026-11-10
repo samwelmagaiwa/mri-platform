@@ -64,6 +64,8 @@ public class SecurityConfig {
             .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
             .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()
             .requestMatchers(HttpMethod.GET,  "/api/v1/health").permitAll()
+            // Swagger UI + OpenAPI spec — accessible without auth (internal network only)
+            .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
             .anyRequest().authenticated())
 
         // ── 401 handler: returns JSON, not a redirect to /login ──────────────────
