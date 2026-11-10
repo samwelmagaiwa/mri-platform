@@ -1,8 +1,6 @@
--- PostgreSQL initialisation — runs once on first container start
--- Creates a read-only audit role and locks down the audit_log table (DR-003, FR-062)
-
--- The main application user is created by POSTGRES_USER env var automatically.
--- We create a separate read-only user for future reporting tools.
+-- PostgreSQL initialisation — runs once on first container start (fresh volume only)
+-- Creates a read-only role for future reporting tools.
+-- Uses current_database() so the DB name is never hardcoded.
 
 DO $$
 BEGIN
@@ -12,7 +10,12 @@ BEGIN
 END
 $$;
 
--- Grant connect to the readonly role
-GRANT CONNECT ON DATABASE mri_platform TO mri_readonly;
-
-COMMENT ON DATABASE mri_platform IS 'MRI Image Review and Analysis Platform — Muhimbili National Hospital';
+DO $$
+DECLARE db TEXT := current_database();
+BEGIN
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO mri_readonly', db);
+  EXECUTE format(
+    'COMMENT ON DATABASE %I IS ''MRI Image Review and Analysis Platform — Muhimbili National Hospital''',
+    db);
+END
+$$;
