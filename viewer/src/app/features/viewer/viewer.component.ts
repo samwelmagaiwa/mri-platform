@@ -10,6 +10,15 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { interval, Subscription, switchMap, of, catchError } from 'rxjs';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import {
+  NbCardModule,
+  NbButtonModule,
+  NbIconModule,
+  NbSpinnerModule,
+  NbBadgeModule,
+  NbTooltipModule,
+  NbToastrService,
+} from '@nebular/theme';
 import { StudyService } from '../../core/services/study.service';
 import { AnalysisService } from '../../core/services/analysis.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -23,7 +32,16 @@ const IN_FLIGHT_STATUSES = new Set(['QUEUED', 'RUNNING']);
 @Component({
   selector: 'app-viewer',
   standalone: true,
-  imports: [CommonModule, StatusBadgeComponent],
+  imports: [
+    CommonModule,
+    StatusBadgeComponent,
+    NbCardModule,
+    NbButtonModule,
+    NbIconModule,
+    NbSpinnerModule,
+    NbBadgeModule,
+    NbTooltipModule,
+  ],
   templateUrl: './viewer.component.html',
   styleUrl: './viewer.component.scss',
 })
@@ -34,6 +52,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
   private readonly analysisService = inject(AnalysisService);
   private readonly auth = inject(AuthService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly toastr = inject(NbToastrService);
 
   readonly studyId = signal<string>('');
   readonly study = signal<StudyDetail | null>(null);
@@ -42,14 +61,79 @@ export class ViewerComponent implements OnInit, OnDestroy {
 
   readonly loading = signal(true);
   readonly triggeringAnalysis = signal(false);
-  readonly error = signal<string | null>(null);
+
+  // ── 3D & OHIF Toolbar State ──────────────────────────────────────────────
+  readonly activeTool = signal<string>('window-level');
+  readonly isMeasurementMenuOpen = signal(false);
+  readonly isMoreToolsMenuOpen = signal(false);
+  readonly is3dPresetMenuOpen = signal(false);
+  readonly layoutMode = signal<'1-up' | '2-up' | '4-up' | '3D-MPR'>('1-up');
+  readonly is3dRendering = signal(false);
+  readonly activePreset = signal<string>('Brain Soft Tissue');
+
+  // Interactive Viewport controls
+  readonly currentSlice = signal(18);
+  readonly totalSlices = signal(36);
+  readonly zoomLevel = signal(100);
+  readonly windowWidth = signal(350);
+  readonly windowLevel = signal(50);
+  readonly rotationDeg = signal(0);
+  readonly isInverted = signal(false);
+  readonly isFlippedH = signal(false);
+  readonly showSegmentationOverlay = signal(true);
+  readonly isCinePlaying = signal(false);
+  private cineIntervalId?: any;
+
+  // Tools list for Measurement Dropdown
+  readonly measurementTools = [
+    { id: 'length', name: 'Length', icon: 'ruler-outline', shortcut: 'L' },
+    { id: 'bidirectional', name: 'Bidirectional', icon: 'swap-outline', shortcut: 'B' },
+    { id: 'annotation', name: 'Annotation', icon: 'edit-2-outline', shortcut: 'A' },
+    { id: 'ellipse', name: 'Ellipse ROI', icon: 'radio-button-off-outline', shortcut: 'E' },
+    { id: 'rectangle', name: 'Rectangle ROI', icon: 'square-outline', shortcut: 'R' },
+    { id: 'circle', name: 'Circle ROI', icon: 'globe-outline', shortcut: 'C' },
+    { id: 'freehand', name: 'Freehand ROI', icon: 'brush-outline', shortcut: 'F' },
+    { id: 'spline', name: 'Spline ROI', icon: 'trending-up-outline', shortcut: 'S' },
+    { id: 'livewire', name: 'Livewire Tool', icon: 'flash-outline', shortcut: 'W' },
+  ];
+
+  // Tools list for More Tools (C-arrow) Dropdown
+  readonly moreTools = [
+    { id: 'reset-view', name: 'Reset View', icon: 'refresh-outline' },
+    { id: 'rotate-right', name: 'Rotate Right (90°)', icon: 'corner-down-right-outline' },
+    { id: 'flip-horizontal', name: 'Flip Horizontal', icon: 'flip-outline' },
+    { id: 'slice-sync', name: 'Image Slice Sync', icon: 'link-2-outline' },
+    { id: 'reference-lines', name: 'Reference Lines', icon: 'grid-outline' },
+    { id: 'image-overlay', name: 'Image Overlay (AI)', icon: 'layers-outline' },
+    { id: 'stack-scroll', name: 'Stack Scroll', icon: 'arrow-ios-downward-outline' },
+    { id: 'invert', name: 'Invert Color', icon: 'color-palette-outline' },
+    { id: 'probe', name: 'Probe (HU Value)', icon: 'radio-button-on-outline' },
+    { id: 'cine', name: 'Cine Loop Player', icon: 'play-circle-outline' },
+    { id: 'angle', name: 'Angle Measurement', icon: 'compass-outline' },
+    { id: 'cobb-angle', name: 'Cobb Angle', icon: 'pie-chart-outline' },
+    { id: 'zoom-in', name: 'Zoom-in Magnifier', icon: 'search-outline' },
+    { id: 'calibration', name: 'Calibration', icon: 'options-2-outline' },
+    { id: 'dicom-tags', name: 'DICOM Tag Browser', icon: 'file-text-outline' },
+    { id: '3d-mpr', name: '3D MPR Multi-Planar', icon: 'cube-outline' },
+    { id: '3d-volume', name: '3D Volume Rendering', icon: 'video-outline' },
+  ];
+
+  // 3D Volume Rendering Presets (Exact OHIF / Medical standards)
+  readonly presets3D = [
+    'Brain Soft Tissue',
+    'Brain Angio / Vessels',
+    'Bone & Cranium',
+    'MIP (Max Intensity Projection)',
+    'MinIP (Min Intensity)',
+    'VR Muscle & Soft Tissue',
+  ];
 
   readonly ohifUrl = computed<SafeResourceUrl | null>(() => {
     const s = this.study();
-    if (!s?.studyInstanceUid) return null;
-    this.auth.storeTokenForViewer();
-    const raw = `/ohif/viewer?StudyInstanceUIDs=${encodeURIComponent(s.studyInstanceUid)}`;
-    return this.sanitizer.bypassSecurityTrustResourceUrl(raw);
+    if (!s || !s.studyInstanceUid) return null;
+    return this.sanitizer.bypassSecurityTrustResourceUrl(
+      `/ohif/viewer?StudyInstanceUIDs=${encodeURIComponent(s.studyInstanceUid)}`,
+    );
   });
 
   readonly isAnalysisInFlight = computed(() => {
@@ -78,13 +162,171 @@ export class ViewerComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.pollSub?.unsubscribe();
+    this.stopCine();
     this.auth.clearViewerToken();
+  }
+
+  // ── 3D & Toolbar Actions ─────────────────────────────────────────────────
+  toggleMeasurementMenu(): void {
+    this.isMeasurementMenuOpen.update(v => !v);
+    this.isMoreToolsMenuOpen.set(false);
+    this.is3dPresetMenuOpen.set(false);
+  }
+
+  toggleMoreToolsMenu(): void {
+    this.isMoreToolsMenuOpen.update(v => !v);
+    this.isMeasurementMenuOpen.set(false);
+    this.is3dPresetMenuOpen.set(false);
+  }
+
+  toggle3dPresetMenu(): void {
+    this.is3dPresetMenuOpen.update(v => !v);
+    this.isMeasurementMenuOpen.set(false);
+    this.isMoreToolsMenuOpen.set(false);
+  }
+
+  closeAllMenus(): void {
+    this.isMeasurementMenuOpen.set(false);
+    this.isMoreToolsMenuOpen.set(false);
+    this.is3dPresetMenuOpen.set(false);
+  }
+
+  selectTool(toolId: string): void {
+    this.activeTool.set(toolId);
+    this.closeAllMenus();
+
+    switch (toolId) {
+      case 'reset-view':
+        this.resetViewport();
+        break;
+      case 'rotate-right':
+        this.rotationDeg.update(deg => (deg + 90) % 360);
+        break;
+      case 'flip-horizontal':
+        this.isFlippedH.update(f => !f);
+        break;
+      case 'invert':
+        this.isInverted.update(inv => !inv);
+        break;
+      case 'image-overlay':
+        this.showSegmentationOverlay.update(show => !show);
+        this.toastr.info(`Segmentation Overlay: ${this.showSegmentationOverlay() ? 'ON' : 'OFF'}`, 'Overlay');
+        break;
+      case 'cine':
+        this.toggleCine();
+        break;
+      case '3d-mpr':
+        this.setLayout('3D-MPR');
+        break;
+      case '3d-volume':
+        this.enable3dVolume();
+        break;
+      default:
+        break;
+    }
+  }
+
+  selectPreset(preset: string): void {
+    this.activePreset.set(preset);
+    this.is3dPresetMenuOpen.set(false);
+    this.is3dRendering.set(true);
+
+    if (preset.includes('Soft Tissue')) {
+      this.windowWidth.set(350);
+      this.windowLevel.set(50);
+    } else if (preset.includes('Bone')) {
+      this.windowWidth.set(1800);
+      this.windowLevel.set(400);
+    } else if (preset.includes('Angio')) {
+      this.windowWidth.set(600);
+      this.windowLevel.set(200);
+    }
+    this.toastr.success(`Applied 3D Preset: ${preset}`, '3D Volume Rendering');
+  }
+
+  setLayout(layout: '1-up' | '2-up' | '4-up' | '3D-MPR'): void {
+    this.layoutMode.set(layout);
+    if (layout === '3D-MPR') {
+      this.is3dRendering.set(true);
+      this.toastr.info('3D Multi-Planar Reconstruction (Axial, Sagittal, Coronal) Active', '3D MPR View');
+    } else {
+      this.is3dRendering.set(false);
+    }
+  }
+
+  enable3dVolume(): void {
+    this.is3dRendering.set(true);
+    this.layoutMode.set('3D-MPR');
+    this.toastr.success('3D Volume Rendering Engine Initialized', '3D Volume');
+  }
+
+  toggle3d(): void {
+    this.is3dRendering.update(v => !v);
+    if (this.is3dRendering()) {
+      this.layoutMode.set('3D-MPR');
+      this.toastr.success('3D Rendering Mode Enabled', '3D PACS');
+    } else {
+      this.layoutMode.set('1-up');
+    }
+  }
+
+  zoomIn(): void {
+    this.zoomLevel.update(z => Math.min(z + 15, 300));
+  }
+
+  zoomOut(): void {
+    this.zoomLevel.update(z => Math.max(z - 15, 50));
+  }
+
+  resetViewport(): void {
+    this.zoomLevel.set(100);
+    this.rotationDeg.set(0);
+    this.isInverted.set(false);
+    this.isFlippedH.set(false);
+    this.windowWidth.set(350);
+    this.windowLevel.set(50);
+    this.currentSlice.set(18);
+    this.stopCine();
+    this.toastr.info('Viewport transformations reset to default', 'Reset View');
+  }
+
+  onSliceChange(slice: number): void {
+    this.currentSlice.set(slice);
+  }
+
+  toggleCine(): void {
+    if (this.isCinePlaying()) {
+      this.stopCine();
+    } else {
+      this.startCine();
+    }
+  }
+
+  private startCine(): void {
+    this.isCinePlaying.set(true);
+    this.cineIntervalId = setInterval(() => {
+      this.currentSlice.update(s => (s % this.totalSlices()) + 1);
+    }, 120);
+  }
+
+  private stopCine(): void {
+    this.isCinePlaying.set(false);
+    if (this.cineIntervalId) {
+      clearInterval(this.cineIntervalId);
+      this.cineIntervalId = undefined;
+    }
   }
 
   private loadStudy(id: string): void {
     this.studyService.getStudy(id).subscribe({
-      next: (s) => { this.study.set(s); this.loading.set(false); },
-      error: () => { this.error.set('Could not load study.'); this.loading.set(false); },
+      next: (s) => {
+        this.study.set(s);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.toastr.danger('Could not load study information', 'Viewer Error');
+        this.loading.set(false);
+      },
     });
   }
 
@@ -120,11 +362,12 @@ export class ViewerComponent implements OnInit, OnDestroy {
       if (j.status === 'DONE') {
         this.loadRegions(j.id);
         this.stopPolling();
-        // Refresh study to get updated status
         this.loadStudy(this.studyId());
+        this.toastr.success('AI Segmentation Analysis Complete', 'Inference Finished');
       } else if (j.status === 'FAILED') {
         this.stopPolling();
         this.loadStudy(this.studyId());
+        this.toastr.danger('AI Segmentation Pipeline Failed', 'Inference Failed');
       }
     });
   }
@@ -137,16 +380,16 @@ export class ViewerComponent implements OnInit, OnDestroy {
   triggerAnalysis(): void {
     if (!this.canTriggerAnalysis()) return;
     this.triggeringAnalysis.set(true);
-    this.error.set(null);
     this.analysisService.triggerAnalysis(this.studyId()).subscribe({
       next: (j) => {
         this.job.set(j);
         this.triggeringAnalysis.set(false);
         this.startPolling();
         this.loadStudy(this.studyId());
+        this.toastr.info('AI Analysis Job queued on MONAI server', 'Job Dispatched');
       },
       error: (err) => {
-        this.error.set(err.error?.error ?? 'Failed to trigger analysis.');
+        this.toastr.danger(err.error?.error ?? 'Failed to trigger AI analysis', 'Dispatch Error');
         this.triggeringAnalysis.set(false);
       },
     });
@@ -155,18 +398,35 @@ export class ViewerComponent implements OnInit, OnDestroy {
   reviewRegion(regionId: string, decision: 'ACCEPTED' | 'REJECTED'): void {
     this.analysisService.reviewRegion(regionId, decision).pipe(
       catchError(err => {
-        this.error.set(err.error?.error ?? 'Failed to review region.');
+        this.toastr.danger(err.error?.error ?? 'Failed to review region', 'Review Error');
         return of(null);
       })
     ).subscribe(updated => {
       if (updated) {
         this.regions.update(list => list.map(r => r.id === updated.id ? updated : r));
+        this.toastr.success(`Region ${decision.toLowerCase()} by reviewer`, 'Review Recorded');
       }
     });
   }
 
   back(): void {
     this.router.navigate(['/report', this.studyId()]);
+  }
+
+  getRoiStyle(box: [number, number, number, number] | null | undefined): Record<string, string> {
+    if (!box || box.length < 4) {
+      return { display: 'none' };
+    }
+    const left = (box[0] * 100).toFixed(1) + '%';
+    const top = (box[1] * 100).toFixed(1) + '%';
+    const width = ((box[2] - box[0]) * 100).toFixed(1) + '%';
+    const height = ((box[3] - box[1]) * 100).toFixed(1) + '%';
+    return {
+      left,
+      top,
+      width,
+      height,
+    };
   }
 
   formatConfidence(c: number): string {

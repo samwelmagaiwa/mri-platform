@@ -9,6 +9,17 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { switchMap, catchError, of } from 'rxjs';
+import {
+  NbCardModule,
+  NbInputModule,
+  NbFormFieldModule,
+  NbIconModule,
+  NbButtonModule,
+  NbSpinnerModule,
+  NbBadgeModule,
+  NbToastrService,
+  NbTooltipModule,
+} from '@nebular/theme';
 import { StudyService } from '../../core/services/study.service';
 import { ReportService } from '../../core/services/report.service';
 import { AnalysisService } from '../../core/services/analysis.service';
@@ -20,7 +31,20 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
 @Component({
   selector: 'app-report-editor',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, StatusBadgeComponent, RouterLink],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    StatusBadgeComponent,
+    RouterLink,
+    NbCardModule,
+    NbInputModule,
+    NbFormFieldModule,
+    NbIconModule,
+    NbButtonModule,
+    NbSpinnerModule,
+    NbBadgeModule,
+    NbTooltipModule,
+  ],
   templateUrl: './report-editor.component.html',
   styleUrl: './report-editor.component.scss',
 })
@@ -31,6 +55,7 @@ export class ReportEditorComponent implements OnInit {
   private readonly studyService = inject(StudyService);
   private readonly reportService = inject(ReportService);
   private readonly analysisService = inject(AnalysisService);
+  private readonly toastr = inject(NbToastrService);
 
   readonly studyId = signal<string>('');
   readonly analysisJob = signal<AnalysisJob | null>(null);
@@ -42,8 +67,6 @@ export class ReportEditorComponent implements OnInit {
   readonly saving = signal(false);
   readonly signing = signal(false);
   readonly addingAddendum = signal(false);
-  readonly error = signal<string | null>(null);
-  readonly successMsg = signal<string | null>(null);
 
   readonly showAddendumForm = signal(false);
   readonly addendumText = signal('');
@@ -76,7 +99,7 @@ export class ReportEditorComponent implements OnInit {
         this.loadingStudy.set(false);
       },
       error: () => {
-        this.error.set('Could not load study details.');
+        this.toastr.danger('Could not load study details', 'Error');
         this.loadingStudy.set(false);
       },
     });
@@ -94,9 +117,8 @@ export class ReportEditorComponent implements OnInit {
         this.loadingReport.set(false);
       },
       error: (err) => {
-        // 404 is normal — no report yet
         if (err.status !== 404) {
-          this.error.set('Could not load existing report.');
+          this.toastr.danger('Could not load existing report', 'Error');
         }
         this.loadingReport.set(false);
       },
@@ -105,8 +127,6 @@ export class ReportEditorComponent implements OnInit {
 
   saveDraft(): void {
     this.saving.set(true);
-    this.error.set(null);
-    this.successMsg.set(null);
     this.reportService
       .saveReport(this.studyId(), {
         content: this.form.value.content ?? '',
@@ -116,22 +136,19 @@ export class ReportEditorComponent implements OnInit {
         next: (r) => {
           this.report.set(r);
           this.saving.set(false);
-          this.successMsg.set('Draft saved.');
-          setTimeout(() => this.successMsg.set(null), 3000);
+          this.toastr.success('Draft saved successfully', 'Draft Saved');
         },
         error: (err) => {
-          this.error.set(err.error?.error ?? 'Failed to save draft.');
+          this.toastr.danger(err.error?.error ?? 'Failed to save draft', 'Save Error');
           this.saving.set(false);
         },
       });
   }
 
   sign(): void {
-    if (!confirm('Sign this report? It will become read-only after signing.')) return;
+    if (!confirm('Sign this report? It will become read-only and immutable in compliance with medical records regulations.')) return;
     this.signing.set(true);
-    this.error.set(null);
 
-    // Always save latest content first, then sign
     this.reportService
       .saveReport(this.studyId(), {
         content: this.form.value.content ?? '',
@@ -140,7 +157,7 @@ export class ReportEditorComponent implements OnInit {
       .pipe(
         switchMap(() => this.reportService.signReport(this.studyId())),
         catchError((err) => {
-          this.error.set(err.error?.error ?? 'Failed to sign report.');
+          this.toastr.danger(err.error?.error ?? 'Failed to sign report', 'Signature Error');
           this.signing.set(false);
           return of(null);
         })
@@ -150,7 +167,7 @@ export class ReportEditorComponent implements OnInit {
           this.report.set(r);
           this.form.disable();
           this.signing.set(false);
-          this.successMsg.set('Report signed successfully.');
+          this.toastr.success('Report successfully signed and finalized', 'Report Signed');
         }
       });
   }
@@ -165,11 +182,10 @@ export class ReportEditorComponent implements OnInit {
         this.addendumText.set('');
         this.showAddendumForm.set(false);
         this.addingAddendum.set(false);
-        this.successMsg.set('Addendum added.');
-        setTimeout(() => this.successMsg.set(null), 3000);
+        this.toastr.success('Addendum attached to report', 'Addendum Added');
       },
       error: (err) => {
-        this.error.set(err.error?.error ?? 'Failed to add addendum.');
+        this.toastr.danger(err.error?.error ?? 'Failed to add addendum', 'Addendum Error');
         this.addingAddendum.set(false);
       },
     });

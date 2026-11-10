@@ -1,139 +1,396 @@
-<div class="worklist">
-  <!-- ── Page header ── -->
-  <header class="page-header">
-    <div class="page-header__title">
-      <h1>Study Worklist</h1>
-      <span class="page-header__count">
-        @if (!loading()) { {{ totalElements() }} studies }
-      </span>
+<div class="ohif-study-list-wrapper">
+
+  <!-- ── OHIF Header Bar ────────────────────────────────────────────────── -->
+  <header class="ohif-top-bar">
+    <div class="bar-left">
+      <div class="ohif-logo-mark">
+        <nb-icon icon="grid-outline" class="grid-icon"></nb-icon>
+        <span class="hospital-brand">Muhimbili National Hospital <span class="tag-pacs">PACS</span></span>
+      </div>
+    </div>
+
+    <!-- Centered Title -->
+    <div class="bar-center">
+      <h1 class="study-list-heading">Study List</h1>
+    </div>
+
+    <!-- Right Controls: Range count, pagination arrows, tools -->
+    <div class="bar-right">
+      <span class="study-count-display">{{ rangeLabel() }}</span>
+
+      <div class="page-nav-arrows">
+        <button
+          class="arrow-btn"
+          [disabled]="currentPage() === 0"
+          (click)="goToPage(currentPage() - 1)"
+          title="Previous page"
+        >
+          ‹
+        </button>
+        <button
+          class="arrow-btn"
+          [disabled]="currentPage() >= totalPages() - 1"
+          (click)="goToPage(currentPage() + 1)"
+          title="Next page"
+        >
+          ›
+        </button>
+      </div>
+
+      <!-- OHIF 'View ▾' Column Visibility Dropdown -->
+      <div class="ohif-dropdown-wrapper">
+        <button
+          class="ohif-view-dropdown-btn"
+          [class.active]="isViewMenuOpen()"
+          (click)="toggleViewMenu()"
+          title="Toggle Column Visibility"
+        >
+          <span>View</span>
+          <span class="dropdown-arrow">▾</span>
+        </button>
+
+        @if (isViewMenuOpen()) {
+          <div class="ohif-dropdown-popover">
+            <div class="dropdown-item" (click)="toggleColumn('patient')">
+              <span class="check-box" [class.checked]="visibleColumns().patient">
+                {{ visibleColumns().patient ? '✓' : '' }}
+              </span>
+              <span class="item-label">Patient</span>
+            </div>
+
+            <div class="dropdown-item" (click)="toggleColumn('mrn')">
+              <span class="check-box" [class.checked]="visibleColumns().mrn">
+                {{ visibleColumns().mrn ? '✓' : '' }}
+              </span>
+              <span class="item-label">MRN</span>
+            </div>
+
+            <div class="dropdown-item" (click)="toggleColumn('studyDate')">
+              <span class="check-box" [class.checked]="visibleColumns().studyDate">
+                {{ visibleColumns().studyDate ? '✓' : '' }}
+              </span>
+              <span class="item-label">Study Date</span>
+            </div>
+
+            <div class="dropdown-item" (click)="toggleColumn('modalities')">
+              <span class="check-box" [class.checked]="visibleColumns().modalities">
+                {{ visibleColumns().modalities ? '✓' : '' }}
+              </span>
+              <span class="item-label">Modalities</span>
+            </div>
+
+            <div class="dropdown-item" (click)="toggleColumn('description')">
+              <span class="check-box" [class.checked]="visibleColumns().description">
+                {{ visibleColumns().description ? '✓' : '' }}
+              </span>
+              <span class="item-label">Description</span>
+            </div>
+
+            <div class="dropdown-item" (click)="toggleColumn('status')">
+              <span class="check-box" [class.checked]="visibleColumns().status">
+                {{ visibleColumns().status ? '✓' : '' }}
+              </span>
+              <span class="item-label">Status</span>
+            </div>
+
+            <div class="dropdown-item" (click)="toggleColumn('accession')">
+              <span class="check-box" [class.checked]="visibleColumns().accession">
+                {{ visibleColumns().accession ? '✓' : '' }}
+              </span>
+              <span class="item-label">Accession</span>
+            </div>
+
+            <div class="dropdown-item" (click)="toggleColumn('instances')">
+              <span class="check-box" [class.checked]="visibleColumns().instances">
+                {{ visibleColumns().instances ? '✓' : '' }}
+              </span>
+              <span class="item-label">Instances</span>
+            </div>
+          </div>
+        }
+      </div>
+
+      <div class="bar-actions">
+        <button class="ohif-icon-btn" (click)="load()" title="Refresh Studies">
+          <nb-icon icon="refresh-outline"></nb-icon>
+        </button>
+      </div>
     </div>
   </header>
 
-  <!-- ── Filters ── -->
-  <div class="filters">
-    <div class="filters__search">
-      <span class="filters__search-icon">⌕</span>
-      <input
-        class="filters__input"
-        type="text"
-        placeholder="Search by patient name, ID or accession…"
-        [formControl]="searchCtrl"
-      />
-    </div>
+  <!-- ── Table Container ────────────────────────────────────────────────── -->
+  <main class="table-container" [nbSpinner]="loading()" nbSpinnerStatus="primary" nbSpinnerMessage="Loading PACS studies...">
+    <table class="ohif-table">
+      <thead>
+        <!-- Header Labels Row -->
+        <tr class="header-titles-row">
+          @if (visibleColumns().patient) {
+            <th class="col-patient" (click)="toggleSort('patientName')">
+              <div class="th-content">
+                <span>Patient</span>
+                <span class="sort-icon">⇅</span>
+              </div>
+            </th>
+          }
+          @if (visibleColumns().mrn) {
+            <th class="col-mrn" (click)="toggleSort('patientId')">
+              <div class="th-content">
+                <span>MRN</span>
+                <span class="sort-icon">⇅</span>
+              </div>
+            </th>
+          }
+          @if (visibleColumns().studyDate) {
+            <th class="col-date" (click)="toggleSort('studyDate')">
+              <div class="th-content">
+                <span>Study Date</span>
+                <span class="sort-icon">▾</span>
+              </div>
+            </th>
+          }
+          @if (visibleColumns().modalities) {
+            <th class="col-modalities" (click)="toggleSort('modality')">
+              <div class="th-content">
+                <span>Modalities</span>
+                <span class="sort-icon">⇅</span>
+              </div>
+            </th>
+          }
+          @if (visibleColumns().description) {
+            <th class="col-desc" (click)="toggleSort('description')">
+              <div class="th-content">
+                <span>Description</span>
+                <span class="sort-icon">⇅</span>
+              </div>
+            </th>
+          }
+          @if (visibleColumns().status) {
+            <th class="col-status">
+              <div class="th-content">
+                <span>Status</span>
+              </div>
+            </th>
+          }
+          @if (visibleColumns().accession) {
+            <th class="col-accession" (click)="toggleSort('accession')">
+              <div class="th-content">
+                <span>Accession</span>
+                <span class="sort-icon">⇅</span>
+              </div>
+            </th>
+          }
+          @if (visibleColumns().instances) {
+            <th class="col-instances text-center">
+              <div class="th-content center">
+                <span>Instances</span>
+                <span class="sort-icon">⇅</span>
+              </div>
+            </th>
+          }
+          <th class="col-action text-right">
+            <span>Action</span>
+          </th>
+        </tr>
 
-    <select
-      class="filters__select"
-      [value]="statusFilter()"
-      (change)="onStatusChange($any($event.target).value)"
-    >
-      @for (opt of statusOptions; track opt.value) {
-        <option [value]="opt.value">{{ opt.label }}</option>
-      }
-    </select>
+        <!-- Inline Column Filters Row (Exact OHIF arrangement) -->
+        <tr class="header-filters-row">
+          <!-- Patient Filter -->
+          @if (visibleColumns().patient) {
+            <td class="col-patient">
+              <input
+                type="text"
+                class="ohif-inline-input"
+                placeholder=""
+                [formControl]="patientFilter"
+              />
+            </td>
+          }
 
-    <select
-      class="filters__select"
-      [value]="modalityFilter()"
-      (change)="onModalityChange($any($event.target).value)"
-    >
-      @for (opt of modalityOptions; track opt.value) {
-        <option [value]="opt.value">{{ opt.label }}</option>
-      }
-    </select>
+          <!-- MRN Filter -->
+          @if (visibleColumns().mrn) {
+            <td class="col-mrn">
+              <input
+                type="text"
+                class="ohif-inline-input"
+                placeholder=""
+                [formControl]="mrnFilter"
+              />
+            </td>
+          }
 
-    <button class="btn btn--ghost" (click)="load()">↺ Refresh</button>
-  </div>
+          <!-- Date Range Filter [Start] [End] -->
+          @if (visibleColumns().studyDate) {
+            <td class="col-date">
+              <div class="date-range-box">
+                <input
+                  type="text"
+                  class="ohif-inline-input date-input"
+                  placeholder="Start"
+                  [formControl]="startDateFilter"
+                />
+                <span class="calendar-icon">📅</span>
+                <input
+                  type="text"
+                  class="ohif-inline-input date-input"
+                  placeholder="End"
+                  [formControl]="endDateFilter"
+                />
+                <span class="calendar-icon">📅</span>
+              </div>
+            </td>
+          }
 
-  <!-- ── Error ── -->
-  @if (error()) {
-    <div class="alert alert--error">{{ error() }}</div>
-  }
+          <!-- Modalities Filter -->
+          @if (visibleColumns().modalities) {
+            <td class="col-modalities">
+              <input
+                type="text"
+                class="ohif-inline-input"
+                placeholder=""
+                [formControl]="modalityFilter"
+              />
+            </td>
+          }
 
-  <!-- ── Table ── -->
-  <div class="table-wrap">
-    @if (loading()) {
-      <div class="table-loading">
-        <div class="spinner"></div>
-        <span>Loading studies…</span>
-      </div>
-    } @else if (studies().length === 0) {
-      <div class="table-empty">
-        <span class="table-empty__icon">◉</span>
-        <p>No studies found</p>
-      </div>
-    } @else {
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Patient</th>
-            <th>Study Date</th>
-            <th>Description</th>
-            <th>Mod.</th>
-            <th>Series</th>
-            <th>Status</th>
-            <th>Received</th>
-            <th></th>
+          <!-- Description Filter -->
+          @if (visibleColumns().description) {
+            <td class="col-desc">
+              <input
+                type="text"
+                class="ohif-inline-input"
+                placeholder=""
+                [formControl]="descriptionFilter"
+              />
+            </td>
+          }
+
+          <!-- Status Filter Dropdown -->
+          @if (visibleColumns().status) {
+            <td class="col-status">
+              <select
+                class="ohif-inline-select"
+                [value]="statusFilter()"
+                (change)="onStatusChange($any($event.target).value)"
+              >
+                @for (opt of statusOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </td>
+          }
+
+          <!-- Accession Filter -->
+          @if (visibleColumns().accession) {
+            <td class="col-accession">
+              <input
+                type="text"
+                class="ohif-inline-input"
+                placeholder=""
+                [formControl]="accessionFilter"
+              />
+            </td>
+          }
+
+          <!-- Instances Empty Cell -->
+          @if (visibleColumns().instances) {
+            <td class="col-instances"></td>
+          }
+
+          <!-- Reset Filter Button (Right-aligned exactly like OHIF) -->
+          <td class="col-action text-right">
+            <button class="reset-link-btn" (click)="resetFilters()">Reset</button>
+          </td>
+        </tr>
+      </thead>
+
+      <!-- ── Data Rows ────────────────────────────────────────────────────── -->
+      <tbody>
+        @for (study of studies(); track trackById($index, study)) {
+          <tr class="study-row" (click)="openStudy(study)">
+            <!-- Patient Name -->
+            @if (visibleColumns().patient) {
+              <td class="col-patient">
+                <span class="cell-primary">{{ study.patientName || 'Anonymous' }}</span>
+              </td>
+            }
+
+            <!-- MRN / Patient ID -->
+            @if (visibleColumns().mrn) {
+              <td class="col-mrn">
+                <span class="cell-secondary">{{ study.patientId || '—' }}</span>
+              </td>
+            }
+
+            <!-- Study Date -->
+            @if (visibleColumns().studyDate) {
+              <td class="col-date">
+                <span class="cell-secondary">{{ formatDate(study.studyDate) }}</span>
+              </td>
+            }
+
+            <!-- Modalities -->
+            @if (visibleColumns().modalities) {
+              <td class="col-modalities">
+                <span class="cell-modality">{{ study.modality || 'MR' }}</span>
+              </td>
+            }
+
+            <!-- Description -->
+            @if (visibleColumns().description) {
+              <td class="col-desc" [title]="study.description || ''">
+                <span class="cell-desc">{{ study.description || 'No Description' }}</span>
+              </td>
+            }
+
+            <!-- Status Pill -->
+            @if (visibleColumns().status) {
+              <td class="col-status">
+                <app-status-badge [status]="study.status" />
+              </td>
+            }
+
+            <!-- Accession -->
+            @if (visibleColumns().accession) {
+              <td class="col-accession">
+                <span class="cell-secondary">{{ study.orthancId ? study.orthancId.substring(0, 8) : '—' }}</span>
+              </td>
+            }
+
+            <!-- Instances / Series Count -->
+            @if (visibleColumns().instances) {
+              <td class="col-instances text-center">
+                <span class="cell-number">{{ study.imageCount || study.seriesCount || '0' }}</span>
+              </td>
+            }
+
+            <!-- Action: View DICOM -->
+            <td class="col-action text-right" (click)="$event.stopPropagation()">
+              @if (study.studyInstanceUid) {
+                <button
+                  class="ohif-view-btn"
+                  (click)="openViewer(study)"
+                  title="Open OHIF Viewer"
+                >
+                  <nb-icon icon="eye-outline"></nb-icon>
+                  <span>View</span>
+                </button>
+              }
+            </td>
           </tr>
-        </thead>
-        <tbody>
-          @for (study of studies(); track trackById($index, study)) {
-            <tr class="table__row" (click)="openStudy(study)">
-              <td class="table__patient">
-                <span class="table__patient-name">
-                  {{ study.patientName || '—' }}
-                </span>
-                <span class="table__patient-id">{{ study.patientId || '' }}</span>
-              </td>
-              <td>{{ formatDate(study.studyDate) }}</td>
-              <td class="table__desc">{{ study.description || '—' }}</td>
-              <td>
-                @if (study.modality) {
-                  <span class="modality-tag">{{ study.modality }}</span>
-                } @else {
-                  —
-                }
-              </td>
-              <td class="table__center">{{ study.seriesCount }}</td>
-              <td><app-status-badge [status]="study.status" /></td>
-              <td>{{ formatDate(study.receivedAt) }}</td>
-              <td class="table__actions" (click)="$event.stopPropagation()">
-                @if (study.studyInstanceUid) {
-                  <button class="btn-view" (click)="openViewer(study)" title="Open DICOM viewer">
-                    🔬
-                  </button>
-                }
+        } @empty {
+          @if (!loading()) {
+            <tr>
+              <td colspan="9" class="empty-cell">
+                <div class="empty-state-box">
+                  <p class="empty-text">No studies match the selected filters.</p>
+                  <button class="reset-link-btn" (click)="resetFilters()">Clear Filters</button>
+                </div>
               </td>
             </tr>
           }
-        </tbody>
-      </table>
-    }
-  </div>
-
-  <!-- ── Pagination ── -->
-  @if (totalPages() > 1) {
-    <div class="pagination">
-      <button
-        class="pagination__btn"
-        [disabled]="currentPage() === 0"
-        (click)="goToPage(currentPage() - 1)"
-      >← Prev</button>
-
-      @for (p of pages(); track p) {
-        @if (p < 5 || p >= totalPages() - 2 || Math.abs(p - currentPage()) <= 1) {
-          <button
-            class="pagination__btn"
-            [class.pagination__btn--active]="p === currentPage()"
-            (click)="goToPage(p)"
-          >{{ p + 1 }}</button>
         }
-      }
+      </tbody>
+    </table>
+  </main>
 
-      <button
-        class="pagination__btn"
-        [disabled]="currentPage() >= totalPages() - 1"
-        (click)="goToPage(currentPage() + 1)"
-      >Next →</button>
-    </div>
-  }
 </div>

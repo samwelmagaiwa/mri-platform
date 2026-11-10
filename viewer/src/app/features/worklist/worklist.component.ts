@@ -14,26 +14,94 @@ import {
   distinctUntilChanged,
   Subject,
   takeUntil,
+  merge,
 } from 'rxjs';
+import {
+  NbCardModule,
+  NbInputModule,
+  NbFormFieldModule,
+  NbIconModule,
+  NbSelectModule,
+  NbButtonModule,
+  NbSpinnerModule,
+  NbTooltipModule,
+  NbToastrService,
+} from '@nebular/theme';
 import { StudyService } from '../../core/services/study.service';
-import { StudySummary, StudyStatus, StudyWorklist } from '../../core/models/study.model';
+import { StudySummary, StudyWorklist } from '../../core/models/study.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 
 @Component({
   selector: 'app-worklist',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, StatusBadgeComponent],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    StatusBadgeComponent,
+    NbCardModule,
+    NbInputModule,
+    NbFormFieldModule,
+    NbIconModule,
+    NbSelectModule,
+    NbButtonModule,
+    NbSpinnerModule,
+    NbTooltipModule,
+  ],
   templateUrl: './worklist.component.html',
   styleUrl: './worklist.component.scss',
 })
 export class WorklistComponent implements OnInit, OnDestroy {
   private readonly studyService = inject(StudyService);
   private readonly router = inject(Router);
+  private readonly toastr = inject(NbToastrService);
   private readonly destroy$ = new Subject<void>();
 
-  readonly searchCtrl = new FormControl('');
+  // ── OHIF-Style Column Filters ──────────────────────────────────────────────
+  readonly patientFilter = new FormControl('');
+  readonly mrnFilter = new FormControl('');
+  readonly startDateFilter = new FormControl('');
+  readonly endDateFilter = new FormControl('');
+  readonly modalityFilter = new FormControl('');
+  readonly descriptionFilter = new FormControl('');
+  readonly accessionFilter = new FormControl('');
   readonly statusFilter = signal<string>('');
-  readonly modalityFilter = signal<string>('');
+
+  // ── Sort State ─────────────────────────────────────────────────────────────
+  readonly sortField = signal<string>('receivedAt');
+  readonly sortOrder = signal<'asc' | 'desc'>('desc');
+
+  // ── Column Visibility State (Matches OHIF 'View ▾' menu) ─────────────────
+  readonly isViewMenuOpen = signal(false);
+  readonly visibleColumns = signal<{
+    patient: boolean;
+    mrn: boolean;
+    studyDate: boolean;
+    modalities: boolean;
+    description: boolean;
+    status: boolean;
+    accession: boolean;
+    instances: boolean;
+  }>({
+    patient: true,
+    mrn: true,
+    studyDate: true,
+    modalities: true,
+    description: true,
+    status: true,
+    accession: true,
+    instances: true,
+  });
+
+  toggleViewMenu(): void {
+    this.isViewMenuOpen.update((v) => !v);
+  }
+
+  toggleColumn(col: 'patient' | 'mrn' | 'studyDate' | 'modalities' | 'description' | 'status' | 'accession' | 'instances'): void {
+    this.visibleColumns.update((cols) => ({
+      ...cols,
+      [col]: !cols[col],
+    }));
+  }
 
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
@@ -46,8 +114,16 @@ export class WorklistComponent implements OnInit, OnDestroy {
   readonly totalPages = computed(() => this.worklist()?.totalPages ?? 0);
   readonly totalElements = computed(() => this.worklist()?.totalElements ?? 0);
 
+  readonly rangeLabel = computed(() => {
+    const total = this.totalElements();
+    if (total === 0) return '0 of 0';
+    const start = this.currentPage() * this.pageSize + 1;
+    const end = Math.min((this.currentPage() + 1) * this.pageSize, total);
+    return `${start}-${end} of ${total}`;
+  });
+
   readonly statusOptions: { value: string; label: string }[] = [
-    { value: '', label: 'All statuses' },
+    { value: '', label: 'All Statuses' },
     { value: 'RECEIVED', label: 'Received' },
     { value: 'ASSIGNED', label: 'Assigned' },
     { value: 'IN_REVIEW', label: 'In Review' },
@@ -58,15 +134,24 @@ export class WorklistComponent implements OnInit, OnDestroy {
   ];
 
   readonly modalityOptions: { value: string; label: string }[] = [
-    { value: '', label: 'All modalities' },
-    { value: 'MR', label: 'MRI' },
+    { value: '', label: 'All' },
+    { value: 'MR', label: 'MR' },
     { value: 'CT', label: 'CT' },
-    { value: 'PT', label: 'PET' },
-    { value: 'US', label: 'Ultrasound' },
+    { value: 'PT', label: 'PT' },
+    { value: 'US', label: 'US' },
   ];
 
   ngOnInit(): void {
-    this.searchCtrl.valueChanges
+    // Listen to all column filter changes with debounce
+    merge(
+      this.patientFilter.valueChanges,
+      this.mrnFilter.valueChanges,
+      this.descriptionFilter.valueChanges,
+      this.accessionFilter.valueChanges,
+      this.modalityFilter.valueChanges,
+      this.startDateFilter.valueChanges,
+      this.endDateFilter.valueChanges,
+    )
       .pipe(debounceTime(350), distinctUntilChanged(), takeUntil(this.destroy$))
       .subscribe(() => {
         this.currentPage.set(0);
@@ -85,14 +170,27 @@ export class WorklistComponent implements OnInit, OnDestroy {
     this.loading.set(true);
     this.error.set(null);
 
+    // Combine column text filters into query string q
+    const queryParts = [
+      this.patientFilter.value?.trim(),
+      this.mrnFilter.value?.trim(),
+      this.descriptionFilter.value?.trim(),
+      this.accessionFilter.value?.trim(),
+    ].filter(Boolean);
+
+    const q = queryParts.length > 0 ? queryParts.join(' ') : undefined;
+    const modality = this.modalityFilter.value?.trim() || undefined;
+    const status = this.statusFilter() || undefined;
+    const sort = `${this.sortField()},${this.sortOrder()}`;
+
     this.studyService
       .getWorklist({
-        q: this.searchCtrl.value || undefined,
-        status: this.statusFilter() || undefined,
-        modality: this.modalityFilter() || undefined,
+        q,
+        status,
+        modality,
         page: this.currentPage(),
         size: this.pageSize,
-        sort: 'receivedAt,desc',
+        sort,
       })
       .pipe(takeUntil(this.destroy$))
       .subscribe({
@@ -101,10 +199,34 @@ export class WorklistComponent implements OnInit, OnDestroy {
           this.loading.set(false);
         },
         error: () => {
-          this.error.set('Failed to load studies. Please try again.');
+          this.error.set('Failed to load studies.');
+          this.toastr.danger('Failed to load studies from server', 'PACS Error');
           this.loading.set(false);
         },
       });
+  }
+
+  resetFilters(): void {
+    this.patientFilter.setValue('', { emitEvent: false });
+    this.mrnFilter.setValue('', { emitEvent: false });
+    this.startDateFilter.setValue('', { emitEvent: false });
+    this.endDateFilter.setValue('', { emitEvent: false });
+    this.modalityFilter.setValue('', { emitEvent: false });
+    this.descriptionFilter.setValue('', { emitEvent: false });
+    this.accessionFilter.setValue('', { emitEvent: false });
+    this.statusFilter.set('');
+    this.currentPage.set(0);
+    this.load();
+  }
+
+  toggleSort(field: string): void {
+    if (this.sortField() === field) {
+      this.sortOrder.update((o) => (o === 'asc' ? 'desc' : 'asc'));
+    } else {
+      this.sortField.set(field);
+      this.sortOrder.set('asc');
+    }
+    this.load();
   }
 
   onStatusChange(value: string): void {
@@ -113,15 +235,11 @@ export class WorklistComponent implements OnInit, OnDestroy {
     this.load();
   }
 
-  onModalityChange(value: string): void {
-    this.modalityFilter.set(value);
-    this.currentPage.set(0);
-    this.load();
-  }
-
   goToPage(page: number): void {
-    this.currentPage.set(page);
-    this.load();
+    if (page >= 0 && page < this.totalPages()) {
+      this.currentPage.set(page);
+      this.load();
+    }
   }
 
   openStudy(study: StudySummary): void {
@@ -144,10 +262,4 @@ export class WorklistComponent implements OnInit, OnDestroy {
       year: 'numeric',
     });
   }
-
-  pages(): number[] {
-    return Array.from({ length: this.totalPages() }, (_, i) => i);
-  }
-
-  readonly Math = Math;
 }

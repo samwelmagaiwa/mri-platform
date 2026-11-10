@@ -1,89 +1,193 @@
-<div class="models-page">
-  <div class="page-header">
-    <h1 class="page-title">Model Versions</h1>
-    <button class="btn btn--primary" (click)="showForm.set(!showForm())">
-      {{ showForm() ? 'Cancel' : '+ Register Model' }}
-    </button>
-  </div>
+<div class="models-container">
+  <nb-card class="models-card" [nbSpinner]="loading()" nbSpinnerStatus="primary" nbSpinnerMessage="Loading models...">
 
-  @if (error()) {
-    <div class="alert alert--error">{{ error() }}</div>
-  }
-  @if (successMsg()) {
-    <div class="alert alert--success">{{ successMsg() }}</div>
-  }
+    <!-- ── Header ─────────────────────────────────────────── -->
+    <nb-card-header class="models-header">
+      <div class="header-info">
+        <div class="title-with-icon">
+          <nb-icon icon="cube-outline" status="primary"></nb-icon>
+          <h2>AI Model Registry</h2>
+        </div>
+        <span class="models-count-badge">
+          <strong>{{ models().length }}</strong> model versions registered
+        </span>
+      </div>
 
-  @if (showForm()) {
-    <div class="register-card">
-      <h2 class="register-card__title">Register New Model Version</h2>
-      <form [formGroup]="form" (ngSubmit)="register()" class="register-form">
-        <div class="form-row">
-          <label class="form-label">Model Name</label>
-          <input class="form-input" formControlName="name" placeholder="e.g. brain-tumour-seg" />
-        </div>
-        <div class="form-row">
-          <label class="form-label">Version</label>
-          <input class="form-input" formControlName="version" placeholder="e.g. 1.0.0" />
-        </div>
-        <div class="form-row">
-          <label class="form-label">Description</label>
-          <textarea class="form-textarea" formControlName="description" rows="3"
-            placeholder="Architecture, training dataset, known limitations…"></textarea>
-        </div>
-        <div class="form-actions">
-          <button type="submit" class="btn btn--primary" [disabled]="form.invalid || saving()">
-            @if (saving()) { Registering… } @else { Register }
-          </button>
-        </div>
-      </form>
-    </div>
-  }
+      <button
+        nbButton
+        [status]="showForm() ? 'basic' : 'primary'"
+        size="medium"
+        (click)="showForm.set(!showForm())"
+      >
+        <nb-icon [icon]="showForm() ? 'close-outline' : 'plus-outline'"></nb-icon>
+        {{ showForm() ? 'Cancel' : 'Register Model' }}
+      </button>
+    </nb-card-header>
 
-  @if (loading()) {
-    <div class="loading">Loading…</div>
-  } @else {
-    <table class="models-table">
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Version</th>
-          <th>Description</th>
-          <th>Status</th>
-          <th>Registered</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (m of models(); track m.id) {
-          <tr [class]="'row--' + m.status.toLowerCase()">
-            <td class="model-name">{{ m.name }}</td>
-            <td><code>{{ m.version }}</code></td>
-            <td class="model-desc">{{ m.description || '—' }}</td>
-            <td>
-              <span class="status-chip status-chip--{{ m.status.toLowerCase() }}">
-                {{ m.status }}
-              </span>
-            </td>
-            <td>{{ m.createdAt | date: 'dd MMM yyyy' }}</td>
-            <td class="actions">
-              @if (m.status === 'CANDIDATE') {
-                <button class="btn btn--sm btn--success" (click)="approve(m.id)">Approve</button>
-                <button class="btn btn--sm btn--danger" (click)="retire(m.id)">Retire</button>
+    <!-- ── Register Model Form ─────────────────────────────── -->
+    @if (showForm()) {
+      <div class="register-section">
+        <nb-card class="form-card">
+          <nb-card-header>
+            <nb-icon icon="cloud-upload-outline" status="primary"></nb-icon>
+            <h3>Register New Model Version</h3>
+          </nb-card-header>
+          <nb-card-body>
+            <form [formGroup]="form" (ngSubmit)="register()" class="register-form">
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Model Identifier</label>
+                  <nb-form-field>
+                    <nb-icon nbPrefix icon="cube-outline"></nb-icon>
+                    <input
+                      nbInput
+                      fullWidth
+                      formControlName="name"
+                      placeholder="e.g. brain-tumour-seg"
+                    />
+                  </nb-form-field>
+                </div>
+                <div class="form-group">
+                  <label>Semantic Version</label>
+                  <nb-form-field>
+                    <nb-icon nbPrefix icon="pricetags-outline"></nb-icon>
+                    <input
+                      nbInput
+                      fullWidth
+                      formControlName="version"
+                      placeholder="e.g. 1.0.0"
+                    />
+                  </nb-form-field>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Architecture & Documentation</label>
+                <textarea
+                  nbInput
+                  fullWidth
+                  formControlName="description"
+                  rows="3"
+                  placeholder="Architecture (e.g. MONAI UNETR), training dataset, known limitations..."
+                ></textarea>
+              </div>
+
+              <div class="form-actions">
+                <button
+                  nbButton
+                  status="success"
+                  type="submit"
+                  [disabled]="form.invalid || saving()"
+                  [nbSpinner]="saving()"
+                  nbSpinnerStatus="control"
+                >
+                  <nb-icon icon="checkmark-outline"></nb-icon>
+                  Register Version
+                </button>
+              </div>
+            </form>
+          </nb-card-body>
+        </nb-card>
+      </div>
+    }
+
+    <!-- ── Models Table ────────────────────────────────────── -->
+    <nb-card-body class="models-body">
+      @if (!loading() && models().length === 0) {
+        <div class="table-empty">
+          <nb-icon icon="cube-outline" class="empty-icon"></nb-icon>
+          <p class="empty-title">No AI models registered yet</p>
+          <p class="empty-desc">Click "Register Model" to add a new model version to the registry.</p>
+        </div>
+      } @else {
+        <div class="table-responsive">
+          <table class="mri-table">
+            <thead>
+              <tr>
+                <th>Model Name</th>
+                <th>Version</th>
+                <th>Description</th>
+                <th>Lifecycle Status</th>
+                <th>Registered</th>
+                <th class="text-right">Governance Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of models(); track m.id) {
+                <tr class="table-row">
+                  <td class="name-cell">
+                    <div class="model-icon">
+                      <nb-icon icon="bulb-outline"></nb-icon>
+                    </div>
+                    <span class="model-name">{{ m.name }}</span>
+                  </td>
+                  <td>
+                    <span class="version-tag">v{{ m.version }}</span>
+                  </td>
+                  <td class="desc-cell" [title]="m.description || ''">
+                    {{ m.description || '—' }}
+                  </td>
+                  <td>
+                    <span
+                      class="status-pill"
+                      [class.status-approved]="m.status === 'APPROVED'"
+                      [class.status-candidate]="m.status === 'CANDIDATE'"
+                      [class.status-retired]="m.status === 'RETIRED'"
+                    >
+                      <span class="status-dot"></span>
+                      {{ m.status }}
+                    </span>
+                  </td>
+                  <td class="date-cell">{{ m.createdAt | date: 'dd MMM yyyy' }}</td>
+                  <td class="text-right actions-cell">
+                    @if (m.status === 'CANDIDATE') {
+                      <button
+                        nbButton
+                        size="tiny"
+                        status="success"
+                        outline
+                        (click)="approve(m.id)"
+                        nbTooltip="Promote to production approved"
+                      >
+                        <nb-icon icon="checkmark-outline"></nb-icon>
+                        Approve
+                      </button>
+                      <button
+                        nbButton
+                        size="tiny"
+                        status="danger"
+                        outline
+                        (click)="retire(m.id)"
+                        nbTooltip="Retire this version"
+                      >
+                        <nb-icon icon="slash-outline"></nb-icon>
+                        Retire
+                      </button>
+                    }
+                    @if (m.status === 'APPROVED') {
+                      <button
+                        nbButton
+                        size="tiny"
+                        status="danger"
+                        outline
+                        (click)="retire(m.id)"
+                        nbTooltip="Retire this approved version"
+                      >
+                        <nb-icon icon="slash-outline"></nb-icon>
+                        Retire
+                      </button>
+                    }
+                    @if (m.status === 'RETIRED') {
+                      <span class="text-muted">Archived</span>
+                    }
+                  </td>
+                </tr>
               }
-              @if (m.status === 'APPROVED') {
-                <button class="btn btn--sm btn--danger" (click)="retire(m.id)">Retire</button>
-              }
-              @if (m.status === 'RETIRED') {
-                <span class="text-muted">—</span>
-              }
-            </td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="6" class="empty-row">No model versions registered yet.</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  }
+            </tbody>
+          </table>
+        </div>
+      }
+    </nb-card-body>
+
+  </nb-card>
 </div>

@@ -1,7 +1,18 @@
-import { Component, signal, OnInit } from '@angular/core';
+import { Component, signal, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder } from '@angular/forms';
 import { HttpClient, HttpParams } from '@angular/common/http';
+import {
+  NbCardModule,
+  NbInputModule,
+  NbFormFieldModule,
+  NbIconModule,
+  NbButtonModule,
+  NbSpinnerModule,
+  NbBadgeModule,
+  NbToastrService,
+  NbTooltipModule,
+} from '@nebular/theme';
 
 interface AuditLogDto {
   id: number;
@@ -25,12 +36,27 @@ interface PageResponse<T> {
 @Component({
   selector: 'app-audit',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    NbCardModule,
+    NbInputModule,
+    NbFormFieldModule,
+    NbIconModule,
+    NbButtonModule,
+    NbSpinnerModule,
+    NbBadgeModule,
+    NbTooltipModule,
+  ],
   templateUrl: './audit.component.html',
   styleUrl: './audit.component.scss',
 })
 export class AuditComponent implements OnInit {
-  filters = this.fb.group({
+  private readonly fb = inject(FormBuilder);
+  private readonly http = inject(HttpClient);
+  private readonly toastr = inject(NbToastrService);
+
+  readonly filters = this.fb.group({
     userId: [''],
     action: [''],
     resourceType: [''],
@@ -38,23 +64,29 @@ export class AuditComponent implements OnInit {
     dateTo: [''],
   });
 
-  entries = signal<AuditLogDto[]>([]);
-  totalElements = signal(0);
-  currentPage = signal(0);
-  totalPages = signal(0);
-  loading = signal(false);
-  pageSize = 50;
-
-  constructor(
-    private fb: FormBuilder,
-    private http: HttpClient,
-  ) {}
+  readonly entries = signal<AuditLogDto[]>([]);
+  readonly totalElements = signal(0);
+  readonly currentPage = signal(0);
+  readonly totalPages = signal(0);
+  readonly loading = signal(false);
+  readonly pageSize = 50;
 
   ngOnInit(): void {
     this.load(0);
   }
 
   search(): void {
+    this.load(0);
+  }
+
+  reset(): void {
+    this.filters.reset({
+      userId: '',
+      action: '',
+      resourceType: '',
+      dateFrom: '',
+      dateTo: '',
+    });
     this.load(0);
   }
 
@@ -88,7 +120,10 @@ export class AuditComponent implements OnInit {
           this.totalPages.set(res.totalPages);
           this.loading.set(false);
         },
-        error: () => this.loading.set(false),
+        error: () => {
+          this.toastr.danger('Failed to query audit logs', 'Audit Error');
+          this.loading.set(false);
+        },
       });
   }
 }

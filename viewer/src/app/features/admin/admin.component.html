@@ -1,141 +1,188 @@
-<div class="admin">
-  <!-- ── Page header ── -->
-  <header class="page-header">
-    <div class="page-header__title">
-      <h1>User Management</h1>
-      <span class="page-header__count">{{ users().length }} users</span>
-    </div>
-    <button class="btn btn--primary" (click)="showCreateForm.set(!showCreateForm())">
-      @if (showCreateForm()) { Cancel } @else { + New User }
-    </button>
-  </header>
+<div class="admin-container">
+  <nb-card class="admin-card" [nbSpinner]="loading()" nbSpinnerStatus="primary" nbSpinnerMessage="Loading users...">
 
-  <!-- ── Alerts ── -->
-  @if (error()) {
-    <div class="alert alert--error">{{ error() }}</div>
-  }
-  @if (successMsg()) {
-    <div class="alert alert--success">{{ successMsg() }}</div>
-  }
-
-  <!-- ── Create user form ── -->
-  @if (showCreateForm()) {
-    <div class="create-card">
-      <h2 class="create-card__title">Create New User</h2>
-      <form [formGroup]="createForm" (ngSubmit)="createUser()" class="create-form">
-        <div class="form-row">
-          <div class="form-field">
-            <label class="form-label">Username</label>
-            <input
-              class="form-input"
-              formControlName="username"
-              type="text"
-              placeholder="e.g. dr.john"
-              autocomplete="off"
-            />
-          </div>
-          <div class="form-field">
-            <label class="form-label">Email</label>
-            <input
-              class="form-input"
-              formControlName="email"
-              type="email"
-              placeholder="john@hospital.tz"
-              autocomplete="off"
-            />
-          </div>
-          <div class="form-field">
-            <label class="form-label">Password</label>
-            <input
-              class="form-input"
-              formControlName="password"
-              type="password"
-              placeholder="Min 8 characters"
-              autocomplete="new-password"
-            />
-          </div>
+    <!-- ── Header ─────────────────────────────────────────── -->
+    <nb-card-header class="admin-header">
+      <div class="header-info">
+        <div class="title-with-icon">
+          <nb-icon icon="people-outline" status="primary"></nb-icon>
+          <h2>User Management</h2>
         </div>
-
-        <div class="form-field">
-          <label class="form-label">Roles</label>
-          <div class="roles-toggle">
-            @for (role of availableRoles; track role) {
-              <button
-                type="button"
-                class="role-chip"
-                [class.role-chip--selected]="isRoleSelected(role)"
-                (click)="toggleRole(role)"
-              >{{ role }}</button>
-            }
-          </div>
-        </div>
-
-        <div class="form-actions">
-          <button
-            class="btn btn--primary"
-            type="submit"
-            [disabled]="createForm.invalid || creating()"
-          >
-            @if (creating()) { Creating… } @else { Create User }
-          </button>
-        </div>
-      </form>
-    </div>
-  }
-
-  <!-- ── Users table ── -->
-  <div class="table-wrap">
-    @if (loading()) {
-      <div class="table-loading">
-        <div class="spinner"></div>
-        <span>Loading users…</span>
+        <span class="user-count-badge">
+          <strong>{{ users().length }}</strong> registered users
+        </span>
       </div>
-    } @else if (users().length === 0) {
-      <div class="table-empty">No users found.</div>
-    } @else {
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Username</th>
-            <th>Email</th>
-            <th>Roles</th>
-            <th>Status</th>
-            <th>Created</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (user of users(); track trackById($index, user)) {
-            <tr class="table__row" [class.table__row--inactive]="!user.active">
-              <td class="table__username">{{ user.username }}</td>
-              <td class="table__email">{{ user.email }}</td>
-              <td>
-                <div class="roles-cell">
-                  @for (role of user.roles; track role) {
-                    <span class="role-tag">{{ role }}</span>
+
+      <button
+        nbButton
+        [status]="showCreateForm() ? 'basic' : 'primary'"
+        size="medium"
+        (click)="showCreateForm.set(!showCreateForm())"
+      >
+        <nb-icon [icon]="showCreateForm() ? 'close-outline' : 'person-add-outline'"></nb-icon>
+        {{ showCreateForm() ? 'Cancel' : 'New User' }}
+      </button>
+    </nb-card-header>
+
+    <!-- ── Create User Drawer / Form ───────────────────────── -->
+    @if (showCreateForm()) {
+      <div class="create-user-section">
+        <nb-card class="form-card">
+          <nb-card-header>
+            <nb-icon icon="plus-circle-outline" status="success"></nb-icon>
+            <h3>Register New User</h3>
+          </nb-card-header>
+          <nb-card-body>
+            <form [formGroup]="createForm" (ngSubmit)="createUser()" class="create-form">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label>Username</label>
+                  <nb-form-field>
+                    <nb-icon nbPrefix icon="at-outline"></nb-icon>
+                    <input
+                      nbInput
+                      fullWidth
+                      formControlName="username"
+                      type="text"
+                      placeholder="e.g. dr.amina"
+                      autocomplete="off"
+                    />
+                  </nb-form-field>
+                </div>
+
+                <div class="form-group">
+                  <label>Email Address</label>
+                  <nb-form-field>
+                    <nb-icon nbPrefix icon="email-outline"></nb-icon>
+                    <input
+                      nbInput
+                      fullWidth
+                      formControlName="email"
+                      type="email"
+                      placeholder="amina@hospital.tz"
+                      autocomplete="off"
+                    />
+                  </nb-form-field>
+                </div>
+
+                <div class="form-group">
+                  <label>Temporary Password</label>
+                  <nb-form-field>
+                    <nb-icon nbPrefix icon="lock-outline"></nb-icon>
+                    <input
+                      nbInput
+                      fullWidth
+                      formControlName="password"
+                      type="password"
+                      placeholder="Min 8 characters"
+                      autocomplete="new-password"
+                    />
+                  </nb-form-field>
+                </div>
+              </div>
+
+              <div class="role-selection">
+                <label>Assigned Roles</label>
+                <div class="roles-chips">
+                  @for (role of availableRoles; track role) {
+                    <button
+                      type="button"
+                      nbButton
+                      size="small"
+                      [status]="isRoleSelected(role) ? 'primary' : 'basic'"
+                      [appearance]="isRoleSelected(role) ? 'filled' : 'outline'"
+                      (click)="toggleRole(role)"
+                    >
+                      <nb-icon [icon]="isRoleSelected(role) ? 'checkmark-circle-2-outline' : 'plus-outline'"></nb-icon>
+                      {{ role }}
+                    </button>
                   }
                 </div>
-              </td>
-              <td>
-                <span class="status-pill" [class.status-pill--active]="user.active">
-                  {{ user.active ? 'Active' : 'Inactive' }}
-                </span>
-              </td>
-              <td>{{ formatDate(user.createdAt) }}</td>
-              <td>
+              </div>
+
+              <div class="form-actions">
                 <button
-                  class="btn btn--sm"
-                  [class.btn--danger]="user.active"
-                  [class.btn--ghost]="!user.active"
-                  (click)="toggleActive(user)"
+                  nbButton
+                  status="success"
+                  type="submit"
+                  [disabled]="createForm.invalid || creating()"
+                  [nbSpinner]="creating()"
+                  nbSpinnerStatus="control"
                 >
-                  {{ user.active ? 'Deactivate' : 'Activate' }}
+                  <nb-icon icon="save-outline"></nb-icon>
+                  Create User Account
                 </button>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+              </div>
+            </form>
+          </nb-card-body>
+        </nb-card>
+      </div>
     }
-  </div>
+
+    <!-- ── Users Table ─────────────────────────────────────── -->
+    <nb-card-body class="admin-body">
+      @if (!loading() && users().length === 0) {
+        <div class="table-empty">
+          <nb-icon icon="person-outline" class="empty-icon"></nb-icon>
+          <p>No user accounts found.</p>
+        </div>
+      } @else {
+        <div class="table-responsive">
+          <table class="mri-table">
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Email</th>
+                <th>Roles</th>
+                <th>Status</th>
+                <th>Created</th>
+                <th class="text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (user of users(); track trackById($index, user)) {
+                <tr class="table-row" [class.row-inactive]="!user.active">
+                  <td class="user-cell">
+                    <div class="user-avatar" [class.avatar-inactive]="!user.active">
+                      {{ user.username.substring(0, 2).toUpperCase() }}
+                    </div>
+                    <span class="user-name">{{ user.username }}</span>
+                  </td>
+                  <td class="email-cell">{{ user.email }}</td>
+                  <td>
+                    <div class="roles-container">
+                      @for (role of user.roles; track role) {
+                        <span class="role-badge" [class.badge-admin]="role === 'ADMIN'">
+                          {{ role }}
+                        </span>
+                      }
+                    </div>
+                  </td>
+                  <td>
+                    <span class="status-indicator" [class.status-active]="user.active">
+                      <span class="status-dot"></span>
+                      {{ user.active ? 'Active' : 'Inactive' }}
+                    </span>
+                  </td>
+                  <td class="date-cell">{{ formatDate(user.createdAt) }}</td>
+                  <td class="text-right actions-cell">
+                    <button
+                      nbButton
+                      size="tiny"
+                      [status]="user.active ? 'danger' : 'success'"
+                      outline
+                      (click)="toggleActive(user)"
+                    >
+                      <nb-icon [icon]="user.active ? 'slash-outline' : 'checkmark-outline'"></nb-icon>
+                      {{ user.active ? 'Deactivate' : 'Activate' }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </nb-card-body>
+  </nb-card>
 </div>

@@ -1,30 +1,47 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import {
+  NbLayoutModule,
+  NbInputModule,
+  NbFormFieldModule,
+  NbIconModule,
+  NbButtonModule,
+  NbSpinnerModule,
+  NbToastrService,
+} from '@nebular/theme';
 import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    NbLayoutModule,
+    NbInputModule,
+    NbFormFieldModule,
+    NbIconModule,
+    NbButtonModule,
+    NbSpinnerModule,
+  ],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
 })
 export class LoginComponent {
-  form = this.fb.nonNullable.group({
+  private readonly fb = inject(FormBuilder);
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly toastr = inject(NbToastrService);
+
+  readonly form = this.fb.nonNullable.group({
     login: ['', [Validators.required, Validators.maxLength(255)]],
     password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(100)]],
   });
 
-  loading = signal(false);
-  errorMessage = signal<string | null>(null);
-
-  constructor(
-    private fb: FormBuilder,
-    private authService: AuthService,
-    private router: Router,
-  ) {}
+  readonly loading = signal(false);
+  readonly errorMessage = signal<string | null>(null);
 
   onSubmit(): void {
     if (this.form.invalid || this.loading()) return;
@@ -33,17 +50,21 @@ export class LoginComponent {
     this.errorMessage.set(null);
 
     this.authService.login(this.form.getRawValue()).subscribe({
-      next: () => this.loading.set(false),
+      next: () => {
+        this.loading.set(false);
+        this.toastr.success('Welcome back to MRI Review Platform', 'Authenticated');
+      },
       error: (err) => {
         this.loading.set(false);
         const status = err?.status;
+        let msg = 'An unexpected error occurred. Please try again.';
         if (status === 401) {
-          this.errorMessage.set('Invalid username or password.');
+          msg = 'Invalid username or password.';
         } else if (status === 0) {
-          this.errorMessage.set('Cannot reach the server. Please try again.');
-        } else {
-          this.errorMessage.set('An error occurred. Please try again.');
+          msg = 'Cannot reach server. Verify network connection.';
         }
+        this.errorMessage.set(msg);
+        this.toastr.danger(msg, 'Login Failed');
       },
     });
   }

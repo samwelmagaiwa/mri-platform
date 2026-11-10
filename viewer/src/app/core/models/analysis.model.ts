@@ -28,6 +28,7 @@ export interface SuggestedRegion {
   label: string;
   confidence: number;
   geometry: string;
+  boundingBox: [number, number, number, number] | null;
   reviewStatus: RegionReviewStatus;
   reviewedBy: string | null;
   reviewedAt: string | null;

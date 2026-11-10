@@ -1,124 +1,78 @@
+// OHIF PACS Dark Theme Overrides for Shell & Navigation
 :host {
   display: block;
   height: 100vh;
+
+  ::ng-deep {
+    nb-layout.window-mode .layout {
+      background-color: #090c15;
+    }
+
+    nb-layout-header nav {
+      background-color: #090c15 !important;
+      border-bottom: 1px solid #162032 !important;
+      height: 48px !important;
+      padding: 0 1.25rem !important;
+    }
+
+    nb-sidebar.mri-sidebar {
+      background-color: #060810 !important;
+      border-right: 1px solid #162032 !important;
+
+      .main-container {
+        background-color: #060810 !important;
+      }
+    }
+
+    nb-menu .menu-item {
+      border-bottom: none;
+
+      a.active {
+        background-color: #0e1628 !important;
+        color: #3880ff !important;
+        border-left: 3px solid #3880ff !important;
+      }
+
+      a:hover {
+        background-color: #0b1120 !important;
+        color: #ffffff !important;
+      }
+    }
+  }
 }
 
-.shell {
-  display: flex;
-  height: 100vh;
-  overflow: hidden;
-}
-
-/* ── Sidebar ─────────────────────────────────────────────────────────────── */
-.sidebar {
-  width: 220px;
-  min-width: 220px;
-  background: #0f172a;
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  overflow: hidden;
-}
-
-.sidebar__brand {
+// ── Brand block in sidebar top ────────────────────────────────────────────────
+.brand-block {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 20px 20px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-}
+  padding: 1rem 1rem 0.85rem;
+  border-bottom: 1px solid #162032;
+  margin-bottom: 0.5rem;
 
-.sidebar__logo {
-  background: #2563eb;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 1px;
-  padding: 4px 7px;
-  border-radius: 6px;
-}
-
-.sidebar__app-name {
-  color: #e2e8f0;
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.3px;
-}
-
-.sidebar__nav {
-  flex: 1;
-  list-style: none;
-  margin: 0;
-  padding: 12px 0;
-  overflow-y: auto;
-}
-
-.sidebar__link {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 20px;
-  color: #94a3b8;
-  text-decoration: none;
-  font-size: 13.5px;
-  font-weight: 500;
-  transition: background 0.15s, color 0.15s;
-  border-left: 3px solid transparent;
-
-  &:hover {
-    background: #1e293b;
-    color: #e2e8f0;
+  &__badge {
+    background: #3880ff;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    padding: 3px 7px;
+    border-radius: 4px;
   }
 
-  &--active {
-    background: #1e293b;
-    color: #93c5fd;
-    border-left-color: #2563eb;
+  &__name {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #93a8c1;
+    letter-spacing: 0.3px;
   }
 }
 
-.sidebar__icon {
-  font-size: 15px;
-  width: 20px;
-  text-align: center;
-  flex-shrink: 0;
-}
+// ── Header layout ─────────────────────────────────────────────────────────────
+.mri-header {
+  .header-spacer { flex: 1; }
 
-.sidebar__footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-}
-
-.sidebar__user {
-  color: #64748b;
-  font-size: 12px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sidebar__logout {
-  background: none;
-  border: none;
-  color: #64748b;
-  cursor: pointer;
-  font-size: 16px;
-  padding: 4px;
-  line-height: 1;
-  border-radius: 4px;
-
-  &:hover {
-    color: #ef4444;
-    background: rgba(239, 68, 68, 0.1);
+  .header-user {
+    cursor: pointer;
   }
-}
-
-/* ── Content ─────────────────────────────────────────────────────────────── */
-.content {
-  flex: 1;
-  overflow-y: auto;
-  background: #f1f5f9;
 }

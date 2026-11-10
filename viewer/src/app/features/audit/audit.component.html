@@ -1,61 +1,193 @@
-<div class="audit-page">
-  <header class="page-header">
-    <h1>Audit Log</h1>
-    <p class="subtitle">Immutable activity log — Tanzania PDPA 2022</p>
-  </header>
+<div class="audit-container">
+  <nb-card class="audit-card" [nbSpinner]="loading()" nbSpinnerStatus="primary" nbSpinnerMessage="Fetching audit logs...">
 
-  <!-- Filter bar -->
-  <form [formGroup]="filters" (ngSubmit)="search()" class="filter-bar">
-    <input formControlName="userId" type="text" placeholder="User ID (UUID)" class="filter-input" />
-    <input formControlName="action" type="text" placeholder="Action prefix (e.g. LOGIN)" class="filter-input" />
-    <input formControlName="resourceType" type="text" placeholder="Resource type" class="filter-input" />
-    <input formControlName="dateFrom" type="date" class="filter-input" title="From date" />
-    <input formControlName="dateTo" type="date" class="filter-input" title="To date" />
-    <button type="submit" class="btn-search" [disabled]="loading()">
-      @if (loading()) { Searching… } @else { Search }
-    </button>
-  </form>
+    <!-- ── Header ─────────────────────────────────────────── -->
+    <nb-card-header class="audit-header">
+      <div class="header-info">
+        <div class="title-with-icon">
+          <nb-icon icon="shield-outline" status="primary"></nb-icon>
+          <h2>System Audit Trail</h2>
+        </div>
+        <div class="header-tags">
+          <span class="compliance-pill">
+            <nb-icon icon="checkmark-shield-2-outline"></nb-icon>
+            Tanzania PDPA 2022 Compliant
+          </span>
+          <span class="record-count">
+            <strong>{{ totalElements() }}</strong> events recorded
+          </span>
+        </div>
+      </div>
+    </nb-card-header>
 
-  <!-- Results -->
-  <div class="table-wrap">
-    @if (loading()) {
-      <div class="state-msg">Loading…</div>
-    } @else if (entries().length === 0) {
-      <div class="state-msg">No audit entries match the current filters.</div>
-    } @else {
-      <table class="audit-table">
-        <thead>
-          <tr>
-            <th>Time (UTC)</th>
-            <th>User ID</th>
-            <th>Action</th>
-            <th>Resource</th>
-            <th>Outcome</th>
-            <th>IP</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (e of entries(); track e.id) {
-            <tr [class.failure]="e.outcome === 'FAILURE'">
-              <td class="mono">{{ e.createdAt | date:'yyyy-MM-dd HH:mm:ss' : 'UTC' }}</td>
-              <td class="mono small">{{ e.userId ? e.userId.substring(0, 8) + '…' : '—' }}</td>
-              <td><span class="action-badge">{{ e.action }}</span></td>
-              <td class="small">{{ e.resourceType ?? '—' }}{{ e.resourceId ? ' / ' + e.resourceId.substring(0, 8) : '' }}</td>
-              <td><span class="outcome-badge" [class.ok]="e.outcome === 'SUCCESS'" [class.fail]="e.outcome === 'FAILURE'">{{ e.outcome }}</span></td>
-              <td class="mono small">{{ e.ipAddress ?? '—' }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    }
-  </div>
+    <!-- ── Filter Bar ──────────────────────────────────────── -->
+    <div class="audit-filters-bar">
+      <form [formGroup]="filters" (ngSubmit)="search()" class="filter-form">
+        <div class="filter-inputs">
+          <nb-form-field class="filter-field">
+            <nb-icon nbPrefix icon="person-outline"></nb-icon>
+            <input
+              nbInput
+              fullWidth
+              fieldSize="small"
+              formControlName="userId"
+              type="text"
+              placeholder="User ID (UUID)"
+            />
+          </nb-form-field>
 
-  <!-- Pagination -->
-  @if (totalPages() > 1) {
-    <div class="pagination">
-      <button class="page-btn" (click)="goToPage(currentPage() - 1)" [disabled]="currentPage() === 0">‹ Prev</button>
-      <span>Page {{ currentPage() + 1 }} of {{ totalPages() }} · {{ totalElements() }} total</span>
-      <button class="page-btn" (click)="goToPage(currentPage() + 1)" [disabled]="currentPage() >= totalPages() - 1">Next ›</button>
+          <nb-form-field class="filter-field">
+            <nb-icon nbPrefix icon="activity-outline"></nb-icon>
+            <input
+              nbInput
+              fullWidth
+              fieldSize="small"
+              formControlName="action"
+              type="text"
+              placeholder="Action (e.g. LOGIN)"
+            />
+          </nb-form-field>
+
+          <nb-form-field class="filter-field">
+            <nb-icon nbPrefix icon="cube-outline"></nb-icon>
+            <input
+              nbInput
+              fullWidth
+              fieldSize="small"
+              formControlName="resourceType"
+              type="text"
+              placeholder="Resource Type"
+            />
+          </nb-form-field>
+
+          <nb-form-field class="filter-field date-field">
+            <nb-icon nbPrefix icon="calendar-outline"></nb-icon>
+            <input
+              nbInput
+              fullWidth
+              fieldSize="small"
+              formControlName="dateFrom"
+              type="date"
+              title="From date"
+            />
+          </nb-form-field>
+
+          <nb-form-field class="filter-field date-field">
+            <nb-icon nbPrefix icon="calendar-outline"></nb-icon>
+            <input
+              nbInput
+              fullWidth
+              fieldSize="small"
+              formControlName="dateTo"
+              type="date"
+              title="To date"
+            />
+          </nb-form-field>
+        </div>
+
+        <div class="filter-actions">
+          <button nbButton status="primary" size="small" type="submit" [disabled]="loading()">
+            <nb-icon icon="search-outline"></nb-icon>
+            Filter
+          </button>
+          <button nbButton status="basic" ghost size="small" type="button" (click)="reset()">
+            Reset
+          </button>
+        </div>
+      </form>
     </div>
-  }
+
+    <!-- ── Table Body ──────────────────────────────────────── -->
+    <nb-card-body class="audit-body">
+      @if (!loading() && entries().length === 0) {
+        <div class="table-empty">
+          <nb-icon icon="file-text-outline" class="empty-icon"></nb-icon>
+          <p class="empty-title">No audit records found</p>
+          <p class="empty-desc">No events matched the selected filter criteria.</p>
+        </div>
+      } @else {
+        <div class="table-responsive">
+          <table class="mri-table">
+            <thead>
+              <tr>
+                <th>Timestamp (UTC)</th>
+                <th>Operator ID</th>
+                <th>Action</th>
+                <th>Resource Target</th>
+                <th>Outcome</th>
+                <th>Origin IP</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (e of entries(); track e.id) {
+                <tr class="table-row" [class.row-failed]="e.outcome === 'FAILURE'">
+                  <td class="mono-cell time-cell">
+                    {{ e.createdAt | date:'yyyy-MM-dd HH:mm:ss' : 'UTC' }}
+                  </td>
+                  <td class="mono-cell user-cell" [title]="e.userId || ''">
+                    @if (e.userId) {
+                      <span class="user-chip">{{ e.userId.substring(0, 8) }}…</span>
+                    } @else {
+                      <span class="text-muted">—</span>
+                    }
+                  </td>
+                  <td>
+                    <span class="action-tag" [class.action-auth]="e.action.includes('AUTH') || e.action.includes('LOGIN')">
+                      {{ e.action }}
+                    </span>
+                  </td>
+                  <td class="resource-cell">
+                    <span class="res-type">{{ e.resourceType ?? 'SYSTEM' }}</span>
+                    @if (e.resourceId) {
+                      <span class="res-id">/ {{ e.resourceId.substring(0, 8) }}…</span>
+                    }
+                  </td>
+                  <td>
+                    <span class="outcome-badge" [class.outcome-ok]="e.outcome === 'SUCCESS'" [class.outcome-fail]="e.outcome === 'FAILURE'">
+                      <span class="outcome-dot"></span>
+                      {{ e.outcome }}
+                    </span>
+                  </td>
+                  <td class="mono-cell ip-cell">{{ e.ipAddress ?? '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </nb-card-body>
+
+    <!-- ── Pagination ──────────────────────────────────────── -->
+    @if (totalPages() > 1) {
+      <div class="audit-footer">
+        <div class="pagination-info">
+          Page <strong>{{ currentPage() + 1 }}</strong> of <strong>{{ totalPages() }}</strong>
+          ({{ totalElements() }} total records)
+        </div>
+        <div class="pagination-buttons">
+          <button
+            nbButton
+            size="small"
+            status="basic"
+            (click)="goToPage(currentPage() - 1)"
+            [disabled]="currentPage() === 0"
+          >
+            <nb-icon icon="arrow-back-outline"></nb-icon>
+            Prev
+          </button>
+          <button
+            nbButton
+            size="small"
+            status="basic"
+            (click)="goToPage(currentPage() + 1)"
+            [disabled]="currentPage() >= totalPages() - 1"
+          >
+            Next
+            <nb-icon icon="arrow-forward-outline"></nb-icon>
+          </button>
+        </div>
+      </div>
+    }
+
+  </nb-card>
 </div>

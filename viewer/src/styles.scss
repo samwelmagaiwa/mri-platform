@@ -1,6 +1,65 @@
+// ── Nebular Eva Design System theme imports ───────────────────────────────────
+// These must come BEFORE any custom styles so our overrides win.
+@import '@nebular/theme/styles/prebuilt/cosmic';
+// Available alternatives — swap the line above to change the whole palette:
+//   @import '@nebular/theme/styles/prebuilt/default';     // Eva light
+//   @import '@nebular/theme/styles/prebuilt/dark';        // Eva dark
+//   @import '@nebular/theme/styles/prebuilt/corporate';   // professional blue-grey
+
 /* ── Global reset and base styles — MRI Platform ───────────────────────── */
 *, *::before, *::after {
   box-sizing: border-box;
+}
+
+// ── Strict Nebular Icon Constraints ──────────────────────────────────────────
+// Prevent SVGs from expanding beyond their intended dimensions
+nb-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  font-size: 1.25rem;
+  line-height: 1;
+  vertical-align: middle;
+  flex-shrink: 0;
+
+  svg {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  &[size='tiny'], &.size-tiny {
+    width: 0.875rem;
+    height: 0.875rem;
+    font-size: 0.875rem;
+  }
+
+  &[size='small'], &.size-small {
+    width: 1rem;
+    height: 1rem;
+    font-size: 1rem;
+  }
+
+  &[size='medium'], &.size-medium {
+    width: 1.25rem;
+    height: 1.25rem;
+    font-size: 1.25rem;
+  }
+
+  &[size='large'], &.size-large {
+    width: 1.75rem;
+    height: 1.75rem;
+    font-size: 1.75rem;
+  }
+
+  &[size='giant'], &.size-giant {
+    width: 2.25rem;
+    height: 2.25rem;
+    font-size: 2.25rem;
+  }
 }
 
 html, body {

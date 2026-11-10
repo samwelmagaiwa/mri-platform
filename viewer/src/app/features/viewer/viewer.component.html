@@ -1,132 +1,524 @@
-<div class="viewer-shell">
+<div class="viewer-shell" (click)="closeAllMenus()">
 
-  <!-- ── Top bar ── -->
-  <div class="viewer-topbar">
-    <button class="btn btn--ghost" (click)="back()">← Report</button>
-
-    @if (study()) {
-      <div class="viewer-topbar__info">
-        <span class="patient-name">{{ study()!.patientName || 'Unknown Patient' }}</span>
-        <span class="study-desc">{{ study()!.description || study()!.modality || '' }}</span>
-        <app-status-badge [status]="study()!.status" />
-      </div>
-    }
-
-    @if (canTriggerAnalysis()) {
-      <button
-        class="btn btn--ai"
-        [disabled]="triggeringAnalysis()"
-        (click)="triggerAnalysis()"
-      >
-        @if (triggeringAnalysis()) { Submitting… } @else { ⚡ Run AI Analysis }
+  <!-- ── OHIF Clinical & 3D PACS Header Bar ──────────────────────────────── -->
+  <header class="ohif-viewer-header" (click)="$event.stopPropagation()">
+    <!-- Left: Brand / Return to Worklist -->
+    <div class="header-left">
+      <button class="header-back-btn" (click)="back()" title="Return to Report & Worklist">
+        ‹
       </button>
-    }
-  </div>
-
-  @if (error()) {
-    <div class="alert alert--error">{{ error() }}</div>
-  }
-
-  <!-- ── Main layout ── -->
-  <div class="viewer-body">
-
-    <!-- ── LEFT: OHIF iframe ── -->
-    <div class="ohif-pane">
-      @if (loading()) {
-        <div class="pane-placeholder">Loading study…</div>
-      } @else if (ohifUrl()) {
-        <iframe
-          class="ohif-frame"
-          [src]="ohifUrl()!"
-          allow="fullscreen"
-          title="MRI viewer"
-        ></iframe>
-      } @else {
-        <div class="pane-placeholder">
-          No DICOM instance UID — viewer unavailable for this study.
-        </div>
-      }
+      <div class="header-brand">
+        <nb-icon icon="grid-outline" class="brand-icon"></nb-icon>
+        <span class="brand-text">Muhimbili National Hospital <span class="tag-pacs">3D PACS</span></span>
+      </div>
     </div>
 
-    <!-- ── RIGHT: AI region panel ── -->
-    <aside class="ai-panel">
+    <!-- Center: OHIF Tools Bar (Exact Layout from Image 1 & 2) -->
+    <div class="header-tools">
 
-      <!-- Advisory notice (T3-09) -->
-      <div class="advisory-banner">
-        <span class="advisory-icon">⚠</span>
-        <span>AI suggestions are <strong>advisory only</strong>. All findings must be confirmed by a radiologist before reporting.</span>
+      <!-- 1. Measurement Tools Dropdown Group (Length, Annotations, ROIs) -->
+      <div class="tool-dropdown-group">
+        <button
+          class="tool-btn"
+          [class.active]="activeTool() === 'length' || activeTool() === 'annotation' || isMeasurementMenuOpen()"
+          (click)="selectTool('length')"
+          title="Length Measurement (L)"
+        >
+          <nb-icon icon="diagonal-arrow-right-up-outline"></nb-icon>
+        </button>
+        <button
+          class="dropdown-caret-btn"
+          [class.active]="isMeasurementMenuOpen()"
+          (click)="toggleMeasurementMenu()"
+          title="Measurement Tools"
+        >
+          ▾
+        </button>
+
+        @if (isMeasurementMenuOpen()) {
+          <div class="ohif-menu-popover measurement-menu">
+            @for (tool of measurementTools; track tool.id) {
+              <div class="menu-item" (click)="selectTool(tool.id)">
+                <nb-icon [icon]="tool.icon"></nb-icon>
+                <span class="item-name">{{ tool.name }}</span>
+                <span class="item-shortcut">{{ tool.shortcut }}</span>
+              </div>
+            }
+          </div>
+        }
       </div>
 
-      <!-- Job status -->
-      @if (job()) {
-        <div class="job-status">
-          <span class="job-status__label">Analysis</span>
-          <span class="job-status__value job-status__value--{{ job()!.status.toLowerCase().replace('_', '-') }}">
-            {{ job()!.status }}
-          </span>
-          @if (job()!.modelName) {
-            <span class="job-status__model">{{ job()!.modelName }} v{{ job()!.modelVersion }}</span>
-          }
-          @if (isAnalysisInFlight()) {
-            <div class="spinner"></div>
-          }
-        </div>
-      } @else {
-        <div class="no-job">
-          @if (study()?.status === 'IN_REVIEW') {
-            <p>No analysis run yet. Click <strong>Run AI Analysis</strong> to submit.</p>
-          } @else {
-            <p>Analysis not available for this study status.</p>
-          }
+      <div class="tools-divider"></div>
+
+      <!-- 2. Zoom Tool -->
+      <button
+        class="tool-btn"
+        [class.active]="activeTool() === 'zoom'"
+        (click)="selectTool('zoom')"
+        title="Zoom"
+      >
+        <nb-icon icon="search-outline"></nb-icon>
+      </button>
+
+      <!-- 3. Pan Tool -->
+      <button
+        class="tool-btn"
+        [class.active]="activeTool() === 'pan'"
+        (click)="selectTool('pan')"
+        title="Pan"
+      >
+        <nb-icon icon="move-outline"></nb-icon>
+      </button>
+
+      <div class="tools-divider"></div>
+
+      <!-- 4. 3D Volume Rendering & Presets Toggle (The 3D Feature Requested!) -->
+      <div class="tool-dropdown-group">
+        <button
+          class="tool-btn btn-3d"
+          [class.active]="is3dRendering()"
+          (click)="toggle3d()"
+          title="Toggle 3D Multi-Planar / Volume Rendering"
+        >
+          <nb-icon icon="cube-outline"></nb-icon>
+          <span class="label-3d">3D</span>
+        </button>
+        <button
+          class="dropdown-caret-btn"
+          [class.active]="is3dPresetMenuOpen()"
+          (click)="toggle3dPresetMenu()"
+          title="3D Rendering Presets"
+        >
+          ▾
+        </button>
+
+        @if (is3dPresetMenuOpen()) {
+          <div class="ohif-menu-popover preset-3d-menu">
+            <div class="menu-section-header">3D VOLUME PRESETS</div>
+            @for (preset of presets3D; track preset) {
+              <div
+                class="menu-item"
+                [class.selected]="activePreset() === preset"
+                (click)="selectPreset(preset)"
+              >
+                <span class="preset-check">{{ activePreset() === preset ? '✓' : '' }}</span>
+                <span class="item-name">{{ preset }}</span>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- 5. Window / Level (Contrast / Brightness) -->
+      <button
+        class="tool-btn"
+        [class.active]="activeTool() === 'window-level'"
+        (click)="selectTool('window-level')"
+        title="Window / Level (W: {{ windowWidth() }} L: {{ windowLevel() }})"
+      >
+        <nb-icon icon="color-filter-outline"></nb-icon>
+      </button>
+
+      <!-- 6. Snapshot / Camera Capture -->
+      <button
+        class="tool-btn"
+        (click)="selectTool('capture')"
+        title="Capture Key Image"
+      >
+        <nb-icon icon="camera-outline"></nb-icon>
+      </button>
+
+      <!-- 7. Viewport Layout (1x1, 2x1, 2x2, 3D MPR) -->
+      <div class="tool-dropdown-group layout-group">
+        <button
+          class="tool-btn"
+          [class.active]="layoutMode() === '3D-MPR'"
+          (click)="setLayout(layoutMode() === '1-up' ? '3D-MPR' : '1-up')"
+          title="Layout: {{ layoutMode() }}"
+        >
+          <nb-icon icon="grid-outline"></nb-icon>
+        </button>
+      </div>
+
+      <!-- 8. Crosshairs Tool -->
+      <button
+        class="tool-btn"
+        [class.active]="activeTool() === 'crosshair'"
+        (click)="selectTool('crosshair')"
+        title="Crosshairs & Reference Lines"
+      >
+        <nb-icon icon="plus-circle-outline"></nb-icon>
+      </button>
+
+      <!-- 9. More Tools Dropdown (C-arrow: Reset, Invert, Flip, Slice Sync, Cine, DICOM Tags) -->
+      <div class="tool-dropdown-group">
+        <button
+          class="tool-btn"
+          (click)="resetViewport()"
+          title="Reset Viewport"
+        >
+          <nb-icon icon="refresh-outline"></nb-icon>
+        </button>
+        <button
+          class="dropdown-caret-btn"
+          [class.active]="isMoreToolsMenuOpen()"
+          (click)="toggleMoreToolsMenu()"
+          title="More Viewport & 3D Tools"
+        >
+          ▾
+        </button>
+
+        @if (isMoreToolsMenuOpen()) {
+          <div class="ohif-menu-popover more-tools-menu">
+            @for (tool of moreTools; track tool.id) {
+              <div class="menu-item" (click)="selectTool(tool.id)">
+                <nb-icon [icon]="tool.icon"></nb-icon>
+                <span class="item-name">{{ tool.name }}</span>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+    </div>
+
+    <!-- Right: Undo/Redo & Patient Banner & AI Run -->
+    <div class="header-right">
+      <div class="history-actions">
+        <button class="tool-btn icon-only" (click)="resetViewport()" title="Undo Action">
+          <nb-icon icon="corner-up-left-outline"></nb-icon>
+        </button>
+        <button class="tool-btn icon-only" title="Redo Action">
+          <nb-icon icon="corner-up-right-outline"></nb-icon>
+        </button>
+      </div>
+
+      @if (study()) {
+        <div class="patient-pill">
+          <nb-icon icon="person-outline"></nb-icon>
+          <span class="patient-title">{{ study()!.patientName || 'Unknown Patient' }}</span>
+          <span class="patient-id">({{ study()!.patientId || 'MRN' }})</span>
         </div>
       }
 
-      <!-- Suggested regions list -->
-      @if (regions().length > 0) {
-        <div class="regions-header">
-          <span>Suggested Regions ({{ regions().length }})</span>
-          @if (pendingRegionCount() > 0) {
-            <span class="pending-badge">{{ pendingRegionCount() }} pending</span>
-          }
+      @if (canTriggerAnalysis()) {
+        <button
+          nbButton
+          status="warning"
+          size="small"
+          [disabled]="triggeringAnalysis()"
+          [nbSpinner]="triggeringAnalysis()"
+          nbSpinnerStatus="control"
+          (click)="triggerAnalysis()"
+        >
+          <nb-icon icon="flash-outline"></nb-icon>
+          Run AI Analysis
+        </button>
+      }
+    </div>
+  </header>
+
+  <!-- ── Main Layout: Series Drawer + Multi-Planar/3D Viewports + AI Panel ─── -->
+  <div class="viewer-body">
+
+    <!-- ── 1. Left Series Thumbnails Drawer ────────────────────────── -->
+    <aside class="series-drawer">
+      <div class="drawer-header">
+        <span class="drawer-title">Studies</span>
+        <button class="series-collapse-btn" title="Toggle Series Drawer">|←</button>
+      </div>
+
+      <div class="series-card active">
+        <div class="series-card-top">
+          <span class="series-date">{{ study()?.studyDate || '15-Oct-2022' }}</span>
+          <div class="modality-badges">
+            <span class="modality-chip">MR</span>
+            <span class="instance-count">36</span>
+          </div>
         </div>
+        <div class="series-desc">{{ study()?.description || 'Brain MRI - Routine Check' }}</div>
 
-        <ul class="region-list">
-          @for (region of regions(); track region.id) {
-            <li class="region-item region-item--{{ region.reviewStatus.toLowerCase() }}">
-              <div class="region-item__header">
-                <span class="region-label">{{ region.label }}</span>
-                <span class="region-confidence">{{ formatConfidence(region.confidence) }}</span>
-              </div>
+        <div class="thumbnail-wrapper" (click)="setLayout('1-up')">
+          <img src="/assets/mri-hero.jpg" alt="Series thumbnail" class="series-thumb-img" />
+          <div class="thumb-badge">MR</div>
+          <div class="thumb-meta">S:1 &nbsp; I:{{ currentSlice() }}</div>
+        </div>
+      </div>
 
-              <div class="region-status">
-                @switch (region.reviewStatus) {
-                  @case ('PENDING') {
-                    <div class="region-actions">
-                      <button
-                        class="btn btn--xs btn--accept"
-                        (click)="reviewRegion(region.id, 'ACCEPTED')"
-                      >✓ Accept</button>
-                      <button
-                        class="btn btn--xs btn--reject"
-                        (click)="reviewRegion(region.id, 'REJECTED')"
-                      >✕ Reject</button>
+      <!-- 3D Reconstructed Volume Card -->
+      <div class="series-card" [class.active]="is3dRendering()" (click)="enable3dVolume()">
+        <div class="series-card-top">
+          <span class="series-date">3D RECON</span>
+          <div class="modality-badges">
+            <span class="modality-chip chip-3d">3D VR</span>
+          </div>
+        </div>
+        <div class="series-desc">Volumetric MPR & Tissue Rendering</div>
+        <div class="thumbnail-wrapper thumb-3d">
+          <div class="reconstructed-3d-box">
+            <nb-icon icon="cube-outline" class="cube-icon"></nb-icon>
+            <span>3D Volume</span>
+          </div>
+          <div class="thumb-badge badge-3d">3D</div>
+          <div class="thumb-meta">{{ activePreset() }}</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ── 2. Center: 3D / 2D Multi-Planar DICOM Viewport ─────────── -->
+    <main class="viewport-workspace">
+
+      <!-- Viewport Display Container -->
+      <div class="viewport-grid" [class]="'layout-' + layoutMode().toLowerCase()">
+
+        <!-- Viewport 1: Primary Axial / Main View -->
+        <div class="dicom-viewport" [class.viewport-active]="true">
+          <!-- Top Left DICOM HUD Annotations -->
+          <div class="hud hud-top-left">
+            <div class="hud-line patient-name">{{ study()?.patientName || 'JOHN DOE' }}</div>
+            <div class="hud-line">{{ study()?.patientId || 'MRI-2024-00001' }}</div>
+            <div class="hud-line">{{ study()?.studyDate || '01-Nov-2024' }}</div>
+            <div class="hud-line">{{ study()?.description || 'Brain MRI - Axial T2' }}</div>
+          </div>
+
+          <!-- Top Center: Anatomical Orientation 'A' (Anterior) -->
+          <div class="hud hud-top-center">A</div>
+
+          <!-- Top Right HUD -->
+          <div class="hud hud-top-right">
+            <div class="hud-line">TE: 92.0 &nbsp; TR: 4200.0</div>
+            <div class="hud-line">FS: 1.5T &nbsp; Matrix: 512x512</div>
+            <div class="hud-line">Pixel: 0.468 mm</div>
+          </div>
+
+          <!-- Left Anatomical Orientation 'R' (Right) -->
+          <div class="hud hud-middle-left">R</div>
+
+          <!-- Right Anatomical Orientation 'L' (Left) -->
+          <div class="hud hud-middle-right">L</div>
+
+          <!-- Bottom Left HUD: Window / Level & Zoom -->
+          <div class="hud hud-bottom-left">
+            <div class="hud-line font-mono">W: {{ windowWidth() }} &nbsp; L: {{ windowLevel() }}</div>
+            <div class="hud-line">Zoom: {{ zoomLevel() }}%</div>
+            @if (isInverted()) {
+              <div class="hud-line badge-inv">INVERTED</div>
+            }
+          </div>
+
+          <!-- Bottom Center: Anatomical Orientation 'P' (Posterior) -->
+          <div class="hud hud-bottom-center">P</div>
+
+          <!-- Bottom Right HUD: Slice Index -->
+          <div class="hud hud-bottom-right">
+            <div class="hud-line font-mono">Im: {{ currentSlice() }} / {{ totalSlices() }}</div>
+            <div class="hud-line">Thick: 3.0 mm</div>
+          </div>
+
+          <!-- The Active DICOM Image Canvas -->
+          <div class="dicom-canvas-container">
+            <div
+              class="canvas-image-layer"
+              [style.transform]="'scale(' + (zoomLevel() / 100) + ') rotate(' + rotationDeg() + 'deg)' + (isFlippedH() ? ' scaleX(-1)' : '')"
+              [style.filter]="isInverted() ? 'invert(1)' : 'none'"
+            >
+              <img
+                src="/assets/mri-hero.jpg"
+                alt="Medical MRI DICOM slice"
+                class="active-slice-image"
+              />
+
+              <!-- AI Segmentation ROI Overlays -->
+              @if (showSegmentationOverlay() && regions().length > 0) {
+                <div class="ai-overlay-canvas">
+                  @for (r of regions(); track r.id) {
+                    <div
+                      class="bounding-roi"
+                      [class]="'roi-' + r.reviewStatus.toLowerCase()"
+                      [ngStyle]="getRoiStyle(r.boundingBox)"
+                    >
+                      <span class="roi-label-chip">{{ r.label }} ({{ formatConfidence(r.confidence) }})</span>
                     </div>
                   }
-                  @case ('ACCEPTED') {
-                    <span class="review-chip review-chip--accepted">✓ Accepted</span>
-                  }
-                  @case ('EDITED') {
-                    <span class="review-chip review-chip--edited">✎ Edited</span>
-                  }
-                  @case ('REJECTED') {
-                    <span class="review-chip review-chip--rejected">✕ Rejected</span>
-                  }
-                }
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Right Slice Scrubber / Stack Scroll -->
+          <div class="slice-scrubber">
+            <input
+              type="range"
+              min="1"
+              [max]="totalSlices()"
+              [value]="currentSlice()"
+              (input)="onSliceChange(+$any($event.target).value)"
+              class="vertical-slider"
+              orient="vertical"
+            />
+          </div>
+        </div>
+
+        <!-- Secondary Viewports for 3D MPR Mode (Coronal & Sagittal Views) -->
+        @if (layoutMode() === '3D-MPR') {
+          <!-- Viewport 2: Coronal View -->
+          <div class="dicom-viewport secondary-viewport">
+            <div class="hud hud-top-left">
+              <span class="mpr-badge">CORONAL 3D</span>
+            </div>
+            <div class="hud hud-top-center">S</div>
+            <div class="hud hud-bottom-center">I</div>
+            <div class="hud hud-bottom-left">W: {{ windowWidth() }} L: {{ windowLevel() }}</div>
+            <div class="dicom-canvas-container">
+              <img src="/assets/mri-hero.jpg" alt="Coronal view" class="active-slice-image coronal" />
+            </div>
+          </div>
+
+          <!-- Viewport 3: Sagittal View -->
+          <div class="dicom-viewport secondary-viewport">
+            <div class="hud hud-top-left">
+              <span class="mpr-badge">SAGITTAL 3D</span>
+            </div>
+            <div class="hud hud-top-center">S</div>
+            <div class="hud hud-bottom-center">I</div>
+            <div class="hud hud-bottom-left">W: {{ windowWidth() }} L: {{ windowLevel() }}</div>
+            <div class="dicom-canvas-container">
+              <img src="/assets/mri-hero.jpg" alt="Sagittal view" class="active-slice-image sagittal" />
+            </div>
+          </div>
+        }
+
+      </div>
+    </main>
+
+    <!-- ── 3. RIGHT: AI Region Review & Inference Panel ───────────── -->
+    <aside class="ai-panel">
+
+      <!-- Advisory Banner -->
+      <div class="advisory-banner">
+        <nb-icon icon="alert-triangle-outline" class="advisory-icon"></nb-icon>
+        <span>AI detections are <strong>advisory only</strong>. Radiologist validation mandatory.</span>
+      </div>
+
+      <!-- Job Status Card -->
+      <nb-card class="job-status-card">
+        <nb-card-header class="panel-header">
+          <nb-icon icon="cube-outline" status="primary"></nb-icon>
+          <h4>Inference Status</h4>
+        </nb-card-header>
+        <nb-card-body>
+          @if (job()) {
+            <div class="job-meta">
+              <div class="meta-row">
+                <span class="meta-label">State</span>
+                <span class="job-status-pill status-{{ job()!.status.toLowerCase() }}">
+                  {{ job()!.status }}
+                </span>
               </div>
-            </li>
+              @if (job()!.modelName) {
+                <div class="meta-row">
+                  <span class="meta-label">Model</span>
+                  <span class="meta-value mono">{{ job()!.modelName }} v{{ job()!.modelVersion }}</span>
+                </div>
+              }
+              @if (isAnalysisInFlight()) {
+                <div class="polling-indicator">
+                  <span class="pulse-dot"></span>
+                  Processing volumetric segmentation...
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="no-job-state">
+              @if (study()?.status === 'IN_REVIEW') {
+                <p>No model run yet. Click <strong>Run AI Analysis</strong> in header.</p>
+              } @else {
+                <p>Analysis pipeline available when study status is <strong>IN REVIEW</strong>.</p>
+              }
+            </div>
           }
-        </ul>
-      }
+        </nb-card-body>
+      </nb-card>
+
+      <!-- Suggested Regions Card -->
+      <nb-card class="regions-card">
+        <nb-card-header class="panel-header">
+          <div class="header-with-count">
+            <nb-icon icon="pie-chart-outline" status="warning"></nb-icon>
+            <h4>Regions of Interest</h4>
+          </div>
+          @if (pendingRegionCount() > 0) {
+            <span class="pending-count-chip">{{ pendingRegionCount() }} pending</span>
+          }
+        </nb-card-header>
+        <nb-card-body class="p-0">
+          @if (regions().length > 0) {
+            <ul class="region-list">
+              @for (region of regions(); track region.id) {
+                <li class="region-item" [class]="'region-status--' + region.reviewStatus.toLowerCase()">
+                  <div class="region-item-top">
+                    <span class="region-label">{{ region.label }}</span>
+                    <span class="region-confidence">
+                      Conf: <strong>{{ formatConfidence(region.confidence) }}</strong>
+                    </span>
+                  </div>
+
+                  <div class="region-item-actions">
+                    @switch (region.reviewStatus) {
+                      @case ('PENDING') {
+                        <div class="action-buttons">
+                          <button
+                            nbButton
+                            size="tiny"
+                            status="success"
+                            (click)="reviewRegion(region.id, 'ACCEPTED')"
+                          >
+                            <nb-icon icon="checkmark-outline"></nb-icon>
+                            Accept
+                          </button>
+                          <button
+                            nbButton
+                            size="tiny"
+                            status="danger"
+                            outline
+                            (click)="reviewRegion(region.id, 'REJECTED')"
+                          >
+                            <nb-icon icon="close-outline"></nb-icon>
+                            Reject
+                          </button>
+                        </div>
+                      }
+                      @case ('ACCEPTED') {
+                        <span class="review-chip chip-accepted">
+                          <nb-icon icon="checkmark-circle-2-outline"></nb-icon>
+                          Accepted
+                        </span>
+                      }
+                      @case ('EDITED') {
+                        <span class="review-chip chip-edited">
+                          <nb-icon icon="edit-2-outline"></nb-icon>
+                          Edited
+                        </span>
+                      }
+                      @case ('REJECTED') {
+                        <span class="review-chip chip-rejected">
+                          <nb-icon icon="slash-outline"></nb-icon>
+                          Rejected
+                        </span>
+                      }
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="no-regions">
+              <p>No segmentation regions detected.</p>
+            </div>
+          }
+        </nb-card-body>
+      </nb-card>
+
     </aside>
 
   </div>

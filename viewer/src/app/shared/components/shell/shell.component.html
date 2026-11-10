@@ -1,36 +1,43 @@
-<div class="shell">
-  <!-- ── Sidebar ── -->
-  <nav class="sidebar">
-    <div class="sidebar__brand">
-      <span class="sidebar__logo">MRI</span>
-      <span class="sidebar__app-name">Platform</span>
+<nb-layout>
+
+  <!-- ── Nebular sidebar ───────────────────────────────────────────────── -->
+  <nb-sidebar tag="main-sidebar" class="mri-sidebar">
+
+    <!-- Brand block -->
+    <div class="brand-block">
+      <span class="brand-block__badge">MRI</span>
+      <span class="brand-block__name">Platform</span>
     </div>
 
-    <ul class="sidebar__nav">
-      @for (item of visibleItems(); track item.route) {
-        <li>
-          <a
-            class="sidebar__link"
-            [routerLink]="item.route"
-            routerLinkActive="sidebar__link--active"
-          >
-            <span class="sidebar__icon">{{ item.icon }}</span>
-            <span class="sidebar__label">{{ item.label }}</span>
-          </a>
-        </li>
-      }
-    </ul>
+    <!-- Main navigation -->
+    <nb-menu [items]="items" tag="main-menu" />
 
-    <div class="sidebar__footer">
-      <span class="sidebar__user">{{ username() }}</span>
-      <button class="sidebar__logout" (click)="logout()" title="Sign out">
-        ⎋
-      </button>
-    </div>
-  </nav>
+  </nb-sidebar>
 
-  <!-- ── Main content ── -->
-  <main class="content">
+  <!-- ── Page header ───────────────────────────────────────────────────── -->
+  <nb-layout-header fixed class="mri-header">
+    <nb-actions size="small">
+      <nb-action icon="menu-2-outline"
+                 nbSidebarToggle="main-sidebar"
+                 title="Toggle sidebar">
+      </nb-action>
+    </nb-actions>
+
+    <span class="header-spacer"></span>
+
+    <!-- User avatar + context menu -->
+    <nb-user [name]="username()"
+             [nbContextMenu]="userMenu"
+             nbContextMenuTag="user-context-menu"
+             size="medium"
+             shape="round"
+             class="header-user">
+    </nb-user>
+  </nb-layout-header>
+
+  <!-- ── Main content ──────────────────────────────────────────────────── -->
+  <nb-layout-column>
     <router-outlet />
-  </main>
-</div>
+  </nb-layout-column>
+
+</nb-layout>

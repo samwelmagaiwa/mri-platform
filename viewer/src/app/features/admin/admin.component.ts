@@ -1,24 +1,45 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  NbCardModule,
+  NbInputModule,
+  NbFormFieldModule,
+  NbIconModule,
+  NbButtonModule,
+  NbSpinnerModule,
+  NbBadgeModule,
+  NbToastrService,
+  NbTooltipModule,
+} from '@nebular/theme';
 import { UserService } from '../../core/services/user.service';
 import { UserSummary } from '../../core/models/user.model';
 
 @Component({
   selector: 'app-admin',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    NbCardModule,
+    NbInputModule,
+    NbFormFieldModule,
+    NbIconModule,
+    NbButtonModule,
+    NbSpinnerModule,
+    NbBadgeModule,
+    NbTooltipModule,
+  ],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.scss',
 })
 export class AdminComponent implements OnInit {
   private readonly userService = inject(UserService);
   private readonly fb = inject(FormBuilder);
+  private readonly toastr = inject(NbToastrService);
 
   readonly users = signal<UserSummary[]>([]);
   readonly loading = signal(false);
-  readonly error = signal<string | null>(null);
-  readonly successMsg = signal<string | null>(null);
   readonly showCreateForm = signal(false);
   readonly creating = signal(false);
 
@@ -37,14 +58,13 @@ export class AdminComponent implements OnInit {
 
   loadUsers(): void {
     this.loading.set(true);
-    this.error.set(null);
     this.userService.listUsers().subscribe({
       next: (list) => {
         this.users.set(list);
         this.loading.set(false);
       },
       error: () => {
-        this.error.set('Failed to load users.');
+        this.toastr.danger('Failed to load users from database', 'Admin Error');
         this.loading.set(false);
       },
     });
@@ -53,7 +73,6 @@ export class AdminComponent implements OnInit {
   createUser(): void {
     if (this.createForm.invalid) return;
     this.creating.set(true);
-    this.error.set(null);
     const { username, email, password, roles } = this.createForm.getRawValue();
     this.userService.createUser({ username, email, password, roles }).subscribe({
       next: (user) => {
@@ -61,11 +80,10 @@ export class AdminComponent implements OnInit {
         this.creating.set(false);
         this.showCreateForm.set(false);
         this.createForm.reset({ roles: ['RADIOLOGIST'] });
-        this.successMsg.set(`User "${user.username}" created.`);
-        setTimeout(() => this.successMsg.set(null), 4000);
+        this.toastr.success(`User "${user.username}" created successfully`, 'User Created');
       },
       error: (err) => {
-        this.error.set(err.error?.error ?? 'Failed to create user.');
+        this.toastr.danger(err.error?.error ?? 'Failed to create user', 'Creation Failed');
         this.creating.set(false);
       },
     });
@@ -78,10 +96,14 @@ export class AdminComponent implements OnInit {
     this.userService.updateUser(user.id, { active: !user.active }).subscribe({
       next: (updated) => {
         this.users.update((list) => list.map((u) => (u.id === updated.id ? updated : u)));
-        this.successMsg.set(`User "${updated.username}" ${updated.active ? 'activated' : 'deactivated'}.`);
-        setTimeout(() => this.successMsg.set(null), 3000);
+        this.toastr.success(
+          `User "${updated.username}" ${updated.active ? 'activated' : 'deactivated'}`,
+          'Status Updated',
+        );
       },
-      error: (err) => this.error.set(err.error?.error ?? 'Failed to update user.'),
+      error: (err) => {
+        this.toastr.danger(err.error?.error ?? 'Failed to update user', 'Action Error');
+      },
     });
   }
 
