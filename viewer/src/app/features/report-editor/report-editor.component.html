@@ -1,0 +1,166 @@
+<div class="editor">
+  <!-- ── Top bar ── -->
+  <div class="editor__topbar">
+    <button class="btn btn--ghost" (click)="back()">← Back to Worklist</button>
+
+    @if (study()) {
+      <div class="editor__topbar-title">
+        <span class="patient-name">{{ study()!.patientName || 'Unknown Patient' }}</span>
+        <span class="study-desc">{{ study()!.description || study()!.modality || '' }}</span>
+        <app-status-badge [status]="study()!.status" />
+      </div>
+    }
+  </div>
+
+  <!-- ── Error / success ── -->
+  @if (error()) {
+    <div class="alert alert--error">{{ error() }}</div>
+  }
+  @if (successMsg()) {
+    <div class="alert alert--success">{{ successMsg() }}</div>
+  }
+
+  <!-- ── Main layout ── -->
+  <div class="editor__body">
+    <!-- ── LEFT: Study info ── -->
+    <aside class="study-panel">
+      @if (loadingStudy()) {
+        <div class="panel-loading">Loading…</div>
+      } @else if (study()) {
+        <section class="info-card">
+          <h3 class="info-card__title">Patient</h3>
+          <dl class="info-list">
+            <dt>Name</dt>
+            <dd>{{ study()!.patientName || '—' }}</dd>
+            <dt>ID</dt>
+            <dd>{{ study()!.patientId || '—' }}</dd>
+            <dt>Study Date</dt>
+            <dd>{{ study()!.studyDate || '—' }}</dd>
+            <dt>Accession</dt>
+            <dd>{{ study()!.accessionNumber || '—' }}</dd>
+            <dt>Modality</dt>
+            <dd>{{ study()!.modality || '—' }}</dd>
+          </dl>
+        </section>
+
+        @if (study()!.series.length > 0) {
+          <section class="info-card">
+            <h3 class="info-card__title">Series ({{ study()!.series.length }})</h3>
+            <ul class="series-list">
+              @for (ser of study()!.series; track ser.id) {
+                <li class="series-item">
+                  <span class="series-item__num">{{ ser.seriesNumber ?? '?' }}</span>
+                  <span class="series-item__desc">{{ ser.description || ser.modality || '—' }}</span>
+                  <span class="series-item__count">{{ ser.imageCount }} img</span>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      }
+    </aside>
+
+    <!-- ── RIGHT: Report editor ── -->
+    <main class="report-panel">
+      @if (isSigned()) {
+        <div class="signed-banner">
+          ✓ Signed on {{ formatDate(report()!.signedAt) }} by {{ report()!.authorUsername }}
+        </div>
+      }
+
+      <form [formGroup]="form" class="report-form">
+        <div class="form-field">
+          <label class="form-label">Report Content</label>
+          <textarea
+            class="form-textarea"
+            formControlName="content"
+            rows="16"
+            placeholder="Enter radiology report findings here…"
+            [class.form-textarea--readonly]="isSigned()"
+          ></textarea>
+        </div>
+
+        <div class="form-field">
+          <label class="form-label">Impression / Conclusion</label>
+          <textarea
+            class="form-textarea form-textarea--impression"
+            formControlName="impression"
+            rows="4"
+            placeholder="Summarise key findings and recommendations…"
+            [class.form-textarea--readonly]="isSigned()"
+          ></textarea>
+        </div>
+
+        @if (!isSigned()) {
+          <div class="form-actions">
+            <button
+              type="button"
+              class="btn btn--secondary"
+              [disabled]="saving()"
+              (click)="saveDraft()"
+            >
+              @if (saving()) { Saving… } @else { Save Draft }
+            </button>
+
+            <button
+              type="button"
+              class="btn btn--primary"
+              [disabled]="!canSign() || signing()"
+              (click)="sign()"
+            >
+              @if (signing()) { Signing… } @else { ✎ Sign Report }
+            </button>
+          </div>
+        }
+      </form>
+
+      <!-- ── Addenda ── -->
+      @if (report()?.addenda?.length) {
+        <section class="addenda">
+          <h3 class="addenda__title">Addenda</h3>
+          @for (a of report()!.addenda; track a.id) {
+            <div class="addendum">
+              <div class="addendum__meta">
+                {{ a.authorUsername }} · {{ formatDate(a.createdAt) }}
+              </div>
+              <p class="addendum__content">{{ a.content }}</p>
+            </div>
+          }
+        </section>
+      }
+
+      @if (isSigned()) {
+        <div class="addendum-actions">
+          @if (!showAddendumForm()) {
+            <button class="btn btn--ghost" (click)="showAddendumForm.set(true)">
+              + Add Addendum
+            </button>
+          } @else {
+            <div class="addendum-form">
+              <label class="form-label">Addendum</label>
+              <textarea
+                class="form-textarea"
+                rows="4"
+                [value]="addendumText()"
+                (input)="addendumText.set($any($event.target).value)"
+                placeholder="Enter addendum text…"
+              ></textarea>
+              <div class="form-actions">
+                <button class="btn btn--ghost" (click)="showAddendumForm.set(false)">
+                  Cancel
+                </button>
+                <button
+                  class="btn btn--primary"
+                  [disabled]="!addendumText().trim() || addingAddendum()"
+                  (click)="submitAddendum()"
+                >
+                  @if (addingAddendum()) { Adding… } @else { Submit Addendum }
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </main>
+  </div>
+</div>

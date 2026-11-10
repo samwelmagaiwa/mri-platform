@@ -1,66 +1,159 @@
 <div class="login-page">
-  <div class="login-card">
-    <div class="login-header">
-      <div class="logo-icon" aria-hidden="true">⚕</div>
-      <h1>MRI Review Platform</h1>
-      <p class="subtitle">Muhimbili National Hospital</p>
+
+  <!-- ── LEFT: Visual branding panel ──────────────────────────────────────── -->
+  <aside class="brand-panel" aria-hidden="true">
+    <!-- Animated MRI scanner ring art -->
+    <div class="scanner-art">
+      <div class="ring ring--outer"></div>
+      <div class="ring ring--mid"></div>
+      <div class="ring ring--inner"></div>
+      <div class="scan-line"></div>
+
+      <!-- Brain MRI slice (SVG) -->
+      <svg class="brain-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <!-- Skull outline -->
+        <ellipse cx="100" cy="96" rx="68" ry="72" fill="none" stroke="rgba(99,210,255,0.35)" stroke-width="2"/>
+        <!-- Brain hemispheres -->
+        <path d="M100 46 C72 46 54 62 52 80 C50 98 58 116 68 124 C74 128 82 130 88 128 L100 128 L112 128 C118 130 126 128 132 124 C142 116 150 98 148 80 C146 62 128 46 100 46Z"
+              fill="rgba(42,120,180,0.15)" stroke="rgba(99,210,255,0.5)" stroke-width="1.5"/>
+        <!-- Central sulcus lines -->
+        <path d="M100 52 C96 60 94 72 96 82 C98 90 100 96 100 100 C100 96 102 90 104 82 C106 72 104 60 100 52Z"
+              fill="rgba(99,210,255,0.2)" stroke="rgba(99,210,255,0.4)" stroke-width="1"/>
+        <!-- Gyri lines left -->
+        <path d="M64 72 C72 68 80 70 86 76" fill="none" stroke="rgba(99,210,255,0.4)" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M58 88 C66 82 76 82 84 88" fill="none" stroke="rgba(99,210,255,0.4)" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M60 104 C68 100 78 100 86 106" fill="none" stroke="rgba(99,210,255,0.4)" stroke-width="1.2" stroke-linecap="round"/>
+        <!-- Gyri lines right -->
+        <path d="M136 72 C128 68 120 70 114 76" fill="none" stroke="rgba(99,210,255,0.4)" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M142 88 C134 82 124 82 116 88" fill="none" stroke="rgba(99,210,255,0.4)" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M140 104 C132 100 122 100 114 106" fill="none" stroke="rgba(99,210,255,0.4)" stroke-width="1.2" stroke-linecap="round"/>
+        <!-- Brain stem -->
+        <rect x="93" y="128" width="14" height="20" rx="7" fill="rgba(42,120,180,0.2)" stroke="rgba(99,210,255,0.4)" stroke-width="1.2"/>
+        <!-- Highlighted hotspot -->
+        <circle cx="78" cy="88" r="8" fill="rgba(0,220,180,0.25)" stroke="rgba(0,220,180,0.7)" stroke-width="1.5"/>
+        <circle cx="78" cy="88" r="3" fill="rgba(0,220,180,0.6)"/>
+      </svg>
     </div>
 
-    <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate autocomplete="on">
+    <!-- Brand text overlay -->
+    <div class="brand-content">
+      <div class="brand-logo">
+        <span class="brand-logo__icon">⚕</span>
+      </div>
+      <h1 class="brand-title">MRI Review<br>Platform</h1>
+      <p class="brand-org">Muhimbili National Hospital</p>
+      <p class="brand-tagline">Tanzania's national centre for advanced<br>medical imaging and AI-assisted diagnostics</p>
 
-      <div class="field">
-        <label for="login">Email or Username</label>
-        <input
-          id="login"
-          type="text"
-          formControlName="login"
-          autocomplete="username"
-          [attr.aria-invalid]="form.controls.login.invalid && form.controls.login.touched"
-          aria-describedby="login-error"
-          placeholder="Enter your email or username"
-        />
-        @if (form.controls.login.invalid && form.controls.login.touched) {
-          <span id="login-error" class="field-error" role="alert">Email or username is required.</span>
-        }
+      <ul class="feature-list">
+        <li>
+          <span class="feat-icon">🧠</span>
+          <span>AI-powered radiology analysis</span>
+        </li>
+        <li>
+          <span class="feat-icon">📋</span>
+          <span>Structured report generation</span>
+        </li>
+        <li>
+          <span class="feat-icon">🔒</span>
+          <span>PDPA-compliant patient data</span>
+        </li>
+        <li>
+          <span class="feat-icon">⚡</span>
+          <span>Real-time DICOM worklist</span>
+        </li>
+      </ul>
+    </div>
+
+    <!-- Decorative grid overlay -->
+    <div class="grid-overlay"></div>
+  </aside>
+
+  <!-- ── RIGHT: Login form panel ───────────────────────────────────────────── -->
+  <main class="form-panel">
+    <div class="form-wrapper">
+      <div class="form-header">
+        <h2>Welcome back</h2>
+        <p>Sign in to access the radiology platform</p>
       </div>
 
-      <div class="field">
-        <label for="password">Password</label>
-        <input
-          id="password"
-          type="password"
-          formControlName="password"
-          autocomplete="current-password"
-          [attr.aria-invalid]="form.controls.password.invalid && form.controls.password.touched"
-          aria-describedby="password-error"
-          placeholder="Enter your password"
-        />
-        @if (form.controls.password.invalid && form.controls.password.touched) {
-          <span id="password-error" class="field-error" role="alert">
-            Password must be at least 8 characters.
-          </span>
-        }
-      </div>
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate autocomplete="on" class="login-form">
 
-      @if (errorMessage()) {
-        <div class="alert-error" role="alert" aria-live="assertive">
-          {{ errorMessage() }}
+        <div class="field">
+          <label for="login">Email or Username</label>
+          <div class="input-wrap">
+            <svg class="input-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z"/>
+            </svg>
+            <input
+              id="login"
+              type="text"
+              formControlName="login"
+              autocomplete="username"
+              placeholder="email@hospital.tz or username"
+              [attr.aria-invalid]="form.controls.login.invalid && form.controls.login.touched"
+              aria-describedby="login-error"
+            />
+          </div>
+          @if (form.controls.login.invalid && form.controls.login.touched) {
+            <span id="login-error" class="field-error" role="alert">Email or username is required.</span>
+          }
         </div>
-      }
 
-      <button
-        type="submit"
-        class="btn-primary"
-        [disabled]="form.invalid || loading()"
-        [attr.aria-busy]="loading()"
-      >
-        @if (loading()) {
-          <span class="spinner" aria-hidden="true"></span> Signing in…
-        } @else {
-          Sign In
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="input-wrap">
+            <svg class="input-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/>
+            </svg>
+            <input
+              id="password"
+              type="password"
+              formControlName="password"
+              autocomplete="current-password"
+              placeholder="Enter your password"
+              [attr.aria-invalid]="form.controls.password.invalid && form.controls.password.touched"
+              aria-describedby="password-error"
+            />
+          </div>
+          @if (form.controls.password.invalid && form.controls.password.touched) {
+            <span id="password-error" class="field-error" role="alert">
+              Password must be at least 8 characters.
+            </span>
+          }
+        </div>
+
+        @if (errorMessage()) {
+          <div class="alert-error" role="alert" aria-live="assertive">
+            <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+            </svg>
+            {{ errorMessage() }}
+          </div>
         }
-      </button>
 
-    </form>
-  </div>
+        <button
+          type="submit"
+          class="btn-signin"
+          [disabled]="form.invalid || loading()"
+          [attr.aria-busy]="loading()"
+        >
+          @if (loading()) {
+            <span class="spinner" aria-hidden="true"></span>
+            <span>Signing in…</span>
+          } @else {
+            <span>Sign In</span>
+            <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M3 10a1 1 0 011-1h8.586L11.293 7.707a1 1 0 111.414-1.414l3 3a1 1 0 010 1.414l-3 3a1 1 0 01-1.414-1.414L12.586 11H4a1 1 0 01-1-1z" clip-rule="evenodd"/>
+            </svg>
+          }
+        </button>
+
+      </form>
+
+      <footer class="form-footer">
+        <p>MNH · Secure clinical system · Tanzania PDPA 2022</p>
+      </footer>
+    </div>
+  </main>
+
 </div>

@@ -1,0 +1,88 @@
+package mnh.mri.report;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import java.util.UUID;
+import mnh.mri.report.dto.AddendumRequest;
+import mnh.mri.report.dto.ReportDto;
+import mnh.mri.report.dto.ReportSaveRequest;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/v1/studies/{studyId}/report")
+@Tag(name = "Reports", description = "Radiology report authoring and signing")
+@SecurityRequirement(name = "bearerAuth")
+public class ReportController {
+
+  private final ReportService reportService;
+
+  public ReportController(ReportService reportService) {
+    this.reportService = reportService;
+  }
+
+  @Operation(summary = "Get report for a study")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Report with addenda"),
+    @ApiResponse(responseCode = "404", description = "No report found for this study"),
+  })
+  @GetMapping
+  public ResponseEntity<ReportDto> getReport(@PathVariable UUID studyId) {
+    return ResponseEntity.ok(reportService.getReport(studyId));
+  }
+
+  @Operation(
+      summary = "Save report draft",
+      description = "Creates or updates a DRAFT report. Fails if the report is already SIGNED.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Draft saved"),
+    @ApiResponse(responseCode = "409", description = "Report already signed"),
+  })
+  @PutMapping
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  public ResponseEntity<ReportDto> saveReport(
+      @PathVariable UUID studyId, @RequestBody ReportSaveRequest request) {
+    return ResponseEntity.ok(reportService.saveReport(studyId, request, currentUserId()));
+  }
+
+  @Operation(
+      summary = "Sign report",
+      description =
+          "Marks the report as SIGNED and sets study status to REPORTED. "
+              + "Signed reports are immutable — use addenda for amendments (FR-034).")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Report signed"),
+    @ApiResponse(responseCode = "400", description = "Cannot sign an empty report"),
+    @ApiResponse(responseCode = "409", description = "Already signed"),
+  })
+  @PostMapping("/sign")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  public ResponseEntity<ReportDto> signReport(@PathVariable UUID studyId) {
+    return ResponseEntity.ok(reportService.signReport(studyId, currentUserId()));
+  }
+
+  @Operation(
+      summary = "Add addendum",
+      description = "Appends an addendum to a SIGNED report. The base content remains unchanged.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Addendum added"),
+    @ApiResponse(responseCode = "400", description = "Report is not signed yet"),
+    @ApiResponse(responseCode = "404", description = "No report found"),
+  })
+  @PostMapping("/addenda")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  public ResponseEntity<ReportDto> addAddendum(
+      @PathVariable UUID studyId, @Valid @RequestBody AddendumRequest request) {
+    return ResponseEntity.ok(reportService.addAddendum(studyId, request, currentUserId()));
+  }
+
+  private UUID currentUserId() {
+    return (UUID) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+  }
+}

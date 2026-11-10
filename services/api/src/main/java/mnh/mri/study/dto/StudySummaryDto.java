@@ -1,0 +1,36 @@
+package mnh.mri.study.dto;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
+import mnh.mri.study.entity.Study;
+import mnh.mri.study.entity.StudyStatus;
+
+public record StudySummaryDto(
+    UUID id,
+    String orthancId,
+    String patientId,
+    String patientName,
+    LocalDate studyDate,
+    String description,
+    String modality,
+    StudyStatus status,
+    short seriesCount,
+    int imageCount,
+    Instant receivedAt) {
+
+  public static StudySummaryDto from(Study s) {
+    return new StudySummaryDto(
+        s.getId(),
+        s.getOrthancId(),
+        s.getPatientId(),
+        s.getPatientName(),
+        s.getStudyDate(),
+        s.getDescription(),
+        s.getModality(),
+        s.getStatus(),
+        s.getSeriesCount(),
+        s.getImageCount(),
+        s.getReceivedAt());
+  }
+}

@@ -1,0 +1,162 @@
+package mnh.mri.report;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import mnh.mri.audit.AuditService;
+import mnh.mri.auth.entity.User;
+import mnh.mri.auth.repository.UserRepository;
+import mnh.mri.report.dto.AddendumRequest;
+import mnh.mri.report.dto.ReportDto;
+import mnh.mri.report.dto.ReportSaveRequest;
+import mnh.mri.report.entity.Addendum;
+import mnh.mri.report.entity.Report;
+import mnh.mri.report.entity.ReportStatus;
+import mnh.mri.report.repository.AddendumRepository;
+import mnh.mri.report.repository.ReportRepository;
+import mnh.mri.study.entity.Study;
+import mnh.mri.study.entity.StudyStatus;
+import mnh.mri.study.repository.StudyRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class ReportService {
+
+  private final ReportRepository reportRepo;
+  private final AddendumRepository addendumRepo;
+  private final StudyRepository studyRepo;
+  private final UserRepository userRepo;
+  private final AuditService auditService;
+
+  public ReportService(
+      ReportRepository reportRepo,
+      AddendumRepository addendumRepo,
+      StudyRepository studyRepo,
+      UserRepository userRepo,
+      AuditService auditService) {
+    this.reportRepo = reportRepo;
+    this.addendumRepo = addendumRepo;
+    this.studyRepo = studyRepo;
+    this.userRepo = userRepo;
+    this.auditService = auditService;
+  }
+
+  @Transactional(readOnly = true)
+  public ReportDto getReport(UUID studyId) {
+    Report report =
+        reportRepo
+            .findByStudyId(studyId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No report found"));
+    return ReportDto.from(report, addendumRepo.findByReportIdOrderByCreatedAtAsc(report.getId()));
+  }
+
+  @Transactional
+  public ReportDto saveReport(UUID studyId, ReportSaveRequest request, UUID authorId) {
+    Study study =
+        studyRepo
+            .findById(studyId)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Study not found"));
+
+    User author =
+        userRepo
+            .findById(authorId)
+            .orElseThrow(
+                () ->
+                    new ResponseStatusException(
+                        HttpStatus.INTERNAL_SERVER_ERROR, "Author not found"));
+
+    Report report =
+        reportRepo
+            .findByStudyId(studyId)
+            .orElseGet(
+                () -> {
+                  Report r = new Report();
+                  r.setStudy(study);
+                  r.setAuthor(author);
+                  return r;
+                });
+
+    if (report.getStatus() == ReportStatus.SIGNED) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Cannot edit a signed report");
+    }
+
+    if (request.content() != null) {
+      report.setContent(request.content());
+    }
+    report.setImpression(request.impression());
+
+    // Advance status to IN_REVIEW on first save
+    if (study.getStatus() == StudyStatus.ASSIGNED || study.getStatus() == StudyStatus.RECEIVED) {
+      study.setStatus(StudyStatus.IN_REVIEW);
+      studyRepo.save(study);
+    }
+
+    Report saved = reportRepo.save(report);
+    return ReportDto.from(
+        saved, addendumRepo.findByReportIdOrderByCreatedAtAsc(saved.getId()));
+  }
+
+  @Transactional
+  public ReportDto signReport(UUID studyId, UUID authorId) {
+    Report report =
+        reportRepo
+            .findByStudyId(studyId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No report found"));
+
+    if (report.getStatus() == ReportStatus.SIGNED) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Report is already signed");
+    }
+
+    if (report.getContent().isBlank()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot sign an empty report");
+    }
+
+    report.setStatus(ReportStatus.SIGNED);
+    report.setSignedAt(Instant.now());
+
+    Study study = report.getStudy();
+    study.setStatus(StudyStatus.REPORTED);
+    studyRepo.save(study);
+
+    Report saved = reportRepo.save(report);
+    auditService.log(
+        "REPORT_SIGNED", "SUCCESS", authorId, "report", saved.getId().toString(), null, null);
+    return ReportDto.from(saved, addendumRepo.findByReportIdOrderByCreatedAtAsc(saved.getId()));
+  }
+
+  @Transactional
+  public ReportDto addAddendum(UUID studyId, AddendumRequest request, UUID authorId) {
+    Report report =
+        reportRepo
+            .findByStudyId(studyId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No report found"));
+
+    if (report.getStatus() != ReportStatus.SIGNED) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Addenda can only be added to signed reports");
+    }
+
+    User author =
+        userRepo
+            .findById(authorId)
+            .orElseThrow(
+                () ->
+                    new ResponseStatusException(
+                        HttpStatus.INTERNAL_SERVER_ERROR, "Author not found"));
+
+    Addendum addendum = new Addendum();
+    addendum.setReport(report);
+    addendum.setAuthor(author);
+    addendum.setContent(request.content());
+    addendumRepo.save(addendum);
+
+    auditService.log(
+        "ADDENDUM_ADDED", "SUCCESS", authorId, "report", report.getId().toString(), null, null);
+    List<Addendum> allAddenda = addendumRepo.findByReportIdOrderByCreatedAtAsc(report.getId());
+    return ReportDto.from(report, allAddenda);
+  }
+}

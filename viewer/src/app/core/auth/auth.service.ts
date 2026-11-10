@@ -5,7 +5,7 @@ import { Router } from '@angular/router';
 import { TokenService } from './token.service';
 
 export interface LoginRequest {
-  username: string;
+  login: string;
   password: string;
 }
 
@@ -29,7 +29,14 @@ export class AuthService {
     private http: HttpClient,
     private tokenService: TokenService,
     private router: Router,
-  ) {}
+  ) {
+    // Restore session on page reload if a refresh token exists in sessionStorage
+    if (this.tokenService.getRefreshToken()) {
+      this.isLoggedIn.set(true);
+      // The auth interceptor will refresh the access token on the first API call.
+      // We set a placeholder currentUser that the interceptor will replace after a real refresh.
+    }
+  }
 
   login(credentials: LoginRequest): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(`${this.apiBase}/login`, credentials).pipe(

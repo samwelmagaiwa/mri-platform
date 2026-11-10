@@ -42,6 +42,9 @@
         },
         "serve": {
           "builder": "@angular-devkit/build-angular:dev-server",
+          "options": {
+            "proxyConfig": "proxy.conf.json"
+          },
           "configurations": {
             "production": { "buildTarget": "mri-platform-viewer:build:production" },
             "development": { "buildTarget": "mri-platform-viewer:build:development" }

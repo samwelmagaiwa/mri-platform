@@ -1,0 +1,131 @@
+<div class="worklist">
+  <!-- ── Page header ── -->
+  <header class="page-header">
+    <div class="page-header__title">
+      <h1>Study Worklist</h1>
+      <span class="page-header__count">
+        @if (!loading()) { {{ totalElements() }} studies }
+      </span>
+    </div>
+  </header>
+
+  <!-- ── Filters ── -->
+  <div class="filters">
+    <div class="filters__search">
+      <span class="filters__search-icon">⌕</span>
+      <input
+        class="filters__input"
+        type="text"
+        placeholder="Search by patient name, ID or accession…"
+        [formControl]="searchCtrl"
+      />
+    </div>
+
+    <select
+      class="filters__select"
+      [value]="statusFilter()"
+      (change)="onStatusChange($any($event.target).value)"
+    >
+      @for (opt of statusOptions; track opt.value) {
+        <option [value]="opt.value">{{ opt.label }}</option>
+      }
+    </select>
+
+    <select
+      class="filters__select"
+      [value]="modalityFilter()"
+      (change)="onModalityChange($any($event.target).value)"
+    >
+      @for (opt of modalityOptions; track opt.value) {
+        <option [value]="opt.value">{{ opt.label }}</option>
+      }
+    </select>
+
+    <button class="btn btn--ghost" (click)="load()">↺ Refresh</button>
+  </div>
+
+  <!-- ── Error ── -->
+  @if (error()) {
+    <div class="alert alert--error">{{ error() }}</div>
+  }
+
+  <!-- ── Table ── -->
+  <div class="table-wrap">
+    @if (loading()) {
+      <div class="table-loading">
+        <div class="spinner"></div>
+        <span>Loading studies…</span>
+      </div>
+    } @else if (studies().length === 0) {
+      <div class="table-empty">
+        <span class="table-empty__icon">◉</span>
+        <p>No studies found</p>
+      </div>
+    } @else {
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Patient</th>
+            <th>Study Date</th>
+            <th>Description</th>
+            <th>Mod.</th>
+            <th>Series</th>
+            <th>Status</th>
+            <th>Received</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (study of studies(); track trackById($index, study)) {
+            <tr class="table__row" (click)="openStudy(study)">
+              <td class="table__patient">
+                <span class="table__patient-name">
+                  {{ study.patientName || '—' }}
+                </span>
+                <span class="table__patient-id">{{ study.patientId || '' }}</span>
+              </td>
+              <td>{{ formatDate(study.studyDate) }}</td>
+              <td class="table__desc">{{ study.description || '—' }}</td>
+              <td>
+                @if (study.modality) {
+                  <span class="modality-tag">{{ study.modality }}</span>
+                } @else {
+                  —
+                }
+              </td>
+              <td class="table__center">{{ study.seriesCount }}</td>
+              <td><app-status-badge [status]="study.status" /></td>
+              <td>{{ formatDate(study.receivedAt) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </div>
+
+  <!-- ── Pagination ── -->
+  @if (totalPages() > 1) {
+    <div class="pagination">
+      <button
+        class="pagination__btn"
+        [disabled]="currentPage() === 0"
+        (click)="goToPage(currentPage() - 1)"
+      >← Prev</button>
+
+      @for (p of pages(); track p) {
+        @if (p < 5 || p >= totalPages() - 2 || Math.abs(p - currentPage()) <= 1) {
+          <button
+            class="pagination__btn"
+            [class.pagination__btn--active]="p === currentPage()"
+            (click)="goToPage(p)"
+          >{{ p + 1 }}</button>
+        }
+      }
+
+      <button
+        class="pagination__btn"
+        [disabled]="currentPage() >= totalPages() - 1"
+        (click)="goToPage(currentPage() + 1)"
+      >Next →</button>
+    </div>
+  }
+</div>

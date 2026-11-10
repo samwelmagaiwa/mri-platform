@@ -1,0 +1,36 @@
+<div class="shell">
+  <!-- ── Sidebar ── -->
+  <nav class="sidebar">
+    <div class="sidebar__brand">
+      <span class="sidebar__logo">MRI</span>
+      <span class="sidebar__app-name">Platform</span>
+    </div>
+
+    <ul class="sidebar__nav">
+      @for (item of visibleItems(); track item.route) {
+        <li>
+          <a
+            class="sidebar__link"
+            [routerLink]="item.route"
+            routerLinkActive="sidebar__link--active"
+          >
+            <span class="sidebar__icon">{{ item.icon }}</span>
+            <span class="sidebar__label">{{ item.label }}</span>
+          </a>
+        </li>
+      }
+    </ul>
+
+    <div class="sidebar__footer">
+      <span class="sidebar__user">{{ username() }}</span>
+      <button class="sidebar__logout" (click)="logout()" title="Sign out">
+        ⎋
+      </button>
+    </div>
+  </nav>
+
+  <!-- ── Main content ── -->
+  <main class="content">
+    <router-outlet />
+  </main>
+</div>

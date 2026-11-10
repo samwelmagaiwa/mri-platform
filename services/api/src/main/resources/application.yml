@@ -82,7 +82,7 @@ springdoc:
     # Persist auth token across page refreshes in Swagger UI
     persist-authorization: true
   # Group all endpoints under one spec
-  packages-to-scan: org.example.mri
+  packages-to-scan: mnh.mri
 
 # ── Actuator (health check for Docker and monitoring) ─────────────────────────
 management:
@@ -101,7 +101,7 @@ management:
 logging:
   level:
     root: INFO
-    org.example.mri: INFO
+    mnh.mri: INFO
     org.springframework.security: WARN
     org.hibernate.SQL: WARN
   pattern:
@@ -117,7 +117,7 @@ spring:
     show-sql: true
 logging:
   level:
-    org.example.mri: DEBUG
+    mnh.mri: DEBUG
 
 ---
 # ── Test profile overrides ───────────────────────────────────────────────────
