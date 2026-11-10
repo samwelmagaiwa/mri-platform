@@ -1,0 +1,56 @@
+repos:
+  # Block patient data files from ever being committed (T0-11)
+  - repo: local
+    hooks:
+      - id: block-dicom-files
+        name: Block DICOM files (.dcm)
+        entry: bash -c 'echo "ERROR: Attempted to commit a DICOM file. Patient data must never enter the repository." && exit 1'
+        language: system
+        files: \.dcm$
+        stages: [commit]
+
+      - id: block-nifti-files
+        name: Block NIfTI files (.nii, .nii.gz)
+        entry: bash -c 'echo "ERROR: Attempted to commit a NIfTI file. Patient data must never enter the repository." && exit 1'
+        language: system
+        files: \.(nii|nii\.gz)$
+        stages: [commit]
+
+      - id: block-env-file
+        name: Block .env file
+        entry: bash -c 'echo "ERROR: Attempted to commit .env secrets file." && exit 1'
+        language: system
+        files: ^\.env$
+        stages: [commit]
+
+  # Secret scanning
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.18.4
+    hooks:
+      - id: gitleaks
+
+  # General hygiene
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-json
+      - id: mixed-line-ending
+        args: [--fix=lf]
+
+  # Python lint (inference service)
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.3.0
+    hooks:
+      - id: ruff
+        args: [--fix]
+        files: ^services/inference/
+
+  - repo: https://github.com/psf/black
+    rev: 24.3.0
+    hooks:
+      - id: black
+        files: ^services/inference/

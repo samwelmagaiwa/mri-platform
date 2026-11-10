@@ -1,0 +1,43 @@
+{
+  "Name": "MRI-Platform",
+
+  "AuthenticationEnabled": true,
+  "RegisteredUsers": {
+    "orthanc": "orthanc"
+  },
+
+  "DicomWeb": {
+    "Enable": true,
+    "Root": "/dicomweb/",
+    "EnableWado": true,
+    "WadoRoot": "/wado",
+    "Ssl": false,
+    "Host": "0.0.0.0",
+    "StudiesMetadata": "MainDicomTags",
+    "SeriesMetadata": "MainDicomTags"
+  },
+
+  "DicomPort": 4242,
+  "DicomAet": "ORTHANC",
+  "DicomCheckCalledAet": false,
+
+  "HttpPort": 8042,
+  "HttpServerEnabled": true,
+
+  "StorageDirectory": "/var/lib/orthanc/db",
+  "IndexDirectory": "/var/lib/orthanc/db",
+
+  "LuaScripts": [
+    "/etc/orthanc/lua/notify_api.lua"
+  ],
+
+  "RemoteAccessAllowed": true,
+  "SslEnabled": false,
+
+  "Verbose": false,
+  "Trace": false,
+
+  "DicomModalities": {
+    "SCANNER": ["SCANNER_AET", "192.168.1.100", 104]
+  }
+}

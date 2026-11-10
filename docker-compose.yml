@@ -1,0 +1,136 @@
+services:
+
+  # ── Nginx — only service exposed to the hospital network ─────────────────────
+  nginx:
+    image: nginx:stable
+    container_name: mri_nginx
+    ports:
+      - "${NGINX_HTTP_PORT:-80}:80"
+      - "${NGINX_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/certs:/etc/nginx/certs:ro
+    depends_on:
+      - web
+      - api
+      - orthanc
+    networks:
+      - public
+      - internal
+    restart: unless-stopped
+
+  # ── Angular frontend — static files served by Nginx ──────────────────────────
+  web:
+    build:
+      context: ./viewer
+      dockerfile: Dockerfile
+    container_name: mri_web
+    networks:
+      - internal
+    restart: unless-stopped
+
+  # ── Spring Boot API — business logic, auth, orchestration ────────────────────
+  api:
+    build:
+      context: ./services/api
+      dockerfile: Dockerfile
+    container_name: mri_api
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-mri_platform}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-mri_app}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ACCESS_EXPIRY_MINUTES: ${JWT_ACCESS_EXPIRY_MINUTES:-30}
+      JWT_REFRESH_EXPIRY_HOURS: ${JWT_REFRESH_EXPIRY_HOURS:-8}
+      ORTHANC_BASE_URL: http://orthanc:8042
+      ORTHANC_USERNAME: ${ORTHANC_USERNAME:-orthanc}
+      ORTHANC_PASSWORD: ${ORTHANC_PASSWORD}
+      INFERENCE_BASE_URL: http://inference:8000
+      FHIR_BASE_URL: ${FHIR_BASE_URL:-}
+      FHIR_CLIENT_ID: ${FHIR_CLIENT_ID:-}
+      FHIR_CLIENT_SECRET: ${FHIR_CLIENT_SECRET:-}
+      FHIR_TOKEN_URL: ${FHIR_TOKEN_URL:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      orthanc:
+        condition: service_started
+    networks:
+      - internal
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ── Orthanc PACS — DICOM storage and DICOMweb endpoints ──────────────────────
+  orthanc:
+    image: orthancteam/orthanc:latest
+    container_name: mri_orthanc
+    volumes:
+      - ./infra/orthanc/orthanc.json:/etc/orthanc/orthanc.json:ro
+      - ./infra/orthanc/lua:/etc/orthanc/lua:ro
+      - orthanc_data:/var/lib/orthanc/db
+    ports:
+      - "${ORTHANC_DICOM_PORT:-4242}:4242"   # DICOM C-STORE from scanner (internal network only in production)
+    networks:
+      - internal
+    restart: unless-stopped
+
+  # ── MONAI inference — Python FastAPI + MONAI + PyTorch (internal only) ────────
+  inference:
+    build:
+      context: ./services/inference
+      dockerfile: Dockerfile
+    container_name: mri_inference
+    environment:
+      MODEL_DIR: ${INFERENCE_MODEL_DIR:-/app/weights}
+      DEVICE: ${INFERENCE_DEVICE:-cpu}
+      LOG_LEVEL: INFO
+    volumes:
+      - ./services/inference/weights:/app/weights:ro
+    networks:
+      - internal
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ── PostgreSQL — application data only (images stay in Orthanc) ───────────────
+  postgres:
+    image: postgres:16
+    container_name: mri_postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mri_platform}
+      POSTGRES_USER: ${POSTGRES_USER:-mri_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - internal
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mri_app} -d ${POSTGRES_DB:-mri_platform}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  public:
+    driver: bridge
+  internal:
+    driver: bridge
+    internal: true
+
+volumes:
+  postgres_data:
+    driver: local
+  orthanc_data:
+    driver: local

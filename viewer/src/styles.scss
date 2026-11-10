@@ -1,0 +1,13 @@
+/* Global styles — MRI Platform */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  height: 100%;
+  margin: 0;
+  font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+  font-size: 14px;
+  background-color: #1a1a1a;
+  color: #e0e0e0;
+}

@@ -1,0 +1,16 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and this project uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+- Initial monorepo structure (Phase 0, T0-03)
+- Docker Compose stack for all six services
+- Orthanc PACS with DICOMweb enabled
+- PostgreSQL with Flyway migration setup
+- Nginx reverse proxy with TLS
+- Pre-commit hooks blocking patient data files
+- Git LFS configuration for model weights

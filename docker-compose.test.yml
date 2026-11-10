@@ -1,0 +1,28 @@
+# Test stack — uses synthetic data only, no real patient data
+# Usage: docker compose -f docker-compose.yml -f docker-compose.test.yml up
+
+services:
+  postgres:
+    environment:
+      POSTGRES_DB: mri_platform_test
+    volumes:
+      - postgres_test_data:/var/lib/postgresql/data
+
+  api:
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/mri_platform_test
+      SPRING_PROFILES_ACTIVE: test
+
+  orthanc:
+    volumes:
+      - orthanc_test_data:/var/lib/orthanc/db
+
+  inference:
+    environment:
+      DEVICE: cpu
+
+volumes:
+  postgres_test_data:
+    driver: local
+  orthanc_test_data:
+    driver: local

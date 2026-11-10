@@ -1,0 +1,49 @@
+# ── Patient data (NEVER commit) ──────────────────────────────────────────────
+*.dcm
+*.nii
+*.nii.gz
+data/test/
+data/sample/*.dcm
+
+# ── Secrets ───────────────────────────────────────────────────────────────────
+.env
+.env.local
+*.pem
+*.key
+*.crt
+infra/nginx/certs/*.crt
+infra/nginx/certs/*.key
+infra/nginx/certs/*.pem
+
+# ── Build output ──────────────────────────────────────────────────────────────
+services/api/target/
+viewer/dist/
+viewer/node_modules/
+viewer/.angular/
+services/inference/__pycache__/
+services/inference/**/__pycache__/
+services/inference/**/*.pyc
+services/inference/.venv/
+services/inference/.pytest_cache/
+
+# ── Model weights (tracked via Git LFS) ───────────────────────────────────────
+# Actual .pt/.pth/.onnx are in LFS — but block local copies outside weights/
+services/inference/weights/*.pt
+services/inference/weights/*.pth
+services/inference/weights/*.onnx
+
+# ── Docker volumes / local data ───────────────────────────────────────────────
+data/
+!data/sample/
+!data/sample/.gitkeep
+
+# ── IDE ───────────────────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# ── Logs ──────────────────────────────────────────────────────────────────────
+*.log
+logs/

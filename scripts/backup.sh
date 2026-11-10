@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# backup.sh — Daily backup of PostgreSQL and Orthanc storage
+# NFR-034: Daily automated backups kept for at least 30 days, encrypted at rest.
+#
+# Usage: bash scripts/backup.sh
+# Schedule: add to cron, e.g. 0 2 * * * /path/to/scripts/backup.sh
+
+set -euo pipefail
+
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/mri-platform}"
+RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-30}"
+TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
+BACKUP_PATH="$BACKUP_DIR/$TIMESTAMP"
+
+mkdir -p "$BACKUP_PATH"
+
+echo "[$(date -u)] Starting backup to $BACKUP_PATH"
+
+# ── PostgreSQL ─────────────────────────────────────────────────────────────────
+echo "  Backing up PostgreSQL..."
+docker exec mri_postgres pg_dump \
+  -U "${POSTGRES_USER:-mri_app}" \
+  -d "${POSTGRES_DB:-mri_platform}" \
+  --no-password \
+  -F custom \
+  -f /tmp/mri_platform_db.dump
+
+docker cp mri_postgres:/tmp/mri_platform_db.dump "$BACKUP_PATH/postgres.dump"
+docker exec mri_postgres rm /tmp/mri_platform_db.dump
+
+# Encrypt the dump (requires GPG key configured)
+if command -v gpg &>/dev/null && [[ -n "${BACKUP_GPG_KEY_ID:-}" ]]; then
+  gpg --recipient "$BACKUP_GPG_KEY_ID" --encrypt "$BACKUP_PATH/postgres.dump"
+  rm "$BACKUP_PATH/postgres.dump"
+  echo "  PostgreSQL backup encrypted: postgres.dump.gpg"
+else
+  echo "  WARNING: PostgreSQL backup not encrypted (no GPG key configured)"
+fi
+
+# ── Orthanc DICOM storage ──────────────────────────────────────────────────────
+echo "  Backing up Orthanc storage..."
+docker run --rm \
+  --volumes-from mri_orthanc \
+  -v "$BACKUP_PATH:/backup" \
+  alpine \
+  tar czf /backup/orthanc_storage.tar.gz /var/lib/orthanc/db
+
+echo "  Orthanc backup: orthanc_storage.tar.gz"
+
+# ── Prune old backups ──────────────────────────────────────────────────────────
+echo "  Pruning backups older than $RETENTION_DAYS days..."
+find "$BACKUP_DIR" -maxdepth 1 -type d -mtime "+$RETENTION_DAYS" -exec rm -rf {} +
+
+echo "[$(date -u)] Backup complete: $BACKUP_PATH"
