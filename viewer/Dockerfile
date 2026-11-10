@@ -2,6 +2,9 @@
 FROM node:20-alpine AS build
 WORKDIR /app
 
+# lmdb (transitive dep via @angular-devkit) requires native compilation
+RUN apk add --no-cache python3 make g++
+
 COPY package*.json ./
 RUN npm install --no-audit --no-fund
 
