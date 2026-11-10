@@ -13,7 +13,7 @@ import { AuthService } from '../../core/auth/auth.service';
 })
 export class LoginComponent {
   form = this.fb.nonNullable.group({
-    username: ['', [Validators.required, Validators.maxLength(50)]],
+    login: ['', [Validators.required, Validators.maxLength(255)]],
     password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(100)]],
   });
 

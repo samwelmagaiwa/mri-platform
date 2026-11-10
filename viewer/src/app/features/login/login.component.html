@@ -9,18 +9,18 @@
     <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate autocomplete="on">
 
       <div class="field">
-        <label for="username">Username</label>
+        <label for="login">Email or Username</label>
         <input
-          id="username"
+          id="login"
           type="text"
-          formControlName="username"
+          formControlName="login"
           autocomplete="username"
-          [attr.aria-invalid]="form.controls.username.invalid && form.controls.username.touched"
-          aria-describedby="username-error"
-          placeholder="Enter your username"
+          [attr.aria-invalid]="form.controls.login.invalid && form.controls.login.touched"
+          aria-describedby="login-error"
+          placeholder="Enter your email or username"
         />
-        @if (form.controls.username.invalid && form.controls.username.touched) {
-          <span id="username-error" class="field-error" role="alert">Username is required.</span>
+        @if (form.controls.login.invalid && form.controls.login.touched) {
+          <span id="login-error" class="field-error" role="alert">Email or username is required.</span>
         }
       </div>
 

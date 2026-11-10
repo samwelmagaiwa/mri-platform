@@ -50,7 +50,7 @@ cors:
 
 # ── Admin seed ────────────────────────────────────────────────────────────────
 admin:
-  default-password: ${ADMIN_DEFAULT_PASSWORD:ChangeMe@MRI2026!}
+  default-password: ${ADMIN_DEFAULT_PASSWORD:12345678}
 
 # ── External service URLs ──────────────────────────────────────────────────────
 orthanc:

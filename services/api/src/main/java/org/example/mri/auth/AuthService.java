@@ -48,8 +48,10 @@ public class AuthService {
   // increment — without this, Spring rolls back the transaction and the counter never persists.
   @Transactional(noRollbackFor = ResponseStatusException.class)
   public LoginResponse login(LoginRequest request, String ipAddress, String userAgent) {
-    // Always load from DB — constant-time username lookup prevents timing attacks
-    User user = userRepo.findByUsernameCaseInsensitive(request.username()).orElse(null);
+    // Accept email or username — route to the right lookup based on presence of '@'
+    User user = request.login().contains("@")
+        ? userRepo.findByEmailCaseInsensitive(request.login()).orElse(null)
+        : userRepo.findByUsernameCaseInsensitive(request.login()).orElse(null);
 
     if (user == null) {
       // Dummy password check to prevent timing-based username enumeration

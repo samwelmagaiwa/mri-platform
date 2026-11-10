@@ -28,7 +28,7 @@ public class AuthController {
   @Operation(
       summary = "Login",
       description =
-          "Authenticate with username and password. Returns a short-lived JWT access token "
+          "Authenticate with email or username and password. Returns a short-lived JWT access token "
               + "(30 min) and a refresh token (8 h). Rate-limited to 5 requests/min by Nginx.")
   @ApiResponses({
     @ApiResponse(

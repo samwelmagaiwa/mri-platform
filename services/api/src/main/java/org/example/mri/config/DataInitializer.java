@@ -34,7 +34,7 @@ public class DataInitializer implements ApplicationRunner {
   @PersistenceContext
   private EntityManager em;
 
-  @Value("${admin.default-password:ChangeMe@MRI2026!}")
+  @Value("${admin.default-password:12345678}")
   private String adminDefaultPassword;
 
   public DataInitializer(UserRepository userRepo, PasswordEncoder passwordEncoder) {
@@ -52,7 +52,7 @@ public class DataInitializer implements ApplicationRunner {
 
     User admin = new User();
     admin.setUsername("admin");
-    admin.setEmail("admin@hospital.local");
+    admin.setEmail("admin@gmail.com");
     admin.setPasswordHash(passwordEncoder.encode(adminDefaultPassword));
     admin.setActive(true);
     admin.setRoles(Set.of(adminRole));
