@@ -87,7 +87,7 @@ services:
 
   # ── OHIF v3 viewer — served behind Nginx at /ohif/ ──────────────────────────
   ohif:
-    image: ohif/app:v3-stable
+    image: ohif/app:v3.13.14
     container_name: mri_ohif
     volumes:
       - ./infra/ohif/app-config.js:/usr/share/nginx/html/app-config.js:ro
