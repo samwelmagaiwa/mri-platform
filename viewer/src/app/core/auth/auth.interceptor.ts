@@ -16,8 +16,9 @@ export const authInterceptor: HttpInterceptorFn = (
   const tokenService = inject(TokenService);
   const authService = inject(AuthService);
 
-  // Skip auth header for auth endpoints to avoid circular refresh loops
-  if (req.url.includes('/api/v1/auth/')) {
+  // Skip auth header only for login and refresh to avoid circular loops
+  const url = req.url;
+  if (url.endsWith('/api/v1/auth/login') || url.endsWith('/api/v1/auth/refresh')) {
     return next(req);
   }
 

@@ -9,6 +9,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { interval, Subscription, switchMap, of, catchError } from 'rxjs';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { StudyService } from '../../core/services/study.service';
 import { AnalysisService } from '../../core/services/analysis.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -32,6 +33,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
   private readonly studyService = inject(StudyService);
   private readonly analysisService = inject(AnalysisService);
   private readonly auth = inject(AuthService);
+  private readonly sanitizer = inject(DomSanitizer);
 
   readonly studyId = signal<string>('');
   readonly study = signal<StudyDetail | null>(null);
@@ -42,13 +44,12 @@ export class ViewerComponent implements OnInit, OnDestroy {
   readonly triggeringAnalysis = signal(false);
   readonly error = signal<string | null>(null);
 
-  readonly ohifUrl = computed(() => {
+  readonly ohifUrl = computed<SafeResourceUrl | null>(() => {
     const s = this.study();
-    const token = this.auth.storeTokenForViewer
-      ? (() => { this.auth.storeTokenForViewer(); return null; })()
-      : null;
     if (!s?.studyInstanceUid) return null;
-    return `/ohif/viewer?StudyInstanceUIDs=${s.studyInstanceUid}`;
+    this.auth.storeTokenForViewer();
+    const raw = `/ohif/viewer?StudyInstanceUIDs=${encodeURIComponent(s.studyInstanceUid)}`;
+    return this.sanitizer.bypassSecurityTrustResourceUrl(raw);
   });
 
   readonly isAnalysisInFlight = computed(() => {
