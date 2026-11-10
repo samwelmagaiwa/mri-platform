@@ -6,10 +6,12 @@ WORKDIR /app
 RUN apk add --no-cache python3 make g++
 
 COPY package*.json ./
-# Raise npm fetch timeout to handle slow/flaky registry connections in Docker
+# Delete the Windows-generated lock file so npm re-resolves for linux/musl
+# (fixes missing @rollup/rollup-linux-x64-musl optional dependency)
 RUN npm config set fetch-timeout 300000 \
  && npm config set fetch-retry-mintimeout 20000 \
  && npm config set fetch-retry-maxtimeout 120000 \
+ && rm -f package-lock.json \
  && npm install --no-audit --no-fund
 
 COPY . .
