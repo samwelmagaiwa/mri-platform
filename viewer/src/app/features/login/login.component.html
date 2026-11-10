@@ -1,0 +1,66 @@
+<div class="login-page">
+  <div class="login-card">
+    <div class="login-header">
+      <div class="logo-icon" aria-hidden="true">⚕</div>
+      <h1>MRI Review Platform</h1>
+      <p class="subtitle">Muhimbili National Hospital</p>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate autocomplete="on">
+
+      <div class="field">
+        <label for="username">Username</label>
+        <input
+          id="username"
+          type="text"
+          formControlName="username"
+          autocomplete="username"
+          [attr.aria-invalid]="form.controls.username.invalid && form.controls.username.touched"
+          aria-describedby="username-error"
+          placeholder="Enter your username"
+        />
+        @if (form.controls.username.invalid && form.controls.username.touched) {
+          <span id="username-error" class="field-error" role="alert">Username is required.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="password">Password</label>
+        <input
+          id="password"
+          type="password"
+          formControlName="password"
+          autocomplete="current-password"
+          [attr.aria-invalid]="form.controls.password.invalid && form.controls.password.touched"
+          aria-describedby="password-error"
+          placeholder="Enter your password"
+        />
+        @if (form.controls.password.invalid && form.controls.password.touched) {
+          <span id="password-error" class="field-error" role="alert">
+            Password must be at least 8 characters.
+          </span>
+        }
+      </div>
+
+      @if (errorMessage()) {
+        <div class="alert-error" role="alert" aria-live="assertive">
+          {{ errorMessage() }}
+        </div>
+      }
+
+      <button
+        type="submit"
+        class="btn-primary"
+        [disabled]="form.invalid || loading()"
+        [attr.aria-busy]="loading()"
+      >
+        @if (loading()) {
+          <span class="spinner" aria-hidden="true"></span> Signing in…
+        } @else {
+          Sign In
+        }
+      </button>
+
+    </form>
+  </div>
+</div>

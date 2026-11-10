@@ -44,6 +44,14 @@ jwt:
   access-expiry-minutes: ${JWT_ACCESS_EXPIRY_MINUTES:30}
   refresh-expiry-hours: ${JWT_REFRESH_EXPIRY_HOURS:8}
 
+# ── CORS ──────────────────────────────────────────────────────────────────────
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
+
+# ── Admin seed ────────────────────────────────────────────────────────────────
+admin:
+  default-password: ${ADMIN_DEFAULT_PASSWORD:ChangeMe@MRI2026!}
+
 # ── External service URLs ──────────────────────────────────────────────────────
 orthanc:
   base-url: ${ORTHANC_BASE_URL:http://orthanc:8042}
