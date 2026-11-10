@@ -363,18 +363,28 @@
               </td>
             }
 
-            <!-- Action: View DICOM -->
+            <!-- Action: View DICOM + Tags -->
             <td class="col-action text-right" (click)="$event.stopPropagation()">
-              @if (study.studyInstanceUid) {
+              <div class="action-btn-group">
+                @if (study.studyInstanceUid) {
+                  <button
+                    class="ohif-view-btn"
+                    (click)="openViewer(study)"
+                    title="Open OHIF Viewer"
+                  >
+                    <nb-icon icon="eye-outline"></nb-icon>
+                    <span>View</span>
+                  </button>
+                }
                 <button
-                  class="ohif-view-btn"
-                  (click)="openViewer(study)"
-                  title="Open OHIF Viewer"
+                  class="ohif-tags-btn"
+                  (click)="openTags(study)"
+                  title="Inspect DICOM Tags"
                 >
-                  <nb-icon icon="eye-outline"></nb-icon>
-                  <span>View</span>
+                  <nb-icon icon="code-outline"></nb-icon>
+                  <span>Tags</span>
                 </button>
-              }
+              </div>
             </td>
           </tr>
         } @empty {

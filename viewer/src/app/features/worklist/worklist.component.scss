@@ -411,6 +411,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+.action-btn-group {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+  align-items: center;
+}
+
 .ohif-view-btn {
   display: inline-flex;
   align-items: center;
@@ -425,13 +432,34 @@
   cursor: pointer;
   transition: all 0.15s ease;
 
-  nb-icon {
-    font-size: 0.95rem;
-  }
+  nb-icon { font-size: 0.95rem; }
 
   &:hover {
     background: #2563eb;
     border-color: #3b82f6;
+    color: #ffffff;
+  }
+}
+
+.ohif-tags-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 4px;
+  background: rgba(80, 200, 120, 0.1);
+  border: 1px solid rgba(80, 200, 120, 0.3);
+  color: #4ade80;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  nb-icon { font-size: 0.95rem; }
+
+  &:hover {
+    background: #16a34a;
+    border-color: #22c55e;
     color: #ffffff;
   }
 }

@@ -60,6 +60,11 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/upload/upload.component').then((m) => m.UploadComponent),
       },
+      {
+        path: 'study/:studyId/tags',
+        loadComponent: () =>
+          import('./features/dicom-tags/dicom-tags.component').then((m) => m.DicomTagsComponent),
+      },
       { path: '', redirectTo: 'worklist', pathMatch: 'full' },
     ],
   },

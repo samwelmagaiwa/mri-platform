@@ -1,0 +1,193 @@
+<div class="dt-layout">
+
+  <!-- ══ TOP TOOLBAR ══════════════════════════════════════════════════════════ -->
+  <header class="dt-toolbar">
+    <button class="dt-back-btn" (click)="goBack()" nbTooltip="Back to Worklist">
+      <nb-icon icon="arrow-back-outline"></nb-icon>
+      <span>Worklist</span>
+    </button>
+
+    <div class="dt-toolbar-info" *ngIf="study() as s; else loadingTitle">
+      <span class="dt-patient-name">{{ s.patientName || 'Anonymous' }}</span>
+      <span class="dt-sep">·</span>
+      <span class="dt-study-desc">{{ s.description || 'No description' }}</span>
+      <span class="dt-sep">·</span>
+      <span class="dt-modality-badge">{{ s.modality || 'MR' }}</span>
+      <span class="dt-sep">·</span>
+      <span class="dt-date">{{ s.studyDate | date: 'dd MMM yyyy' }}</span>
+    </div>
+    <ng-template #loadingTitle>
+      <div class="dt-toolbar-info" [nbSpinner]="true" nbSpinnerStatus="primary" nbSpinnerSize="tiny"></div>
+    </ng-template>
+
+    <div class="dt-toolbar-actions">
+      <button class="dt-action-btn" (click)="copyAllTags()"
+              nbTooltip="Copy all visible tags to clipboard">
+        <nb-icon icon="copy-outline"></nb-icon>
+        <span>Copy Tags</span>
+      </button>
+      <button class="dt-action-btn dt-action-btn--primary" (click)="openViewer()"
+              nbTooltip="Open in OHIF Viewer">
+        <nb-icon icon="eye-outline"></nb-icon>
+        <span>View Images</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ══ BODY (series list + tag panel) ═══════════════════════════════════════ -->
+  <div class="dt-body">
+
+    <!-- ── LEFT: Series browser ─────────────────────────────────────────── -->
+    <aside class="dt-series-panel">
+      <div class="dt-series-header">
+        <nb-icon icon="layers-outline"></nb-icon>
+        <span>Series</span>
+        <span class="dt-series-count" *ngIf="seriesList().length">{{ seriesList().length }}</span>
+      </div>
+
+      <!-- Loading -->
+      <div *ngIf="loadingSeries()" class="dt-series-loading">
+        <div [nbSpinner]="true" nbSpinnerStatus="primary" class="dt-spinner-wrap"></div>
+        <span>Loading series…</span>
+      </div>
+
+      <!-- Error -->
+      <div *ngIf="seriesError()" class="dt-series-error">
+        <nb-icon icon="alert-triangle-outline"></nb-icon>
+        <span>Could not load series</span>
+      </div>
+
+      <!-- Series cards -->
+      <ul *ngIf="!loadingSeries() && !seriesError()" class="dt-series-list">
+        <li
+          *ngFor="let s of seriesList(); trackBy: trackBySection"
+          class="dt-series-card"
+          [class.dt-series-card--active]="activeSeries()?.seriesInstanceUid === s.seriesInstanceUid"
+          (click)="selectSeries(s)"
+          [nbTooltip]="s.description"
+        >
+          <!-- Thumbnail -->
+          <div class="dt-thumb">
+            <img
+              *ngIf="s.thumbnailUrl"
+              [src]="s.thumbnailUrl"
+              [alt]="s.description"
+              class="dt-thumb-img"
+              loading="lazy"
+              (error)="$any($event.target).style.display='none'"
+            />
+            <nb-icon *ngIf="!s.thumbnailUrl" icon="image-outline" class="dt-thumb-placeholder"></nb-icon>
+          </div>
+
+          <!-- Info -->
+          <div class="dt-series-info">
+            <span class="dt-series-num" *ngIf="s.seriesNumber != null">S{{ s.seriesNumber }}</span>
+            <span class="dt-series-mod">{{ s.modality }}</span>
+            <p class="dt-series-desc">{{ s.description }}</p>
+            <span class="dt-series-imgs">{{ s.instanceCount }} img{{ s.instanceCount !== 1 ? 's' : '' }}</span>
+          </div>
+        </li>
+      </ul>
+    </aside>
+
+    <!-- ── RIGHT: Tag browser ────────────────────────────────────────────── -->
+    <section class="dt-tag-panel">
+
+      <!-- Search bar -->
+      <div class="dt-search-bar">
+        <nb-icon icon="search-outline" class="dt-search-icon"></nb-icon>
+        <input
+          class="dt-search-input"
+          type="text"
+          placeholder="Search tag name, number, or value…"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <span class="dt-match-count" *ngIf="searchQuery()">
+          {{ matchCount() }} / {{ totalTagCount() }}
+        </span>
+        <button
+          *ngIf="searchQuery()"
+          class="dt-search-clear"
+          (click)="searchQuery.set('')"
+          nbTooltip="Clear search"
+        >
+          <nb-icon icon="close-outline"></nb-icon>
+        </button>
+      </div>
+
+      <!-- Tags loading -->
+      <div *ngIf="loadingTags()" class="dt-tags-loading">
+        <div [nbSpinner]="true" nbSpinnerStatus="primary" class="dt-spinner-wrap"></div>
+        <span>Loading DICOM metadata…</span>
+      </div>
+
+      <!-- Tags error -->
+      <nb-alert *ngIf="tagsError() && !loadingTags()" status="danger" closable="false" class="dt-tags-error">
+        <nb-icon icon="alert-circle-outline"></nb-icon>
+        Could not load DICOM metadata for this instance.
+      </nb-alert>
+
+      <!-- No series selected -->
+      <div *ngIf="!loadingTags() && !tagsError() && !sections().length && !loadingSeries()" class="dt-tags-empty">
+        <nb-icon icon="info-outline"></nb-icon>
+        <span>Select a series to inspect its DICOM tags.</span>
+      </div>
+
+      <!-- Tag tree -->
+      <div *ngIf="!loadingTags() && !tagsError() && sections().length" class="dt-tag-tree">
+
+        <!-- Column headers -->
+        <div class="dt-col-headers">
+          <span class="dt-col dt-col--tag">Tag</span>
+          <span class="dt-col dt-col--keyword">Keyword</span>
+          <span class="dt-col dt-col--vr">VR</span>
+          <span class="dt-col dt-col--value">Value</span>
+        </div>
+
+        <!-- Sections -->
+        <div
+          *ngFor="let section of filteredSections(); trackBy: trackBySection"
+          class="dt-section"
+          [class.dt-section--collapsed]="section.collapsed"
+        >
+          <!-- Section header -->
+          <button class="dt-section-header" (click)="toggleSection(section.name)">
+            <nb-icon [icon]="section.collapsed ? 'chevron-right-outline' : 'chevron-down-outline'" class="dt-chevron"></nb-icon>
+            <span class="dt-section-name">{{ section.name }}</span>
+            <span class="dt-section-badge">{{ section.tags.length }}</span>
+          </button>
+
+          <!-- Tag rows -->
+          <div *ngIf="!section.collapsed" class="dt-tag-rows">
+            <div
+              *ngFor="let tag of section.tags; trackBy: trackByTag"
+              class="dt-tag-row"
+              [class.dt-tag-row--copied]="copiedTag() === tag.tag"
+              (click)="copyTag(tag)"
+              [nbTooltip]="'Click to copy'"
+            >
+              <span class="dt-col dt-col--tag dt-tag-num">{{ tag.display }}</span>
+              <span class="dt-col dt-col--keyword dt-tag-keyword">{{ tag.keyword }}</span>
+              <span class="dt-col dt-col--vr dt-tag-vr">{{ tag.vr }}</span>
+              <span class="dt-col dt-col--value dt-tag-value" [title]="tag.value">{{ tag.value }}</span>
+              <nb-icon
+                class="dt-copy-icon"
+                [icon]="copiedTag() === tag.tag ? 'checkmark-outline' : 'copy-outline'"
+              ></nb-icon>
+            </div>
+          </div>
+        </div>
+
+        <!-- No search results -->
+        <div *ngIf="searchQuery() && !filteredSections().length" class="dt-tags-empty">
+          <nb-icon icon="search-outline"></nb-icon>
+          <span>No tags match "<strong>{{ searchQuery() }}</strong>"</span>
+        </div>
+
+      </div>
+    </section>
+  </div>
+</div>
