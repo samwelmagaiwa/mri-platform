@@ -53,7 +53,7 @@ public class AnalysisJobController {
     @ApiResponse(responseCode = "404", description = "No analysis job found for this study"),
   })
   @GetMapping("/latest")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'REFERRING_CLINICIAN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'CLINICIAN')")
   public ResponseEntity<AnalysisJobDto> getLatestJob(@PathVariable UUID studyId) {
     return ResponseEntity.ok(service.getLatestJob(studyId));
   }
@@ -68,7 +68,7 @@ public class AnalysisJobController {
     @ApiResponse(responseCode = "404", description = "Analysis job not found"),
   })
   @GetMapping("/{jobId}/regions")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'REFERRING_CLINICIAN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'CLINICIAN')")
   public ResponseEntity<List<SuggestedRegionDto>> getRegions(
       @PathVariable UUID studyId,
       @PathVariable UUID jobId) {
