@@ -10,6 +10,8 @@
         <app-status-badge [status]="study()!.status" />
       </div>
     }
+
+    <a class="btn btn--viewer" [routerLink]="['/viewer', studyId()]">🔬 Open Viewer</a>
   </div>
 
   <!-- ── Error / success ── -->
@@ -42,6 +44,29 @@
             <dd>{{ study()!.modality || '—' }}</dd>
           </dl>
         </section>
+
+        <!-- AI analysis status (T3-09, T3-10) -->
+        @if (analysisJob()) {
+          <section class="info-card info-card--ai">
+            <h3 class="info-card__title">AI Analysis</h3>
+            <div class="ai-notice">
+              ⚠ AI output is <strong>advisory only</strong> — radiologist must confirm all findings.
+            </div>
+            <dl class="info-list">
+              <dt>Status</dt>
+              <dd class="ai-status ai-status--{{ analysisJob()!.status.toLowerCase().replace('_', '-') }}">
+                {{ analysisJob()!.status }}
+              </dd>
+              <dt>Model</dt>
+              <dd>{{ analysisJob()!.modelName }} v{{ analysisJob()!.modelVersion }}</dd>
+            </dl>
+            @if (analysisJob()!.status === 'DONE') {
+              <a class="btn btn--sm btn--ghost" [routerLink]="['/viewer', studyId()]">
+                Review Regions →
+              </a>
+            }
+          </section>
+        }
 
         @if (study()!.series.length > 0) {
           <section class="info-card">

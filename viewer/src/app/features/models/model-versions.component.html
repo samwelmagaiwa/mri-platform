@@ -1,0 +1,89 @@
+<div class="models-page">
+  <div class="page-header">
+    <h1 class="page-title">Model Versions</h1>
+    <button class="btn btn--primary" (click)="showForm.set(!showForm())">
+      {{ showForm() ? 'Cancel' : '+ Register Model' }}
+    </button>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert--error">{{ error() }}</div>
+  }
+  @if (successMsg()) {
+    <div class="alert alert--success">{{ successMsg() }}</div>
+  }
+
+  @if (showForm()) {
+    <div class="register-card">
+      <h2 class="register-card__title">Register New Model Version</h2>
+      <form [formGroup]="form" (ngSubmit)="register()" class="register-form">
+        <div class="form-row">
+          <label class="form-label">Model Name</label>
+          <input class="form-input" formControlName="name" placeholder="e.g. brain-tumour-seg" />
+        </div>
+        <div class="form-row">
+          <label class="form-label">Version</label>
+          <input class="form-input" formControlName="version" placeholder="e.g. 1.0.0" />
+        </div>
+        <div class="form-row">
+          <label class="form-label">Description</label>
+          <textarea class="form-textarea" formControlName="description" rows="3"
+            placeholder="Architecture, training dataset, known limitations…"></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn--primary" [disabled]="form.invalid || saving()">
+            @if (saving()) { Registering… } @else { Register }
+          </button>
+        </div>
+      </form>
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="loading">Loading…</div>
+  } @else {
+    <table class="models-table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Version</th>
+          <th>Description</th>
+          <th>Status</th>
+          <th>Registered</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (m of models(); track m.id) {
+          <tr [class]="'row--' + m.status.toLowerCase()">
+            <td class="model-name">{{ m.name }}</td>
+            <td><code>{{ m.version }}</code></td>
+            <td class="model-desc">{{ m.description || '—' }}</td>
+            <td>
+              <span class="status-chip status-chip--{{ m.status.toLowerCase() }}">
+                {{ m.status }}
+              </span>
+            </td>
+            <td>{{ m.createdAt | date: 'dd MMM yyyy' }}</td>
+            <td class="actions">
+              @if (m.status === 'CANDIDATE') {
+                <button class="btn btn--sm btn--success" (click)="approve(m.id)">Approve</button>
+                <button class="btn btn--sm btn--danger" (click)="retire(m.id)">Retire</button>
+              }
+              @if (m.status === 'APPROVED') {
+                <button class="btn btn--sm btn--danger" (click)="retire(m.id)">Retire</button>
+              }
+              @if (m.status === 'RETIRED') {
+                <span class="text-muted">—</span>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="empty-row">No model versions registered yet.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</div>

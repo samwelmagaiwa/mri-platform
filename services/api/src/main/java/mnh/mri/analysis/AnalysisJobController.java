@@ -1,0 +1,81 @@
+package mnh.mri.analysis;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
+import java.util.UUID;
+import mnh.mri.analysis.dto.AnalysisJobDto;
+import mnh.mri.analysis.dto.SuggestedRegionDto;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/v1/studies/{studyId}/analysis")
+@Tag(name = "Analysis Jobs", description = "AI inference job lifecycle and suggested region retrieval")
+@SecurityRequirement(name = "bearerAuth")
+public class AnalysisJobController {
+
+  private final AnalysisJobService service;
+
+  public AnalysisJobController(AnalysisJobService service) {
+    this.service = service;
+  }
+
+  @Operation(
+      summary = "Trigger AI analysis",
+      description = "Submits the study to the MONAI inference service. "
+          + "Study must be IN_REVIEW and an APPROVED model must exist. "
+          + "AI output is advisory only — radiologist must confirm all findings (FR-034).")
+  @ApiResponses({
+    @ApiResponse(responseCode = "202", description = "Analysis job created and queued"),
+    @ApiResponse(responseCode = "404", description = "Study not found"),
+    @ApiResponse(responseCode = "409", description = "Study not in IN_REVIEW status"),
+    @ApiResponse(responseCode = "422", description = "No APPROVED model version available"),
+  })
+  @PostMapping
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  public ResponseEntity<AnalysisJobDto> triggerAnalysis(@PathVariable UUID studyId) {
+    return ResponseEntity.status(HttpStatus.ACCEPTED)
+        .body(service.triggerAnalysis(studyId, currentUserId()));
+  }
+
+  @Operation(
+      summary = "Get latest analysis job for a study",
+      description = "Returns the most recent analysis job and its status.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Analysis job details"),
+    @ApiResponse(responseCode = "404", description = "No analysis job found for this study"),
+  })
+  @GetMapping("/latest")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'REFERRING_CLINICIAN')")
+  public ResponseEntity<AnalysisJobDto> getLatestJob(@PathVariable UUID studyId) {
+    return ResponseEntity.ok(service.getLatestJob(studyId));
+  }
+
+  @Operation(
+      summary = "List suggested regions for an analysis job",
+      description = "Returns all AI-suggested regions with their label, confidence, geometry, "
+          + "and review status (PENDING / ACCEPTED / EDITED / REJECTED). "
+          + "All regions are ADVISORY — the radiologist must review each one.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Suggested regions list"),
+    @ApiResponse(responseCode = "404", description = "Analysis job not found"),
+  })
+  @GetMapping("/{jobId}/regions")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'REFERRING_CLINICIAN')")
+  public ResponseEntity<List<SuggestedRegionDto>> getRegions(
+      @PathVariable UUID studyId,
+      @PathVariable UUID jobId) {
+    return ResponseEntity.ok(service.getRegions(jobId));
+  }
+
+  private UUID currentUserId() {
+    return (UUID) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+  }
+}

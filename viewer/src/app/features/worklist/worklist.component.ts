@@ -128,6 +128,10 @@ export class WorklistComponent implements OnInit, OnDestroy {
     this.router.navigate(['/report', study.id]);
   }
 
+  openViewer(study: StudySummary): void {
+    this.router.navigate(['/viewer', study.id]);
+  }
+
   trackById(_: number, s: StudySummary): string {
     return s.id;
   }

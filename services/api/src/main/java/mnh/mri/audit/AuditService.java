@@ -1,8 +1,16 @@
 package mnh.mri.audit;
 
+import jakarta.persistence.criteria.Predicate;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import mnh.mri.audit.dto.AuditLogDto;
 import mnh.mri.auth.entity.AuditLog;
 import mnh.mri.auth.repository.AuditLogRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -17,10 +25,6 @@ public class AuditService {
     this.auditRepo = auditRepo;
   }
 
-  /**
-   * Runs in a new transaction so audit writes survive even if the caller rolls back.
-   * Async so it never blocks the HTTP response.
-   */
   @Async
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   public void log(
@@ -43,9 +47,38 @@ public class AuditService {
             .build());
   }
 
+  @Transactional(readOnly = true)
+  public Page<AuditLogDto> query(
+      UUID userId, String action, String resourceType, Instant from, Instant to, Pageable pageable) {
+    return auditRepo.findAll(buildSpec(userId, action, resourceType, from, to), pageable)
+        .map(AuditLogDto::from);
+  }
+
+  private Specification<AuditLog> buildSpec(
+      UUID userId, String action, String resourceType, Instant from, Instant to) {
+    return (root, query, cb) -> {
+      List<Predicate> predicates = new ArrayList<>();
+      if (userId != null) {
+        predicates.add(cb.equal(root.get("userId"), userId));
+      }
+      if (action != null && !action.isBlank()) {
+        predicates.add(cb.like(cb.upper(root.get("action")), action.toUpperCase() + "%"));
+      }
+      if (resourceType != null && !resourceType.isBlank()) {
+        predicates.add(cb.equal(root.get("resourceType"), resourceType));
+      }
+      if (from != null) {
+        predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"), from));
+      }
+      if (to != null) {
+        predicates.add(cb.lessThanOrEqualTo(root.get("createdAt"), to));
+      }
+      return predicates.isEmpty() ? cb.conjunction() : cb.and(predicates.toArray(Predicate[]::new));
+    };
+  }
+
   private String sanitizeUserAgent(String userAgent) {
     if (userAgent == null) return null;
-    // Truncate and strip non-printable characters to prevent log injection
     return userAgent.replaceAll("[\\p{Cntrl}]", "").substring(0, Math.min(userAgent.length(), 500));
   }
 }

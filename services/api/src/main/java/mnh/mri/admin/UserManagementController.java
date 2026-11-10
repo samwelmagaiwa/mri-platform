@@ -14,6 +14,7 @@ import mnh.mri.admin.dto.UserSummaryDto;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -49,14 +50,21 @@ public class UserManagementController {
     return ResponseEntity.ok(userManagementService.getUser(id));
   }
 
-  @Operation(summary = "Create user", description = "Creates a new active user account with the given roles.")
+  @Operation(
+      summary = "Create user",
+      description =
+          "Creates a new active user. mustChangePassword is set to true — the user must change "
+              + "their password on first login.")
   @ApiResponses({
     @ApiResponse(responseCode = "201", description = "User created"),
     @ApiResponse(responseCode = "409", description = "Username or email already exists"),
   })
   @PostMapping
-  public ResponseEntity<UserSummaryDto> createUser(@Valid @RequestBody CreateUserRequest request) {
-    return ResponseEntity.status(HttpStatus.CREATED).body(userManagementService.createUser(request));
+  public ResponseEntity<UserSummaryDto> createUser(
+      @Valid @RequestBody CreateUserRequest request,
+      @AuthenticationPrincipal UUID adminId) {
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(userManagementService.createUser(request, adminId));
   }
 
   @Operation(
@@ -68,7 +76,9 @@ public class UserManagementController {
   })
   @PatchMapping("/{id}")
   public ResponseEntity<UserSummaryDto> updateUser(
-      @PathVariable UUID id, @RequestBody UpdateUserRequest request) {
-    return ResponseEntity.ok(userManagementService.updateUser(id, request));
+      @PathVariable UUID id,
+      @RequestBody UpdateUserRequest request,
+      @AuthenticationPrincipal UUID adminId) {
+    return ResponseEntity.ok(userManagementService.updateUser(id, request, adminId));
   }
 }

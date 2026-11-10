@@ -72,6 +72,7 @@
             <th>Series</th>
             <th>Status</th>
             <th>Received</th>
+            <th></th>
           </tr>
         </thead>
         <tbody>
@@ -95,6 +96,13 @@
               <td class="table__center">{{ study.seriesCount }}</td>
               <td><app-status-badge [status]="study.status" /></td>
               <td>{{ formatDate(study.receivedAt) }}</td>
+              <td class="table__actions" (click)="$event.stopPropagation()">
+                @if (study.studyInstanceUid) {
+                  <button class="btn-view" (click)="openViewer(study)" title="Open DICOM viewer">
+                    🔬
+                  </button>
+                }
+              </td>
             </tr>
           }
         </tbody>

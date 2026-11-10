@@ -8,14 +8,17 @@ public record LoginResponse(
     String tokenType,
     long expiresIn,
     String username,
-    List<String> roles) {
+    List<String> roles,
+    boolean mustChangePassword) {
 
   public static LoginResponse of(
       String accessToken,
       String refreshToken,
       long expiresInSeconds,
       String username,
-      List<String> roles) {
-    return new LoginResponse(accessToken, refreshToken, "Bearer", expiresInSeconds, username, roles);
+      List<String> roles,
+      boolean mustChangePassword) {
+    return new LoginResponse(
+        accessToken, refreshToken, "Bearer", expiresInSeconds, username, roles, mustChangePassword);
   }
 }

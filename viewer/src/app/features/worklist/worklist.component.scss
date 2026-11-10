@@ -214,6 +214,21 @@
 
 .table__center { text-align: center; }
 
+.table__actions { text-align: center; width: 2.5rem; }
+
+.btn-view {
+  background: none;
+  border: none;
+  font-size: 1.1rem;
+  cursor: pointer;
+  padding: 0.2rem;
+  border-radius: 4px;
+  opacity: 0.7;
+  transition: opacity 0.15s;
+
+  &:hover { opacity: 1; }
+}
+
 .modality-tag {
   display: inline-block;
   padding: 2px 8px;

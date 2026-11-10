@@ -14,6 +14,7 @@ services:
       - web
       - api
       - orthanc
+      - ohif
     networks:
       - public
       - internal
@@ -80,6 +81,16 @@ services:
       - orthanc_data:/var/lib/orthanc/db
     ports:
       - "${ORTHANC_DICOM_PORT:-4242}:4242"   # DICOM C-STORE from scanner (internal network only in production)
+    networks:
+      - internal
+    restart: unless-stopped
+
+  # ── OHIF v3 viewer — served behind Nginx at /ohif/ ──────────────────────────
+  ohif:
+    image: ohif/app:v3-stable
+    container_name: mri_ohif
+    volumes:
+      - ./infra/ohif/app-config.js:/usr/share/nginx/html/app-config.js:ro
     networks:
       - internal
     restart: unless-stopped

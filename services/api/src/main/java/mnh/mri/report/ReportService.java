@@ -96,6 +96,8 @@ public class ReportService {
     }
 
     Report saved = reportRepo.save(report);
+    auditService.log(
+        "REPORT_DRAFT_SAVED", "SUCCESS", authorId, "report", saved.getId().toString(), null, null);
     return ReportDto.from(
         saved, addendumRepo.findByReportIdOrderByCreatedAtAsc(saved.getId()));
   }

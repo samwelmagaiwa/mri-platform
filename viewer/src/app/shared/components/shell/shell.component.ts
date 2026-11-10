@@ -22,7 +22,9 @@ export class ShellComponent {
 
   readonly navItems: NavItem[] = [
     { label: 'Worklist', icon: '◈', route: '/worklist' },
+    { label: 'Models', icon: '🧠', route: '/models', roles: ['ADMIN', 'ML_ENGINEER'] },
     { label: 'Admin', icon: '⚙', route: '/admin', roles: ['ADMIN'] },
+    { label: 'Audit Log', icon: '📋', route: '/audit', roles: ['ADMIN'] },
   ];
 
   readonly userRoles = computed<string[]>(

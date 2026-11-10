@@ -1,0 +1,217 @@
+package mnh.mri.analysis;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import mnh.mri.analysis.dto.AnalysisJobDto;
+import mnh.mri.analysis.dto.SuggestedRegionDto;
+import mnh.mri.analysis.entity.AnalysisJob;
+import mnh.mri.analysis.entity.AnalysisJobStatus;
+import mnh.mri.analysis.entity.SuggestedRegion;
+import mnh.mri.analysis.repository.AnalysisJobRepository;
+import mnh.mri.analysis.repository.SuggestedRegionRepository;
+import mnh.mri.integration.inference.InferenceClient;
+import mnh.mri.integration.inference.InferenceUnavailableException;
+import mnh.mri.integration.inference.dto.InferJobResult;
+import mnh.mri.integration.inference.dto.InferRegion;
+import mnh.mri.integration.inference.dto.InferRequest;
+import mnh.mri.model.ModelVersionService;
+import mnh.mri.model.entity.ModelVersion;
+import mnh.mri.study.entity.Study;
+import mnh.mri.study.entity.StudyStatus;
+import mnh.mri.study.repository.StudyRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class AnalysisJobService {
+
+  private static final Logger log = LoggerFactory.getLogger(AnalysisJobService.class);
+  private static final short MAX_ATTEMPTS = 3;
+
+  private final AnalysisJobRepository jobRepo;
+  private final SuggestedRegionRepository regionRepo;
+  private final StudyRepository studyRepo;
+  private final ModelVersionService modelVersionService;
+  private final InferenceClient inferenceClient;
+  private final ObjectMapper objectMapper;
+
+  public AnalysisJobService(
+      AnalysisJobRepository jobRepo,
+      SuggestedRegionRepository regionRepo,
+      StudyRepository studyRepo,
+      ModelVersionService modelVersionService,
+      InferenceClient inferenceClient,
+      ObjectMapper objectMapper) {
+    this.jobRepo = jobRepo;
+    this.regionRepo = regionRepo;
+    this.studyRepo = studyRepo;
+    this.modelVersionService = modelVersionService;
+    this.inferenceClient = inferenceClient;
+    this.objectMapper = objectMapper;
+  }
+
+  /**
+   * Trigger inference for a study (T3-04).
+   * Requires the study to be IN_REVIEW and an APPROVED model to exist (T3-01 decision captured here).
+   */
+  @Transactional
+  public AnalysisJobDto triggerAnalysis(UUID studyId, UUID requestedBy) {
+    Study study = studyRepo.findById(studyId)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Study not found"));
+
+    if (study.getStatus() != StudyStatus.IN_REVIEW) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT,
+          "Analysis can only be triggered for studies in IN_REVIEW status (current: " + study.getStatus() + ")");
+    }
+
+    ModelVersion model = modelVersionService.requireApproved();
+
+    AnalysisJob job = new AnalysisJob();
+    job.setStudy(study);
+    job.setModelVersion(model);
+    job.setRequestedBy(requestedBy);
+    job = jobRepo.save(job);
+
+    study.setStatus(StudyStatus.ANALYSIS_PENDING);
+    studyRepo.save(study);
+
+    submitToInference(job);
+    return AnalysisJobDto.from(jobRepo.save(job));
+  }
+
+  @Transactional(readOnly = true)
+  public AnalysisJobDto getLatestJob(UUID studyId) {
+    return jobRepo.findTopByStudyIdOrderByRequestedAtDesc(studyId)
+        .map(AnalysisJobDto::from)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No analysis job found for study"));
+  }
+
+  @Transactional(readOnly = true)
+  public List<SuggestedRegionDto> getRegions(UUID jobId) {
+    if (!jobRepo.existsById(jobId)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Analysis job not found");
+    }
+    return regionRepo.findByJobIdOrderByCreatedAtAsc(jobId)
+        .stream().map(SuggestedRegionDto::from).toList();
+  }
+
+  /**
+   * Scheduled poller: checks QUEUED/RUNNING jobs every 10 seconds (T3-04 async completion).
+   * Also handles FAILED_RETRYABLE jobs with up to MAX_ATTEMPTS retries (T3-05).
+   */
+  @Scheduled(fixedDelay = 10_000)
+  @Transactional
+  public void pollPendingJobs() {
+    List<AnalysisJob> pending = jobRepo.findByStatusIn(
+        List.of(AnalysisJobStatus.QUEUED, AnalysisJobStatus.RUNNING));
+
+    for (AnalysisJob job : pending) {
+      if (job.getInferenceJobId() == null) continue;
+      try {
+        inferenceClient.pollJob(job.getInferenceJobId()).ifPresent(result -> handlePollResult(job, result));
+      } catch (InferenceUnavailableException ex) {
+        log.warn("Cannot poll job {} — inference unreachable: {}", job.getId(), ex.getMessage());
+      }
+    }
+
+    retryFailedJobs();
+  }
+
+  private void retryFailedJobs() {
+    List<AnalysisJob> retryable = jobRepo.findByStatusInAndAttemptCountLessThan(
+        List.of(AnalysisJobStatus.FAILED_RETRYABLE), MAX_ATTEMPTS);
+
+    for (AnalysisJob job : retryable) {
+      log.info("Retrying analysis job {} (attempt {})", job.getId(), job.getAttemptCount() + 1);
+      submitToInference(job);
+      jobRepo.save(job);
+    }
+  }
+
+  private void handlePollResult(AnalysisJob job, InferJobResult result) {
+    switch (result.status()) {
+      case "DONE" -> {
+        persistRegions(job, result);
+        job.setStatus(AnalysisJobStatus.DONE);
+        job.setCompletedAt(Instant.now());
+        job.getStudy().setStatus(StudyStatus.PENDING_REVIEW);
+        studyRepo.save(job.getStudy());
+        log.info("Analysis job {} completed with {} regions", job.getId(),
+            result.suggestedRegions() == null ? 0 : result.suggestedRegions().size());
+      }
+      case "FAILED_RETRYABLE" -> {
+        job.setStatus(AnalysisJobStatus.FAILED_RETRYABLE);
+        job.setErrorMessage(result.errorMessage());
+        job.setCompletedAt(Instant.now());
+      }
+      case "FAILED" -> {
+        job.setStatus(AnalysisJobStatus.FAILED);
+        job.setErrorMessage(result.errorMessage());
+        job.setCompletedAt(Instant.now());
+        job.getStudy().setStatus(StudyStatus.IN_REVIEW);
+        studyRepo.save(job.getStudy());
+        log.warn("Analysis job {} permanently failed: {}", job.getId(), result.errorMessage());
+      }
+      case "RUNNING" -> job.setStatus(AnalysisJobStatus.RUNNING);
+      default -> { /* QUEUED — no state change needed */ }
+    }
+    jobRepo.save(job);
+  }
+
+  private void submitToInference(AnalysisJob job) {
+    job.setAttemptCount((short) (job.getAttemptCount() + 1));
+    try {
+      InferRequest req = new InferRequest(
+          job.getStudy().getOrthancId(),
+          job.getModelVersion().getName(),
+          job.getModelVersion().getVersion(),
+          job.getId().toString());
+
+      InferJobResult result = inferenceClient.submitJob(req);
+      job.setInferenceJobId(result.jobId());
+      job.setStatus(AnalysisJobStatus.QUEUED);
+    } catch (InferenceUnavailableException ex) {
+      // T3-11: inference outage — mark as retryable if attempts remain, otherwise fail
+      log.warn("Inference unavailable for job {}: {}", job.getId(), ex.getMessage());
+      if (job.getAttemptCount() >= MAX_ATTEMPTS) {
+        job.setStatus(AnalysisJobStatus.FAILED);
+        job.setErrorMessage("Inference service unavailable after " + MAX_ATTEMPTS + " attempts: " + ex.getMessage());
+        job.setCompletedAt(Instant.now());
+        job.getStudy().setStatus(StudyStatus.IN_REVIEW);
+        studyRepo.save(job.getStudy());
+      } else {
+        job.setStatus(AnalysisJobStatus.FAILED_RETRYABLE);
+        job.setErrorMessage("Inference service unavailable: " + ex.getMessage());
+      }
+    }
+  }
+
+  private void persistRegions(AnalysisJob job, InferJobResult result) {
+    if (result.suggestedRegions() == null) return;
+    for (InferRegion r : result.suggestedRegions()) {
+      SuggestedRegion region = new SuggestedRegion();
+      region.setJob(job);
+      region.setLabel(r.label());
+      region.setConfidence(r.confidence());
+      region.setGeometry(serializeGeometry(r.geometry()));
+      regionRepo.save(region);
+    }
+  }
+
+  private String serializeGeometry(Object geometry) {
+    try {
+      return objectMapper.writeValueAsString(geometry);
+    } catch (JsonProcessingException ex) {
+      log.warn("Could not serialize geometry: {}", ex.getMessage());
+      return "{}";
+    }
+  }
+}

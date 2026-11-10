@@ -8,6 +8,14 @@ export const routes: Routes = [
       import('./features/login/login.component').then((m) => m.LoginComponent),
   },
   {
+    path: 'change-password',
+    loadComponent: () =>
+      import('./features/change-password/change-password.component').then(
+        (m) => m.ChangePasswordComponent,
+      ),
+    canActivate: [authGuard],
+  },
+  {
     path: '',
     loadComponent: () =>
       import('./shared/components/shell/shell.component').then((m) => m.ShellComponent),
@@ -22,13 +30,30 @@ export const routes: Routes = [
         path: 'report/:studyId',
         loadComponent: () =>
           import('./features/report-editor/report-editor.component').then(
-            (m) => m.ReportEditorComponent
+            (m) => m.ReportEditorComponent,
           ),
+      },
+      {
+        path: 'viewer/:studyId',
+        loadComponent: () =>
+          import('./features/viewer/viewer.component').then((m) => m.ViewerComponent),
       },
       {
         path: 'admin',
         loadComponent: () =>
           import('./features/admin/admin.component').then((m) => m.AdminComponent),
+      },
+      {
+        path: 'audit',
+        loadComponent: () =>
+          import('./features/audit/audit.component').then((m) => m.AuditComponent),
+      },
+      {
+        path: 'models',
+        loadComponent: () =>
+          import('./features/models/model-versions.component').then(
+            (m) => m.ModelVersionsComponent,
+          ),
       },
       { path: '', redirectTo: 'worklist', pathMatch: 'full' },
     ],

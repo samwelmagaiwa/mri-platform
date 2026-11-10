@@ -4,6 +4,7 @@ import io.jsonwebtoken.Claims;
 import java.util.List;
 import java.util.UUID;
 import mnh.mri.audit.AuditService;
+import mnh.mri.auth.dto.ChangePasswordRequest;
 import mnh.mri.auth.dto.LoginRequest;
 import mnh.mri.auth.dto.LoginResponse;
 import mnh.mri.auth.dto.RefreshRequest;
@@ -22,7 +23,6 @@ public class AuthService {
 
   private static final int MAX_FAILED_ATTEMPTS = 5;
   private static final int LOCK_MINUTES = 15;
-  // Generic message — never reveal whether username or password is wrong
   private static final String INVALID_CREDENTIALS = "Invalid credentials";
 
   private final UserRepository userRepo;
@@ -44,17 +44,13 @@ public class AuthService {
     this.auditService = auditService;
   }
 
-  // noRollbackFor: ResponseStatusException is thrown on auth failure AFTER saving the failed-attempt
-  // increment — without this, Spring rolls back the transaction and the counter never persists.
   @Transactional(noRollbackFor = ResponseStatusException.class)
   public LoginResponse login(LoginRequest request, String ipAddress, String userAgent) {
-    // Accept email or username — route to the right lookup based on presence of '@'
     User user = request.login().contains("@")
         ? userRepo.findByEmailCaseInsensitive(request.login()).orElse(null)
         : userRepo.findByUsernameCaseInsensitive(request.login()).orElse(null);
 
     if (user == null) {
-      // Dummy password check to prevent timing-based username enumeration
       passwordEncoder.matches(request.password(), "$2a$12$dummyhashtopreventtimingattack0000000000000");
       auditService.log("LOGIN_FAILURE", "FAILURE", null, "auth", null, ipAddress, userAgent);
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS);
@@ -77,7 +73,6 @@ public class AuthService {
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS);
     }
 
-    // Successful login — reset failure counter
     user.resetFailedAttempts();
     userRepo.save(user);
 
@@ -87,7 +82,9 @@ public class AuthService {
 
     auditService.log("LOGIN_SUCCESS", "SUCCESS", user.getId(), "auth", null, ipAddress, userAgent);
 
-    return LoginResponse.of(accessToken, refreshToken, accessExpiryMinutes * 60, user.getUsername(), roles);
+    return LoginResponse.of(
+        accessToken, refreshToken, accessExpiryMinutes * 60,
+        user.getUsername(), roles, user.isMustChangePassword());
   }
 
   @Transactional(readOnly = true)
@@ -112,6 +109,25 @@ public class AuthService {
 
     auditService.log("TOKEN_REFRESH", "SUCCESS", userId, "auth", null, ipAddress, userAgent);
 
-    return LoginResponse.of(newAccess, newRefresh, accessExpiryMinutes * 60, user.getUsername(), roles);
+    return LoginResponse.of(
+        newAccess, newRefresh, accessExpiryMinutes * 60,
+        user.getUsername(), roles, user.isMustChangePassword());
+  }
+
+  @Transactional
+  public void changePassword(UUID userId, ChangePasswordRequest request, String ipAddress, String userAgent) {
+    User user = userRepo.findById(userId)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+    if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+      auditService.log("PASSWORD_CHANGE_FAILURE", "FAILURE", userId, "user", userId.toString(), ipAddress, userAgent);
+      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Current password is incorrect");
+    }
+
+    user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+    user.setMustChangePassword(false);
+    userRepo.save(user);
+
+    auditService.log("PASSWORD_CHANGED", "SUCCESS", userId, "user", userId.toString(), ipAddress, userAgent);
   }
 }

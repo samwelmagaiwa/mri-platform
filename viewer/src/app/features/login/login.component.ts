@@ -33,7 +33,7 @@ export class LoginComponent {
     this.errorMessage.set(null);
 
     this.authService.login(this.form.getRawValue()).subscribe({
-      next: () => this.router.navigate(['/worklist']),
+      next: () => this.loading.set(false),
       error: (err) => {
         this.loading.set(false);
         const status = err?.status;

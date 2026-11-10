@@ -9,6 +9,7 @@ import mnh.mri.study.entity.StudyStatus;
 public record StudySummaryDto(
     UUID id,
     String orthancId,
+    String studyInstanceUid,
     String patientId,
     String patientName,
     LocalDate studyDate,
@@ -23,6 +24,7 @@ public record StudySummaryDto(
     return new StudySummaryDto(
         s.getId(),
         s.getOrthancId(),
+        s.getStudyInstanceUid(),
         s.getPatientId(),
         s.getPatientName(),
         s.getStudyDate(),

@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 import mnh.mri.admin.dto.CreateUserRequest;
 import mnh.mri.admin.dto.UpdateUserRequest;
 import mnh.mri.admin.dto.UserSummaryDto;
+import mnh.mri.audit.AuditService;
 import mnh.mri.auth.entity.Role;
 import mnh.mri.auth.entity.User;
 import mnh.mri.auth.repository.UserRepository;
@@ -23,12 +24,17 @@ public class UserManagementService {
 
   private final UserRepository userRepo;
   private final PasswordEncoder passwordEncoder;
+  private final AuditService auditService;
 
   @PersistenceContext private EntityManager em;
 
-  public UserManagementService(UserRepository userRepo, PasswordEncoder passwordEncoder) {
+  public UserManagementService(
+      UserRepository userRepo,
+      PasswordEncoder passwordEncoder,
+      AuditService auditService) {
     this.userRepo = userRepo;
     this.passwordEncoder = passwordEncoder;
+    this.auditService = auditService;
   }
 
   @Transactional(readOnly = true)
@@ -45,7 +51,7 @@ public class UserManagementService {
   }
 
   @Transactional
-  public UserSummaryDto createUser(CreateUserRequest request) {
+  public UserSummaryDto createUser(CreateUserRequest request, UUID adminId) {
     if (userRepo.existsByUsernameIgnoreCase(request.username())) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Username already exists");
     }
@@ -58,16 +64,22 @@ public class UserManagementService {
     user.setEmail(request.email());
     user.setPasswordHash(passwordEncoder.encode(request.password()));
     user.setActive(true);
+    user.setMustChangePassword(true);
     user.setRoles(resolveRoles(request.roles()));
-    return UserSummaryDto.from(userRepo.save(user));
+
+    User saved = userRepo.save(user);
+    auditService.log("USER_CREATED", "SUCCESS", adminId, "user", saved.getId().toString(), null, null);
+    return UserSummaryDto.from(saved);
   }
 
   @Transactional
-  public UserSummaryDto updateUser(UUID id, UpdateUserRequest request) {
+  public UserSummaryDto updateUser(UUID id, UpdateUserRequest request, UUID adminId) {
     User user =
         userRepo
             .findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+    boolean wasActive = user.isActive();
 
     if (request.active() != null) {
       if (!request.active() && isLastActiveAdmin(user)) {
@@ -81,7 +93,17 @@ public class UserManagementService {
       user.setRoles(resolveRoles(request.roles()));
     }
 
-    return UserSummaryDto.from(userRepo.save(user));
+    User saved = userRepo.save(user);
+
+    String action = "USER_UPDATED";
+    if (request.active() != null && wasActive && !saved.isActive()) {
+      action = "USER_DEACTIVATED";
+    } else if (request.active() != null && !wasActive && saved.isActive()) {
+      action = "USER_REACTIVATED";
+    }
+
+    auditService.log(action, "SUCCESS", adminId, "user", id.toString(), null, null);
+    return UserSummaryDto.from(saved);
   }
 
   private boolean isLastActiveAdmin(User target) {
@@ -89,27 +111,25 @@ public class UserManagementService {
     if (!isAdmin) return false;
     long activeAdmins =
         userRepo.findAll().stream()
-            .filter(
-                u ->
-                    u.isActive()
-                        && u.getRoles().stream().anyMatch(r -> "ADMIN".equals(r.getName())))
+            .filter(u ->
+                u.isActive()
+                    && u.getRoles().stream().anyMatch(r -> "ADMIN".equals(r.getName())))
             .count();
     return activeAdmins <= 1;
   }
 
   private Set<Role> resolveRoles(Set<String> roleNames) {
     return roleNames.stream()
-        .map(
-            name -> {
-              List<Role> results =
-                  em.createQuery("SELECT r FROM Role r WHERE r.name = :name", Role.class)
-                      .setParameter("name", name.toUpperCase())
-                      .getResultList();
-              if (results.isEmpty()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown role: " + name);
-              }
-              return results.get(0);
-            })
+        .map(name -> {
+          List<Role> results =
+              em.createQuery("SELECT r FROM Role r WHERE r.name = :name", Role.class)
+                  .setParameter("name", name.toUpperCase())
+                  .getResultList();
+          if (results.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown role: " + name);
+          }
+          return results.get(0);
+        })
         .collect(Collectors.toSet());
   }
 }

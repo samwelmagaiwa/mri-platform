@@ -1,0 +1,61 @@
+<div class="audit-page">
+  <header class="page-header">
+    <h1>Audit Log</h1>
+    <p class="subtitle">Immutable activity log — Tanzania PDPA 2022</p>
+  </header>
+
+  <!-- Filter bar -->
+  <form [formGroup]="filters" (ngSubmit)="search()" class="filter-bar">
+    <input formControlName="userId" type="text" placeholder="User ID (UUID)" class="filter-input" />
+    <input formControlName="action" type="text" placeholder="Action prefix (e.g. LOGIN)" class="filter-input" />
+    <input formControlName="resourceType" type="text" placeholder="Resource type" class="filter-input" />
+    <input formControlName="dateFrom" type="date" class="filter-input" title="From date" />
+    <input formControlName="dateTo" type="date" class="filter-input" title="To date" />
+    <button type="submit" class="btn-search" [disabled]="loading()">
+      @if (loading()) { Searching… } @else { Search }
+    </button>
+  </form>
+
+  <!-- Results -->
+  <div class="table-wrap">
+    @if (loading()) {
+      <div class="state-msg">Loading…</div>
+    } @else if (entries().length === 0) {
+      <div class="state-msg">No audit entries match the current filters.</div>
+    } @else {
+      <table class="audit-table">
+        <thead>
+          <tr>
+            <th>Time (UTC)</th>
+            <th>User ID</th>
+            <th>Action</th>
+            <th>Resource</th>
+            <th>Outcome</th>
+            <th>IP</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (e of entries(); track e.id) {
+            <tr [class.failure]="e.outcome === 'FAILURE'">
+              <td class="mono">{{ e.createdAt | date:'yyyy-MM-dd HH:mm:ss' : 'UTC' }}</td>
+              <td class="mono small">{{ e.userId ? e.userId.substring(0, 8) + '…' : '—' }}</td>
+              <td><span class="action-badge">{{ e.action }}</span></td>
+              <td class="small">{{ e.resourceType ?? '—' }}{{ e.resourceId ? ' / ' + e.resourceId.substring(0, 8) : '' }}</td>
+              <td><span class="outcome-badge" [class.ok]="e.outcome === 'SUCCESS'" [class.fail]="e.outcome === 'FAILURE'">{{ e.outcome }}</span></td>
+              <td class="mono small">{{ e.ipAddress ?? '—' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </div>
+
+  <!-- Pagination -->
+  @if (totalPages() > 1) {
+    <div class="pagination">
+      <button class="page-btn" (click)="goToPage(currentPage() - 1)" [disabled]="currentPage() === 0">‹ Prev</button>
+      <span>Page {{ currentPage() + 1 }} of {{ totalPages() }} · {{ totalElements() }} total</span>
+      <button class="page-btn" (click)="goToPage(currentPage() + 1)" [disabled]="currentPage() >= totalPages() - 1">Next ›</button>
+    </div>
+  }
+</div>

@@ -1,0 +1,133 @@
+<div class="viewer-shell">
+
+  <!-- ── Top bar ── -->
+  <div class="viewer-topbar">
+    <button class="btn btn--ghost" (click)="back()">← Report</button>
+
+    @if (study()) {
+      <div class="viewer-topbar__info">
+        <span class="patient-name">{{ study()!.patientName || 'Unknown Patient' }}</span>
+        <span class="study-desc">{{ study()!.description || study()!.modality || '' }}</span>
+        <app-status-badge [status]="study()!.status" />
+      </div>
+    }
+
+    @if (canTriggerAnalysis()) {
+      <button
+        class="btn btn--ai"
+        [disabled]="triggeringAnalysis()"
+        (click)="triggerAnalysis()"
+      >
+        @if (triggeringAnalysis()) { Submitting… } @else { ⚡ Run AI Analysis }
+      </button>
+    }
+  </div>
+
+  @if (error()) {
+    <div class="alert alert--error">{{ error() }}</div>
+  }
+
+  <!-- ── Main layout ── -->
+  <div class="viewer-body">
+
+    <!-- ── LEFT: OHIF iframe ── -->
+    <div class="ohif-pane">
+      @if (loading()) {
+        <div class="pane-placeholder">Loading study…</div>
+      } @else if (ohifUrl()) {
+        <iframe
+          class="ohif-frame"
+          [src]="ohifUrl()!"
+          allow="fullscreen"
+          title="MRI viewer"
+        ></iframe>
+      } @else {
+        <div class="pane-placeholder">
+          No DICOM instance UID — viewer unavailable for this study.
+        </div>
+      }
+    </div>
+
+    <!-- ── RIGHT: AI region panel ── -->
+    <aside class="ai-panel">
+
+      <!-- Advisory notice (T3-09) -->
+      <div class="advisory-banner">
+        <span class="advisory-icon">⚠</span>
+        <span>AI suggestions are <strong>advisory only</strong>. All findings must be confirmed by a radiologist before reporting.</span>
+      </div>
+
+      <!-- Job status -->
+      @if (job()) {
+        <div class="job-status">
+          <span class="job-status__label">Analysis</span>
+          <span class="job-status__value job-status__value--{{ job()!.status.toLowerCase().replace('_', '-') }}">
+            {{ job()!.status }}
+          </span>
+          @if (job()!.modelName) {
+            <span class="job-status__model">{{ job()!.modelName }} v{{ job()!.modelVersion }}</span>
+          }
+          @if (isAnalysisInFlight()) {
+            <div class="spinner"></div>
+          }
+        </div>
+      } @else {
+        <div class="no-job">
+          @if (study()?.status === 'IN_REVIEW') {
+            <p>No analysis run yet. Click <strong>Run AI Analysis</strong> to submit.</p>
+          } @else {
+            <p>Analysis not available for this study status.</p>
+          }
+        </div>
+      }
+
+      <!-- Suggested regions list -->
+      @if (regions().length > 0) {
+        <div class="regions-header">
+          <span>Suggested Regions ({{ regions().length }})</span>
+          @if (pendingRegionCount() > 0) {
+            <span class="pending-badge">{{ pendingRegionCount() }} pending</span>
+          }
+        </div>
+
+        <ul class="region-list">
+          @for (region of regions(); track region.id) {
+            <li class="region-item region-item--{{ region.reviewStatus.toLowerCase() }}">
+              <div class="region-item__header">
+                <span class="region-label">{{ region.label }}</span>
+                <span class="region-confidence">{{ formatConfidence(region.confidence) }}</span>
+              </div>
+
+              <div class="region-status">
+                @switch (region.reviewStatus) {
+                  @case ('PENDING') {
+                    <div class="region-actions">
+                      <button
+                        class="btn btn--xs btn--accept"
+                        (click)="reviewRegion(region.id, 'ACCEPTED')"
+                      >✓ Accept</button>
+                      <button
+                        class="btn btn--xs btn--reject"
+                        (click)="reviewRegion(region.id, 'REJECTED')"
+                      >✕ Reject</button>
+                    </div>
+                  }
+                  @case ('ACCEPTED') {
+                    <span class="review-chip review-chip--accepted">✓ Accepted</span>
+                  }
+                  @case ('EDITED') {
+                    <span class="review-chip review-chip--edited">✎ Edited</span>
+                  }
+                  @case ('REJECTED') {
+                    <span class="review-chip review-chip--rejected">✕ Rejected</span>
+                  }
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </aside>
+
+  </div>
+</div>

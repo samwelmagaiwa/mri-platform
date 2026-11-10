@@ -10,6 +10,7 @@ export type StudyStatus =
 export interface StudySummary {
   id: string;
   orthancId: string;
+  studyInstanceUid: string | null;
   patientId: string | null;
   patientName: string | null;
   studyDate: string | null;

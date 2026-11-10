@@ -16,6 +16,12 @@ export interface AuthResponse {
   expiresIn: number;
   username: string;
   roles: string[];
+  mustChangePassword: boolean;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -24,27 +30,29 @@ export class AuthService {
 
   readonly isLoggedIn = signal(false);
   readonly currentUser = signal<{ username: string; roles: string[] } | null>(null);
+  readonly mustChangePassword = signal(false);
 
   constructor(
     private http: HttpClient,
     private tokenService: TokenService,
     private router: Router,
   ) {
-    // Restore session on page reload if a refresh token exists in sessionStorage
     if (this.tokenService.getRefreshToken()) {
       this.isLoggedIn.set(true);
-      // The auth interceptor will refresh the access token on the first API call.
-      // We set a placeholder currentUser that the interceptor will replace after a real refresh.
     }
   }
 
   login(credentials: LoginRequest): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(`${this.apiBase}/login`, credentials).pipe(
-      tap((res) => this.handleAuthSuccess(res)),
-      catchError((err) => {
-        // Never propagate raw HTTP error — let components handle the 401 message
-        return throwError(() => err);
+      tap((res) => {
+        this.handleAuthSuccess(res);
+        if (res.mustChangePassword) {
+          this.router.navigate(['/change-password']);
+        } else {
+          this.router.navigate(['/worklist']);
+        }
       }),
+      catchError((err) => throwError(() => err)),
     );
   }
 
@@ -59,16 +67,44 @@ export class AuthService {
       .pipe(tap((res) => this.handleAuthSuccess(res)));
   }
 
+  changePassword(request: ChangePasswordRequest): Observable<void> {
+    return this.http
+      .post<void>(`${this.apiBase}/change-password`, request)
+      .pipe(
+        tap(() => {
+          this.mustChangePassword.set(false);
+          this.router.navigate(['/worklist']);
+        }),
+      );
+  }
+
   logout(): void {
     this.tokenService.clearTokens();
     this.isLoggedIn.set(false);
     this.currentUser.set(null);
+    this.mustChangePassword.set(false);
     this.router.navigate(['/login']);
+  }
+
+  storeTokenForViewer(): void {
+    const token = this.tokenService.getAccessToken();
+    if (token) {
+      try {
+        localStorage.setItem('mri_viewer_token', token);
+      } catch {}
+    }
+  }
+
+  clearViewerToken(): void {
+    try {
+      localStorage.removeItem('mri_viewer_token');
+    } catch {}
   }
 
   private handleAuthSuccess(res: AuthResponse): void {
     this.tokenService.storeTokens(res.accessToken, res.refreshToken);
     this.isLoggedIn.set(true);
     this.currentUser.set({ username: res.username, roles: res.roles });
+    this.mustChangePassword.set(res.mustChangePassword ?? false);
   }
 }

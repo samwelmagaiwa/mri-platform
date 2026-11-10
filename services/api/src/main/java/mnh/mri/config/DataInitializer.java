@@ -55,6 +55,7 @@ public class DataInitializer implements ApplicationRunner {
     admin.setEmail("admin@gmail.com");
     admin.setPasswordHash(passwordEncoder.encode(adminDefaultPassword));
     admin.setActive(true);
+    admin.setMustChangePassword(true);
     admin.setRoles(Set.of(adminRole));
     userRepo.save(admin);
 

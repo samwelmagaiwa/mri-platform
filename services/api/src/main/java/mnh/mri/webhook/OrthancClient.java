@@ -1,0 +1,126 @@
+package mnh.mri.webhook;
+
+import java.time.LocalDate;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestTemplate;
+
+/**
+ * HTTP client for the Orthanc REST API.
+ * Used to enrich study records with DICOM metadata after a webhook event.
+ */
+@Component
+public class OrthancClient {
+
+  private static final Logger log = LoggerFactory.getLogger(OrthancClient.class);
+
+  private final RestTemplate restTemplate;
+  private final String orthancBaseUrl;
+
+  public OrthancClient(
+      RestTemplateBuilder builder,
+      @Value("${orthanc.base-url:http://orthanc:8042}") String orthancBaseUrl,
+      @Value("${orthanc.username:orthanc}") String username,
+      @Value("${orthanc.password:}") String password) {
+    this.orthancBaseUrl = orthancBaseUrl;
+    this.restTemplate = builder
+        .basicAuthentication(username, password)
+        .setConnectTimeout(java.time.Duration.ofSeconds(5))
+        .setReadTimeout(java.time.Duration.ofSeconds(15))
+        .build();
+  }
+
+  /**
+   * Fetches study metadata from Orthanc and returns a {@link OrthancStudyInfo} with DICOM tags.
+   * Returns null on failure — callers should proceed without the enrichment.
+   */
+  @SuppressWarnings("unchecked")
+  public OrthancStudyInfo fetchStudy(String orthancStudyId) {
+    try {
+      String url = orthancBaseUrl + "/studies/" + orthancStudyId;
+      HttpHeaders headers = new HttpHeaders();
+      headers.set("Accept", "application/json");
+      ResponseEntity<Map> response =
+          restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
+
+      if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
+        return null;
+      }
+
+      Map<String, Object> body = response.getBody();
+      Map<String, Object> mainTags = (Map<String, Object>) body.get("MainDicomTags");
+      Map<String, Object> patientTags = (Map<String, Object>) body.get("PatientMainDicomTags");
+
+      if (mainTags == null) return null;
+
+      String studyInstanceUid = (String) mainTags.get("StudyInstanceUID");
+      String accessionNumber = (String) mainTags.get("AccessionNumber");
+      String description = (String) mainTags.get("StudyDescription");
+      String modality = extractModality(body);
+
+      String patientId = patientTags != null ? (String) patientTags.get("PatientID") : null;
+      String patientName = patientTags != null ? (String) patientTags.get("PatientName") : null;
+
+      LocalDate studyDate = parseDate((String) mainTags.get("StudyDate"));
+
+      return new OrthancStudyInfo(
+          studyInstanceUid, patientId, patientName, studyDate,
+          description, accessionNumber, modality);
+
+    } catch (RestClientException e) {
+      log.warn("Could not fetch study {} from Orthanc: {}", orthancStudyId, e.getMessage());
+      return null;
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  private String extractModality(Map<String, Object> body) {
+    try {
+      var series = (java.util.List<?>) body.get("Series");
+      // Modality is per-series; take the first one for the study-level value
+      if (series != null && !series.isEmpty()) {
+        String firstSeriesId = (String) series.get(0);
+        String url = orthancBaseUrl + "/series/" + firstSeriesId;
+        ResponseEntity<Map> res =
+            restTemplate.exchange(url, HttpMethod.GET, HttpEntity.EMPTY, Map.class);
+        if (res.getStatusCode().is2xxSuccessful() && res.getBody() != null) {
+          Map<String, Object> seriesTags = (Map<String, Object>) res.getBody().get("MainDicomTags");
+          if (seriesTags != null) return (String) seriesTags.get("Modality");
+        }
+      }
+    } catch (Exception e) {
+      log.debug("Could not fetch modality from Orthanc: {}", e.getMessage());
+    }
+    return null;
+  }
+
+  private LocalDate parseDate(String dicomDate) {
+    if (dicomDate == null || dicomDate.length() != 8) return null;
+    try {
+      return LocalDate.of(
+          Integer.parseInt(dicomDate.substring(0, 4)),
+          Integer.parseInt(dicomDate.substring(4, 6)),
+          Integer.parseInt(dicomDate.substring(6, 8)));
+    } catch (NumberFormatException e) {
+      return null;
+    }
+  }
+
+  public record OrthancStudyInfo(
+      String studyInstanceUid,
+      String patientId,
+      String patientName,
+      LocalDate studyDate,
+      String description,
+      String accessionNumber,
+      String modality) {}
+}

@@ -52,6 +52,15 @@ public class Study {
   @Column(name = "image_count", nullable = false)
   private int imageCount = 0;
 
+  @Column(name = "study_instance_uid", length = 128)
+  private String studyInstanceUid;
+
+  @Column(name = "fhir_synced_at")
+  private Instant fhirSyncedAt;
+
+  @Column(name = "fhir_available", nullable = false)
+  private boolean fhirAvailable = false;
+
   @Column(name = "received_at", nullable = false, updatable = false)
   private Instant receivedAt = Instant.now();
 

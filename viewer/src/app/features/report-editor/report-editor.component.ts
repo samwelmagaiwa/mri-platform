@@ -6,19 +6,21 @@ import {
   computed,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { switchMap, catchError, of } from 'rxjs';
 import { StudyService } from '../../core/services/study.service';
 import { ReportService } from '../../core/services/report.service';
+import { AnalysisService } from '../../core/services/analysis.service';
 import { StudyDetail } from '../../core/models/study.model';
 import { Report } from '../../core/models/report.model';
+import { AnalysisJob } from '../../core/models/analysis.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 
 @Component({
   selector: 'app-report-editor',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, StatusBadgeComponent],
+  imports: [CommonModule, ReactiveFormsModule, StatusBadgeComponent, RouterLink],
   templateUrl: './report-editor.component.html',
   styleUrl: './report-editor.component.scss',
 })
@@ -28,8 +30,10 @@ export class ReportEditorComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly studyService = inject(StudyService);
   private readonly reportService = inject(ReportService);
+  private readonly analysisService = inject(AnalysisService);
 
   readonly studyId = signal<string>('');
+  readonly analysisJob = signal<AnalysisJob | null>(null);
   readonly study = signal<StudyDetail | null>(null);
   readonly report = signal<Report | null>(null);
 
@@ -59,6 +63,9 @@ export class ReportEditorComponent implements OnInit {
     this.studyId.set(id);
     this.loadStudy(id);
     this.loadReport(id);
+    this.analysisService.getLatestJob(id).pipe(
+      catchError(() => of(null))
+    ).subscribe(j => this.analysisJob.set(j));
   }
 
   private loadStudy(id: string): void {
