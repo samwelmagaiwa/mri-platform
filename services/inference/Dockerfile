@@ -2,10 +2,20 @@
 FROM python:3.11-slim AS deps
 WORKDIR /app
 
+# Raise uv download timeout — torch and MONAI are large packages
+ENV UV_HTTP_TIMEOUT=300
+
 RUN pip install --no-cache-dir uv
 
 COPY pyproject.toml .
-RUN uv pip install --system --no-cache-dir .
+
+# Install CPU-only PyTorch from the official CPU index first so uv does NOT
+# pull the CUDA build (~2.5 GB of nvidia-* wheels + triton).
+# torch+MONAI CPU: ~400 MB total vs ~3+ GB with CUDA.
+RUN uv pip install --system --no-cache-dir \
+      --extra-index-url https://download.pytorch.org/whl/cpu \
+      torch torchvision \
+  && uv pip install --system --no-cache-dir .
 
 # ── Stage 2: Runtime ──────────────────────────────────────────────────────────
 FROM python:3.11-slim AS runtime

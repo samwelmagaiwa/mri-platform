@@ -6,7 +6,11 @@ WORKDIR /app
 RUN apk add --no-cache python3 make g++
 
 COPY package*.json ./
-RUN npm install --no-audit --no-fund
+# Raise npm fetch timeout to handle slow/flaky registry connections in Docker
+RUN npm config set fetch-timeout 300000 \
+ && npm config set fetch-retry-mintimeout 20000 \
+ && npm config set fetch-retry-maxtimeout 120000 \
+ && npm install --no-audit --no-fund
 
 COPY . .
 RUN npm run build
