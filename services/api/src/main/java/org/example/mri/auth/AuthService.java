@@ -44,7 +44,9 @@ public class AuthService {
     this.auditService = auditService;
   }
 
-  @Transactional
+  // noRollbackFor: ResponseStatusException is thrown on auth failure AFTER saving the failed-attempt
+  // increment — without this, Spring rolls back the transaction and the counter never persists.
+  @Transactional(noRollbackFor = ResponseStatusException.class)
   public LoginResponse login(LoginRequest request, String ipAddress, String userAgent) {
     // Always load from DB — constant-time username lookup prevents timing attacks
     User user = userRepo.findByUsernameCaseInsensitive(request.username()).orElse(null);
