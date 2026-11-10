@@ -1,0 +1,101 @@
+<div class="upload-page">
+  <nb-card class="upload-card">
+    <nb-card-header>
+      <nb-icon icon="upload-outline" class="header-icon"></nb-icon>
+      Upload DICOM Images
+    </nb-card-header>
+
+    <nb-card-body>
+
+      <!-- Drop zone -->
+      <div
+        class="drop-zone"
+        [class.drop-zone--over]="dragOver()"
+        [class.drop-zone--has-file]="selectedFile && state() === 'idle'"
+        (dragover)="onDragOver($event)"
+        (dragleave)="onDragLeave($event)"
+        (drop)="onDrop($event)"
+        (click)="fileInput.click()"
+      >
+        <input
+          #fileInput
+          type="file"
+          [accept]="acceptTypes"
+          class="file-input"
+          (change)="onFileSelected($event)"
+        />
+
+        <nb-icon
+          [icon]="selectedFile ? 'file-outline' : 'cloud-upload-outline'"
+          class="drop-icon"
+        ></nb-icon>
+
+        <ng-container *ngIf="!selectedFile; else fileSelected">
+          <p class="drop-text">Drag &amp; drop a file here, or <strong>click to browse</strong></p>
+          <p class="drop-hint">Supported: <code>.dcm</code>, <code>.dicom</code>, <code>.ima</code>, <code>.zip</code></p>
+        </ng-container>
+
+        <ng-template #fileSelected>
+          <p class="drop-text file-name">{{ selectedFile!.name }}</p>
+          <p class="drop-hint">{{ (selectedFile!.size / 1024 / 1024).toFixed(2) }} MB</p>
+        </ng-template>
+      </div>
+
+      <!-- Progress bar -->
+      <div *ngIf="state() === 'uploading'" class="progress-section">
+        <p class="progress-label">Uploading… {{ progress() }}%</p>
+        <nb-progress-bar
+          [value]="progress()"
+          status="primary"
+          [displayValue]="false"
+        ></nb-progress-bar>
+      </div>
+
+      <!-- Result -->
+      <div *ngIf="state() === 'done' && result() as r" class="result-section">
+        <nb-alert *ngIf="r.uploaded > 0" status="success" closable="false">
+          <nb-icon icon="checkmark-circle-outline"></nb-icon>
+          <strong>{{ r.uploaded }}</strong> file{{ r.uploaded !== 1 ? 's' : '' }} uploaded successfully.
+        </nb-alert>
+        <nb-alert *ngIf="r.duplicates > 0" status="info" closable="false">
+          <nb-icon icon="info-outline"></nb-icon>
+          <strong>{{ r.duplicates }}</strong> duplicate{{ r.duplicates !== 1 ? 's' : '' }} already in PACS — skipped.
+        </nb-alert>
+        <nb-alert *ngIf="r.invalid > 0" status="warning" closable="false">
+          <nb-icon icon="alert-triangle-outline"></nb-icon>
+          <strong>{{ r.invalid }}</strong> invalid file{{ r.invalid !== 1 ? 's' : '' }} skipped.
+        </nb-alert>
+        <ul *ngIf="r.errors.length" class="error-list">
+          <li *ngFor="let err of r.errors">{{ err }}</li>
+        </ul>
+        <nb-alert *ngIf="r.uploaded === 0 && r.duplicates === 0 && r.invalid === 0" status="warning" closable="false">
+          No DICOM files were found in the upload.
+        </nb-alert>
+      </div>
+
+      <!-- Error -->
+      <nb-alert *ngIf="state() === 'error'" status="danger" closable="false">
+        <nb-icon icon="alert-circle-outline"></nb-icon>
+        {{ errorMessage() }}
+      </nb-alert>
+
+    </nb-card-body>
+
+    <nb-card-footer class="card-footer">
+      <button
+        nbButton
+        status="primary"
+        [disabled]="!selectedFile || state() === 'uploading'"
+        [nbSpinner]="state() === 'uploading'"
+        nbSpinnerStatus="control"
+        (click)="upload()"
+      >
+        <nb-icon icon="upload-outline"></nb-icon>
+        Upload
+      </button>
+      <button nbButton ghost status="basic" (click)="reset()" [disabled]="state() === 'uploading'">
+        Clear
+      </button>
+    </nb-card-footer>
+  </nb-card>
+</div>

@@ -51,29 +51,27 @@ export class ShellComponent implements OnInit, OnDestroy {
     { title: 'Sign Out',        icon: 'log-out-outline' },
   ];
 
-  /** Sidebar nav items — Nebular NbMenuModule format */
-  items: NbMenuItem[] = [];
-
-  ngOnInit(): void {
+  /** Sidebar nav items — reactive so they update when auth state changes */
+  readonly items = computed<NbMenuItem[]>(() => {
     const roles = this.userRoles();
-    this.items = [
-      {
-        title: 'Worklist',
-        icon:  'list-outline',
-        link:  '/worklist',
-        home:  true,
-      },
+    return [
+      { title: 'Worklist',   icon: 'list-outline',      link: '/worklist', home: true },
       ...(roles.includes('ADMIN') || roles.includes('ML_ENGINEER')
         ? [{ title: 'AI Models', icon: 'hard-drive-outline', link: '/models' }]
         : []),
+      ...(roles.includes('ADMIN') || roles.includes('TECHNICIAN')
+        ? [{ title: 'Upload',    icon: 'upload-outline',    link: '/upload' }]
+        : []),
       ...(roles.includes('ADMIN')
         ? [
-            { title: 'User Admin', icon: 'people-outline',   link: '/admin' },
+            { title: 'User Admin', icon: 'people-outline',    link: '/admin' },
             { title: 'Audit Log',  icon: 'clipboard-outline', link: '/audit' },
           ]
         : []),
     ];
+  });
 
+  ngOnInit(): void {
     this.menuSub = this.menuService.onItemClick()
       .pipe(filter(({ tag }) => tag === 'user-context-menu'))
       .subscribe(({ item }) => {

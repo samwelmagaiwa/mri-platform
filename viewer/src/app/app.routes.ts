@@ -55,6 +55,11 @@ export const routes: Routes = [
             (m) => m.ModelVersionsComponent,
           ),
       },
+      {
+        path: 'upload',
+        loadComponent: () =>
+          import('./features/upload/upload.component').then((m) => m.UploadComponent),
+      },
       { path: '', redirectTo: 'worklist', pathMatch: 'full' },
     ],
   },

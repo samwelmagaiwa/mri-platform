@@ -1,0 +1,113 @@
+.upload-page {
+  display: flex;
+  justify-content: center;
+  padding: 2rem 1rem;
+}
+
+.upload-card {
+  width: 100%;
+  max-width: 640px;
+
+  nb-card-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
+
+  .header-icon {
+    font-size: 1.3rem;
+  }
+}
+
+.drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 2.5rem 1.5rem;
+  border: 2px dashed nb-theme(color-basic-400);
+  border-radius: nb-theme(border-radius);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  text-align: center;
+
+  &:hover,
+  &--over {
+    border-color: nb-theme(color-primary-500);
+    background: nb-theme(color-primary-transparent-100);
+  }
+
+  &--has-file {
+    border-color: nb-theme(color-success-500);
+  }
+}
+
+.file-input {
+  display: none;
+}
+
+.drop-icon {
+  font-size: 2.5rem;
+  color: nb-theme(color-basic-600);
+}
+
+.drop-text {
+  margin: 0;
+  font-size: 0.95rem;
+  color: nb-theme(text-basic-color);
+
+  &.file-name {
+    font-weight: 600;
+    word-break: break-all;
+  }
+}
+
+.drop-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: nb-theme(text-hint-color);
+
+  code {
+    font-family: monospace;
+    background: nb-theme(color-basic-200);
+    padding: 0 0.2rem;
+    border-radius: 3px;
+  }
+}
+
+.progress-section {
+  margin-top: 1.25rem;
+
+  .progress-label {
+    font-size: 0.85rem;
+    color: nb-theme(text-hint-color);
+    margin-bottom: 0.4rem;
+  }
+}
+
+.result-section {
+  margin-top: 1.25rem;
+
+  nb-alert {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.5rem;
+  }
+}
+
+.error-list {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+  font-size: 0.82rem;
+  color: nb-theme(color-warning-700);
+}
+
+.card-footer {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+}

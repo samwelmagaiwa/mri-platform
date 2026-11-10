@@ -115,6 +115,28 @@ public class OrthancClient {
     }
   }
 
+  /**
+   * Uploads a single DICOM instance to Orthanc (POST /instances).
+   * Returns the Orthanc instance ID assigned, or null on failure.
+   */
+  public String uploadInstance(byte[] dicomBytes) {
+    try {
+      String url = orthancBaseUrl + "/instances";
+      HttpHeaders headers = new HttpHeaders();
+      headers.setContentType(org.springframework.http.MediaType.valueOf("application/dicom"));
+      HttpEntity<byte[]> request = new HttpEntity<>(dicomBytes, headers);
+      ResponseEntity<java.util.Map> response =
+          restTemplate.exchange(url, HttpMethod.POST, request, java.util.Map.class);
+      if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
+        return null;
+      }
+      return (String) response.getBody().get("ID");
+    } catch (RestClientException e) {
+      log.warn("Failed to upload DICOM instance to Orthanc: {}", e.getMessage());
+      return null;
+    }
+  }
+
   public record OrthancStudyInfo(
       String studyInstanceUid,
       String patientId,
