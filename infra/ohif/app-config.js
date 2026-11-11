@@ -97,13 +97,29 @@ window.config = {
 
         requestOptions: {
           auth: function () {
-            // Try localStorage first (same-origin: production via Nginx).
+            // 1. Try URL search params (?token=...)
+            try {
+              var urlParams = new URLSearchParams(window.location.search);
+              var urlToken = urlParams.get('token');
+              if (urlToken) {
+                try { window.localStorage.setItem('mri_viewer_token', urlToken); } catch (e) {}
+                return { Authorization: 'Bearer ' + urlToken };
+              }
+            } catch (e) {}
+
+            // 2. Try localStorage (same-origin: production via Nginx, or viewer iframe).
             var token = window.localStorage.getItem('mri_viewer_token');
-            // Fall back to cookie — set by the Angular app when the OHIF iframe is
+
+            // 3. Fall back to sessionStorage if stored there
+            if (!token) {
+              try { token = window.sessionStorage.getItem('mri_viewer_token'); } catch (e) {}
+            }
+
+            // 4. Fall back to cookie — set by the Angular app when the OHIF iframe is
             // cross-origin (dev: Angular dev-server:4200 embeds OHIF from Nginx:80).
             if (!token) {
               var m = document.cookie.match(/(?:^|;\s*)mri_viewer_token=([^;]+)/);
-              if (m) token = m[1];
+              if (m) token = decodeURIComponent(m[1]);
             }
             return token ? { Authorization: 'Bearer ' + token } : {};
           },

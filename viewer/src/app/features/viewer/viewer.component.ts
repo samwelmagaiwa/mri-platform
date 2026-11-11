@@ -5,6 +5,7 @@ import {
   inject,
   signal,
   computed,
+  NgZone,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -55,6 +56,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly toastr = inject(NbToastrService);
   private readonly http = inject(HttpClient);
+  private readonly ngZone = inject(NgZone);
 
   readonly studyId = signal<string>('');
   readonly study = signal<StudyDetail | null>(null);
@@ -95,6 +97,8 @@ export class ViewerComponent implements OnInit, OnDestroy {
   readonly ohifLoading = signal(true);
   readonly ohifLoadingText = signal('Connecting to DICOM server…');
   private ohifLoadTimer?: ReturnType<typeof setTimeout>;
+  /** Listener ref kept so we can removeEventListener on destroy */
+  private ohifMessageListener?: (e: MessageEvent) => void;
 
   // ── Series UIDs from QIDO-RS (seriesInstanceUid → used in OHIF URL) ───────
   readonly seriesUidMap = signal<Record<string, string>>({});
@@ -216,14 +220,73 @@ export class ViewerComponent implements OnInit, OnDestroy {
     this.auth.storeTokenForViewer(); // write JWT to localStorage before OHIF iframe loads
     this.loadStudy(id);
     this.loadJob(id);
+    this.registerOhifMessageListener();
+  }
+
+  ngOnDestroy(): void {
+    this.pollSub?.unsubscribe();
+    this.stopCine();
+    this.auth.clearViewerToken();
+    clearTimeout(this.ohifLoadTimer);
+    if (this.ohifMessageListener) {
+      window.removeEventListener('message', this.ohifMessageListener);
+    }
   }
 
   onIframeLoad(): void {
-    // OHIF fires 'load' once the HTML is parsed; actual image rendering starts after.
-    // Show a secondary message then clear the overlay after a short grace period.
+    // OHIF fires 'load' once the HTML is parsed; actual image rendering starts later.
+    // Use a heuristic timeout: 10s base + 15ms per image in the selected series,
+    // capped at 90s. The postMessage listener (registerOhifMessageListener) will
+    // clear the overlay earlier if OHIF signals that a frame has rendered.
     this.ohifLoadingText.set('Retrieving DICOM images…');
     clearTimeout(this.ohifLoadTimer);
-    this.ohifLoadTimer = setTimeout(() => this.ohifLoading.set(false), 4000);
+
+    // Find the instance count of the currently selected series from study data.
+    const selectedUid = this.selectedSeriesUid();
+    const study = this.study();
+    const selectedSeries = study?.series?.find(s => {
+      const map = this.seriesUidMap();
+      return Object.values(map).includes(selectedUid ?? '') &&
+             map[String(s.seriesNumber)] === selectedUid;
+    });
+    const instanceCount = selectedSeries?.imageCount ?? study?.imageCount ?? 100;
+
+    // 10 s base + 15 ms/instance, min 10 s, max 90 s
+    const waitMs = Math.min(90_000, Math.max(10_000, 10_000 + instanceCount * 15));
+    this.ohifLoadTimer = setTimeout(() => this.ohifLoading.set(false), waitMs);
+  }
+
+  /**
+   * Listens for postMessage events broadcast by OHIF / Cornerstone3D.
+   * OHIF v3 emits events on the parent window for certain viewer lifecycle hooks.
+   * We use these to dismiss the loading overlay as soon as the first frame renders,
+   * rather than waiting for the full heuristic timeout.
+   */
+  private registerOhifMessageListener(): void {
+    this.ohifMessageListener = (event: MessageEvent) => {
+      // Only trust messages from same origin (the Nginx-served OHIF)
+      if (event.origin !== window.location.origin) return;
+      const data = event.data;
+      if (!data || typeof data !== 'object') return;
+
+      // OHIF v3 / Cornerstone3D fires these event types on the parent window
+      // when the viewport has rendered its first image successfully.
+      const readyTypes = new Set([
+        'VIEWER_STATUS_CHANGED',
+        'CORNERSTONE_TOOLS_MOUSE_MOVE',
+        'CORNERSTONE_STACK_VIEWPORT_NEW_IMAGE',
+        'MEASUREMENT_ADDED',
+        'ohif-viewer-ready',
+      ]);
+
+      if (readyTypes.has(data.type) || data.eventName?.includes('IMAGE_RENDERED')) {
+        this.ngZone.run(() => {
+          clearTimeout(this.ohifLoadTimer);
+          this.ohifLoading.set(false);
+        });
+      }
+    };
+    window.addEventListener('message', this.ohifMessageListener);
   }
 
   selectSeries(seriesUid: string): void {
@@ -271,13 +334,6 @@ export class ViewerComponent implements OnInit, OnDestroy {
     ).pipe(catchError(() => of([]))).subscribe(arr => {
       if (arr?.length) this.dicomMeta.set(arr[0]);
     });
-  }
-
-  ngOnDestroy(): void {
-    this.pollSub?.unsubscribe();
-    this.stopCine();
-    this.auth.clearViewerToken();
-    clearTimeout(this.ohifLoadTimer);
   }
 
   // ── 3D & Toolbar Actions ─────────────────────────────────────────────────
