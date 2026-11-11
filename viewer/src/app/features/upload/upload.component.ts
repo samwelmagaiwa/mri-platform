@@ -250,6 +250,8 @@ export class UploadComponent {
         return 'Unsupported file type. Please upload a DICOM file (.dcm, .dicom, .ima), a ZIP archive, or a folder containing DICOM files.';
       case 403:
         return 'You do not have permission to upload files. Only Technicians and Administrators can upload DICOM images.';
+      case 404:
+        return 'Upload endpoint not found. Please ensure the backend service is running and up to date.';
       case 413:
         return 'The upload is too large. Please reduce the number of files or split into smaller batches.';
       case 0:

@@ -6,7 +6,12 @@
     <!-- Sidebar toggle -->
     <nb-actions size="small">
       <nb-action icon="menu-2-outline"
-                 nbSidebarToggle="main-sidebar"
+                 (click)="toggleSidebar()"
+                 (keydown.enter)="toggleSidebar()"
+                 (keydown.space)="toggleSidebar()"
+                 tabindex="0"
+                 role="button"
+                 aria-label="Toggle sidebar"
                  title="Toggle sidebar">
       </nb-action>
     </nb-actions>

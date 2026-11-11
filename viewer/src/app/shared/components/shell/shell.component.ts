@@ -8,6 +8,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import {
   NbLayoutModule,
   NbSidebarModule,
+  NbSidebarService,
   NbMenuModule,
   NbMenuService,
   NbContextMenuModule,
@@ -40,10 +41,16 @@ import {
 export class ShellComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly menuService = inject(NbMenuService);
+  private readonly sidebarService = inject(NbSidebarService);
   private menuSub?: Subscription;
 
   readonly username = computed<string>(() => this.auth.currentUser()?.username ?? 'User');
   readonly userRoles = computed<string[]>(() => this.auth.currentUser()?.roles ?? []);
+
+  /** Toggles the sidebar between expanded (wide) and compacted (narrow icon-only) modes */
+  toggleSidebar(): void {
+    this.sidebarService.toggle(true, 'main-sidebar');
+  }
 
   /** Context-menu items on the user avatar */
   readonly userMenu: NbMenuItem[] = [

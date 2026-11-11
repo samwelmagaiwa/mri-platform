@@ -15,4 +15,7 @@ public interface AnalysisJobRepository extends JpaRepository<AnalysisJob, UUID> 
 
   List<AnalysisJob> findByStatusInAndAttemptCountLessThan(
       List<AnalysisJobStatus> statuses, short maxAttempts);
+
+  List<AnalysisJob> findByStatusInAndAttemptCountGreaterThanEqual(
+      List<AnalysisJobStatus> statuses, short maxAttempts);
 }

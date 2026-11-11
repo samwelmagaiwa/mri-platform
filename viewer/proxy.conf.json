@@ -10,5 +10,25 @@
     "target": "http://localhost",
     "secure": false,
     "changeOrigin": true
+  },
+  "/app-config.js": {
+    "target": "http://localhost",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/app.bundle": {
+    "target": "http://localhost",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/init-service-worker.js": {
+    "target": "http://localhost",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/manifest.json": {
+    "target": "http://localhost",
+    "secure": false,
+    "changeOrigin": true
   }
 }

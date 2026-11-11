@@ -67,9 +67,17 @@ public class AnalysisJobService {
     Study study = studyRepo.findById(studyId)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Study not found"));
 
-    if (study.getStatus() != StudyStatus.IN_REVIEW) {
+    if (study.getStatus() != StudyStatus.IN_REVIEW
+        && study.getStatus() != StudyStatus.RECEIVED
+        && study.getStatus() != StudyStatus.ASSIGNED) {
       throw new ResponseStatusException(HttpStatus.CONFLICT,
-          "Analysis can only be triggered for studies in IN_REVIEW status (current: " + study.getStatus() + ")");
+          "Analysis cannot be triggered in status: " + study.getStatus());
+    }
+
+    // Auto-advance to IN_REVIEW so the radiologist can see the results
+    if (study.getStatus() != StudyStatus.IN_REVIEW) {
+      study.setStatus(StudyStatus.IN_REVIEW);
+      studyRepo.save(study);
     }
 
     ModelVersion model = modelVersionService.requireApproved();
@@ -132,6 +140,18 @@ public class AnalysisJobService {
     for (AnalysisJob job : retryable) {
       log.info("Retrying analysis job {} (attempt {})", job.getId(), job.getAttemptCount() + 1);
       submitToInference(job);
+      jobRepo.save(job);
+    }
+
+    // Finalize jobs that exhausted all retries but were never moved to FAILED
+    List<AnalysisJob> exhausted = jobRepo.findByStatusInAndAttemptCountGreaterThanEqual(
+        List.of(AnalysisJobStatus.FAILED_RETRYABLE), MAX_ATTEMPTS);
+    for (AnalysisJob job : exhausted) {
+      log.warn("Analysis job {} exhausted retries — marking FAILED", job.getId());
+      job.setStatus(AnalysisJobStatus.FAILED);
+      job.setCompletedAt(Instant.now());
+      job.getStudy().setStatus(StudyStatus.IN_REVIEW);
+      studyRepo.save(job.getStudy());
       jobRepo.save(job);
     }
   }

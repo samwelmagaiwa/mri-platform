@@ -169,15 +169,26 @@ export class ViewerComponent implements OnInit, OnDestroy {
   readonly ohifUrl = computed<SafeResourceUrl | null>(() => {
     const s = this.study();
     if (!s || !s.studyInstanceUid) return null;
+
+    // Always include SeriesInstanceUIDs: without it OHIF's hanging-protocol engine
+    // tries to match 'defaultDisplaySetId' and leaves the viewport black.
+    // Return null (keep loading overlay) until the QIDO-RS series call populates the map.
+    const map = this.seriesUidMap();
+    const explicitSeries = this.selectedSeriesUid();
+    const autoSeries = (() => {
+      const keys = Object.keys(map).sort((a, b) => Number(a) - Number(b));
+      return keys.length ? map[keys[0]] : null;
+    })();
+    const seriesUid = explicitSeries ?? autoSeries;
+    if (!seriesUid) return null;
+
     const port = window.location.port;
     const devMode = port !== '' && port !== '80' && port !== '443';
     const base = devMode
       ? `${window.location.protocol}//${window.location.hostname}/ohif/viewer`
       : '/ohif/viewer';
-    const seriesUid = this.selectedSeriesUid();
-    const seriesParam = seriesUid ? `&SeriesInstanceUIDs=${encodeURIComponent(seriesUid)}` : '';
     return this.sanitizer.bypassSecurityTrustResourceUrl(
-      `${base}?_v=2&StudyInstanceUIDs=${encodeURIComponent(s.studyInstanceUid)}${seriesParam}`,
+      `${base}?_v=2&StudyInstanceUIDs=${encodeURIComponent(s.studyInstanceUid)}&SeriesInstanceUIDs=${encodeURIComponent(seriesUid)}`,
     );
   });
 

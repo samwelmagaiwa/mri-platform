@@ -28,14 +28,38 @@
     nb-sidebar.mri-sidebar {
       background-color: #060d1a !important;
       border-right: 1px solid #162032 !important;
+      transition: width 0.2s ease;
 
       .main-container {
         background-color: #060d1a !important;
         padding-top: 0.5rem;
+        transition: width 0.2s ease;
       }
 
       .scrollable {
         padding: 0;
+      }
+
+      &.compacted {
+        nb-menu .menu-item {
+          a {
+            justify-content: center !important;
+            padding: 0.65rem 0 !important;
+
+            nb-icon {
+              margin-right: 0 !important;
+              font-size: 1.25rem !important;
+            }
+
+            .menu-title {
+              display: none !important;
+            }
+          }
+
+          a.active {
+            border-left: 3px solid #3880ff !important;
+          }
+        }
       }
     }
 
@@ -125,9 +149,25 @@
 // ── Force header controls to be clearly visible ───────────────────────────────
 :host ::ng-deep {
   nb-layout-header {
+    nb-action {
+      cursor: pointer;
+      outline: none;
+      border-radius: 4px;
+      transition: background-color 0.15s ease;
+
+      &:hover {
+        background-color: rgba(255, 255, 255, 0.06);
+      }
+
+      &:focus-visible {
+        box-shadow: 0 0 0 2px #3880ff;
+      }
+    }
+
     nb-action nb-icon {
       color: #93b4d4 !important;
       font-size: 1.3rem;
+      transition: color 0.15s ease;
     }
 
     nb-action:hover nb-icon {
