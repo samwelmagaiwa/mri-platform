@@ -142,42 +142,4 @@ window.config = {
     { commandName: 'toggleReferenceLines', label: 'Reference Lines',   keys: ['shift+r'] },
   ],
 
-  // ── Longitudinal mode overrides: enable every available tool ───────────────
-  modesConfiguration: {
-    '@ohif/mode-longitudinal': {
-      // Toolbar — explicit list ensures every tool is present even if the
-      // mode default omits newer ones from the installed extension version.
-      toolbarButtons: [
-        // Annotation measurement tools
-        { id: 'Length',         type: 'tool', toolName: 'Length' },
-        { id: 'Bidirectional',  type: 'tool', toolName: 'Bidirectional' },
-        { id: 'ArrowAnnotate', type: 'tool', toolName: 'ArrowAnnotate' },
-        { id: 'Angle',          type: 'tool', toolName: 'Angle' },
-        { id: 'CobbAngle',      type: 'tool', toolName: 'CobbAngle' },
-        { id: 'EllipticalROI',  type: 'tool', toolName: 'EllipticalROI' },
-        { id: 'RectangleROI',   type: 'tool', toolName: 'RectangleROI' },
-        { id: 'CircleROI',      type: 'tool', toolName: 'CircleROI' },
-        { id: 'PlanarFreehandROI', type: 'tool', toolName: 'PlanarFreehandROI' },
-        { id: 'SplineROI',      type: 'tool', toolName: 'SplineROI' },
-        { id: 'LivewireContour',type: 'tool', toolName: 'LivewireContour' },
-
-        // Window / navigation
-        { id: 'WindowLevel', type: 'tool', toolName: 'WindowLevel' },
-        { id: 'Pan',         type: 'tool', toolName: 'Pan' },
-        { id: 'Zoom',        type: 'tool', toolName: 'Zoom' },
-        { id: 'StackScroll', type: 'tool', toolName: 'StackScroll' },
-        { id: 'Magnify',     type: 'tool', toolName: 'Magnify' },
-
-        // Advanced overlays / utilities
-        { id: 'Probe',                type: 'tool', toolName: 'Probe' },
-        { id: 'DICOMTagBrowser',      type: 'tool', toolName: 'DICOMTagBrowser' },
-        { id: 'WindowLevelRegion',    type: 'tool', toolName: 'WindowLevelRegion' },
-        { id: 'UltrasoundDirectional',type: 'tool', toolName: 'UltrasoundDirectional' },
-        { id: 'Calibration',          type: 'tool', toolName: 'Calibration' },
-        { id: 'Cine',                 type: 'tool', toolName: 'Cine' },
-        { id: 'ReferenceCursors',     type: 'tool', toolName: 'ReferenceCursors' },
-        { id: 'CrossHairs',           type: 'tool', toolName: 'CrossHairs' },
-      ],
-    },
-  },
 };
