@@ -69,7 +69,20 @@ html, body {
   font-family: 'Segoe UI', system-ui, Roboto, Arial, sans-serif;
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
+
+  // Prevent any single element from forcing a horizontal scrollbar
+  overflow-x: hidden;
 }
+
+/* ── Responsive layout helpers ────────────────────────────────────────────── */
+
+// Nebular layout fills full width at all breakpoints
+nb-layout, nb-layout .layout, nb-layout .layout-container {
+  min-width: 0 !important;
+}
+
+// All flex/grid containers respect the viewport width
+* { min-width: 0; }
 
 /* Root app fills the viewport */
 app-root {

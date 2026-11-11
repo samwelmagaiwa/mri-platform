@@ -108,6 +108,8 @@
     font-weight: 600;
     color: #93a8c1;
     letter-spacing: 0.3px;
+
+    @media (max-width: 480px) { display: none; }
   }
 }
 

@@ -84,6 +84,7 @@
 
     <nb-card-footer class="card-footer">
       <button
+        *ngIf="state() !== 'done'; else uploadedBtn"
         nbButton
         status="primary"
         [disabled]="!selectedFile || state() === 'uploading'"
@@ -94,6 +95,12 @@
         <nb-icon icon="upload-outline"></nb-icon>
         Upload
       </button>
+      <ng-template #uploadedBtn>
+        <button nbButton status="success" (click)="reset()">
+          <nb-icon icon="plus-outline"></nb-icon>
+          Upload Another
+        </button>
+      </ng-template>
       <button nbButton ghost status="basic" (click)="reset()" [disabled]="state() === 'uploading'">
         Clear
       </button>
