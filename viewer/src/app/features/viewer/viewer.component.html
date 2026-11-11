@@ -162,7 +162,9 @@
           </div>
           <!-- Series cards -->
           @for (ser of study()!.series; track ser.id) {
-            <div class="series-card-real" [class.active]="ser.seriesNumber === 1" (click)="setLayout('1-up')">
+            <div class="series-card-real"
+                 [class.active]="selectedSeriesUid() === seriesUidMap()[String(ser.seriesNumber)] || (!selectedSeriesUid() && ser.seriesNumber === 1)"
+                 (click)="selectSeries(seriesUidMap()[String(ser.seriesNumber)] ?? '')">
               <div class="scr-thumb">
                 <div class="scr-thumb-placeholder">
                   <nb-icon icon="image-outline"></nb-icon>
@@ -209,7 +211,18 @@
     <!-- ── CENTER: OHIF Viewport ──────────────────────────────────────── -->
     <main class="viewport-workspace">
       @if (ohifUrl()) {
-        <iframe [src]="ohifUrl()!" class="ohif-iframe" title="OHIF DICOM Viewer"></iframe>
+        <iframe [src]="ohifUrl()!" class="ohif-iframe" title="OHIF DICOM Viewer"
+                (load)="onIframeLoad()"></iframe>
+        @if (ohifLoading()) {
+          <div class="ohif-loading-overlay">
+            <div class="ohif-loading-card">
+              <div class="ohif-spinner-ring"></div>
+              <div class="ohif-loading-title">Loading DICOM Viewer</div>
+              <div class="ohif-loading-sub">{{ ohifLoadingText() }}</div>
+              <div class="ohif-loading-hint">Large CT / MRI volumes may take 10–30 seconds</div>
+            </div>
+          </div>
+        }
       } @else {
         <div class="viewport-placeholder">
           <div [nbSpinner]="true" nbSpinnerStatus="primary" class="viewport-spinner"></div>

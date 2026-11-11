@@ -1595,3 +1595,64 @@
   0%, 100% { opacity: 1; transform: scale(1); }
   50%       { opacity: 0.4; transform: scale(0.8); }
 }
+
+// ── OHIF Loading Overlay ──────────────────────────────────────────────────────
+.viewport-workspace {
+  position: relative;
+}
+
+.ohif-loading-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 20, 35, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  backdrop-filter: blur(4px);
+}
+
+.ohif-loading-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 2rem 2.5rem;
+  background: rgba(16, 32, 54, 0.95);
+  border: 1px solid rgba(100, 160, 240, 0.2);
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  max-width: 320px;
+  text-align: center;
+}
+
+.ohif-spinner-ring {
+  width: 48px;
+  height: 48px;
+  border: 3px solid rgba(100, 160, 240, 0.15);
+  border-top-color: #4fa3e8;
+  border-radius: 50%;
+  animation: ohif-spin 0.9s linear infinite;
+}
+
+@keyframes ohif-spin {
+  to { transform: rotate(360deg); }
+}
+
+.ohif-loading-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #c8dff5;
+  letter-spacing: 0.03em;
+}
+
+.ohif-loading-sub {
+  font-size: 0.8rem;
+  color: #7aa8d4;
+}
+
+.ohif-loading-hint {
+  font-size: 0.7rem;
+  color: #3d6080;
+  margin-top: 0.25rem;
+}

@@ -91,6 +91,15 @@ export class ViewerComponent implements OnInit, OnDestroy {
   readonly loading = signal(true);
   readonly triggeringAnalysis = signal(false);
 
+  // ── OHIF loading state ────────────────────────────────────────────────────
+  readonly ohifLoading = signal(true);
+  readonly ohifLoadingText = signal('Connecting to DICOM server…');
+  private ohifLoadTimer?: ReturnType<typeof setTimeout>;
+
+  // ── Series UIDs from QIDO-RS (seriesInstanceUid → used in OHIF URL) ───────
+  readonly seriesUidMap = signal<Record<string, string>>({});
+  readonly selectedSeriesUid = signal<string | null>(null);
+
   // ── 3D & OHIF Toolbar State ──────────────────────────────────────────────
   readonly activeTool = signal<string>('window-level');
   readonly isMeasurementMenuOpen = signal(false);
@@ -160,17 +169,15 @@ export class ViewerComponent implements OnInit, OnDestroy {
   readonly ohifUrl = computed<SafeResourceUrl | null>(() => {
     const s = this.study();
     if (!s || !s.studyInstanceUid) return null;
-    // When running via the Angular dev server (non-standard port), load OHIF
-    // directly from Nginx so its hash-suffixed bundle files resolve correctly.
-    // In production all traffic goes through Nginx on port 80/443, so the
-    // relative path works fine.
     const port = window.location.port;
     const devMode = port !== '' && port !== '80' && port !== '443';
     const base = devMode
       ? `${window.location.protocol}//${window.location.hostname}/ohif/viewer`
       : '/ohif/viewer';
+    const seriesUid = this.selectedSeriesUid();
+    const seriesParam = seriesUid ? `&SeriesInstanceUIDs=${encodeURIComponent(seriesUid)}` : '';
     return this.sanitizer.bypassSecurityTrustResourceUrl(
-      `${base}?_v=2&StudyInstanceUIDs=${encodeURIComponent(s.studyInstanceUid)}`,
+      `${base}?_v=2&StudyInstanceUIDs=${encodeURIComponent(s.studyInstanceUid)}${seriesParam}`,
     );
   });
 
@@ -200,6 +207,20 @@ export class ViewerComponent implements OnInit, OnDestroy {
     this.loadJob(id);
   }
 
+  onIframeLoad(): void {
+    // OHIF fires 'load' once the HTML is parsed; actual image rendering starts after.
+    // Show a secondary message then clear the overlay after a short grace period.
+    this.ohifLoadingText.set('Retrieving DICOM images…');
+    clearTimeout(this.ohifLoadTimer);
+    this.ohifLoadTimer = setTimeout(() => this.ohifLoading.set(false), 4000);
+  }
+
+  selectSeries(seriesUid: string): void {
+    this.ohifLoading.set(true);
+    this.ohifLoadingText.set('Loading series…');
+    this.selectedSeriesUid.set(seriesUid);
+  }
+
   switchDrawerTab(tab: 'series' | 'info'): void {
     this.drawerTab.set(tab);
   }
@@ -212,6 +233,23 @@ export class ViewerComponent implements OnInit, OnDestroy {
       return (v as Record<string, string>)['Alphabetic'] || '—';
     }
     return String(v ?? '—');
+  }
+
+  private loadSeriesUids(studyUid: string | null): void {
+    if (!studyUid) return;
+    this.http.get<Record<string, { vr: string; Value?: unknown[] }>[]>(
+      `/api/v1/dicomweb/studies/${encodeURIComponent(studyUid)}/series`
+    ).pipe(catchError(() => of([]))).subscribe(arr => {
+      const map: Record<string, string> = {};
+      arr.forEach(entry => {
+        const uidEntry = entry['0020000E'];
+        const uid = uidEntry?.Value?.[0];
+        const numEntry = entry['00200011'];
+        const num = numEntry?.Value?.[0];
+        if (uid && num != null) map[String(num)] = String(uid);
+      });
+      this.seriesUidMap.set(map);
+    });
   }
 
   private loadDicomMeta(): void {
@@ -228,6 +266,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
     this.pollSub?.unsubscribe();
     this.stopCine();
     this.auth.clearViewerToken();
+    clearTimeout(this.ohifLoadTimer);
   }
 
   // ── 3D & Toolbar Actions ─────────────────────────────────────────────────
@@ -402,6 +441,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
         this.study.set(s);
         this.loading.set(false);
         this.loadDicomMeta();
+        this.loadSeriesUids(s.studyInstanceUid);
       },
       error: () => {
         this.toastr.danger('Could not load study information', 'Viewer Error');
