@@ -1,4 +1,157 @@
 <div class="admin-container">
+
+  <!-- ── PACS Import Card ─────────────────────────────────────── -->
+  <nb-card class="sync-card">
+    <nb-card-header class="sync-header">
+      <div class="title-with-icon">
+        <nb-icon icon="cloud-download-outline" status="info"></nb-icon>
+        <h2>Import from PACS</h2>
+      </div>
+      <button
+        nbButton
+        status="basic"
+        outline
+        size="small"
+        [disabled]="syncing()"
+        [nbSpinner]="syncing()"
+        nbSpinnerStatus="primary"
+        (click)="syncFromPacs()"
+        nbTooltip="Import all studies from Orthanc at once (no filter)"
+      >
+        <nb-icon icon="sync-outline"></nb-icon>
+        {{ syncing() ? 'Syncing…' : 'Sync All' }}
+      </button>
+    </nb-card-header>
+
+    <!-- Search bar -->
+    <nb-card-body class="sync-search-body">
+      <div class="search-row">
+        <nb-form-field class="search-field">
+          <nb-icon nbPrefix icon="person-outline"></nb-icon>
+          <input
+            nbInput
+            fullWidth
+            placeholder="Search by patient name…"
+            [value]="searchQuery()"
+            (input)="searchQuery.set($any($event.target).value)"
+            (keydown.enter)="searchPacs()"
+          />
+        </nb-form-field>
+        <button
+          nbButton
+          status="info"
+          [disabled]="searching()"
+          [nbSpinner]="searching()"
+          nbSpinnerStatus="control"
+          (click)="searchPacs()"
+        >
+          <nb-icon icon="search-outline"></nb-icon>
+          Search PACS
+        </button>
+      </div>
+
+      <!-- Search results table -->
+      @if (searchResults().length > 0) {
+        <div class="search-results">
+          <div class="results-toolbar">
+            <span class="results-count">{{ searchResults().length }} study/studies found</span>
+            <div class="results-actions">
+              <button nbButton size="tiny" ghost status="basic" (click)="toggleSelectAll()">
+                {{ allNewSelected ? 'Deselect All' : 'Select All New' }}
+              </button>
+              <button
+                nbButton
+                status="success"
+                size="small"
+                [disabled]="selectedIds().size === 0 || importing()"
+                [nbSpinner]="importing()"
+                nbSpinnerStatus="control"
+                (click)="importSelected()"
+              >
+                <nb-icon icon="download-outline"></nb-icon>
+                Import Selected ({{ selectedIds().size }})
+              </button>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="mri-table search-table">
+              <thead>
+                <tr>
+                  <th class="col-check"></th>
+                  <th>Patient Name</th>
+                  <th>Patient ID</th>
+                  <th>Study Date</th>
+                  <th>Description</th>
+                  <th>Modality</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (study of searchResults(); track study.orthancId) {
+                  <tr class="table-row" [class.row-imported]="study.alreadyImported">
+                    <td class="col-check">
+                      @if (!study.alreadyImported) {
+                        <input
+                          type="checkbox"
+                          class="study-checkbox"
+                          [checked]="isSelected(study.orthancId)"
+                          (change)="toggleSelect(study.orthancId)"
+                        />
+                      }
+                    </td>
+                    <td>{{ study.patientName || '—' }}</td>
+                    <td>{{ study.patientId || '—' }}</td>
+                    <td>{{ study.studyDate ? formatDicomDate(study.studyDate) : '—' }}</td>
+                    <td>{{ study.description || '—' }}</td>
+                    <td>{{ study.modality || '—' }}</td>
+                    <td>
+                      @if (study.alreadyImported) {
+                        <span class="badge-imported">Already imported</span>
+                      } @else {
+                        <span class="badge-new">New</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+
+      <!-- Sync result summary -->
+      @if (syncResult(); as r) {
+        <div class="sync-result">
+          <div class="sync-stats">
+            <div class="sync-stat sync-stat--registered">
+              <nb-icon icon="checkmark-circle-2-outline"></nb-icon>
+              <span class="stat-value">{{ r.registered }}</span>
+              <span class="stat-label">Imported</span>
+            </div>
+            <div class="sync-stat sync-stat--skipped">
+              <nb-icon icon="minus-circle-outline"></nb-icon>
+              <span class="stat-value">{{ r.skipped }}</span>
+              <span class="stat-label">Already existed</span>
+            </div>
+            <div class="sync-stat sync-stat--failed">
+              <nb-icon icon="alert-triangle-outline"></nb-icon>
+              <span class="stat-value">{{ r.failed }}</span>
+              <span class="stat-label">Failed</span>
+            </div>
+          </div>
+          @if (r.errors.length > 0) {
+            <ul class="sync-errors">
+              @for (err of r.errors; track err) {
+                <li>{{ err }}</li>
+              }
+            </ul>
+          }
+        </div>
+      }
+    </nb-card-body>
+  </nb-card>
+
   <nb-card class="admin-card" [nbSpinner]="loading()" nbSpinnerStatus="primary" nbSpinnerMessage="Loading users...">
 
     <!-- ── Header ─────────────────────────────────────────── -->

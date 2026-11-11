@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
 import {
   NbCardModule,
   NbInputModule,
@@ -14,6 +15,23 @@ import {
 } from '@nebular/theme';
 import { UserService } from '../../core/services/user.service';
 import { UserSummary } from '../../core/models/user.model';
+
+interface SyncResult {
+  registered: number;
+  skipped: number;
+  failed: number;
+  errors: string[];
+}
+
+interface OrthancStudyPreview {
+  orthancId: string;
+  patientName: string | null;
+  patientId: string | null;
+  studyDate: string | null;
+  description: string | null;
+  modality: string | null;
+  alreadyImported: boolean;
+}
 
 @Component({
   selector: 'app-admin',
@@ -35,6 +53,7 @@ import { UserSummary } from '../../core/models/user.model';
 })
 export class AdminComponent implements OnInit {
   private readonly userService = inject(UserService);
+  private readonly http = inject(HttpClient);
   private readonly fb = inject(FormBuilder);
   private readonly toastr = inject(NbToastrService);
 
@@ -42,6 +61,15 @@ export class AdminComponent implements OnInit {
   readonly loading = signal(false);
   readonly showCreateForm = signal(false);
   readonly creating = signal(false);
+  readonly syncing = signal(false);
+  readonly syncResult = signal<SyncResult | null>(null);
+
+  // ── PACS Search ────────────────────────────────────────────────────────────
+  readonly searchQuery = signal('');
+  readonly searching = signal(false);
+  readonly searchResults = signal<OrthancStudyPreview[]>([]);
+  readonly selectedIds = signal<Set<string>>(new Set());
+  readonly importing = signal(false);
 
   readonly availableRoles = ['ADMIN', 'RADIOLOGIST', 'TECHNICIAN', 'REFERRING_CLINICIAN'];
 
@@ -124,6 +152,108 @@ export class AdminComponent implements OnInit {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
+    });
+  }
+
+  formatDicomDate(dicomDate: string): string {
+    if (!dicomDate || dicomDate.length !== 8) return dicomDate;
+    return `${dicomDate.substring(6, 8)}/${dicomDate.substring(4, 6)}/${dicomDate.substring(0, 4)}`;
+  }
+
+  searchPacs(): void {
+    this.searching.set(true);
+    this.searchResults.set([]);
+    this.selectedIds.set(new Set());
+    const q = this.searchQuery();
+    this.http.get<OrthancStudyPreview[]>(`/api/v1/admin/pacs/search${q ? '?q=' + encodeURIComponent(q) : ''}`).subscribe({
+      next: (results) => {
+        this.searchResults.set(results);
+        this.searching.set(false);
+        if (results.length === 0) {
+          this.toastr.info('No studies found matching that patient name.', 'Search Result');
+        }
+      },
+      error: () => {
+        this.searching.set(false);
+        this.toastr.danger('Could not reach Orthanc PACS.', 'Search Failed');
+      },
+    });
+  }
+
+  toggleSelect(orthancId: string): void {
+    this.selectedIds.update(set => {
+      const next = new Set(set);
+      next.has(orthancId) ? next.delete(orthancId) : next.add(orthancId);
+      return next;
+    });
+  }
+
+  toggleSelectAll(): void {
+    const importable = this.searchResults().filter(s => !s.alreadyImported).map(s => s.orthancId);
+    const allSelected = importable.every(id => this.selectedIds().has(id));
+    this.selectedIds.set(allSelected ? new Set() : new Set(importable));
+  }
+
+  isSelected(orthancId: string): boolean {
+    return this.selectedIds().has(orthancId);
+  }
+
+  get allNewSelected(): boolean {
+    const importable = this.searchResults().filter(s => !s.alreadyImported).map(s => s.orthancId);
+    return importable.length > 0 && importable.every(id => this.selectedIds().has(id));
+  }
+
+  importSelected(): void {
+    const ids = Array.from(this.selectedIds());
+    if (!ids.length) return;
+    this.importing.set(true);
+    this.syncResult.set(null);
+    this.http.post<SyncResult>('/api/v1/admin/pacs/sync/selected', { orthancIds: ids }).subscribe({
+      next: (result) => {
+        this.syncResult.set(result);
+        this.importing.set(false);
+        this.selectedIds.set(new Set());
+        // mark imported studies in the results list
+        this.searchResults.update(list =>
+          list.map(s => ids.includes(s.orthancId) ? { ...s, alreadyImported: true } : s)
+        );
+        this.toastr.success(
+          `${result.registered} study records imported from PACS`,
+          'Import Complete',
+        );
+      },
+      error: () => {
+        this.importing.set(false);
+        this.toastr.danger('Import failed. Check API logs.', 'Import Error');
+      },
+    });
+  }
+
+  syncFromPacs(): void {
+    this.syncing.set(true);
+    this.syncResult.set(null);
+    this.http.post<SyncResult>('/api/v1/admin/pacs/sync', null).subscribe({
+      next: (result) => {
+        this.syncResult.set(result);
+        this.syncing.set(false);
+        if (result.registered > 0) {
+          this.toastr.success(
+            `${result.registered} new study records imported from PACS`,
+            'Sync Complete',
+          );
+        } else if (result.failed > 0) {
+          this.toastr.warning(
+            `${result.failed} studies could not be imported. See details below.`,
+            'Sync Finished with Errors',
+          );
+        } else {
+          this.toastr.info('All PACS studies are already in the database.', 'Sync Complete');
+        }
+      },
+      error: () => {
+        this.syncing.set(false);
+        this.toastr.danger('Could not reach Orthanc PACS. Is the service running?', 'Sync Failed');
+      },
     });
   }
 
