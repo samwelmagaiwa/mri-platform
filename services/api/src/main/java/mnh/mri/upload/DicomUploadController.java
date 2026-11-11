@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.io.IOException;
+import java.util.List;
 
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -60,6 +61,39 @@ public class DicomUploadController {
 
     try {
       UploadResultDto result = uploadService.upload(file);
+      return ResponseEntity.ok(result);
+    } catch (IOException e) {
+      return ResponseEntity.internalServerError().build();
+    }
+  }
+
+  @Operation(
+      summary = "Upload multiple DICOM files (folder/batch)",
+      description = """
+          Accepts multiple files in a single multipart request (from a folder selection or
+          batch upload). Each file is validated individually — DICOM magic bytes are checked
+          and each file is forwarded to Orthanc. ZIP files within the batch are also extracted.
+          Returns aggregated counts of uploaded, duplicate, and invalid files across all inputs.
+          Requires ADMIN or TECHNICIAN role.
+          """)
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Batch processed",
+          content = @Content(schema = @Schema(implementation = UploadResultDto.class))),
+      @ApiResponse(responseCode = "400", description = "No files provided"),
+      @ApiResponse(responseCode = "403", description = "Insufficient role"),
+      @ApiResponse(responseCode = "500", description = "Server error during upload"),
+  })
+  @PostMapping(path = "/batch", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+  @PreAuthorize("hasAnyRole('ADMIN','TECHNICIAN')")
+  public ResponseEntity<UploadResultDto> uploadBatch(
+      @RequestParam("files") List<MultipartFile> files) {
+
+    if (files == null || files.isEmpty()) {
+      return ResponseEntity.badRequest().build();
+    }
+
+    try {
+      UploadResultDto result = uploadService.uploadBatch(files);
       return ResponseEntity.ok(result);
     } catch (IOException e) {
       return ResponseEntity.internalServerError().build();

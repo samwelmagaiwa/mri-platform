@@ -36,6 +36,24 @@ public class DicomUploadService {
     this.orthancClient = orthancClient;
   }
 
+  public UploadResultDto uploadBatch(List<MultipartFile> files) throws IOException {
+    int uploaded = 0, duplicates = 0, invalid = 0;
+    List<String> errors = new ArrayList<>();
+
+    for (MultipartFile file : files) {
+      if (file.isEmpty()) continue;
+      UploadResultDto r = upload(file);
+      uploaded += r.uploaded();
+      duplicates += r.duplicates();
+      invalid += r.invalid();
+      errors.addAll(r.errors());
+    }
+
+    log.info("Batch upload complete: files={} uploaded={} duplicates={} invalid={}",
+        files.size(), uploaded, duplicates, invalid);
+    return new UploadResultDto(uploaded, duplicates, invalid, errors);
+  }
+
   public UploadResultDto upload(MultipartFile file) throws IOException {
     String filename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "upload";
     String lc = filename.toLowerCase();
