@@ -236,11 +236,58 @@
           <button class="series-collapse-btn" title="Collapse panel">|←</button>
         </div>
       </div>
-      <!-- Series tab row -->
+      <!-- Drawer tab row -->
       <div class="drawer-tabs">
-        <button class="drawer-tab active">Series</button>
+        <button class="drawer-tab" [class.active]="drawerTab() === 'series'" (click)="switchDrawerTab('series')">Series</button>
+        <button class="drawer-tab" [class.active]="drawerTab() === 'info'"   (click)="switchDrawerTab('info')">Info</button>
       </div>
 
+      <!-- ── Info Tab ───────────────────────────────────────────────── -->
+      @if (drawerTab() === 'info') {
+        <div class="study-info-panel">
+          @if (study()) {
+            <!-- Patient section -->
+            <div class="info-section-header">Patient</div>
+            <div class="info-row"><span class="info-label">Patient Name</span><span class="info-value">{{ study()!.patientName || dicomStr('00100010') || '—' }}</span></div>
+            <div class="info-row"><span class="info-label">Patient ID</span><span class="info-value">{{ study()!.patientId || dicomStr('00100020') || '—' }}</span></div>
+            <div class="info-row"><span class="info-label">Birth Date</span><span class="info-value">{{ dicomStr('00100030') }}</span></div>
+            <div class="info-row"><span class="info-label">Sex</span><span class="info-value">{{ dicomStr('00100040') }}</span></div>
+            <div class="info-row"><span class="info-label">Other IDs</span><span class="info-value">{{ dicomStr('00101000') }}</span></div>
+
+            <!-- Study section -->
+            <div class="info-section-header" style="margin-top:.75rem">Study</div>
+            <div class="info-row"><span class="info-label">Study Date</span><span class="info-value">{{ study()!.studyDate || dicomStr('00080020') || '—' }}</span></div>
+            <div class="info-row"><span class="info-label">Study Time</span><span class="info-value">{{ dicomStr('00080030') }}</span></div>
+            <div class="info-row"><span class="info-label">Description</span><span class="info-value">{{ study()!.description || dicomStr('00081030') || '—' }}</span></div>
+            <div class="info-row"><span class="info-label">Modality</span><span class="info-value">{{ study()!.modality || dicomStr('00080060') || '—' }}</span></div>
+            <div class="info-row"><span class="info-label">Accession #</span><span class="info-value">{{ study()!.accessionNumber || dicomStr('00080050') || '—' }}</span></div>
+            <div class="info-row"><span class="info-label">Study ID</span><span class="info-value">{{ dicomStr('00200010') }}</span></div>
+            <div class="info-row uid-row"><span class="info-label">Study UID</span><span class="info-value uid-value">{{ study()!.studyInstanceUid || '—' }}</span></div>
+
+            <!-- Institution section -->
+            <div class="info-section-header" style="margin-top:.75rem">Institution</div>
+            <div class="info-row"><span class="info-label">Institution</span><span class="info-value">{{ dicomStr('00080080') }}</span></div>
+            <div class="info-row"><span class="info-label">Referring MD</span><span class="info-value">{{ dicomStr('00080090') }}</span></div>
+            <div class="info-row"><span class="info-label">Requesting MD</span><span class="info-value">{{ dicomStr('00321032') }}</span></div>
+
+            <!-- Series summary -->
+            <div class="info-section-header" style="margin-top:.75rem">Series ({{ study()!.series.length }})</div>
+            @for (s of study()!.series; track s.id) {
+              <div class="info-series-row">
+                <span class="info-series-num">S{{ s.seriesNumber ?? '?' }}</span>
+                <span class="info-series-desc">{{ s.description || 'No description' }}</span>
+                <span class="info-series-meta">{{ s.modality }} · {{ s.imageCount }} img</span>
+              </div>
+            }
+          } @else {
+            <div class="info-loading">
+              <div [nbSpinner]="true" nbSpinnerStatus="primary" class="dt-spinner-wrap"></div>
+            </div>
+          }
+        </div>
+      }
+
+      @if (drawerTab() === 'series') {
       <div class="series-card active">
         <div class="series-card-top">
           <span class="series-date">{{ study()?.studyDate || '15-Oct-2022' }}</span>
@@ -276,6 +323,7 @@
           <div class="thumb-meta">{{ activePreset() }}</div>
         </div>
       </div>
+      } <!-- end @if series -->
     </aside>
 
     <!-- ── 2. Center: 3D / 2D Multi-Planar DICOM Viewport ─────────── -->
@@ -288,10 +336,11 @@
         <div class="dicom-viewport" [class.viewport-active]="true">
           <!-- Top Left DICOM HUD Annotations -->
           <div class="hud hud-top-left">
-            <div class="hud-line patient-name">{{ study()?.patientName || 'JOHN DOE' }}</div>
-            <div class="hud-line">{{ study()?.patientId || 'MRI-2024-00001' }}</div>
-            <div class="hud-line">{{ study()?.studyDate || '01-Nov-2024' }}</div>
-            <div class="hud-line">{{ study()?.description || 'Brain MRI - Axial T2' }}</div>
+            <div class="hud-line patient-name">{{ study()?.patientName || '—' }}</div>
+            <div class="hud-line">{{ study()?.patientId || '—' }}</div>
+            <div class="hud-line">{{ study()?.studyDate || '—' }}</div>
+            <div class="hud-line">{{ study()?.accessionNumber || study()?.description || '—' }}</div>
+            <div class="hud-line">{{ study()?.description || '—' }}</div>
           </div>
 
           <!-- Top Center: Anatomical Orientation 'A' (Anterior) -->
@@ -443,11 +492,7 @@
             </div>
           } @else {
             <div class="no-job-state">
-              @if (study()?.status === 'IN_REVIEW') {
-                <p>No model run yet. Click <strong>Run AI Analysis</strong> in header.</p>
-              } @else {
-                <p>Analysis pipeline available when study status is <strong>IN REVIEW</strong>.</p>
-              }
+              <p>No model run yet. Click <strong>Run AI Analysis</strong> in the header.</p>
             </div>
           }
         </nb-card-body>

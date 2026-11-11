@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
 import { interval, Subscription, switchMap, of, catchError } from 'rxjs';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import {
@@ -53,11 +54,16 @@ export class ViewerComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly toastr = inject(NbToastrService);
+  private readonly http = inject(HttpClient);
 
   readonly studyId = signal<string>('');
   readonly study = signal<StudyDetail | null>(null);
   readonly job = signal<AnalysisJob | null>(null);
   readonly regions = signal<SuggestedRegion[]>([]);
+
+  // ── Study info panel ─────────────────────────────────────────────────────
+  readonly drawerTab = signal<'series' | 'info'>('series');
+  readonly dicomMeta = signal<Record<string, { vr: string; Value?: unknown[] }> | null>(null);
 
   readonly loading = signal(true);
   readonly triggeringAnalysis = signal(false);
@@ -144,7 +150,8 @@ export class ViewerComponent implements OnInit, OnDestroy {
   readonly canTriggerAnalysis = computed(() => {
     const s = this.study();
     const j = this.job();
-    return s?.status === 'IN_REVIEW' && (j == null || (!IN_FLIGHT_STATUSES.has(j.status)));
+    const triggerableStatuses = new Set(['RECEIVED', 'ASSIGNED', 'IN_REVIEW']);
+    return s != null && triggerableStatuses.has(s.status) && (j == null || (!IN_FLIGHT_STATUSES.has(j.status)));
   });
 
   readonly pendingRegionCount = computed(() =>
@@ -156,8 +163,36 @@ export class ViewerComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('studyId') ?? '';
     this.studyId.set(id);
+    this.auth.storeTokenForViewer(); // write JWT to localStorage before OHIF iframe loads
     this.loadStudy(id);
     this.loadJob(id);
+  }
+
+  switchDrawerTab(tab: 'series' | 'info'): void {
+    this.drawerTab.set(tab);
+    if (tab === 'info' && !this.dicomMeta()) {
+      this.loadDicomMeta();
+    }
+  }
+
+  dicomStr(tag: string): string {
+    const entry = this.dicomMeta()?.[tag];
+    if (!entry?.Value?.length) return '—';
+    const v = entry.Value[0];
+    if (typeof v === 'object' && v !== null && 'Alphabetic' in (v as object)) {
+      return (v as Record<string, string>)['Alphabetic'] || '—';
+    }
+    return String(v ?? '—');
+  }
+
+  private loadDicomMeta(): void {
+    const uid = this.study()?.studyInstanceUid;
+    if (!uid) return;
+    this.http.get<Record<string, { vr: string; Value?: unknown[] }>[]>(
+      `/api/v1/dicomweb/studies?StudyInstanceUID=${encodeURIComponent(uid)}&includefield=all`
+    ).pipe(catchError(() => of([]))).subscribe(arr => {
+      if (arr?.length) this.dicomMeta.set(arr[0]);
+    });
   }
 
   ngOnDestroy(): void {
