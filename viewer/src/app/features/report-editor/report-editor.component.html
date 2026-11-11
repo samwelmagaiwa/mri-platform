@@ -1,299 +1,341 @@
-<div class="editor-container">
+<div class="re-root">
 
-  <!-- ── Top bar ─────────────────────────────────────────── -->
-  <div class="editor-topbar">
-    <div class="topbar-left">
+  <!-- ══ Patient Banner ═══════════════════════════════════════════════════ -->
+  <header class="re-banner">
+    <div class="re-banner__back">
       <button nbButton ghost status="basic" size="small" (click)="back()">
         <nb-icon icon="arrow-back-outline"></nb-icon>
         Worklist
       </button>
+    </div>
 
-      @if (study()) {
-        <div class="topbar-study-meta">
-          <span class="patient-name">{{ study()!.patientName || 'Unknown Patient' }}</span>
-          <span class="meta-divider">•</span>
-          <span class="study-desc">{{ study()!.description || study()!.modality || 'MRI' }}</span>
-          <app-status-badge [status]="study()!.status" />
+    @if (study()) {
+      <div class="re-banner__identity">
+        <span class="re-banner__name">{{ study()!.patientName || 'Unknown Patient' }}</span>
+        <span class="re-banner__sep">|</span>
+        <span class="re-banner__id">ID: {{ study()!.patientId || '—' }}</span>
+        @if (study()!.accessionNumber) {
+          <span class="re-banner__sep">|</span>
+          <span class="re-banner__acc">ACC: {{ study()!.accessionNumber }}</span>
+        } @else if (dicomStr('00080050') !== '—') {
+          <span class="re-banner__sep">|</span>
+          <span class="re-banner__acc">ACC: {{ dicomStr('00080050') }}</span>
+        }
+        <span class="re-banner__sep">|</span>
+        <span class="re-banner__date">{{ study()!.studyDate || '—' }}</span>
+        <span class="re-banner__modality">{{ study()!.modality || dicomStr('00080060') }}</span>
+      </div>
+
+      <div class="re-banner__right">
+        <app-status-badge [status]="study()!.status" />
+        <a nbButton status="info" size="small" [routerLink]="['/viewer', studyId()]">
+          <nb-icon icon="eye-outline"></nb-icon>
+          DICOM Viewer
+        </a>
+      </div>
+    } @else {
+      <div class="re-banner__identity">
+        <span class="re-banner__name" [nbSpinner]="loadingStudy()" nbSpinnerStatus="primary">Loading…</span>
+      </div>
+      <div class="re-banner__right"></div>
+    }
+  </header>
+
+  <!-- ══ Main Two-Column Layout ══════════════════════════════════════════ -->
+  <div class="re-body">
+
+    <!-- ── LEFT: Patient / Study / AI / Series ──────────────────────── -->
+    <aside class="re-sidebar">
+
+      <!-- Patient Demographics -->
+      <section class="re-card" [nbSpinner]="loadingStudy()" nbSpinnerStatus="primary">
+        <div class="re-card__head">
+          <nb-icon icon="person-outline"></nb-icon>
+          <span>Patient Demographics</span>
         </div>
-      }
-    </div>
+        <div class="re-card__body">
+          <div class="re-field">
+            <span class="re-field__label">Full Name</span>
+            <span class="re-field__value re-field__value--bold">{{ study()?.patientName || dicomStr('00100010') }}</span>
+          </div>
+          <div class="re-field">
+            <span class="re-field__label">Patient ID</span>
+            <span class="re-field__value re-field__value--mono">{{ study()?.patientId || dicomStr('00100020') }}</span>
+          </div>
+          <div class="re-field">
+            <span class="re-field__label">Date of Birth</span>
+            <span class="re-field__value">{{ formatDicomDate('00100030') }}</span>
+          </div>
+          <div class="re-field">
+            <span class="re-field__label">Sex</span>
+            <span class="re-field__value">{{ dicomStr('00100040') }}</span>
+          </div>
+          <div class="re-field">
+            <span class="re-field__label">Other IDs</span>
+            <span class="re-field__value re-field__value--mono">{{ dicomStr('00101000') }}</span>
+          </div>
+        </div>
+      </section>
 
-    <div class="topbar-right">
-      <a nbButton status="info" size="small" [routerLink]="['/viewer', studyId()]">
-        <nb-icon icon="eye-outline"></nb-icon>
-        Launch DICOM Viewer
-      </a>
-    </div>
-  </div>
+      <!-- Study Information -->
+      <section class="re-card">
+        <div class="re-card__head">
+          <nb-icon icon="file-text-outline"></nb-icon>
+          <span>Study Information</span>
+        </div>
+        <div class="re-card__body">
+          <div class="re-field">
+            <span class="re-field__label">Study Date</span>
+            <span class="re-field__value">{{ study()?.studyDate || formatDicomDate('00080020') }}</span>
+          </div>
+          <div class="re-field">
+            <span class="re-field__label">Study Time</span>
+            <span class="re-field__value re-field__value--mono">{{ dicomStr('00080030') }}</span>
+          </div>
+          <div class="re-field">
+            <span class="re-field__label">Description</span>
+            <span class="re-field__value">{{ study()?.description || dicomStr('00081030') }}</span>
+          </div>
+          <div class="re-field">
+            <span class="re-field__label">Modality</span>
+            <span class="re-field__value">{{ study()?.modality || dicomStr('00080060') }}</span>
+          </div>
+          <div class="re-field">
+            <span class="re-field__label">Accession #</span>
+            <span class="re-field__value re-field__value--mono">{{ study()?.accessionNumber || dicomStr('00080050') }}</span>
+          </div>
+          <div class="re-field">
+            <span class="re-field__label">Study ID</span>
+            <span class="re-field__value re-field__value--mono">{{ dicomStr('00200010') }}</span>
+          </div>
+          <div class="re-field re-field--uid">
+            <span class="re-field__label">Study UID</span>
+            <span class="re-field__value re-field__value--mono re-field__value--small">{{ study()?.studyInstanceUid || '—' }}</span>
+          </div>
+        </div>
+      </section>
 
-  <!-- ── Main Layout (Two Column) ────────────────────────── -->
-  <div class="editor-layout">
+      <!-- Institution & Referral -->
+      <section class="re-card">
+        <div class="re-card__head">
+          <nb-icon icon="home-outline"></nb-icon>
+          <span>Institution &amp; Referral</span>
+        </div>
+        <div class="re-card__body">
+          <div class="re-field">
+            <span class="re-field__label">Institution</span>
+            <span class="re-field__value">{{ dicomStr('00080080') }}</span>
+          </div>
+          <div class="re-field">
+            <span class="re-field__label">Referring Physician</span>
+            <span class="re-field__value">{{ dicomStr('00080090') }}</span>
+          </div>
+          <div class="re-field">
+            <span class="re-field__label">Requesting Physician</span>
+            <span class="re-field__value">{{ dicomStr('00321032') }}</span>
+          </div>
+        </div>
+      </section>
 
-    <!-- ── LEFT: Study Info & AI Status ────────────────────── -->
-    <aside class="sidebar-column">
-      
-      <!-- Patient & Study Card -->
-      <nb-card class="meta-card" [nbSpinner]="loadingStudy()" nbSpinnerStatus="primary">
-        <nb-card-header class="card-header-compact">
-          <nb-icon icon="person-outline" status="primary"></nb-icon>
-          <h3>Patient Demographics</h3>
-        </nb-card-header>
-        <nb-card-body>
-          @if (study()) {
-            <div class="meta-list">
-              <div class="meta-item">
-                <span class="meta-label">Patient Name</span>
-                <span class="meta-value highlight">{{ study()!.patientName || '—' }}</span>
-              </div>
-              <div class="meta-item">
-                <span class="meta-label">Patient ID</span>
-                <span class="meta-value mono">{{ study()!.patientId || '—' }}</span>
-              </div>
-              <div class="meta-item">
-                <span class="meta-label">Study Date</span>
-                <span class="meta-value">{{ study()!.studyDate || '—' }}</span>
-              </div>
-              <div class="meta-item">
-                <span class="meta-label">Accession</span>
-                <span class="meta-value mono">{{ study()!.accessionNumber || '—' }}</span>
-              </div>
-              <div class="meta-item">
-                <span class="meta-label">Modality</span>
-                <span class="meta-value">{{ study()!.modality || 'MR' }}</span>
-              </div>
-            </div>
-          }
-        </nb-card-body>
-      </nb-card>
-
-      <!-- AI Analysis Card -->
+      <!-- AI Analysis -->
       @if (analysisJob()) {
-        <nb-card class="meta-card ai-card">
-          <nb-card-header class="card-header-compact">
-            <nb-icon icon="flash-outline" status="warning"></nb-icon>
-            <h3>AI-Assisted Analysis</h3>
-          </nb-card-header>
-          <nb-card-body>
-            <div class="ai-advisory-banner">
-              <nb-icon icon="alert-triangle-outline" class="advisory-icon"></nb-icon>
-              <span>Output is <strong>advisory only</strong> — all findings require radiologist confirmation.</span>
+        <section class="re-card re-card--ai">
+          <div class="re-card__head">
+            <nb-icon icon="flash-outline"></nb-icon>
+            <span>AI-Assisted Analysis</span>
+          </div>
+          <div class="re-card__body">
+            <div class="re-ai-banner">
+              <nb-icon icon="alert-triangle-outline"></nb-icon>
+              Output is <strong>advisory only</strong> — radiologist confirmation required.
             </div>
-
-            <div class="meta-list">
-              <div class="meta-item">
-                <span class="meta-label">Pipeline Status</span>
-                <span class="ai-status-pill status-{{ analysisJob()!.status.toLowerCase() }}">
-                  {{ analysisJob()!.status }}
-                </span>
-              </div>
-              <div class="meta-item">
-                <span class="meta-label">Model Pipeline</span>
-                <span class="meta-value mono">{{ analysisJob()!.modelName }} v{{ analysisJob()!.modelVersion }}</span>
-              </div>
+            <div class="re-field">
+              <span class="re-field__label">Status</span>
+              <span class="re-ai-pill re-ai-pill--{{ analysisJob()!.status.toLowerCase() }}">
+                {{ analysisJob()!.status }}
+              </span>
             </div>
-
+            <div class="re-field">
+              <span class="re-field__label">Pipeline</span>
+              <span class="re-field__value re-field__value--mono">
+                {{ analysisJob()!.modelName }} v{{ analysisJob()!.modelVersion }}
+              </span>
+            </div>
             @if (analysisJob()!.status === 'DONE') {
-              <div class="ai-action-box">
-                <a nbButton fullWidth status="warning" size="small" [routerLink]="['/viewer', studyId()]">
-                  <nb-icon icon="checkmark-square-outline"></nb-icon>
-                  Review AI Regions
-                </a>
-              </div>
+              <a nbButton fullWidth status="warning" size="small" class="re-ai-btn"
+                 [routerLink]="['/viewer', studyId()]">
+                <nb-icon icon="checkmark-square-outline"></nb-icon>
+                Review AI Regions
+              </a>
             }
-          </nb-card-body>
-        </nb-card>
+          </div>
+        </section>
       }
 
-      <!-- Series List Card -->
+      <!-- DICOM Series -->
       @if (study() && study()!.series.length > 0) {
-        <nb-card class="meta-card">
-          <nb-card-header class="card-header-compact">
-            <nb-icon icon="layers-outline" status="info"></nb-icon>
-            <h3>DICOM Series ({{ study()!.series.length }})</h3>
-          </nb-card-header>
-          <nb-card-body class="p-0">
-            <ul class="series-list">
-              @for (ser of study()!.series; track ser.id) {
-                <li class="series-item">
-                  <span class="series-badge">S{{ ser.seriesNumber ?? '?' }}</span>
-                  <div class="series-info">
-                    <span class="series-desc">{{ ser.description || ser.modality || 'Series' }}</span>
-                    <span class="series-count">{{ ser.imageCount }} images</span>
-                  </div>
-                </li>
-              }
-            </ul>
-          </nb-card-body>
-        </nb-card>
+        <section class="re-card">
+          <div class="re-card__head">
+            <nb-icon icon="layers-outline"></nb-icon>
+            <span>DICOM Series ({{ study()!.series.length }})</span>
+          </div>
+          <ul class="re-series">
+            @for (ser of study()!.series; track ser.id) {
+              <li class="re-series__item">
+                <span class="re-series__num">S{{ ser.seriesNumber ?? '?' }}</span>
+                <div class="re-series__info">
+                  <span class="re-series__desc">{{ ser.description || ser.modality || 'Series' }}</span>
+                  <span class="re-series__count">{{ ser.imageCount }} images</span>
+                </div>
+              </li>
+            }
+          </ul>
+        </section>
       }
 
     </aside>
 
-    <!-- ── RIGHT: Report Drafting & Addenda ────────────────── -->
-    <main class="editor-column">
-      <nb-card class="report-card" [nbSpinner]="loadingReport()" nbSpinnerStatus="primary">
-        
-        <!-- Signed Banner -->
+    <!-- ── RIGHT: Report Editor ──────────────────────────────────────── -->
+    <main class="re-editor">
+      <div class="re-report" [nbSpinner]="loadingReport()" nbSpinnerStatus="primary">
+
+        <!-- Signed banner -->
         @if (isSigned()) {
-          <div class="signed-status-banner">
-            <div class="signed-icon-box">
-              <nb-icon icon="checkmark-circle-2" status="success"></nb-icon>
-            </div>
-            <div class="signed-text">
-              <h4>Radiology Report Finalized & Signed</h4>
-              <p>Signed on {{ formatDate(report()!.signedAt) }} by <strong>{{ report()!.authorUsername }}</strong>. Immutability enforced per clinical regulations.</p>
+          <div class="re-signed-banner">
+            <nb-icon icon="checkmark-circle-2-outline" status="success"></nb-icon>
+            <div>
+              <strong>Report Finalized &amp; Signed</strong>
+              <p>Signed {{ formatDate(report()!.signedAt) }} by <strong>{{ report()!.authorUsername }}</strong></p>
             </div>
           </div>
         }
 
-        <nb-card-header class="report-header">
-          <div class="title-with-icon">
-            <nb-icon icon="file-text-outline" status="primary"></nb-icon>
+        <!-- Report header -->
+        <div class="re-report__header">
+          <div class="re-report__title">
+            <nb-icon icon="edit-2-outline"></nb-icon>
             <h2>Diagnostic Report</h2>
           </div>
-          <span class="report-mode-tag" [class.mode-signed]="isSigned()">
+          <span class="re-report__mode" [class.re-report__mode--signed]="isSigned()">
             {{ isSigned() ? 'READ ONLY' : 'DRAFTING' }}
           </span>
-        </nb-card-header>
+        </div>
 
-        <nb-card-body>
-          <form [formGroup]="form" class="report-form">
-            
-            <div class="form-group">
-              <label>Clinical Findings & Observations</label>
-              <textarea
-                nbInput
-                fullWidth
-                formControlName="content"
-                rows="14"
-                placeholder="Enter detailed radiological findings, technique, sequence parameters, and observations..."
-                [class.textarea-readonly]="isSigned()"
-              ></textarea>
-            </div>
+        <!-- Form -->
+        <form [formGroup]="form" class="re-form">
+          <div class="re-form__group">
+            <label class="re-form__label">Clinical Findings &amp; Observations</label>
+            <textarea
+              nbInput
+              fullWidth
+              formControlName="content"
+              rows="14"
+              placeholder="Enter detailed radiological findings, technique, sequence parameters, and observations..."
+              [class.re-form__textarea--readonly]="isSigned()"
+            ></textarea>
+          </div>
 
-            <div class="form-group">
-              <label>Impression / Conclusion</label>
-              <textarea
-                nbInput
-                fullWidth
-                formControlName="impression"
-                rows="4"
-                class="textarea-impression"
-                placeholder="Summarise key diagnostic findings, differential diagnoses, and clinical recommendations..."
-                [class.textarea-readonly]="isSigned()"
-              ></textarea>
-            </div>
+          <div class="re-form__group">
+            <label class="re-form__label">Impression / Conclusion</label>
+            <textarea
+              nbInput
+              fullWidth
+              formControlName="impression"
+              rows="5"
+              class="re-form__textarea--impression"
+              placeholder="Summarise key diagnostic findings, differential diagnoses, and clinical recommendations..."
+              [class.re-form__textarea--readonly]="isSigned()"
+            ></textarea>
+          </div>
 
-            @if (!isSigned()) {
-              <div class="report-actions">
-                <button
-                  type="button"
-                  nbButton
-                  status="basic"
-                  [disabled]="saving() || confirmingSign()"
-                  [nbSpinner]="saving()"
-                  nbSpinnerStatus="control"
-                  (click)="saveDraft()"
-                >
-                  <nb-icon icon="save-outline"></nb-icon>
-                  Save Draft
-                </button>
+          @if (!isSigned()) {
+            <div class="re-form__actions">
+              <button type="button" nbButton status="basic"
+                      [disabled]="saving() || confirmingSign()"
+                      [nbSpinner]="saving()" nbSpinnerStatus="control"
+                      (click)="saveDraft()">
+                <nb-icon icon="save-outline"></nb-icon>
+                Save Draft
+              </button>
 
-                @if (!confirmingSign()) {
-                  <button
-                    type="button"
-                    nbButton
-                    status="success"
-                    [disabled]="!canSign() || signing()"
-                    [nbSpinner]="signing()"
-                    nbSpinnerStatus="control"
-                    (click)="requestSign()"
-                  >
-                    <nb-icon icon="edit-2-outline"></nb-icon>
-                    Sign & Finalize Report
-                  </button>
-                } @else {
-                  <div class="sign-confirm-inline">
-                    <nb-icon icon="alert-triangle-outline" class="confirm-warn-icon"></nb-icon>
-                    <span class="confirm-text">This will make the report <strong>read-only and immutable</strong> per clinical regulations. Continue?</span>
-                    <button type="button" nbButton status="success" size="small" (click)="sign()">
-                      <nb-icon icon="checkmark-outline"></nb-icon>
-                      Yes, Sign Report
-                    </button>
-                    <button type="button" nbButton ghost status="basic" size="small" (click)="cancelSign()">
-                      Cancel
-                    </button>
-                  </div>
-                }
-              </div>
-            }
-          </form>
-
-          <!-- ── Addenda Section ───────────────────────────── -->
-          @if (report()?.addenda?.length) {
-            <div class="addenda-section">
-              <div class="section-title">
-                <nb-icon icon="attach-outline"></nb-icon>
-                <h3>Official Addenda ({{ report()!.addenda.length }})</h3>
-              </div>
-
-              @for (a of report()!.addenda; track a.id) {
-                <div class="addendum-card">
-                  <div class="addendum-meta">
-                    <span class="author">
-                      <nb-icon icon="person-outline"></nb-icon>
-                      {{ a.authorUsername }}
-                    </span>
-                    <span class="date">{{ formatDate(a.createdAt) }}</span>
-                  </div>
-                  <p class="addendum-body">{{ a.content }}</p>
-                </div>
-              }
-            </div>
-          }
-
-          @if (isSigned()) {
-            <div class="addendum-control-box">
-              @if (!showAddendumForm()) {
-                <button nbButton status="primary" outline (click)="showAddendumForm.set(true)">
-                  <nb-icon icon="plus-outline"></nb-icon>
-                  Add Formal Addendum
+              @if (!confirmingSign()) {
+                <button type="button" nbButton status="success"
+                        [disabled]="!canSign() || signing()"
+                        [nbSpinner]="signing()" nbSpinnerStatus="control"
+                        (click)="requestSign()">
+                  <nb-icon icon="checkmark-circle-2-outline"></nb-icon>
+                  Sign &amp; Finalize
                 </button>
               } @else {
-                <div class="new-addendum-form">
-                  <label>Addendum Note</label>
-                  <textarea
-                    nbInput
-                    fullWidth
-                    rows="4"
-                    [value]="addendumText()"
-                    (input)="addendumText.set($any($event.target).value)"
-                    placeholder="Enter supplementary clinical findings or corrections..."
-                  ></textarea>
-
-                  <div class="addendum-actions">
-                    <button nbButton ghost status="basic" (click)="showAddendumForm.set(false)">
-                      Cancel
-                    </button>
-                    <button
-                      nbButton
-                      status="primary"
-                      [disabled]="!addendumText().trim() || addingAddendum()"
-                      [nbSpinner]="addingAddendum()"
-                      nbSpinnerStatus="control"
-                      (click)="submitAddendum()"
-                    >
-                      <nb-icon icon="checkmark-outline"></nb-icon>
-                      Submit Addendum
-                    </button>
-                  </div>
+                <div class="re-sign-confirm">
+                  <nb-icon icon="alert-triangle-outline"></nb-icon>
+                  <span>This action is <strong>irreversible</strong>. The report becomes read-only. Continue?</span>
+                  <button type="button" nbButton status="success" size="small" (click)="sign()">
+                    <nb-icon icon="checkmark-outline"></nb-icon>
+                    Yes, Sign
+                  </button>
+                  <button type="button" nbButton ghost status="basic" size="small" (click)="cancelSign()">
+                    Cancel
+                  </button>
                 </div>
               }
             </div>
           }
+        </form>
 
-        </nb-card-body>
-      </nb-card>
+        <!-- Addenda -->
+        @if (report()?.addenda?.length) {
+          <div class="re-addenda">
+            <div class="re-addenda__title">
+              <nb-icon icon="attach-outline"></nb-icon>
+              <h3>Official Addenda ({{ report()!.addenda.length }})</h3>
+            </div>
+            @for (a of report()!.addenda; track a.id) {
+              <div class="re-addendum">
+                <div class="re-addendum__meta">
+                  <span class="re-addendum__author">
+                    <nb-icon icon="person-outline"></nb-icon>
+                    {{ a.authorUsername }}
+                  </span>
+                  <span class="re-addendum__date">{{ formatDate(a.createdAt) }}</span>
+                </div>
+                <p class="re-addendum__body">{{ a.content }}</p>
+              </div>
+            }
+          </div>
+        }
+
+        @if (isSigned()) {
+          <div class="re-addendum-ctrl">
+            @if (!showAddendumForm()) {
+              <button nbButton status="primary" outline (click)="showAddendumForm.set(true)">
+                <nb-icon icon="plus-outline"></nb-icon>
+                Add Formal Addendum
+              </button>
+            } @else {
+              <div class="re-addendum-form">
+                <label class="re-form__label">Addendum Note</label>
+                <textarea nbInput fullWidth rows="4"
+                  [value]="addendumText()"
+                  (input)="addendumText.set($any($event.target).value)"
+                  placeholder="Enter supplementary clinical findings or corrections..."
+                ></textarea>
+                <div class="re-addendum-form__actions">
+                  <button nbButton ghost status="basic" (click)="showAddendumForm.set(false)">Cancel</button>
+                  <button nbButton status="primary"
+                          [disabled]="!addendumText().trim() || addingAddendum()"
+                          [nbSpinner]="addingAddendum()" nbSpinnerStatus="control"
+                          (click)="submitAddendum()">
+                    <nb-icon icon="checkmark-outline"></nb-icon>
+                    Submit Addendum
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+      </div>
     </main>
 
   </div>

@@ -8,6 +8,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
 import { switchMap, catchError, of } from 'rxjs';
 import {
   NbCardModule,
@@ -44,7 +45,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
     NbSpinnerModule,
     NbBadgeModule,
     NbTooltipModule,
-  ],
+    ],
   templateUrl: './report-editor.component.html',
   styleUrl: './report-editor.component.scss',
 })
@@ -52,6 +53,7 @@ export class ReportEditorComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
+  private readonly http = inject(HttpClient);
   private readonly studyService = inject(StudyService);
   private readonly reportService = inject(ReportService);
   private readonly analysisService = inject(AnalysisService);
@@ -61,6 +63,7 @@ export class ReportEditorComponent implements OnInit {
   readonly analysisJob = signal<AnalysisJob | null>(null);
   readonly study = signal<StudyDetail | null>(null);
   readonly report = signal<Report | null>(null);
+  readonly dicomMeta = signal<Record<string, { vr: string; Value?: unknown[] }> | null>(null);
 
   readonly loadingStudy = signal(false);
   readonly loadingReport = signal(false);
@@ -92,12 +95,39 @@ export class ReportEditorComponent implements OnInit {
     ).subscribe(j => this.analysisJob.set(j));
   }
 
+  dicomStr(tag: string): string {
+    const entry = this.dicomMeta()?.[tag];
+    if (!entry?.Value?.length) return '—';
+    const v = entry.Value[0];
+    if (typeof v === 'object' && v !== null && 'Alphabetic' in (v as object)) {
+      return (v as Record<string, string>)['Alphabetic'] || '—';
+    }
+    return String(v ?? '—');
+  }
+
+  formatDicomDate(tag: string): string {
+    const raw = this.dicomStr(tag);
+    if (raw === '—' || raw.length !== 8) return raw;
+    return `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}`;
+  }
+
+  private loadDicomMeta(): void {
+    const uid = this.study()?.studyInstanceUid;
+    if (!uid) return;
+    this.http.get<Record<string, { vr: string; Value?: unknown[] }>[]>(
+      `/api/v1/dicomweb/studies?StudyInstanceUID=${encodeURIComponent(uid)}&includefield=all`
+    ).pipe(catchError(() => of([]))).subscribe(arr => {
+      if (arr?.length) this.dicomMeta.set(arr[0]);
+    });
+  }
+
   private loadStudy(id: string): void {
     this.loadingStudy.set(true);
     this.studyService.getStudy(id).subscribe({
       next: (s) => {
         this.study.set(s);
         this.loadingStudy.set(false);
+        this.loadDicomMeta();
       },
       error: () => {
         this.toastr.danger('Could not load study details', 'Error');
