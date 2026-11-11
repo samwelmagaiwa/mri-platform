@@ -105,9 +105,6 @@ window.config = {
 
   defaultDataSourceName: 'mri',
 
-  // ── Disable OHIF's own OIDC login ───────────────────────────────────────────
-  oidc: [],
-
   // ── Hotkeys (radiologist workflow) ─────────────────────────────────────────
   hotkeys: [
     // Window/level presets — standard radiology shortcuts
