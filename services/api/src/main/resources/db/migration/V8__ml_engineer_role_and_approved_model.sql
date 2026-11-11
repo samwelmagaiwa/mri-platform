@@ -34,13 +34,16 @@ ON CONFLICT DO NOTHING;
 -- (blocked on T3-01 clinical model selection), but the registry entry
 -- and analysis job pipeline infrastructure are production-ready.
 INSERT INTO model_versions (id, name, version, description, status, created_by, approved_by)
-VALUES (
+SELECT
     '00000000-0000-0000-0001-000000000001',
     'brain-tumour-seg',
     '1.0.0',
     'MONAI UNETR — brain tumour segmentation (axial T1 contrast). '
     || 'Advisory only: all regions require radiologist confirmation.',
     'APPROVED',
-    '00000000-0000-0000-0000-000000000004',  -- created by ml_engineer
-    '00000000-0000-0000-0000-000000000001'   -- approved by admin
-) ON CONFLICT DO NOTHING;
+    ml.id,
+    adm.id
+FROM users ml, users adm
+WHERE ml.username = 'ml_engineer'
+  AND adm.username = 'admin'
+ON CONFLICT DO NOTHING;

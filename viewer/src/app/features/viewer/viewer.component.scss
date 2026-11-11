@@ -1,38 +1,50 @@
+// ── OHIF Design System Tokens ─────────────────────────────────────────────────
+// Colors extracted from OHIF Viewer v3 (viewer.ohif.org)
+// Primary navy:   #041c49 (rgb 4,28,73)   — header, bottom toolbar, active bg
+// Dark navy:      #090c2a (rgb 9,12,42)   — panel headers, card containers
+// Base black:     #000000                  — body, viewport, panel body
+// Accent blue:    #358cfd                  — active states, highlights
+// Text primary:   #e8edf5                  — main text
+// Text secondary: #8fa8c8                  — labels, metadata
+// ─────────────────────────────────────────────────────────────────────────────
+
 .viewer-shell {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 48px);
+  height: calc(100vh - 48px); // 48px = global nb-layout-header
   overflow: hidden;
   background: #000000;
-  color: #ffffff;
+  color: #e8edf5;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   user-select: none;
+  position: relative; // For bottom toolbar positioning
 }
 
-// ── 1. Top Clinical & 3D PACS Header Bar ─────────────────────────────────────
+// ── 1. OHIF-Style Top Header Bar ──────────────────────────────────────────────
 .ohif-viewer-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   height: 48px;
-  background-color: #0c121e;
-  border-bottom: 1px solid #162032;
-  padding: 0 1rem;
+  background-color: #041c49; // OHIF exact match
+  border-bottom: 1px solid rgba(53, 140, 253, 0.15);
+  padding: 0 0.75rem;
   flex-shrink: 0;
   z-index: 50;
 
   .header-left {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
+    min-width: 0;
 
     .header-back-btn {
       width: 28px;
       height: 28px;
       border-radius: 4px;
-      background: transparent;
-      border: 1px solid #1c283f;
-      color: #93a8c1;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #8fa8c8;
       font-size: 1.25rem;
       line-height: 1;
       cursor: pointer;
@@ -40,11 +52,12 @@
       align-items: center;
       justify-content: center;
       transition: all 0.15s ease;
+      flex-shrink: 0;
 
       &:hover {
-        background: #16243d;
+        background: rgba(53, 140, 253, 0.2);
         color: #ffffff;
-        border-color: #3880ff;
+        border-color: #358cfd;
       }
     }
 
@@ -53,87 +66,77 @@
       align-items: center;
       gap: 8px;
 
-      .brand-icon {
-        color: #3880ff;
-        font-size: 1.2rem;
-      }
+      .brand-icon { color: #358cfd; font-size: 1.1rem; }
 
       .brand-text {
-        font-size: 0.88rem;
+        font-size: 0.82rem;
         font-weight: 600;
-        color: #e2e8f0;
+        color: #c8daf0;
+        white-space: nowrap;
 
         .tag-pacs {
-          font-size: 0.7rem;
+          font-size: 0.65rem;
           font-weight: 700;
-          color: #3880ff;
-          background: rgba(56, 128, 255, 0.15);
-          padding: 2px 6px;
-          border-radius: 4px;
+          color: #358cfd;
+          background: rgba(53, 140, 253, 0.15);
+          padding: 1px 5px;
+          border-radius: 3px;
           margin-left: 4px;
         }
       }
     }
   }
 
-  // ── Center Tools Bar (Exact Layout from OHIF Viewer Images) ─────────────────
+  // ── Center: OHIF Tool Buttons ────────────────────────────────────────────────
   .header-tools {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
 
     .tools-divider {
       width: 1px;
-      height: 20px;
-      background: #1e2c45;
+      height: 18px;
+      background: rgba(255, 255, 255, 0.12);
       margin: 0 4px;
     }
 
     .tool-btn {
-      height: 32px;
-      padding: 0 9px;
+      height: 30px;
+      padding: 0 8px;
       background: transparent;
       border: 1px solid transparent;
-      border-radius: 4px;
-      color: #93a8c1;
-      font-size: 0.85rem;
+      border-radius: 5px;
+      color: #8fa8c8;
+      font-size: 0.82rem;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
+      gap: 4px;
       cursor: pointer;
-      transition: all 0.12s ease;
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 
-      nb-icon {
-        font-size: 1.15rem;
-      }
+      nb-icon { font-size: 1.1rem; }
 
       &:hover {
-        background: #141f33;
+        background: rgba(53, 140, 253, 0.12);
         color: #ffffff;
-        border-color: #1e2f4c;
       }
 
       &.active {
-        background: #162540;
-        color: #3880ff;
-        border-color: #3880ff;
+        background: rgba(53, 140, 253, 0.2);
+        color: #358cfd;
+        border-color: rgba(53, 140, 253, 0.4);
       }
 
       &.btn-3d {
-        font-weight: 700;
         .label-3d {
-          font-size: 0.75rem;
-          color: #3880ff;
-          background: rgba(56, 128, 255, 0.18);
-          padding: 1px 4px;
-          border-radius: 3px;
+          font-size: 0.72rem;
+          font-weight: 700;
+          color: #358cfd;
         }
       }
 
-      &.icon-only {
-        padding: 0 7px;
-      }
+      &.icon-only { padding: 0 6px; }
     }
 
     .tool-dropdown-group {
@@ -142,59 +145,55 @@
       align-items: center;
 
       .dropdown-caret-btn {
-        height: 32px;
-        padding: 0 5px;
+        height: 30px;
+        padding: 0 4px;
         background: transparent;
         border: 1px solid transparent;
-        border-radius: 0 4px 4px 0;
-        color: #64748b;
-        font-size: 0.72rem;
+        border-left: none;
+        border-radius: 0 5px 5px 0;
+        color: #5a7a9e;
+        font-size: 0.65rem;
         cursor: pointer;
         display: flex;
         align-items: center;
         transition: all 0.12s ease;
 
-        &:hover,
-        &.active {
-          background: #141f33;
-          color: #3880ff;
-          border-color: #1e2f4c;
+        &:hover, &.active {
+          background: rgba(53, 140, 253, 0.12);
+          color: #358cfd;
         }
       }
 
-      .tool-btn {
-        border-top-right-radius: 0;
-        border-bottom-right-radius: 0;
-      }
+      .tool-btn { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 
-      // Popover Menu for Measurements & 3D Presets
       .ohif-menu-popover {
         position: absolute;
         top: calc(100% + 6px);
         left: 0;
         z-index: 1000;
-        background: #0d1527;
-        border: 1px solid #1c2a44;
+        background: #090c2a;
+        border: 1px solid rgba(53, 140, 253, 0.2);
         border-radius: 6px;
-        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.8);
-        padding: 6px 0;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.9);
+        padding: 4px 0;
         min-width: 190px;
-        display: flex;
-        flex-direction: column;
 
         &.more-tools-menu {
           min-width: 220px;
-          max-height: 400px;
+          max-height: calc(100vh - 120px);
           overflow-y: auto;
+          left: auto;
+          right: 0;
         }
 
         .menu-section-header {
-          padding: 6px 14px 4px;
-          font-size: 0.68rem;
+          padding: 6px 12px 4px;
+          font-size: 0.65rem;
           font-weight: 700;
-          color: #64748b;
+          color: #5a7a9e;
           letter-spacing: 0.5px;
-          border-bottom: 1px solid #162032;
+          text-transform: uppercase;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.07);
           margin-bottom: 4px;
         }
 
@@ -202,45 +201,24 @@
           display: flex;
           align-items: center;
           gap: 10px;
-          padding: 7px 14px;
-          font-size: 0.8rem;
-          color: #cbd5e1;
+          padding: 6px 12px;
+          font-size: 0.78rem;
+          color: #c0d4ea;
           cursor: pointer;
-          transition: background 0.12s ease, color 0.12s ease;
+          transition: background 0.1s;
 
-          nb-icon {
-            font-size: 1rem;
-            color: #8da4be;
-          }
-
-          .item-name {
-            flex: 1;
-          }
-
-          .item-shortcut {
-            font-size: 0.7rem;
-            color: #64748b;
-            font-family: monospace;
-          }
-
-          .preset-check {
-            width: 14px;
-            font-weight: bold;
-            color: #3880ff;
-          }
+          nb-icon { font-size: 0.95rem; color: #7a9abc; }
+          .item-name { flex: 1; }
+          .item-shortcut { font-size: 0.65rem; color: #5a7a9e; font-family: monospace; }
+          .preset-check { width: 14px; font-weight: bold; color: #358cfd; }
 
           &:hover {
-            background: #16243d;
+            background: rgba(53, 140, 253, 0.12);
             color: #ffffff;
-            nb-icon {
-              color: #3880ff;
-            }
+            nb-icon { color: #358cfd; }
           }
 
-          &.selected {
-            background: #121c2e;
-            color: #3880ff;
-          }
+          &.selected { background: rgba(53, 140, 253, 0.1); color: #358cfd; }
         }
       }
     }
@@ -249,696 +227,742 @@
   .header-right {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
 
-    .history-actions {
-      display: flex;
-      align-items: center;
-      gap: 2px;
-    }
+    .history-actions { display: flex; align-items: center; gap: 2px; }
 
     .patient-pill {
       display: flex;
       align-items: center;
       gap: 6px;
-      padding: 4px 10px;
-      background: #111a2c;
-      border: 1px solid #1e2c45;
+      padding: 3px 10px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 4px;
-      font-size: 0.8rem;
-      color: #93a8c1;
+      font-size: 0.78rem;
+      color: #8fa8c8;
 
-      nb-icon {
-        color: #3880ff;
-        font-size: 1rem;
-      }
-
-      .patient-title {
-        font-weight: 600;
-        color: #ffffff;
-      }
-
-      .patient-id {
-        color: #64748b;
-      }
+      nb-icon { color: #358cfd; font-size: 0.95rem; }
+      .patient-title { font-weight: 600; color: #e8edf5; }
+      .patient-id { color: #5a7a9e; }
     }
   }
 }
 
-// ── 2. Main Workspace Layout ─────────────────────────────────────────────────
+// ── 3. Main Layout Body ───────────────────────────────────────────────────────
 .viewer-body {
   display: flex;
   flex: 1;
   overflow: hidden;
-  background: #000000;
+  // Reserve 56px at bottom for the floating toolbar
+  padding-bottom: 56px;
+  position: relative;
 }
 
-// ── Left Series Drawer ───────────────────────────────────────────────────────
+// ── 4. Left Series Drawer — OHIF Study Browser Style ─────────────────────────
 .series-drawer {
-  width: 180px;
-  min-width: 180px;
-  background-color: #070a12;
-  border-right: 1px solid #162032;
+  width: 282px;
+  min-width: 282px;
   display: flex;
   flex-direction: column;
-  padding: 8px;
-  gap: 10px;
-  overflow-y: auto;
+  background: #000000;
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+  flex-shrink: 0;
 
+  // OHIF-style header: dark navy, 40px
   .drawer-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 4px 6px 8px;
-    border-bottom: 1px solid #162032;
+    height: 40px;
+    background: #090c2a;
+    padding: 0 10px;
+    flex-shrink: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 
     .drawer-title {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: #3880ff;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #c0d4ea;
+      letter-spacing: 0.3px;
+    }
+
+    .drawer-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .drawer-icon-btn {
+      width: 24px;
+      height: 24px;
+      background: transparent;
+      border: none;
+      border-radius: 4px;
+      color: #5a7a9e;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+
+      nb-icon { font-size: 0.9rem; }
+
+      &:hover { background: rgba(255, 255, 255, 0.1); color: #c0d4ea; }
     }
 
     .series-collapse-btn {
+      width: 24px;
+      height: 24px;
       background: transparent;
       border: none;
-      color: #64748b;
+      color: #5a7a9e;
       cursor: pointer;
-      font-size: 0.8rem;
+      font-size: 0.75rem;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
 
-      &:hover {
-        color: #ffffff;
+      &:hover { background: rgba(255, 255, 255, 0.1); color: #c0d4ea; }
+    }
+  }
+
+  // OHIF series tab strip
+  .drawer-tabs {
+    display: flex;
+    align-items: center;
+    height: 36px;
+    background: #090c2a;
+    padding: 0 8px;
+    gap: 4px;
+    flex-shrink: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+
+    .drawer-tab {
+      height: 26px;
+      padding: 0 12px;
+      background: transparent;
+      border: none;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #5a7a9e;
+      cursor: pointer;
+      transition: all 0.12s ease;
+
+      &.active, &:hover {
+        background: rgba(53, 140, 253, 0.15);
+        color: #358cfd;
       }
     }
   }
 
+  // ── Thumbnail scroll container ───────────────────────────────────────────────
+  .series-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 0;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(53, 140, 253, 0.3) transparent;
+
+    &::-webkit-scrollbar { width: 4px; }
+    &::-webkit-scrollbar-thumb { background: rgba(53, 140, 253, 0.3); border-radius: 2px; }
+  }
+
+  // ── OHIF-style series date group header ──────────────────────────────────────
+  .series-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px 4px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #8fa8c8;
+
+    .modality-badges { display: flex; align-items: center; gap: 4px; }
+  }
+
+  // ── OHIF-style thumbnail cards (2-column grid) ───────────────────────────────
+  .series-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px;
+    padding: 0 6px 8px;
+  }
+
+  // ── Individual series card ───────────────────────────────────────────────────
   .series-card {
-    background: #0d1322;
-    border: 1px solid #172235;
+    background: #090c2a;
     border-radius: 6px;
-    padding: 8px;
+    overflow: hidden;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background 0.15s ease, outline 0.1s ease;
+    outline: 2px solid transparent;
+    outline-offset: 1px;
 
     &:hover {
-      border-color: #2b3d5c;
+      background: rgba(9, 12, 42, 0.95);
+      outline-color: rgba(53, 140, 253, 0.4);
     }
 
     &.active {
-      border-color: #3880ff;
-      background: #0f192d;
+      background: #041c49;
+      outline-color: #358cfd;
     }
 
     .series-card-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 4px;
+      padding: 6px 8px 2px;
 
       .series-date {
-        font-size: 0.7rem;
-        color: #94a3b8;
+        font-size: 0.65rem;
+        color: #8fa8c8;
+        font-weight: 600;
       }
 
       .modality-badges {
         display: flex;
         align-items: center;
-        gap: 4px;
-
-        .modality-chip {
-          font-size: 0.65rem;
-          font-weight: 700;
-          color: #3880ff;
-          background: rgba(56, 128, 255, 0.18);
-          padding: 1px 4px;
-          border-radius: 2px;
-
-          &.chip-3d {
-            color: #10b981;
-            background: rgba(16, 185, 129, 0.18);
-          }
-        }
-
-        .instance-count {
-          font-size: 0.68rem;
-          color: #64748b;
-        }
+        gap: 3px;
       }
     }
 
     .series-desc {
-      font-size: 0.74rem;
-      color: #cbd5e1;
-      margin-bottom: 6px;
+      padding: 0 8px 4px;
+      font-size: 0.65rem;
+      color: #6a8aad;
       line-height: 1.2;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
+    // ── Thumbnail image block ──────────────────────────────────────────────────
     .thumbnail-wrapper {
       position: relative;
-      width: 100%;
-      height: 95px;
+      aspect-ratio: 1;
       background: #000000;
-      border-radius: 4px;
       overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
 
       .series-thumb-img {
         width: 100%;
         height: 100%;
         object-fit: cover;
+        display: block;
+        filter: brightness(0.9);
+        transition: filter 0.15s ease;
       }
 
-      .reconstructed-3d-box {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 4px;
-        color: #3880ff;
-        font-size: 0.7rem;
-        font-weight: 600;
-
-        .cube-icon {
-          font-size: 1.8rem;
-        }
-      }
+      &:hover .series-thumb-img { filter: brightness(1.1); }
 
       .thumb-badge {
         position: absolute;
-        bottom: 4px;
+        top: 4px;
         left: 4px;
-        font-size: 0.62rem;
+        background: rgba(4, 28, 73, 0.85);
+        color: #358cfd;
+        font-size: 0.6rem;
         font-weight: 700;
-        background: rgba(0, 0, 0, 0.75);
-        color: #3880ff;
-        padding: 1px 4px;
-        border-radius: 2px;
-
-        &.badge-3d {
-          color: #10b981;
-        }
+        padding: 1px 5px;
+        border-radius: 3px;
       }
 
       .thumb-meta {
         position: absolute;
         bottom: 4px;
+        left: 4px;
         right: 4px;
-        font-size: 0.62rem;
-        color: #94a3b8;
-        background: rgba(0, 0, 0, 0.75);
-        padding: 1px 4px;
-        border-radius: 2px;
+        font-size: 0.6rem;
+        color: #8fa8c8;
+        text-align: center;
+      }
+
+      &.thumb-3d {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100px;
+        background: #041c49;
+
+        .reconstructed-3d-box {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 6px;
+          color: #358cfd;
+          font-size: 0.7rem;
+          font-weight: 600;
+
+          .cube-icon { font-size: 2rem; }
+        }
+
+        .badge-3d { background: rgba(53, 140, 253, 0.3); color: #358cfd; }
       }
     }
   }
+
+  // ── Shared badge styles ──────────────────────────────────────────────────────
+  .modality-chip {
+    font-size: 0.6rem;
+    font-weight: 700;
+    color: #8fa8c8;
+    background: rgba(255, 255, 255, 0.08);
+    padding: 1px 5px;
+    border-radius: 3px;
+
+    &.chip-3d { color: #358cfd; background: rgba(53, 140, 253, 0.15); }
+  }
+
+  .instance-count {
+    font-size: 0.6rem;
+    color: #5a7a9e;
+  }
 }
 
-// ── Center: 3D / 2D Multi-Planar Viewport Workspace ──────────────────────────
+// ── 5. Viewport Workspace ─────────────────────────────────────────────────────
 .viewport-workspace {
   flex: 1;
   display: flex;
   flex-direction: column;
   background: #000000;
-  position: relative;
   overflow: hidden;
+  position: relative;
 }
 
 .viewport-grid {
+  flex: 1;
   display: grid;
-  width: 100%;
-  height: 100%;
-  gap: 2px;
-  background: #111a29;
+  overflow: hidden;
 
-  &.layout-1-up {
-    grid-template-columns: 1fr;
-    grid-template-rows: 1fr;
-  }
-
-  &.layout-3d-mpr {
-    grid-template-columns: 2fr 1fr;
-    grid-template-rows: 1fr 1fr;
-
-    .dicom-viewport:first-child {
-      grid-row: 1 / span 2;
-    }
-  }
+  &.layout-1-up { grid-template-columns: 1fr; }
+  &.layout-3d-mpr { grid-template-columns: 2fr 1fr 1fr; }
 }
 
-// ── Individual DICOM Viewport ────────────────────────────────────────────────
 .dicom-viewport {
   position: relative;
-  background: #000000;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  background: #000000;
   overflow: hidden;
-  border: 1px solid #111d2e;
+  outline: 1px solid rgba(255, 255, 255, 0.05);
 
-  &.viewport-active {
-    border-color: #1d3356;
-  }
+  &.viewport-active { outline-color: rgba(53, 140, 253, 0.5); }
 
-  // Corner HUD Overlays (True PACS DICOM Clinical HUD)
+  // ── HUD Overlay Annotations ──────────────────────────────────────────────────
   .hud {
     position: absolute;
-    z-index: 20;
+    z-index: 10;
     pointer-events: none;
-    color: #00e5ff;
-    font-size: 0.75rem;
-    line-height: 1.35;
-    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.95);
+    font-size: 0.72rem;
+    font-family: 'Courier New', Courier, monospace;
+    color: rgba(255, 255, 255, 0.8);
+    text-shadow: 0 0 3px rgba(0, 0, 0, 0.9);
 
-    .hud-line {
-      white-space: nowrap;
-
-      &.patient-name {
-        font-weight: 700;
-        color: #ffffff;
-      }
-
-      &.font-mono {
-        font-family: monospace;
-      }
-
-      &.badge-inv {
-        color: #f59e0b;
-        font-weight: 700;
-      }
-    }
-
-    &.hud-top-left {
-      top: 10px;
-      left: 12px;
-    }
-
-    &.hud-top-center {
-      top: 10px;
-      left: 50%;
-      transform: translateX(-50%);
-      font-size: 0.95rem;
-      font-weight: 700;
-      color: #ffffff;
-    }
-
-    &.hud-top-right {
-      top: 10px;
-      right: 28px;
-      text-align: right;
-    }
-
-    &.hud-middle-left {
-      top: 50%;
-      left: 12px;
-      transform: translateY(-50%);
-      font-size: 0.95rem;
-      font-weight: 700;
-      color: #ffffff;
-    }
-
-    &.hud-middle-right {
-      top: 50%;
-      right: 28px;
-      transform: translateY(-50%);
-      font-size: 0.95rem;
-      font-weight: 700;
-      color: #ffffff;
-    }
-
-    &.hud-bottom-left {
-      bottom: 10px;
-      left: 12px;
-    }
-
-    &.hud-bottom-center {
-      bottom: 10px;
-      left: 50%;
-      transform: translateX(-50%);
-      font-size: 0.95rem;
-      font-weight: 700;
-      color: #ffffff;
-    }
-
-    &.hud-bottom-right {
-      bottom: 10px;
-      right: 28px;
-      text-align: right;
-    }
-
+    .hud-line { margin-bottom: 1px; white-space: nowrap; }
+    .patient-name { font-weight: 600; color: #ffffff; }
+    .font-mono { font-family: 'Courier New', monospace; }
+    .badge-inv { color: #ff6b6b; font-weight: 700; font-size: 0.65rem; letter-spacing: 0.5px; }
     .mpr-badge {
-      background: rgba(56, 128, 255, 0.25);
-      border: 1px solid #3880ff;
-      color: #ffffff;
-      padding: 2px 6px;
-      border-radius: 3px;
+      font-size: 0.65rem;
       font-weight: 700;
-      font-size: 0.68rem;
+      background: rgba(4, 28, 73, 0.75);
+      color: #358cfd;
+      padding: 2px 7px;
+      border-radius: 3px;
     }
+
+    &.hud-top-left    { top: 8px; left: 8px; }
+    &.hud-top-center  { top: 8px; left: 50%; transform: translateX(-50%); color: #80b4ff; font-weight: 600; }
+    &.hud-top-right   { top: 8px; right: 8px; text-align: right; }
+    &.hud-middle-left { top: 50%; left: 8px; transform: translateY(-50%); color: #80b4ff; font-weight: 600; }
+    &.hud-middle-right { top: 50%; right: 8px; transform: translateY(-50%); color: #80b4ff; font-weight: 600; }
+    &.hud-bottom-left { bottom: 8px; left: 8px; }
+    &.hud-bottom-center { bottom: 8px; left: 50%; transform: translateX(-50%); color: #80b4ff; font-weight: 600; }
+    &.hud-bottom-right  { bottom: 8px; right: 8px; text-align: right; }
   }
 
-  // Active Slice Image Layer
+  // ── DICOM Canvas ─────────────────────────────────────────────────────────────
   .dicom-canvas-container {
-    width: 100%;
-    height: 100%;
+    position: absolute;
+    inset: 0;
     display: flex;
     align-items: center;
     justify-content: center;
+    overflow: hidden;
+  }
 
-    .canvas-image-layer {
-      position: relative;
-      max-width: 85%;
-      max-height: 85%;
-      transition: transform 0.15s ease;
+  .canvas-image-layer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: center center;
+    will-change: transform;
+    transition: transform 0.08s ease;
+    position: relative;
+  }
 
-      .active-slice-image {
-        max-width: 100%;
-        max-height: 75vh;
-        object-fit: contain;
-        display: block;
-        margin: auto;
+  .active-slice-image {
+    max-width: 100%;
+    max-height: 100%;
+    display: block;
+    object-fit: contain;
+    image-rendering: crisp-edges;
 
-        &.coronal {
-          filter: contrast(1.1) brightness(0.9);
-        }
+    &.coronal { filter: rotate(0deg); }
+    &.sagittal { filter: brightness(0.9); }
+  }
 
-        &.sagittal {
-          filter: contrast(1.15) brightness(0.85);
-        }
-      }
+  // ── AI ROI Overlay ───────────────────────────────────────────────────────────
+  .ai-overlay-canvas {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 20;
+  }
 
-      // AI Segmentation ROIs Canvas
-      .ai-overlay-canvas {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        pointer-events: none;
+  .bounding-roi {
+    position: absolute;
+    border: 2px solid;
+    border-radius: 2px;
+    pointer-events: auto;
+    cursor: pointer;
 
-        .bounding-roi {
-          position: absolute;
-          border: 2px dashed #f59e0b;
-          border-radius: 4px;
-          background: rgba(245, 158, 11, 0.15);
-          display: flex;
-          align-items: flex-start;
-          padding: 2px;
+    &.roi-pending  { border-color: rgba(255, 193, 7, 0.9); background: rgba(255, 193, 7, 0.08); }
+    &.roi-accepted { border-color: rgba(40, 199, 111, 0.9); background: rgba(40, 199, 111, 0.08); }
+    &.roi-rejected { border-color: rgba(234, 84, 85, 0.6); background: rgba(234, 84, 85, 0.05); border-style: dashed; }
+    &.roi-edited   { border-color: rgba(53, 140, 253, 0.9); background: rgba(53, 140, 253, 0.08); }
 
-          &.roi-accepted {
-            border-color: #10b981;
-            background: rgba(16, 185, 129, 0.15);
-            .roi-label-chip {
-              background: #10b981;
-            }
-          }
-
-          &.roi-rejected {
-            border-color: #ef4444;
-            background: rgba(239, 68, 68, 0.1);
-            opacity: 0.4;
-            .roi-label-chip {
-              background: #ef4444;
-            }
-          }
-
-          .roi-label-chip {
-            font-size: 0.65rem;
-            font-weight: 700;
-            color: #ffffff;
-            background: #f59e0b;
-            padding: 1px 5px;
-            border-radius: 2px;
-            text-transform: uppercase;
-          }
-        }
-      }
+    .roi-label-chip {
+      position: absolute;
+      top: -20px;
+      left: 0;
+      font-size: 0.65rem;
+      font-weight: 600;
+      background: rgba(0, 0, 0, 0.85);
+      color: #ffffff;
+      padding: 1px 5px;
+      border-radius: 3px;
+      white-space: nowrap;
     }
   }
 
-  // Vertical Slice Scrubber Slider
+  // ── Slice Scrubber ───────────────────────────────────────────────────────────
   .slice-scrubber {
     position: absolute;
-    right: 8px;
-    top: 20%;
-    bottom: 20%;
-    width: 14px;
-    z-index: 25;
+    right: 4px;
+    top: 10%;
+    bottom: 10%;
+    width: 18px;
     display: flex;
     align-items: center;
     justify-content: center;
+    z-index: 15;
 
     .vertical-slider {
-      writing-mode: bt-lr; /* IE/Edge */
-      -webkit-appearance: slider-vertical; /* WebKit */
-      width: 6px;
+      -webkit-appearance: slider-vertical;
+      appearance: slider-vertical;
+      writing-mode: vertical-lr;
+      direction: rtl;
+      width: 4px;
       height: 100%;
-      background: #141f33;
-      outline: none;
-      border-radius: 3px;
-      cursor: ns-resize;
+      cursor: pointer;
+      accent-color: #358cfd;
+      opacity: 0.5;
+      transition: opacity 0.15s;
+
+      &:hover { opacity: 1; }
     }
+  }
+
+  &.secondary-viewport {
+    .dicom-canvas-container { background: #030610; }
   }
 }
 
-// ── 3. Right AI Analysis & Validation Panel ──────────────────────────────────
+// ── 6. Right AI Analysis Panel ────────────────────────────────────────────────
 .ai-panel {
-  width: 320px;
-  min-width: 320px;
-  border-left: 1px solid #162032;
-  background: #090e18;
+  width: 280px;
+  min-width: 280px;
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
-  padding: 0.85rem;
+  gap: 0;
+  background: #090c2a;
+  border-left: 1px solid rgba(255, 255, 255, 0.07);
   overflow-y: auto;
+  flex-shrink: 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(53, 140, 253, 0.3) transparent;
+
+  &::-webkit-scrollbar { width: 4px; }
+  &::-webkit-scrollbar-thumb { background: rgba(53, 140, 253, 0.3); border-radius: 2px; }
 
   .advisory-banner {
     display: flex;
     align-items: flex-start;
-    gap: 0.6rem;
-    padding: 0.65rem;
-    border-radius: 5px;
-    background: rgba(245, 158, 11, 0.1);
-    border: 1px solid rgba(245, 158, 11, 0.25);
-    color: #fbbf24;
-    font-size: 0.74rem;
-    line-height: 1.35;
+    gap: 8px;
+    padding: 10px 12px;
+    background: rgba(255, 193, 7, 0.08);
+    border-bottom: 1px solid rgba(255, 193, 7, 0.2);
+    font-size: 0.72rem;
+    color: #d4b234;
+    line-height: 1.4;
 
-    .advisory-icon {
-      font-size: 1.1rem;
-      flex-shrink: 0;
-      margin-top: 1px;
-    }
+    .advisory-icon { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
+    strong { color: #f0c040; }
   }
 
   .panel-header {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.65rem 0.85rem;
-    border-bottom: 1px solid #162032;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px !important;
+    background: #090c2a !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
 
     h4 {
-      font-size: 0.84rem;
-      font-weight: 700;
-      color: #ffffff;
       margin: 0;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #c0d4ea;
     }
 
-    .header-with-count {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      flex: 1;
-    }
+    .header-with-count { display: flex; align-items: center; gap: 6px; }
 
     .pending-count-chip {
+      font-size: 0.62rem;
+      font-weight: 700;
+      background: rgba(255, 193, 7, 0.2);
+      color: #f0c040;
       padding: 1px 6px;
       border-radius: 10px;
-      font-size: 0.68rem;
-      font-weight: 700;
-      background: rgba(245, 158, 11, 0.15);
-      color: #f59e0b;
-      border: 1px solid rgba(245, 158, 11, 0.3);
     }
   }
 
-  .job-status-card,
-  .regions-card {
-    background: #0d1524;
-    border: 1px solid #17243b;
-    border-radius: 6px;
+  ::ng-deep {
+    nb-card {
+      background: #090c2a !important;
+      border: none !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+      border-radius: 0 !important;
+      margin: 0 !important;
+
+      nb-card-header { padding: 0 !important; }
+      nb-card-body { padding: 10px 12px !important; background: transparent !important; }
+    }
   }
 
   .job-meta {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    padding: 0.75rem;
-
     .meta-row {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      font-size: 0.78rem;
+      justify-content: space-between;
+      padding: 4px 0;
+      font-size: 0.75rem;
 
-      .meta-label {
-        color: #64748b;
-      }
-
-      .meta-value {
-        color: #cbd5e1;
-      }
+      .meta-label { color: #5a7a9e; }
+      .meta-value { color: #c0d4ea; &.mono { font-family: monospace; font-size: 0.7rem; } }
     }
 
     .job-status-pill {
-      font-size: 0.7rem;
+      font-size: 0.65rem;
       font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 3px;
-      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 10px;
 
-      &.status-done {
-        background: rgba(16, 185, 129, 0.2);
-        color: #10b981;
-      }
-
-      &.status-running {
-        background: rgba(56, 128, 255, 0.2);
-        color: #3880ff;
-      }
-
-      &.status-failed {
-        background: rgba(239, 68, 68, 0.2);
-        color: #ef4444;
-      }
+      &.status-done      { background: rgba(40, 199, 111, 0.15); color: #28c76f; }
+      &.status-running   { background: rgba(53, 140, 253, 0.15); color: #358cfd; }
+      &.status-queued    { background: rgba(255, 193, 7, 0.15); color: #f0c040; }
+      &.status-failed    { background: rgba(234, 84, 85, 0.15); color: #ea5455; }
     }
 
     .polling-indicator {
       display: flex;
       align-items: center;
-      gap: 6px;
-      font-size: 0.74rem;
-      color: #3880ff;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 0.72rem;
+      color: #358cfd;
 
       .pulse-dot {
         width: 8px;
         height: 8px;
+        background: #358cfd;
         border-radius: 50%;
-        background: #3880ff;
-        animation: pulse 1.5s infinite;
+        animation: pulse 1.4s ease-in-out infinite;
       }
     }
   }
 
   .no-job-state {
-    padding: 1rem 0.75rem;
-    font-size: 0.76rem;
-    color: #64748b;
-    text-align: center;
-    p {
-      margin: 0;
-    }
+    font-size: 0.75rem;
+    color: #5a7a9e;
+    line-height: 1.5;
+    strong { color: #8fa8c8; }
   }
 
   .region-list {
     list-style: none;
-    padding: 0;
     margin: 0;
+    padding: 0;
 
     .region-item {
-      padding: 0.65rem 0.85rem;
-      border-bottom: 1px solid #141f33;
+      padding: 8px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      transition: background 0.1s;
 
-      &:last-child {
-        border-bottom: none;
-      }
+      &:hover { background: rgba(53, 140, 253, 0.05); }
+      &.region-status--accepted { border-left: 2px solid #28c76f; }
+      &.region-status--rejected { border-left: 2px solid #ea5455; opacity: 0.65; }
+      &.region-status--edited   { border-left: 2px solid #358cfd; }
+      &.region-status--pending  { border-left: 2px solid #f0c040; }
 
       .region-item-top {
         display: flex;
-        justify-content: space-between;
         align-items: center;
-        margin-bottom: 0.4rem;
+        justify-content: space-between;
+        margin-bottom: 5px;
 
-        .region-label {
-          font-size: 0.8rem;
-          font-weight: 600;
-          color: #ffffff;
-        }
-
-        .region-confidence {
-          font-size: 0.72rem;
-          color: #94a3b8;
-          strong {
-            color: #3880ff;
-          }
-        }
+        .region-label { font-size: 0.75rem; font-weight: 600; color: #c0d4ea; }
+        .region-confidence { font-size: 0.68rem; color: #5a7a9e; strong { color: #8fa8c8; } }
       }
 
-      .region-item-actions {
+      .action-buttons {
         display: flex;
+        gap: 6px;
+        ::ng-deep button { font-size: 0.65rem !important; }
+      }
+
+      .review-chip {
+        display: inline-flex;
         align-items: center;
+        gap: 4px;
+        font-size: 0.65rem;
+        font-weight: 600;
+        padding: 2px 7px;
+        border-radius: 10px;
 
-        .action-buttons {
-          display: flex;
-          gap: 6px;
-        }
-
-        .review-chip {
-          display: inline-flex;
-          align-items: center;
-          gap: 4px;
-          font-size: 0.7rem;
-          font-weight: 600;
-          padding: 2px 6px;
-          border-radius: 3px;
-
-          &.chip-accepted {
-            color: #10b981;
-            background: rgba(16, 185, 129, 0.15);
-          }
-
-          &.chip-rejected {
-            color: #ef4444;
-            background: rgba(239, 68, 68, 0.15);
-          }
-
-          &.chip-edited {
-            color: #f59e0b;
-            background: rgba(245, 158, 11, 0.15);
-          }
-        }
+        &.chip-accepted { background: rgba(40, 199, 111, 0.12); color: #28c76f; }
+        &.chip-edited   { background: rgba(53, 140, 253, 0.12); color: #358cfd; }
+        &.chip-rejected { background: rgba(234, 84, 85, 0.12); color: #ea5455; }
       }
     }
   }
 
   .no-regions {
-    padding: 1.25rem 0.75rem;
-    font-size: 0.78rem;
-    color: #64748b;
+    padding: 16px 12px;
+    font-size: 0.75rem;
+    color: #5a7a9e;
     text-align: center;
-    p {
-      margin: 0;
+  }
+}
+
+// ── 7. OHIF Bottom Floating Toolbar ──────────────────────────────────────────
+.ohif-bottom-toolbar {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: #041c49; // OHIF exact match
+  border: 1px solid rgba(53, 140, 253, 0.2);
+  border-radius: 100px; // Full pill shape
+  padding: 0 14px;
+  height: 48px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.8);
+  white-space: nowrap;
+  max-width: calc(100% - 600px); // Don't overlap panels
+  overflow: hidden;
+
+  .bt-sep {
+    width: 1px;
+    height: 20px;
+    background: rgba(255, 255, 255, 0.12);
+    margin: 0 6px;
+    flex-shrink: 0;
+  }
+
+  .bt-btn {
+    width: 36px;
+    height: 36px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 50%;
+    color: #8fa8c8;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+    flex-shrink: 0;
+    position: relative;
+
+    nb-icon { font-size: 1.1rem; }
+    .bt-label { font-size: 0.65rem; font-weight: 700; }
+
+    &:hover {
+      background: rgba(53, 140, 253, 0.2);
+      color: #ffffff;
+    }
+
+    &.active {
+      background: rgba(53, 140, 253, 0.25);
+      color: #358cfd;
+      border-color: rgba(53, 140, 253, 0.5);
+    }
+
+    &.bt-ai {
+      color: #f0c040;
+      &:hover, &.loading { background: rgba(240, 192, 64, 0.15); color: #f0c040; }
+    }
+
+    // Upward popover for more tools
+    .bt-popover {
+      position: absolute;
+      bottom: calc(100% + 10px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #090c2a;
+      border: 1px solid rgba(53, 140, 253, 0.2);
+      border-radius: 8px;
+      box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.9);
+      padding: 4px 0;
+      min-width: 200px;
+      max-height: 320px;
+      overflow-y: auto;
+
+      .bt-popover-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 14px;
+        font-size: 0.78rem;
+        color: #c0d4ea;
+        cursor: pointer;
+        white-space: nowrap;
+
+        nb-icon { font-size: 0.95rem; color: #7a9abc; }
+
+        &:hover {
+          background: rgba(53, 140, 253, 0.12);
+          color: #ffffff;
+          nb-icon { color: #358cfd; }
+        }
+      }
     }
   }
 }
 
+// ── Shared / Global ───────────────────────────────────────────────────────────
 @keyframes pulse {
-  0% {
-    transform: scale(0.9);
-    opacity: 0.6;
-  }
-  50% {
-    transform: scale(1.2);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(0.9);
-    opacity: 0.6;
-  }
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.4; transform: scale(0.8); }
 }

@@ -63,13 +63,14 @@
         </nb-alert>
         <nb-alert *ngIf="r.invalid > 0" status="warning" closable="false">
           <nb-icon icon="alert-triangle-outline"></nb-icon>
-          <strong>{{ r.invalid }}</strong> invalid file{{ r.invalid !== 1 ? 's' : '' }} skipped.
+          <strong>{{ r.invalid }}</strong> file{{ r.invalid !== 1 ? 's' : '' }} could not be stored. See details below.
         </nb-alert>
         <ul *ngIf="r.errors.length" class="error-list">
           <li *ngFor="let err of r.errors">{{ err }}</li>
         </ul>
         <nb-alert *ngIf="r.uploaded === 0 && r.duplicates === 0 && r.invalid === 0" status="warning" closable="false">
-          No DICOM files were found in the upload.
+          <nb-icon icon="alert-triangle-outline"></nb-icon>
+          No DICOM files were found in the upload. If you uploaded a ZIP, make sure it contains .dcm files exported from a DICOM-compatible scanner or PACS.
         </nb-alert>
       </div>
 

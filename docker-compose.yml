@@ -53,6 +53,8 @@ services:
       FHIR_CLIENT_SECRET: ${FHIR_CLIENT_SECRET:-}
       FHIR_TOKEN_URL: ${FHIR_TOKEN_URL:-}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:4201,http://localhost:4202,http://localhost:4203}
+      SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE: 2GB
+      SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: 2GB
     ports:
       - "${API_PORT:-8080}:8080"   # host access for dev tools (DBeaver, Swagger UI, curl tests)
     depends_on:
@@ -81,8 +83,10 @@ services:
       - orthanc_data:/var/lib/orthanc/db
     ports:
       - "${ORTHANC_DICOM_PORT:-4242}:4242"   # DICOM C-STORE from scanner (internal network only in production)
+      - "${ORTHANC_HTTP_PORT:-8042}:8042"     # Orthanc web UI — always bind in dev (default 8042)
     networks:
       - internal
+      - devtools    # non-internal network required for host port binding to work
     restart: unless-stopped
 
   # ── OHIF v3 viewer — served behind Nginx at /ohif/ ──────────────────────────

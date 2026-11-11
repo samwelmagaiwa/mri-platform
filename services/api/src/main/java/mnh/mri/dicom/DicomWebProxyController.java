@@ -1,5 +1,10 @@
 package mnh.mri.dicom;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -15,13 +20,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestTemplate;
 
-/**
- * JWT-gated DICOMweb proxy (T1-14 / T1-17).
- * All requests to /api/v1/dicomweb/** require a valid JWT (enforced by Spring Security).
- * Forwards the request to Orthanc's DICOMweb endpoint with Basic auth credentials.
- */
 @RestController
 @RequestMapping("/api/v1/dicomweb")
+@Tag(name = "DICOMweb Proxy", description = "JWT-gated DICOMweb proxy to Orthanc PACS (WADO-RS / STOW-RS / QIDO-RS)")
+@SecurityRequirement(name = "bearerAuth")
 public class DicomWebProxyController {
 
   private static final Logger log = LoggerFactory.getLogger(DicomWebProxyController.class);
@@ -44,6 +46,17 @@ public class DicomWebProxyController {
         .build();
   }
 
+  @Operation(
+      summary = "DICOMweb proxy",
+      description =
+          "Forwards WADO-RS, STOW-RS, and QIDO-RS requests to Orthanc under /dicom-web. "
+              + "Requires a valid JWT (enforced by Spring Security filter). "
+              + "Orthanc Basic-auth credentials are injected server-side — never exposed to the client.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Response from Orthanc forwarded"),
+    @ApiResponse(responseCode = "401", description = "Missing or invalid JWT"),
+    @ApiResponse(responseCode = "502", description = "Orthanc unreachable or returned an error"),
+  })
   @RequestMapping(value = "/**", method = {
       RequestMethod.GET, RequestMethod.POST, RequestMethod.OPTIONS
   })

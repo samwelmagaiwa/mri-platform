@@ -24,7 +24,7 @@ export interface DicomSection {
   collapsed: boolean;
 }
 
-/** Metadata for one series derived from QIDO-RS. */
+/** Metadata for one series. `hasMetadata` is false when only platform data is available (no DICOM UIDs). */
 export interface SeriesMeta {
   seriesInstanceUid: string;
   seriesNumber: number | null;
@@ -33,4 +33,6 @@ export interface SeriesMeta {
   instanceCount: number;
   firstSopInstanceUid: string;
   thumbnailUrl: string;
+  /** true when WADO-RS metadata can be fetched for this series */
+  hasMetadata: boolean;
 }

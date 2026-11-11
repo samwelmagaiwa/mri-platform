@@ -1,27 +1,21 @@
 <nb-layout>
 
-  <!-- ── Nebular sidebar ───────────────────────────────────────────────── -->
-  <nb-sidebar tag="main-sidebar" class="mri-sidebar">
-
-    <!-- Brand block -->
-    <div class="brand-block">
-      <span class="brand-block__badge">MRI</span>
-      <span class="brand-block__name">Platform</span>
-    </div>
-
-    <!-- Main navigation -->
-    <nb-menu [items]="items" tag="main-menu" />
-
-  </nb-sidebar>
-
   <!-- ── Page header ───────────────────────────────────────────────────── -->
   <nb-layout-header fixed class="mri-header">
+
+    <!-- Sidebar toggle -->
     <nb-actions size="small">
       <nb-action icon="menu-2-outline"
                  nbSidebarToggle="main-sidebar"
                  title="Toggle sidebar">
       </nb-action>
     </nb-actions>
+
+    <!-- Brand -->
+    <div class="header-brand">
+      <span class="header-brand__badge">MRI</span>
+      <span class="header-brand__name">Platform</span>
+    </div>
 
     <span class="header-spacer"></span>
 
@@ -35,8 +29,13 @@
     </nb-user>
   </nb-layout-header>
 
+  <!-- ── Nebular sidebar ───────────────────────────────────────────────── -->
+  <nb-sidebar tag="main-sidebar" class="mri-sidebar">
+    <nb-menu [items]="items()" tag="main-menu" />
+  </nb-sidebar>
+
   <!-- ── Main content ──────────────────────────────────────────────────── -->
-  <nb-layout-column>
+  <nb-layout-column class="main-column">
     <router-outlet />
   </nb-layout-column>
 

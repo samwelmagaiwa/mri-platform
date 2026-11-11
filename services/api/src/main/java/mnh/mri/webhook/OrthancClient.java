@@ -117,7 +117,8 @@ public class OrthancClient {
 
   /**
    * Uploads a single DICOM instance to Orthanc (POST /instances).
-   * Returns the Orthanc instance ID assigned, or null on failure.
+   * Returns the Orthanc instance ID assigned on success.
+   * Throws {@link OrthancUploadException} on any failure so callers can surface a specific message.
    */
   public String uploadInstance(byte[] dicomBytes) {
     try {
@@ -128,13 +129,22 @@ public class OrthancClient {
       ResponseEntity<java.util.Map> response =
           restTemplate.exchange(url, HttpMethod.POST, request, java.util.Map.class);
       if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
-        return null;
+        throw new OrthancUploadException("Orthanc returned HTTP " + response.getStatusCode().value());
       }
       return (String) response.getBody().get("ID");
+    } catch (OrthancUploadException e) {
+      throw e;
+    } catch (org.springframework.web.client.ResourceAccessException e) {
+      log.warn("Cannot reach Orthanc PACS: {}", e.getMessage());
+      throw new OrthancUploadException("Cannot reach Orthanc PACS — check that the PACS service is running");
     } catch (RestClientException e) {
       log.warn("Failed to upload DICOM instance to Orthanc: {}", e.getMessage());
-      return null;
+      throw new OrthancUploadException("PACS error: " + e.getMessage());
     }
+  }
+
+  public static final class OrthancUploadException extends RuntimeException {
+    public OrthancUploadException(String message) { super(message); }
   }
 
   public record OrthancStudyInfo(

@@ -4,51 +4,94 @@
   height: 100vh;
 
   ::ng-deep {
-    nb-layout.window-mode .layout {
+    // ── Full-width layout, no window-mode centering ────────────────────────
+    nb-layout .layout {
       background-color: #090c15;
     }
 
-    nb-layout-header nav {
-      background-color: #090c15 !important;
-      border-bottom: 1px solid #162032 !important;
-      height: 48px !important;
-      padding: 0 1.25rem !important;
+    nb-layout .scrollable-container {
+      background-color: #090c15;
     }
 
+    // ── Global navbar ──────────────────────────────────────────────────────
+    nb-layout-header nav {
+      background-color: #0d1829 !important;
+      border-bottom: 1px solid #1e3050 !important;
+      height: 48px !important;
+      padding: 0 1.25rem !important;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5) !important;
+      display: flex !important;
+      align-items: center !important;
+    }
+
+    // ── Sidebar ────────────────────────────────────────────────────────────
     nb-sidebar.mri-sidebar {
-      background-color: #060810 !important;
+      background-color: #060d1a !important;
       border-right: 1px solid #162032 !important;
 
       .main-container {
-        background-color: #060810 !important;
+        background-color: #060d1a !important;
+        padding-top: 0.5rem;
+      }
+
+      .scrollable {
+        padding: 0;
       }
     }
 
+    // ── Sidebar menu items ─────────────────────────────────────────────────
     nb-menu .menu-item {
       border-bottom: none;
 
+      a {
+        padding: 0.6rem 1rem;
+        font-size: 0.85rem;
+        color: #7a94b0;
+        border-left: 3px solid transparent;
+        transition: all 0.15s ease;
+
+        nb-icon {
+          margin-right: 0.6rem;
+          font-size: 1.1rem;
+          color: #4a6580;
+        }
+      }
+
       a.active {
-        background-color: #0e1628 !important;
-        color: #3880ff !important;
-        border-left: 3px solid #3880ff !important;
+        background-color: #0e1a30 !important;
+        color: #4f9eff !important;
+        border-left-color: #3880ff !important;
+
+        nb-icon { color: #3880ff !important; }
       }
 
       a:hover {
-        background-color: #0b1120 !important;
-        color: #ffffff !important;
+        background-color: #0b1525 !important;
+        color: #c0d4ea !important;
+
+        nb-icon { color: #93b4d4 !important; }
       }
+    }
+
+    // ── Layout column — no extra padding, let content handle its own ───────
+    nb-layout-column.main-column {
+      padding: 0 !important;
+      background-color: #090c15 !important;
+    }
+
+    // ── Layout container fills remaining width next to sidebar ─────────────
+    .layout-container {
+      background-color: #090c15 !important;
     }
   }
 }
 
-// ── Brand block in sidebar top ────────────────────────────────────────────────
-.brand-block {
+// ── Header brand block ─────────────────────────────────────────────────────────
+.header-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 1rem 1rem 0.85rem;
-  border-bottom: 1px solid #162032;
-  margin-bottom: 0.5rem;
+  gap: 8px;
+  margin-left: 10px;
 
   &__badge {
     background: #3880ff;
@@ -74,5 +117,31 @@
 
   .header-user {
     cursor: pointer;
+  }
+}
+
+// ── Force header controls to be clearly visible ───────────────────────────────
+:host ::ng-deep {
+  nb-layout-header {
+    nb-action nb-icon {
+      color: #93b4d4 !important;
+      font-size: 1.3rem;
+    }
+
+    nb-action:hover nb-icon {
+      color: #ffffff !important;
+    }
+
+    nb-user .user-name {
+      color: #c4d6ea !important;
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+
+    nb-user .user-picture {
+      background-color: #3880ff !important;
+      color: #ffffff !important;
+      font-weight: 700;
+    }
   }
 }

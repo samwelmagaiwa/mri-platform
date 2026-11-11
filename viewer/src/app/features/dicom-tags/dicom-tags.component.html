@@ -2,9 +2,9 @@
 
   <!-- ══ TOP TOOLBAR ══════════════════════════════════════════════════════════ -->
   <header class="dt-toolbar">
-    <button class="dt-back-btn" (click)="goBack()" nbTooltip="Back to Worklist">
+    <button nbButton ghost size="small" status="basic" (click)="goBack()" nbTooltip="Back to Worklist">
       <nb-icon icon="arrow-back-outline"></nb-icon>
-      <span>Worklist</span>
+      Worklist
     </button>
 
     <div class="dt-toolbar-info" *ngIf="study() as s; else loadingTitle">
@@ -21,15 +21,15 @@
     </ng-template>
 
     <div class="dt-toolbar-actions">
-      <button class="dt-action-btn" (click)="copyAllTags()"
+      <button nbButton ghost size="small" status="basic" (click)="copyAllTags()"
               nbTooltip="Copy all visible tags to clipboard">
         <nb-icon icon="copy-outline"></nb-icon>
-        <span>Copy Tags</span>
+        Copy Tags
       </button>
-      <button class="dt-action-btn dt-action-btn--primary" (click)="openViewer()"
+      <button nbButton size="small" status="primary" (click)="openViewer()"
               nbTooltip="Open in OHIF Viewer">
         <nb-icon icon="eye-outline"></nb-icon>
-        <span>View Images</span>
+        View Images
       </button>
     </div>
   </header>
@@ -60,7 +60,7 @@
       <!-- Series cards -->
       <ul *ngIf="!loadingSeries() && !seriesError()" class="dt-series-list">
         <li
-          *ngFor="let s of seriesList(); trackBy: trackBySection"
+          *ngFor="let s of seriesList(); trackBy: trackBySeries"
           class="dt-series-card"
           [class.dt-series-card--active]="activeSeries()?.seriesInstanceUid === s.seriesInstanceUid"
           (click)="selectSeries(s)"
@@ -81,8 +81,11 @@
 
           <!-- Info -->
           <div class="dt-series-info">
-            <span class="dt-series-num" *ngIf="s.seriesNumber != null">S{{ s.seriesNumber }}</span>
-            <span class="dt-series-mod">{{ s.modality }}</span>
+            <div class="dt-series-info-top">
+              <span class="dt-series-num" *ngIf="s.seriesNumber != null">S{{ s.seriesNumber }}</span>
+              <span class="dt-series-mod">{{ s.modality }}</span>
+              <nb-icon *ngIf="!s.hasMetadata" icon="alert-triangle-outline" class="dt-no-meta-icon" nbTooltip="DICOM metadata not available"></nb-icon>
+            </div>
             <p class="dt-series-desc">{{ s.description }}</p>
             <span class="dt-series-imgs">{{ s.instanceCount }} img{{ s.instanceCount !== 1 ? 's' : '' }}</span>
           </div>
@@ -130,8 +133,14 @@
         Could not load DICOM metadata for this instance.
       </nb-alert>
 
+      <!-- No DICOM metadata available -->
+      <div *ngIf="noMetadata() && !loadingTags()" class="dt-tags-empty dt-no-metadata">
+        <nb-icon icon="alert-triangle-outline"></nb-icon>
+        <span>DICOM metadata not available — this study has not been fully indexed in the PACS.</span>
+      </div>
+
       <!-- No series selected -->
-      <div *ngIf="!loadingTags() && !tagsError() && !sections().length && !loadingSeries()" class="dt-tags-empty">
+      <div *ngIf="!loadingTags() && !tagsError() && !noMetadata() && !sections().length && !loadingSeries()" class="dt-tags-empty">
         <nb-icon icon="info-outline"></nb-icon>
         <span>Select a series to inspect its DICOM tags.</span>
       </div>

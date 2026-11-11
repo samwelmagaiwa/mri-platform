@@ -48,6 +48,13 @@
                       autocomplete="off"
                     />
                   </nb-form-field>
+                  @if (createForm.controls.username.invalid && createForm.controls.username.touched) {
+                    @if (createForm.controls.username.hasError('required')) {
+                      <span class="field-error">Username is required.</span>
+                    } @else if (createForm.controls.username.hasError('maxlength')) {
+                      <span class="field-error">Username cannot exceed 50 characters.</span>
+                    }
+                  }
                 </div>
 
                 <div class="form-group">
@@ -63,6 +70,13 @@
                       autocomplete="off"
                     />
                   </nb-form-field>
+                  @if (createForm.controls.email.invalid && createForm.controls.email.touched) {
+                    @if (createForm.controls.email.hasError('required')) {
+                      <span class="field-error">Email address is required.</span>
+                    } @else if (createForm.controls.email.hasError('email')) {
+                      <span class="field-error">Enter a valid email address (e.g. doctor&#64;hospital.tz).</span>
+                    }
+                  }
                 </div>
 
                 <div class="form-group">
@@ -78,11 +92,21 @@
                       autocomplete="new-password"
                     />
                   </nb-form-field>
+                  @if (createForm.controls.password.invalid && createForm.controls.password.touched) {
+                    @if (createForm.controls.password.hasError('required')) {
+                      <span class="field-error">A temporary password is required.</span>
+                    } @else if (createForm.controls.password.hasError('minlength')) {
+                      <span class="field-error">Password must be at least 8 characters. The user will be prompted to change it on first login.</span>
+                    }
+                  }
                 </div>
               </div>
 
               <div class="role-selection">
                 <label>Assigned Roles</label>
+                @if (!(createForm.value.roles?.length) && createForm.touched) {
+                  <span class="field-error">At least one role must be assigned before creating this account.</span>
+                }
                 <div class="roles-chips">
                   @for (role of availableRoles; track role) {
                     <button

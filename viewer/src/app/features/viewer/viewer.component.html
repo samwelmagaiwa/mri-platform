@@ -221,11 +221,24 @@
   <!-- ── Main Layout: Series Drawer + Multi-Planar/3D Viewports + AI Panel ─── -->
   <div class="viewer-body">
 
-    <!-- ── 1. Left Series Thumbnails Drawer ────────────────────────── -->
+    <!-- ── 1. Left Series Thumbnails Drawer (OHIF Study Browser style) ─── -->
     <aside class="series-drawer">
+      <!-- OHIF-style header with tabs -->
       <div class="drawer-header">
         <span class="drawer-title">Studies</span>
-        <button class="series-collapse-btn" title="Toggle Series Drawer">|←</button>
+        <div class="drawer-header-actions">
+          <button class="drawer-icon-btn" title="List view">
+            <nb-icon icon="list-outline"></nb-icon>
+          </button>
+          <button class="drawer-icon-btn" title="Grid view">
+            <nb-icon icon="grid-outline"></nb-icon>
+          </button>
+          <button class="series-collapse-btn" title="Collapse panel">|←</button>
+        </div>
+      </div>
+      <!-- Series tab row -->
+      <div class="drawer-tabs">
+        <button class="drawer-tab active">Series</button>
       </div>
 
       <div class="series-card active">
@@ -522,4 +535,99 @@
     </aside>
 
   </div>
+
+  <!-- ── OHIF Bottom Floating Toolbar ─────────────────────────────────────── -->
+  <div class="ohif-bottom-toolbar" (click)="$event.stopPropagation()">
+
+    <!-- Measure group -->
+    <button class="bt-btn" [class.active]="activeTool() === 'length'" (click)="selectTool('length')" title="Length (L)">
+      <nb-icon icon="diagonal-arrow-right-up-outline"></nb-icon>
+    </button>
+    <button class="bt-btn" [class.active]="activeTool() === 'annotation'" (click)="selectTool('annotation')" title="Annotation (A)">
+      <nb-icon icon="message-square-outline"></nb-icon>
+    </button>
+    <button class="bt-btn" [class.active]="activeTool() === 'ellipse'" (click)="selectTool('ellipse')" title="Ellipse ROI (E)">
+      <nb-icon icon="radio-button-on-outline"></nb-icon>
+    </button>
+
+    <div class="bt-sep"></div>
+
+    <!-- Navigation group -->
+    <button class="bt-btn" [class.active]="activeTool() === 'zoom'" (click)="selectTool('zoom')" title="Zoom">
+      <nb-icon icon="search-outline"></nb-icon>
+    </button>
+    <button class="bt-btn" [class.active]="activeTool() === 'pan'" (click)="selectTool('pan')" title="Pan">
+      <nb-icon icon="move-outline"></nb-icon>
+    </button>
+
+    <div class="bt-sep"></div>
+
+    <!-- Window/Level + Windowing -->
+    <button class="bt-btn" [class.active]="activeTool() === 'window-level'" (click)="selectTool('window-level')"
+            title="Window / Level (W: {{ windowWidth() }} L: {{ windowLevel() }})">
+      <nb-icon icon="color-filter-outline"></nb-icon>
+    </button>
+
+    <!-- Capture -->
+    <button class="bt-btn" (click)="selectTool('capture')" title="Capture Key Image">
+      <nb-icon icon="camera-outline"></nb-icon>
+    </button>
+
+    <div class="bt-sep"></div>
+
+    <!-- Layout & 3D -->
+    <button class="bt-btn" [class.active]="is3dRendering()" (click)="toggle3d()" title="3D Volume Rendering">
+      <nb-icon icon="cube-outline"></nb-icon>
+      <span class="bt-label">3D</span>
+    </button>
+    <button class="bt-btn" [class.active]="activeTool() === 'crosshair'" (click)="selectTool('crosshair')" title="Crosshairs">
+      <nb-icon icon="plus-circle-outline"></nb-icon>
+    </button>
+    <button class="bt-btn" [class.active]="activeTool() === 'cine'" (click)="selectTool('cine')" title="Cine Loop">
+      <nb-icon icon="play-circle-outline"></nb-icon>
+    </button>
+
+    <div class="bt-sep"></div>
+
+    <!-- Reset, Invert, More -->
+    <button class="bt-btn" (click)="resetViewport()" title="Reset View">
+      <nb-icon icon="refresh-outline"></nb-icon>
+    </button>
+    <button class="bt-btn" [class.active]="isInverted()" (click)="selectTool('invert')" title="Invert">
+      <nb-icon icon="contrast-outline"></nb-icon>
+    </button>
+    <button class="bt-btn" [class.active]="isMoreToolsMenuOpen()" (click)="toggleMoreToolsMenu()" title="More Tools">
+      <nb-icon icon="more-horizontal-outline"></nb-icon>
+      @if (isMoreToolsMenuOpen()) {
+        <div class="bt-popover">
+          @for (tool of moreTools; track tool.id) {
+            <div class="bt-popover-item" (click)="selectTool(tool.id)">
+              <nb-icon [icon]="tool.icon"></nb-icon>
+              <span>{{ tool.name }}</span>
+            </div>
+          }
+        </div>
+      }
+    </button>
+
+    <div class="bt-sep"></div>
+
+    <!-- Undo / Redo -->
+    <button class="bt-btn" (click)="resetViewport()" title="Undo">
+      <nb-icon icon="corner-up-left-outline"></nb-icon>
+    </button>
+    <button class="bt-btn" title="Redo">
+      <nb-icon icon="corner-up-right-outline"></nb-icon>
+    </button>
+
+    @if (canTriggerAnalysis()) {
+      <div class="bt-sep"></div>
+      <button class="bt-btn bt-ai" (click)="triggerAnalysis()" [class.loading]="triggeringAnalysis()"
+              title="Run AI Analysis">
+        <nb-icon icon="flash-outline"></nb-icon>
+        <span class="bt-label">AI</span>
+      </button>
+    }
+  </div>
+
 </div>

@@ -3,7 +3,7 @@
 
   "AuthenticationEnabled": true,
   "RegisteredUsers": {
-    "orthanc": "orthanc"
+    "orthanc": "12345678"
   },
 
   "DicomWeb": {

@@ -190,7 +190,7 @@
                   type="button"
                   nbButton
                   status="basic"
-                  [disabled]="saving()"
+                  [disabled]="saving() || confirmingSign()"
                   [nbSpinner]="saving()"
                   nbSpinnerStatus="control"
                   (click)="saveDraft()"
@@ -199,18 +199,32 @@
                   Save Draft
                 </button>
 
-                <button
-                  type="button"
-                  nbButton
-                  status="success"
-                  [disabled]="!canSign() || signing()"
-                  [nbSpinner]="signing()"
-                  nbSpinnerStatus="control"
-                  (click)="sign()"
-                >
-                  <nb-icon icon="edit-2-outline"></nb-icon>
-                  Sign & Finalize Report
-                </button>
+                @if (!confirmingSign()) {
+                  <button
+                    type="button"
+                    nbButton
+                    status="success"
+                    [disabled]="!canSign() || signing()"
+                    [nbSpinner]="signing()"
+                    nbSpinnerStatus="control"
+                    (click)="requestSign()"
+                  >
+                    <nb-icon icon="edit-2-outline"></nb-icon>
+                    Sign & Finalize Report
+                  </button>
+                } @else {
+                  <div class="sign-confirm-inline">
+                    <nb-icon icon="alert-triangle-outline" class="confirm-warn-icon"></nb-icon>
+                    <span class="confirm-text">This will make the report <strong>read-only and immutable</strong> per clinical regulations. Continue?</span>
+                    <button type="button" nbButton status="success" size="small" (click)="sign()">
+                      <nb-icon icon="checkmark-outline"></nb-icon>
+                      Yes, Sign Report
+                    </button>
+                    <button type="button" nbButton ghost status="basic" size="small" (click)="cancelSign()">
+                      Cancel
+                    </button>
+                  </div>
+                }
               </div>
             }
           </form>

@@ -1,8 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, forkJoin, switchMap, map, of } from 'rxjs';
+import { Observable, forkJoin, switchMap, map, of, catchError } from 'rxjs';
 
 import { StudyService } from '../../core/services/study.service';
+import { SeriesInfo } from '../../core/models/study.model';
 import { DICOM_KEYWORDS, SECTION_ORDER } from './dicom-keyword.map';
 import { DicomTag, DicomSection, DicomJsonValue, SeriesMeta } from './dicom-meta.model';
 
@@ -16,12 +17,19 @@ export class DicomMetaService {
 
   // ── Public API ─────────────────────────────────────────────────────────────
 
-  /** Fetches series list for the given platform study ID. */
+  /** Fetches series list for the given platform study ID.
+   *  Tries QIDO-RS first; falls back to platform API series if UIDs are absent or QIDO-RS fails. */
   getSeries(platformStudyId: string): Observable<SeriesMeta[]> {
     return this.studyService.getStudy(platformStudyId).pipe(
       switchMap((study) => {
-        if (!study.studyInstanceUid) return of([]);
-        return this.fetchSeries(study.studyInstanceUid);
+        const platformFallback = (study.series ?? []).map(s => this.platformSeriesToMeta(s));
+
+        if (!study.studyInstanceUid) return of(platformFallback);
+
+        return this.fetchSeries(study.studyInstanceUid).pipe(
+          map(list => list.length ? list : platformFallback),
+          catchError(() => of(platformFallback)),
+        );
       }),
     );
   }
@@ -50,7 +58,10 @@ export class DicomMetaService {
           const seriesUid = this.str(s, '0020000e');
           return this.http
             .get<DicomDataset[]>(`${this.base}/studies/${studyInstanceUid}/series/${seriesUid}/instances`)
-            .pipe(map((instances) => ({ series: s, instances: instances ?? [] })));
+            .pipe(
+              map((instances) => ({ series: s, instances: instances ?? [] })),
+              catchError(() => of({ series: s, instances: [] as DicomDataset[] })),
+            );
         });
 
         return forkJoin(instanceRequests).pipe(
@@ -84,6 +95,20 @@ export class DicomMetaService {
       thumbnailUrl: firstSopUid
         ? `${this.base}/studies/${studyUid}/series/${seriesUid}/instances/${firstSopUid}/frames/1/rendered`
         : '',
+      hasMetadata: true,
+    };
+  }
+
+  private platformSeriesToMeta(s: SeriesInfo): SeriesMeta {
+    return {
+      seriesInstanceUid: '',
+      seriesNumber: s.seriesNumber,
+      description: s.description ?? 'No description',
+      modality: s.modality ?? 'MR',
+      instanceCount: s.imageCount,
+      firstSopInstanceUid: '',
+      thumbnailUrl: '',
+      hasMetadata: false,
     };
   }
 

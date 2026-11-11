@@ -2,26 +2,49 @@ import { Injectable } from '@angular/core';
 
 const ACCESS_KEY = 'mri_access';
 const REFRESH_KEY = 'mri_refresh';
+const USER_KEY = 'mri_user';
+
+export interface StoredUser {
+  username: string;
+  roles: string[];
+}
 
 /**
- * Stores tokens in sessionStorage (tab-scoped, cleared on tab close).
- * Never use localStorage — it persists indefinitely and is XSS-accessible.
+ * Stores tokens and user session in sessionStorage so that
+ * refreshing the page (F5) maintains the session across tab lifecycles.
  */
 @Injectable({ providedIn: 'root' })
 export class TokenService {
-  private accessToken: string | null = null;
-
   storeTokens(access: string, refresh: string): void {
-    this.accessToken = access;
     try {
+      sessionStorage.setItem(ACCESS_KEY, access);
       sessionStorage.setItem(REFRESH_KEY, refresh);
     } catch {
-      // sessionStorage blocked (private mode) — tokens live only in memory
+      // sessionStorage blocked (private mode)
+    }
+  }
+
+  storeUser(user: StoredUser): void {
+    try {
+      sessionStorage.setItem(USER_KEY, JSON.stringify(user));
+    } catch {}
+  }
+
+  getStoredUser(): StoredUser | null {
+    try {
+      const data = sessionStorage.getItem(USER_KEY);
+      return data ? JSON.parse(data) : null;
+    } catch {
+      return null;
     }
   }
 
   getAccessToken(): string | null {
-    return this.accessToken;
+    try {
+      return sessionStorage.getItem(ACCESS_KEY);
+    } catch {
+      return null;
+    }
   }
 
   getRefreshToken(): string | null {
@@ -33,13 +56,15 @@ export class TokenService {
   }
 
   clearTokens(): void {
-    this.accessToken = null;
     try {
+      sessionStorage.removeItem(ACCESS_KEY);
       sessionStorage.removeItem(REFRESH_KEY);
+      sessionStorage.removeItem(USER_KEY);
     } catch {}
   }
 
   hasTokens(): boolean {
-    return this.accessToken !== null;
+    return this.getAccessToken() !== null || this.getRefreshToken() !== null;
   }
 }
+

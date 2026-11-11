@@ -330,8 +330,35 @@
   .report-actions {
     display: flex;
     justify-content: flex-end;
+    align-items: center;
     gap: 0.75rem;
     margin-top: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .sign-confirm-inline {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.6rem 1rem;
+    background: rgba(255, 193, 7, 0.08);
+    border: 1px solid rgba(255, 193, 7, 0.3);
+    border-radius: 8px;
+    width: 100%;
+
+    .confirm-warn-icon {
+      color: #ffc107;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+    }
+
+    .confirm-text {
+      flex: 1;
+      font-size: 0.85rem;
+      color: #e0e0e0;
+      min-width: 180px;
+    }
   }
 }
 

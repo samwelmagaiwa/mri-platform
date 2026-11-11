@@ -16,6 +16,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import mnh.mri.upload.dto.UploadResultDto;
 import mnh.mri.webhook.OrthancClient;
+import mnh.mri.webhook.OrthancClient.OrthancUploadException;
 
 @Service
 public class DicomUploadService {
@@ -73,14 +74,16 @@ public class DicomUploadService {
           continue;
         }
 
-        String result = sendToOrthanc(bytes, entryName);
-        if (result == null) {
+        try {
+          String result = sendToOrthanc(bytes, entryName);
+          if (STATUS_ALREADY_STORED.equals(result)) {
+            duplicates++;
+          } else {
+            uploaded++;
+          }
+        } catch (OrthancUploadException e) {
           invalid++;
-          errors.add(entryName + ": Orthanc rejected upload");
-        } else if (STATUS_ALREADY_STORED.equals(result)) {
-          duplicates++;
-        } else {
-          uploaded++;
+          errors.add(entryName + ": " + e.getMessage());
         }
       }
     }
@@ -95,33 +98,31 @@ public class DicomUploadService {
   private UploadResultDto processSingleFile(byte[] bytes, String filename) {
     if (!isDicom(bytes)) {
       return new UploadResultDto(0, 0, 1,
-          List.of(filename + ": not a valid DICOM file (missing DICM preamble)"));
+          List.of(filename + ": not a valid DICOM file (missing DICM magic bytes at offset 128)"));
     }
 
-    String result = sendToOrthanc(bytes, filename);
-    if (result == null) {
-      return new UploadResultDto(0, 0, 1,
-          List.of(filename + ": Orthanc rejected upload"));
+    try {
+      String result = sendToOrthanc(bytes, filename);
+      if (STATUS_ALREADY_STORED.equals(result)) {
+        return new UploadResultDto(0, 1, 0, List.of());
+      }
+      log.info("Single DICOM upload: file={} orthancId={}", filename, result);
+      return new UploadResultDto(1, 0, 0, List.of());
+    } catch (OrthancUploadException e) {
+      return new UploadResultDto(0, 0, 1, List.of(filename + ": " + e.getMessage()));
     }
-    if (STATUS_ALREADY_STORED.equals(result)) {
-      return new UploadResultDto(0, 1, 0, List.of());
-    }
-    log.info("Single DICOM upload: file={} orthancId={}", filename, result);
-    return new UploadResultDto(1, 0, 0, List.of());
   }
 
   // ── Orthanc interaction ──────────────────────────────────────────────────
 
+  /**
+   * Returns the Orthanc instance ID, STATUS_ALREADY_STORED, or throws OrthancUploadException.
+   */
   private String sendToOrthanc(byte[] dicomBytes, String label) {
-    try {
-      String id = orthancClient.uploadInstance(dicomBytes);
-      if (id == null) return null;
-      // If Orthanc returns the special already-stored status we surface it
-      return id.isBlank() ? STATUS_ALREADY_STORED : id;
-    } catch (Exception e) {
-      log.warn("Error uploading {} to Orthanc: {}", label, e.getMessage());
-      return null;
-    }
+    String id = orthancClient.uploadInstance(dicomBytes); // throws OrthancUploadException on failure
+    if (id == null || id.isBlank()) return STATUS_ALREADY_STORED;
+    log.debug("Stored DICOM instance in Orthanc: label={} id={}", label, id);
+    return id;
   }
 
   // ── DICOM validation ─────────────────────────────────────────────────────

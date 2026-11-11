@@ -2,16 +2,17 @@
   <nb-layout-column class="login-column">
     <div class="login-wrapper">
 
-      <!-- ── LEFT HERO: Cinematic 3D MRI & AI Showcase ──────────────────────── -->
+      <!-- ══════════════════════════════════════════════════════════════════════
+           LEFT PANEL — Simulated DICOM MRI Viewer (reflects the project)
+           ══════════════════════════════════════════════════════════════════════ -->
       <section class="hero-showcase">
-        <!-- Background MRI Visual -->
-        <div class="hero-image-backdrop" style="background-image: url('assets/mri-hero.jpg');"></div>
-        <div class="hero-gradient-overlay"></div>
-        <div class="hero-particles-overlay"></div>
 
-        <!-- Hero Content Layer -->
+        <!-- Background pattern -->
+        <div class="hero-bg-grid"></div>
+
         <div class="hero-content">
-          <!-- Institutional Brand Badge -->
+
+          <!-- Institution badge row -->
           <div class="hospital-badge-row">
             <div class="hospital-badge">
               <span class="mnh-tag">MNH</span>
@@ -23,63 +24,191 @@
             </div>
           </div>
 
-          <!-- Main Hero Title (Clear clean typography, no rainbow gradients) -->
+          <!-- ── DICOM Viewer Mockup ───────────────────────────────────────── -->
+          <div class="dicom-mockup">
+
+            <!-- DICOM viewer top bar -->
+            <div class="dicom-topbar">
+              <div class="dicom-topbar-left">
+                <span class="dcm-tag">DICOM</span>
+                <span class="dcm-pt">JOHN DOE · MRI-2024-00031 · Brain MRI · T2-FLAIR</span>
+              </div>
+              <div class="dicom-topbar-right">
+                <span class="dcm-meta">3T · TE: 92ms · TR: 4200ms</span>
+                <span class="dcm-badge ai-on">AI ✓</span>
+              </div>
+            </div>
+
+            <!-- Main viewport + thumbnails -->
+            <div class="dicom-body">
+
+              <!-- Thumbnail strip -->
+              <div class="thumb-strip">
+                @for (t of thumbSlices; track t.id) {
+                  <div class="thumb-item" [class.active]="t.active">
+                    <svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+                      <rect width="60" height="60" fill="#000"/>
+                      <!-- skull -->
+                      <ellipse cx="30" cy="30" rx="26" ry="22" fill="none" stroke="#bbb" stroke-width="2.5"/>
+                      <!-- brain -->
+                      <ellipse cx="30" cy="31" rx="20" ry="17" fill="#555"/>
+                      <!-- white matter -->
+                      <ellipse cx="30" cy="31" rx="13" ry="11" fill="#888"/>
+                      <!-- ventricles -->
+                      <ellipse cx="27" cy="30" rx="4" ry="2.5" fill="#2a2a3a"/>
+                      <ellipse cx="33" cy="30" rx="4" ry="2.5" fill="#2a2a3a"/>
+                      <!-- midline -->
+                      <line x1="30" y1="14" x2="30" y2="47" stroke="#aaa" stroke-width="0.5" stroke-dasharray="2,2"/>
+                    </svg>
+                    <span class="thumb-num">{{ t.label }}</span>
+                  </div>
+                }
+              </div>
+
+              <!-- Main scan viewport -->
+              <div class="scan-viewport">
+
+                <!-- DICOM HUD overlays -->
+                <span class="hud hud-tl">
+                  <strong>JOHN DOE</strong><br>
+                  MRI-2024-00031<br>
+                  2024-11-01
+                </span>
+                <span class="hud hud-tr">
+                  Im: 18 / 36<br>
+                  Ser: 3 / 5<br>
+                  3.0T MRI
+                </span>
+                <span class="hud hud-bl">
+                  W: 350 L: 50<br>
+                  Zoom: 100%
+                </span>
+                <span class="hud hud-br">
+                  3.0 mm<br>
+                  0.468mm/px
+                </span>
+
+                <!-- L/R orientation markers -->
+                <span class="orient orient-l">L</span>
+                <span class="orient orient-r">R</span>
+
+                <!-- Main brain SVG -->
+                <svg class="brain-svg" viewBox="0 0 320 280" xmlns="http://www.w3.org/2000/svg">
+
+                  <!-- Background black -->
+                  <rect width="320" height="280" fill="#000"/>
+
+                  <!-- Skull outer ring -->
+                  <ellipse cx="160" cy="140" rx="142" ry="120"
+                    fill="none" stroke="#d0d0d0" stroke-width="6"/>
+                  <!-- Scalp/skin gradient -->
+                  <ellipse cx="160" cy="140" rx="142" ry="120"
+                    fill="rgba(180,160,140,0.08)"/>
+
+                  <!-- Brain parenchyma (gray matter) -->
+                  <ellipse cx="160" cy="143" rx="118" ry="99" fill="#4a4a4a"/>
+
+                  <!-- Cortex gyri - left hemisphere subtle folds -->
+                  <path d="M 50 110 Q 65 90 80 105 Q 95 85 110 103 Q 125 83 140 100" fill="none" stroke="#666" stroke-width="2"/>
+                  <path d="M 48 150 Q 62 130 76 148 Q 90 128 104 145 Q 118 125 132 142" fill="none" stroke="#666" stroke-width="2"/>
+                  <path d="M 55 185 Q 70 165 85 182 Q 100 162 115 180 Q 128 162 142 177" fill="none" stroke="#666" stroke-width="2"/>
+
+                  <!-- Cortex gyri - right hemisphere -->
+                  <path d="M 270 110 Q 255 90 240 105 Q 225 85 210 103 Q 195 83 180 100" fill="none" stroke="#666" stroke-width="2"/>
+                  <path d="M 272 150 Q 258 130 244 148 Q 230 128 216 145 Q 202 125 188 142" fill="none" stroke="#666" stroke-width="2"/>
+                  <path d="M 265 185 Q 250 165 235 182 Q 220 162 205 180 Q 192 162 178 177" fill="none" stroke="#666" stroke-width="2"/>
+
+                  <!-- White matter (brighter interior) -->
+                  <ellipse cx="160" cy="143" rx="82" ry="69" fill="#7a7a7a"/>
+
+                  <!-- Deep gray structures (thalami / basal ganglia) -->
+                  <ellipse cx="138" cy="145" rx="20" ry="15" fill="#5a5a5a"/>
+                  <ellipse cx="182" cy="145" rx="20" ry="15" fill="#5a5a5a"/>
+
+                  <!-- Lateral ventricles (dark fluid) -->
+                  <ellipse cx="134" cy="135" rx="18" ry="10" fill="#1a1a2e" opacity="0.95"/>
+                  <ellipse cx="186" cy="135" rx="18" ry="10" fill="#1a1a2e" opacity="0.95"/>
+                  <!-- Third ventricle -->
+                  <rect x="154" y="130" width="12" height="22" rx="5" fill="#1a1a2e" opacity="0.9"/>
+                  <!-- Fourth ventricle -->
+                  <ellipse cx="160" cy="195" rx="8" ry="6" fill="#1a1a2e" opacity="0.85"/>
+
+                  <!-- Corpus callosum -->
+                  <path d="M 118 128 Q 160 118 202 128" fill="none" stroke="#bbb" stroke-width="4" stroke-linecap="round"/>
+
+                  <!-- Brainstem -->
+                  <ellipse cx="160" cy="210" rx="22" ry="16" fill="#5c5c5c"/>
+
+                  <!-- Cerebellum -->
+                  <ellipse cx="160" cy="232" rx="52" ry="20" fill="#4e4e4e"/>
+                  <line x1="160" y1="216" x2="160" y2="250" stroke="#888" stroke-width="1"/>
+                  <path d="M 118 230 Q 140 222 160 228 Q 180 222 202 230" fill="none" stroke="#888" stroke-width="1"/>
+
+                  <!-- Midline marker -->
+                  <line x1="160" y1="22" x2="160" y2="258" stroke="#aaa" stroke-width="0.6" stroke-dasharray="4,4"/>
+
+                  <!-- AI ROI bounding box — lesion highlight -->
+                  <rect x="96" y="118" width="52" height="38" rx="2"
+                    fill="rgba(255, 193, 7, 0.08)"
+                    stroke="#ffc107" stroke-width="1.5" stroke-dasharray="4,2"
+                    class="roi-box"/>
+                  <!-- ROI label -->
+                  <rect x="96" y="107" width="78" height="13" rx="2" fill="rgba(255,193,7,0.85)"/>
+                  <text x="100" y="117" font-size="8" fill="#000" font-family="monospace" font-weight="bold">ROI-01 · 94.2% conf</text>
+
+                  <!-- Second ROI -->
+                  <rect x="184" y="130" width="38" height="30" rx="2"
+                    fill="rgba(53,140,253,0.08)"
+                    stroke="#358cfd" stroke-width="1.5" stroke-dasharray="4,2"
+                    class="roi-box-2"/>
+                  <rect x="184" y="119" width="58" height="13" rx="2" fill="rgba(53,140,253,0.85)"/>
+                  <text x="188" y="129" font-size="8" fill="#fff" font-family="monospace" font-weight="bold">ROI-02 · 87.5%</text>
+
+                  <!-- Animated scan line -->
+                  <line x1="18" y1="0" x2="18" y2="280" stroke="rgba(53,140,253,0.6)" stroke-width="1.5" class="scan-line"/>
+
+                </svg>
+
+              </div>
+            </div>
+
+            <!-- DICOM viewer bottom info bar -->
+            <div class="dicom-bottombar">
+              <span>T2-FLAIR Axial · Slice 18/36 · Thick: 3.0mm</span>
+              <span class="ai-report-chip">
+                <span class="dot-green"></span>
+                MONAI 3D UNet — 2 Regions Detected
+              </span>
+              <span>PACS: Orthanc 23.6 · Study IN_REVIEW</span>
+            </div>
+
+          </div>
+          <!-- end dicom-mockup -->
+
+          <!-- Platform headline below the viewer -->
           <div class="hero-headline-box">
-            <h1 class="hero-title">
-              Advanced MRI Review & Clinical AI Platform
-            </h1>
+            <h1 class="hero-title">Advanced MRI Review &amp; Clinical AI Platform</h1>
             <p class="hero-tagline">
-              National center for high-precision diagnostic neuroimaging,
-              automated volumetric lesion segmentation, and DICOM-integrated radiology reporting.
+              Muhimbili National Hospital · Automated volumetric lesion segmentation,
+              DICOM-integrated radiology reporting, and AI-assisted diagnostics.
             </p>
           </div>
 
-          <!-- Floating Capability Glass Cards (Clean frosted glass, neutral elegant styling) -->
-          <div class="glass-features-grid">
-            <div class="glass-feature-card">
-              <div class="feature-icon-box">
-                <nb-icon icon="flash-outline"></nb-icon>
-              </div>
-              <div class="feature-info">
-                <h4>MONAI 3D UNet AI</h4>
-                <p>Automated volumetric ROI segmentation & lesion contouring</p>
-              </div>
-            </div>
-
-            <div class="glass-feature-card">
-              <div class="feature-icon-box">
-                <nb-icon icon="layers-outline"></nb-icon>
-              </div>
-              <div class="feature-info">
-                <h4>Orthanc PACS & OHIF v3</h4>
-                <p>Direct DICOM C-STORE reception & real-time slice rendering</p>
-              </div>
-            </div>
-
-            <div class="glass-feature-card">
-              <div class="feature-icon-box">
-                <nb-icon icon="shield-outline"></nb-icon>
-              </div>
-              <div class="feature-info">
-                <h4>PDPA 2022 Certified</h4>
-                <p>Immutable cryptographic audit logs & sealed electronic reports</p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Institutional Trust Footer -->
+          <!-- Bottom trust row -->
           <div class="hero-footer-trust">
             <nb-icon icon="award-outline" class="trust-icon"></nb-icon>
-            <span>Directorate of Surgical Services & Diagnostic Radiology • Mloganzila & Upanga Campuses</span>
+            <span>Directorate of Surgical Services &amp; Diagnostic Radiology · Mloganzila &amp; Upanga Campuses</span>
           </div>
+
         </div>
       </section>
 
-      <!-- ── RIGHT FORM: Clean Frosted Glass Login Portal ─────────────────────── -->
+      <!-- ══════════════════════════════════════════════════════════════════════
+           RIGHT PANEL — Login Form
+           ══════════════════════════════════════════════════════════════════════ -->
       <aside class="login-aside">
         <div class="login-card">
 
-          <!-- Card Header -->
           <div class="login-header">
             <div class="login-icon-avatar">
               <nb-icon icon="activity-outline"></nb-icon>
@@ -88,21 +217,15 @@
             <p class="portal-subtitle">Sign in with your institutional credentials</p>
           </div>
 
-          <!-- Form Body -->
           <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate class="clinical-login-form">
 
-            <!-- Username / Email -->
             <div class="form-field-group">
               <label for="login">Institutional Email / Username</label>
               <nb-form-field>
                 <nb-icon nbPrefix icon="person-outline"></nb-icon>
                 <input
-                  nbInput
-                  fullWidth
-                  fieldSize="medium"
-                  id="login"
-                  type="text"
-                  formControlName="login"
+                  nbInput fullWidth fieldSize="medium"
+                  id="login" type="text" formControlName="login"
                   autocomplete="username"
                   placeholder="e.g. dr.amina@hospital.tz or admin"
                 />
@@ -112,7 +235,6 @@
               }
             </div>
 
-            <!-- Password -->
             <div class="form-field-group">
               <div class="label-with-hint">
                 <label for="password">Password</label>
@@ -121,12 +243,8 @@
               <nb-form-field>
                 <nb-icon nbPrefix icon="lock-outline"></nb-icon>
                 <input
-                  nbInput
-                  fullWidth
-                  fieldSize="medium"
-                  id="password"
-                  type="password"
-                  formControlName="password"
+                  nbInput fullWidth fieldSize="medium"
+                  id="password" type="password" formControlName="password"
                   autocomplete="current-password"
                   placeholder="Enter your account password"
                 />
@@ -136,7 +254,6 @@
               }
             </div>
 
-            <!-- Error Banner -->
             @if (errorMessage()) {
               <div class="login-alert-box" role="alert">
                 <nb-icon icon="alert-circle-outline" class="alert-icon"></nb-icon>
@@ -144,12 +261,9 @@
               </div>
             }
 
-            <!-- Submit Button (Clean, solid medical blue / frosted indigo - no harsh multi-color gradients) -->
             <button
               type="submit"
-              nbButton
-              fullWidth
-              size="medium"
+              nbButton fullWidth size="medium"
               class="btn-clinical-signin"
               [disabled]="form.invalid || loading()"
               [nbSpinner]="loading()"
@@ -157,12 +271,11 @@
               nbSpinnerMessage="Authenticating..."
             >
               <nb-icon icon="log-in-outline" class="btn-icon"></nb-icon>
-              <span>Authenticate & Enter System</span>
+              <span>Authenticate &amp; Enter System</span>
             </button>
 
           </form>
 
-          <!-- Security Certification Footer -->
           <div class="card-security-footer">
             <div class="security-badges">
               <span class="sec-item">
@@ -181,7 +294,7 @@
               </span>
             </div>
             <p class="copyright-text">
-              Muhimbili National Hospital (MNH) • Ministry of Health Tanzania • 2026
+              Muhimbili National Hospital (MNH) · Ministry of Health Tanzania · 2026
             </p>
           </div>
 

@@ -37,8 +37,13 @@ export class AuthService {
     private tokenService: TokenService,
     private router: Router,
   ) {
-    if (this.tokenService.getRefreshToken()) {
+    // Restore session on page refresh
+    if (this.tokenService.hasTokens()) {
       this.isLoggedIn.set(true);
+      const user = this.tokenService.getStoredUser();
+      if (user) {
+        this.currentUser.set(user);
+      }
     }
   }
 
@@ -103,8 +108,10 @@ export class AuthService {
 
   private handleAuthSuccess(res: AuthResponse): void {
     this.tokenService.storeTokens(res.accessToken, res.refreshToken);
+    const user = { username: res.username, roles: res.roles };
+    this.tokenService.storeUser(user);
     this.isLoggedIn.set(true);
-    this.currentUser.set({ username: res.username, roles: res.roles });
+    this.currentUser.set(user);
     this.mustChangePassword.set(res.mustChangePassword ?? false);
   }
 }

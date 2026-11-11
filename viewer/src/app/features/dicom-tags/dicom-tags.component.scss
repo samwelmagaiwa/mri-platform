@@ -18,24 +18,7 @@
   flex-shrink: 0;
 }
 
-.dt-back-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.3rem 0.6rem;
-  background: none;
-  border: 1px solid nb-theme(border-basic-color-4);
-  border-radius: nb-theme(border-radius);
-  color: nb-theme(text-hint-color);
-  font-size: 0.8rem;
-  cursor: pointer;
-  transition: all 0.15s;
-
-  &:hover {
-    border-color: nb-theme(color-primary-500);
-    color: nb-theme(color-primary-500);
-  }
-}
+.dt-back-btn { /* handled by nbButton */ }
 
 .dt-toolbar-info {
   display: flex;
@@ -91,37 +74,7 @@
   flex-shrink: 0;
 }
 
-.dt-action-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.3rem 0.75rem;
-  background: none;
-  border: 1px solid nb-theme(border-basic-color-4);
-  border-radius: nb-theme(border-radius);
-  color: nb-theme(text-hint-color);
-  font-size: 0.8rem;
-  cursor: pointer;
-  transition: all 0.15s;
-
-  &:hover {
-    border-color: nb-theme(color-primary-500);
-    color: nb-theme(color-primary-500);
-  }
-
-  &--primary {
-    background: nb-theme(color-primary-500);
-    border-color: nb-theme(color-primary-500);
-    color: nb-theme(color-primary-800);
-    font-weight: 600;
-
-    &:hover {
-      background: nb-theme(color-primary-600);
-      border-color: nb-theme(color-primary-600);
-      color: #fff;
-    }
-  }
-}
+.dt-action-btn { /* handled by nbButton */ }
 
 // ── Body (series + tags) ──────────────────────────────────────────────────────
 .dt-body {
@@ -244,6 +197,20 @@
   gap: 2px;
 }
 
+.dt-series-info-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dt-no-meta-icon {
+  color: #f6c90e;
+  font-size: 0.7rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-left: auto;
+}
+
 .dt-series-num {
   font-size: 0.7rem;
   font-weight: 700;
@@ -332,6 +299,13 @@
 }
 
 // ── Tag tree ──────────────────────────────────────────────────────────────────
+.dt-no-metadata {
+  color: #f6c90e;
+  text-align: center;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
 .dt-tags-loading,
 .dt-tags-empty {
   display: flex;

@@ -27,7 +27,6 @@ export const DICOM_KEYWORDS: Readonly<Record<string, TagMeta>> = {
   '00080090': { keyword: 'Referring Physician Name',         section: 'Study' },
   '00081030': { keyword: 'Study Description',                section: 'Study' },
   '00081032': { keyword: 'Procedure Code Sequence',          section: 'Study' },
-  '00100021': { keyword: 'Issuer of Patient ID',             section: 'Study' },
   '0020000d': { keyword: 'Study Instance UID',               section: 'Study' },
   '00200010': { keyword: 'Study ID',                         section: 'Study' },
   '00321060': { keyword: 'Requested Procedure Description',  section: 'Study' },

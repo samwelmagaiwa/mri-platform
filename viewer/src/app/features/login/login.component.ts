@@ -43,6 +43,14 @@ export class LoginComponent {
   readonly loading = signal(false);
   readonly errorMessage = signal<string | null>(null);
 
+  readonly thumbSlices = [
+    { id: 1, label: '14', active: false },
+    { id: 2, label: '16', active: false },
+    { id: 3, label: '18', active: true },
+    { id: 4, label: '20', active: false },
+    { id: 5, label: '22', active: false },
+  ];
+
   onSubmit(): void {
     if (this.form.invalid || this.loading()) return;
 

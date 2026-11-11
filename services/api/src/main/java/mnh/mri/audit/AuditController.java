@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/admin/audit")
-@Tag(name = "Admin", description = "Audit log viewer")
+@Tag(name = "Admin — Audit", description = "Audit log viewer (admin only)")
 @SecurityRequirement(name = "bearerAuth")
 public class AuditController {
 

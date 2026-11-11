@@ -70,6 +70,7 @@ export class ReportEditorComponent implements OnInit {
 
   readonly showAddendumForm = signal(false);
   readonly addendumText = signal('');
+  readonly confirmingSign = signal(false);
 
   readonly form = this.fb.nonNullable.group({
     content: [''],
@@ -145,8 +146,16 @@ export class ReportEditorComponent implements OnInit {
       });
   }
 
+  requestSign(): void {
+    this.confirmingSign.set(true);
+  }
+
+  cancelSign(): void {
+    this.confirmingSign.set(false);
+  }
+
   sign(): void {
-    if (!confirm('Sign this report? It will become read-only and immutable in compliance with medical records regulations.')) return;
+    this.confirmingSign.set(false);
     this.signing.set(true);
 
     this.reportService

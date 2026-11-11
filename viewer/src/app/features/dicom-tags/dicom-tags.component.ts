@@ -50,6 +50,7 @@ export class DicomTagsComponent implements OnInit {
 
   readonly searchQuery = signal('');
   readonly copiedTag = signal<string | null>(null);
+  readonly noMetadata = signal(false);
 
   // ── Filtered sections ─────────────────────────────────────────────────────
   readonly filteredSections = computed<DicomSection[]>(() => {
@@ -115,7 +116,14 @@ export class DicomTagsComponent implements OnInit {
 
   private loadTags(series: SeriesMeta): void {
     const study = this.study();
-    if (!study?.studyInstanceUid || !series.firstSopInstanceUid) return;
+    if (!series.hasMetadata || !study?.studyInstanceUid || !series.firstSopInstanceUid) {
+      this.sections.set([]);
+      this.loadingTags.set(false);
+      this.tagsError.set(false);
+      this.noMetadata.set(!series.hasMetadata);
+      return;
+    }
+    this.noMetadata.set(false);
 
     this.loadingTags.set(true);
     this.tagsError.set(false);
@@ -175,4 +183,5 @@ export class DicomTagsComponent implements OnInit {
 
   trackBySection(_: number, s: DicomSection): string { return s.name; }
   trackByTag(_: number, t: DicomTag): string { return t.tag; }
+  trackBySeries(_: number, s: SeriesMeta): string { return s.seriesInstanceUid; }
 }

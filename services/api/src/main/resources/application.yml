@@ -30,8 +30,8 @@ spring:
   servlet:
     multipart:
       enabled: true
-      max-file-size: 500MB
-      max-request-size: 500MB
+      max-file-size: 2GB
+      max-request-size: 2GB
 
   security:
     # Configured in SecurityConfig.java
@@ -43,6 +43,18 @@ server:
   error:
     include-message: never       # Never expose internal error details to clients
     include-binding-errors: never
+  tomcat:
+    # ── Large DICOM upload reliability ──────────────────────────────────────────
+    # Prevent Tomcat from dropping the socket mid-stream when the proxy (Vite dev
+    # server or Nginx) is still sending a large multipart body after the timeout.
+    max-swallow-size: -1          # -1 = unlimited; never abort a slow upload body
+    connection-timeout: 600000    # 10 min — matches Vite proxy timeout
+    keep-alive-timeout: 600000    # 10 min — keep connection alive during upload
+    max-http-form-post-size: -1   # unlimited form POST size (multipart handled separately)
+  # Async request timeout for streaming / long-running endpoints
+  mvc:
+    async:
+      request-timeout: 600000     # 10 min
 
 # ── JWT configuration ──────────────────────────────────────────────────────────
 jwt:
