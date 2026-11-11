@@ -68,4 +68,24 @@ export default [
     changeOrigin: true,
     proxyTimeout: 60_000,
   },
+
+  // ── OHIF root-level bundle assets ────────────────────────────────────────────
+  // OHIF v3 builds with PUBLIC_URL=/ so ALL its bundles are served at root paths:
+  // /app-config.js, /app.bundle.*.js, /app.bundle.css, /NNN.bundle.*.js, /NNN.css
+  // Nginx routes these to the OHIF container (see infra/nginx/nginx.conf).
+  // However the Angular dev server (Vite) intercepts *.js requests before the
+  // proxy middleware. Using devMode=true in viewer.component.ts bypasses this
+  // by pointing the OHIF iframe directly at http://localhost (Nginx port 80),
+  // so these proxy entries are only a fallback for edge cases.
+  {
+    context: [
+      '/app-config.js',
+      '/app.bundle.css',
+      '/init-service-worker.js',
+      '/manifest.json',
+    ],
+    target: 'http://localhost',
+    secure: false,
+    changeOrigin: true,
+  },
 ];

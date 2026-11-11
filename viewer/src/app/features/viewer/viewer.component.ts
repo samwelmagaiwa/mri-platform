@@ -170,7 +170,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
       ? `${window.location.protocol}//${window.location.hostname}/ohif/viewer`
       : '/ohif/viewer';
     return this.sanitizer.bypassSecurityTrustResourceUrl(
-      `${base}?StudyInstanceUIDs=${encodeURIComponent(s.studyInstanceUid)}`,
+      `${base}?_v=2&StudyInstanceUIDs=${encodeURIComponent(s.studyInstanceUid)}`,
     );
   });
 

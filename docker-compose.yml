@@ -95,6 +95,7 @@ services:
     container_name: mri_ohif
     volumes:
       - ./infra/ohif/app-config.js:/usr/share/nginx/html/app-config.js:ro
+      - ./infra/ohif/index.html:/usr/share/nginx/html/index.html:ro
     networks:
       - internal
     restart: unless-stopped
@@ -109,13 +110,16 @@ services:
       MODEL_DIR: ${INFERENCE_MODEL_DIR:-/app/weights}
       DEVICE: ${INFERENCE_DEVICE:-cpu}
       LOG_LEVEL: INFO
+      ORTHANC_URL: http://orthanc:8042
+      ORTHANC_USER: ${ORTHANC_USERNAME:-orthanc}
+      ORTHANC_PASSWORD: ${ORTHANC_PASSWORD}
     volumes:
       - ./services/inference/weights:/app/weights:ro
     networks:
       - internal
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8000/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 30s
       timeout: 10s
       retries: 3

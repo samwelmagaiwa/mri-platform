@@ -19,6 +19,11 @@ window.config = {
   routerBasename: '/ohif',
   showStudyList: false,
 
+  // Required by OHIF v3: empty arrays = use the extensions/modes baked into the bundle
+  extensions: [],
+  modes: [],
+
+
   // ── GPU / rendering performance ─────────────────────────────────────────────
   useSharedArrayBuffer: 'AUTO',   // progressive volume loading when SAB allowed
   useNorm16Texture: true,         // 16-bit textures → precise window/level in 3D
@@ -83,7 +88,14 @@ window.config = {
 
         requestOptions: {
           auth: function () {
+            // Try localStorage first (same-origin: production via Nginx).
             var token = window.localStorage.getItem('mri_viewer_token');
+            // Fall back to cookie — set by the Angular app when the OHIF iframe is
+            // cross-origin (dev: Angular dev-server:4200 embeds OHIF from Nginx:80).
+            if (!token) {
+              var m = document.cookie.match(/(?:^|;\s*)mri_viewer_token=([^;]+)/);
+              if (m) token = m[1];
+            }
             return token ? { Authorization: 'Bearer ' + token } : {};
           },
         },

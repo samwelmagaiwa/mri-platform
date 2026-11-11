@@ -97,12 +97,21 @@ export class AuthService {
       try {
         localStorage.setItem('mri_viewer_token', token);
       } catch {}
+      // Also set a cookie so the OHIF iframe can read the token when it is served
+      // from a different port (e.g. Nginx:80) than the Angular dev server (4200).
+      // Cookies are domain-scoped (not port-scoped), so both origins share them.
+      try {
+        document.cookie = `mri_viewer_token=${token}; path=/; samesite=lax`;
+      } catch {}
     }
   }
 
   clearViewerToken(): void {
     try {
       localStorage.removeItem('mri_viewer_token');
+    } catch {}
+    try {
+      document.cookie = 'mri_viewer_token=; path=/; max-age=0';
     } catch {}
   }
 
