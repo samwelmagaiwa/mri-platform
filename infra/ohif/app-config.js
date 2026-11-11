@@ -25,8 +25,13 @@ window.config = {
 
 
   // ── GPU / rendering performance ─────────────────────────────────────────────
-  useSharedArrayBuffer: 'AUTO',   // progressive volume loading when SAB allowed
-  useNorm16Texture: true,         // 16-bit textures → precise window/level in 3D
+  // SAB is unavailable inside the Angular iframe (parent at :4200 has no COOP
+  // headers, so crossOriginIsolated is false).  Force off to use the simpler
+  // ArrayBuffer path and avoid the broken SAB-fallback volume loader.
+  useSharedArrayBuffer: false,
+  // 16-bit GPU textures require SAB for correct Cornerstone3D volume rendering.
+  // Disabled to match the ArrayBuffer path above.
+  useNorm16Texture: false,
   maxNumRequests: {
     interaction: 100,   // viewport interactions (scroll, W/L) — keep high
     thumbnail:   5,     // thumbnail strip — keep low to avoid starving viewport
@@ -69,8 +74,11 @@ window.config = {
         imageRendering:     'wadors',
         thumbnailRendering: 'wadors',
 
-        // Lazy-load study metadata for fast initial open of large MRI series
-        enableStudyLazyLoad: true,
+        // Do NOT lazy-load: the WADO-RS series metadata must arrive before the
+        // viewport initialises so Cornerstone3D can read WindowCenter/Width from
+        // the DICOM tags.  With lazy-load on, the viewport is created with a
+        // computed default VOI (W≈254000) instead of the correct W:1500 L:-700.
+        enableStudyLazyLoad: false,
 
         supportsFuzzyMatching: false,
         supportsWildcard:      false,
@@ -79,10 +87,11 @@ window.config = {
         // Treat single-part responses as valid (Orthanc default behaviour)
         singlepart: 'bulkdata,video,pdf',
 
-        // Progressive streaming (requires useSharedArrayBuffer above)
+        // No progressive streaming: the Spring Boot proxy buffers full responses
+        // before forwarding, so streaming handshakes loop endlessly on the first frame.
         retrieveOptions: {
           single: {
-            streaming: true,
+            streaming: false,
           },
         },
 

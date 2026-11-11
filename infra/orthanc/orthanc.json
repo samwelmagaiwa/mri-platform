@@ -13,8 +13,8 @@
     "WadoRoot": "/wado",
     "Ssl": false,
     "Host": "0.0.0.0",
-    "StudiesMetadata": "MainDicomTags",
-    "SeriesMetadata": "MainDicomTags"
+    "StudiesMetadata": "Full",
+    "SeriesMetadata": "Full"
   },
 
   "DicomPort": 4242,

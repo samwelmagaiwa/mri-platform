@@ -39,7 +39,7 @@ public class DicomWebProxyController {
       @Value("${orthanc.base-url:http://orthanc:8042}") String orthancBaseUrl,
       @Value("${orthanc.username:orthanc}") String username,
       @Value("${orthanc.password:}") String password) {
-    this.orthancDicomWebBase = orthancBaseUrl + "/dicom-web";
+    this.orthancDicomWebBase = orthancBaseUrl + "/dicomweb";
     this.restTemplate = builder
         .basicAuthentication(username, password)
         .setReadTimeout(java.time.Duration.ofSeconds(300))
