@@ -65,6 +65,29 @@ export class ViewerComponent implements OnInit, OnDestroy {
   readonly drawerTab = signal<'series' | 'info'>('series');
   readonly dicomMeta = signal<Record<string, { vr: string; Value?: unknown[] }> | null>(null);
 
+  // ── Right panel tabs ──────────────────────────────────────────────────────
+  readonly rightPanelTab = signal<'dicom-tags' | 'ai'>('dicom-tags');
+  readonly dicomTagSearch = signal<string>('');
+
+  readonly allDicomTags = computed(() => {
+    const meta = this.dicomMeta();
+    if (!meta) return [];
+    const search = this.dicomTagSearch().toLowerCase();
+    return Object.entries(meta)
+      .map(([tag, entry]) => ({
+        tag: `(${tag.slice(0, 4)},${tag.slice(4)})`,
+        vr: entry.vr,
+        value: this.dicomStr(tag),
+        raw: tag,
+      }))
+      .filter(t =>
+        !search ||
+        t.tag.includes(search) ||
+        t.value.toLowerCase().includes(search) ||
+        t.vr.toLowerCase().includes(search)
+      );
+  });
+
   readonly loading = signal(true);
   readonly triggeringAnalysis = signal(false);
 
@@ -137,8 +160,17 @@ export class ViewerComponent implements OnInit, OnDestroy {
   readonly ohifUrl = computed<SafeResourceUrl | null>(() => {
     const s = this.study();
     if (!s || !s.studyInstanceUid) return null;
+    // When running via the Angular dev server (non-standard port), load OHIF
+    // directly from Nginx so its hash-suffixed bundle files resolve correctly.
+    // In production all traffic goes through Nginx on port 80/443, so the
+    // relative path works fine.
+    const port = window.location.port;
+    const devMode = port !== '' && port !== '80' && port !== '443';
+    const base = devMode
+      ? `${window.location.protocol}//${window.location.hostname}/ohif/viewer`
+      : '/ohif/viewer';
     return this.sanitizer.bypassSecurityTrustResourceUrl(
-      `/ohif/viewer?StudyInstanceUIDs=${encodeURIComponent(s.studyInstanceUid)}`,
+      `${base}?StudyInstanceUIDs=${encodeURIComponent(s.studyInstanceUid)}`,
     );
   });
 
@@ -170,9 +202,6 @@ export class ViewerComponent implements OnInit, OnDestroy {
 
   switchDrawerTab(tab: 'series' | 'info'): void {
     this.drawerTab.set(tab);
-    if (tab === 'info' && !this.dicomMeta()) {
-      this.loadDicomMeta();
-    }
   }
 
   dicomStr(tag: string): string {
@@ -352,11 +381,27 @@ export class ViewerComponent implements OnInit, OnDestroy {
     }
   }
 
+  formatDicomDate(tag: string): string {
+    const raw = this.dicomStr(tag);
+    if (raw === '—' || raw.length !== 8) return raw;
+    return `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}`;
+  }
+
+  formatDicomTime(tag: string): string {
+    const raw = this.dicomStr(tag);
+    if (raw === '—') return raw;
+    const t = raw.split('.')[0];
+    if (t.length >= 6) return `${t.slice(0, 2)}:${t.slice(2, 4)}:${t.slice(4, 6)}`;
+    if (t.length >= 4) return `${t.slice(0, 2)}:${t.slice(2, 4)}`;
+    return raw;
+  }
+
   private loadStudy(id: string): void {
     this.studyService.getStudy(id).subscribe({
       next: (s) => {
         this.study.set(s);
         this.loading.set(false);
+        this.loadDicomMeta();
       },
       error: () => {
         this.toastr.danger('Could not load study information', 'Viewer Error');

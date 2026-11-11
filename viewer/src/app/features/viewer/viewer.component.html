@@ -1,40 +1,22 @@
 <div class="viewer-shell" (click)="closeAllMenus()">
 
-  <!-- ── OHIF Clinical & 3D PACS Header Bar ──────────────────────────────── -->
+  <!-- ══ Top Header Bar ══════════════════════════════════════════════════════ -->
   <header class="ohif-viewer-header" (click)="$event.stopPropagation()">
-    <!-- Left: Brand / Return to Worklist -->
     <div class="header-left">
-      <button class="header-back-btn" (click)="back()" title="Return to Report & Worklist">
-        ‹
-      </button>
+      <button class="header-back-btn" (click)="back()" title="Return to Report">‹</button>
       <div class="header-brand">
         <nb-icon icon="grid-outline" class="brand-icon"></nb-icon>
-        <span class="brand-text">Muhimbili National Hospital <span class="tag-pacs">3D PACS</span></span>
+        <span class="brand-text">MNH <span class="tag-pacs">3D PACS</span></span>
       </div>
     </div>
 
-    <!-- Center: OHIF Tools Bar (Exact Layout from Image 1 & 2) -->
     <div class="header-tools">
-
-      <!-- 1. Measurement Tools Dropdown Group (Length, Annotations, ROIs) -->
+      <!-- Measurement Tools -->
       <div class="tool-dropdown-group">
-        <button
-          class="tool-btn"
-          [class.active]="activeTool() === 'length' || activeTool() === 'annotation' || isMeasurementMenuOpen()"
-          (click)="selectTool('length')"
-          title="Length Measurement (L)"
-        >
+        <button class="tool-btn" [class.active]="activeTool() === 'length'" (click)="selectTool('length')" title="Length (L)">
           <nb-icon icon="diagonal-arrow-right-up-outline"></nb-icon>
         </button>
-        <button
-          class="dropdown-caret-btn"
-          [class.active]="isMeasurementMenuOpen()"
-          (click)="toggleMeasurementMenu()"
-          title="Measurement Tools"
-        >
-          ▾
-        </button>
-
+        <button class="dropdown-caret-btn" [class.active]="isMeasurementMenuOpen()" (click)="toggleMeasurementMenu()" title="Measurement Tools">▾</button>
         @if (isMeasurementMenuOpen()) {
           <div class="ohif-menu-popover measurement-menu">
             @for (tool of measurementTools; track tool.id) {
@@ -47,60 +29,21 @@
           </div>
         }
       </div>
-
       <div class="tools-divider"></div>
-
-      <!-- 2. Zoom Tool -->
-      <button
-        class="tool-btn"
-        [class.active]="activeTool() === 'zoom'"
-        (click)="selectTool('zoom')"
-        title="Zoom"
-      >
-        <nb-icon icon="search-outline"></nb-icon>
-      </button>
-
-      <!-- 3. Pan Tool -->
-      <button
-        class="tool-btn"
-        [class.active]="activeTool() === 'pan'"
-        (click)="selectTool('pan')"
-        title="Pan"
-      >
-        <nb-icon icon="move-outline"></nb-icon>
-      </button>
-
+      <button class="tool-btn" [class.active]="activeTool() === 'zoom'" (click)="selectTool('zoom')" title="Zoom"><nb-icon icon="search-outline"></nb-icon></button>
+      <button class="tool-btn" [class.active]="activeTool() === 'pan'" (click)="selectTool('pan')" title="Pan"><nb-icon icon="move-outline"></nb-icon></button>
       <div class="tools-divider"></div>
-
-      <!-- 4. 3D Volume Rendering & Presets Toggle (The 3D Feature Requested!) -->
+      <!-- 3D -->
       <div class="tool-dropdown-group">
-        <button
-          class="tool-btn btn-3d"
-          [class.active]="is3dRendering()"
-          (click)="toggle3d()"
-          title="Toggle 3D Multi-Planar / Volume Rendering"
-        >
-          <nb-icon icon="cube-outline"></nb-icon>
-          <span class="label-3d">3D</span>
+        <button class="tool-btn btn-3d" [class.active]="is3dRendering()" (click)="toggle3d()" title="3D Volume Rendering">
+          <nb-icon icon="cube-outline"></nb-icon><span class="label-3d">3D</span>
         </button>
-        <button
-          class="dropdown-caret-btn"
-          [class.active]="is3dPresetMenuOpen()"
-          (click)="toggle3dPresetMenu()"
-          title="3D Rendering Presets"
-        >
-          ▾
-        </button>
-
+        <button class="dropdown-caret-btn" [class.active]="is3dPresetMenuOpen()" (click)="toggle3dPresetMenu()" title="3D Presets">▾</button>
         @if (is3dPresetMenuOpen()) {
           <div class="ohif-menu-popover preset-3d-menu">
             <div class="menu-section-header">3D VOLUME PRESETS</div>
             @for (preset of presets3D; track preset) {
-              <div
-                class="menu-item"
-                [class.selected]="activePreset() === preset"
-                (click)="selectPreset(preset)"
-              >
+              <div class="menu-item" [class.selected]="activePreset() === preset" (click)="selectPreset(preset)">
                 <span class="preset-check">{{ activePreset() === preset ? '✓' : '' }}</span>
                 <span class="item-name">{{ preset }}</span>
               </div>
@@ -108,66 +51,13 @@
           </div>
         }
       </div>
-
-      <!-- 5. Window / Level (Contrast / Brightness) -->
-      <button
-        class="tool-btn"
-        [class.active]="activeTool() === 'window-level'"
-        (click)="selectTool('window-level')"
-        title="Window / Level (W: {{ windowWidth() }} L: {{ windowLevel() }})"
-      >
-        <nb-icon icon="color-filter-outline"></nb-icon>
-      </button>
-
-      <!-- 6. Snapshot / Camera Capture -->
-      <button
-        class="tool-btn"
-        (click)="selectTool('capture')"
-        title="Capture Key Image"
-      >
-        <nb-icon icon="camera-outline"></nb-icon>
-      </button>
-
-      <!-- 7. Viewport Layout (1x1, 2x1, 2x2, 3D MPR) -->
-      <div class="tool-dropdown-group layout-group">
-        <button
-          class="tool-btn"
-          [class.active]="layoutMode() === '3D-MPR'"
-          (click)="setLayout(layoutMode() === '1-up' ? '3D-MPR' : '1-up')"
-          title="Layout: {{ layoutMode() }}"
-        >
-          <nb-icon icon="grid-outline"></nb-icon>
-        </button>
-      </div>
-
-      <!-- 8. Crosshairs Tool -->
-      <button
-        class="tool-btn"
-        [class.active]="activeTool() === 'crosshair'"
-        (click)="selectTool('crosshair')"
-        title="Crosshairs & Reference Lines"
-      >
-        <nb-icon icon="plus-circle-outline"></nb-icon>
-      </button>
-
-      <!-- 9. More Tools Dropdown (C-arrow: Reset, Invert, Flip, Slice Sync, Cine, DICOM Tags) -->
+      <button class="tool-btn" [class.active]="activeTool() === 'window-level'" (click)="selectTool('window-level')" title="W/L"><nb-icon icon="color-filter-outline"></nb-icon></button>
+      <button class="tool-btn" (click)="selectTool('capture')" title="Capture"><nb-icon icon="camera-outline"></nb-icon></button>
+      <button class="tool-btn" [class.active]="layoutMode() === '3D-MPR'" (click)="setLayout(layoutMode() === '1-up' ? '3D-MPR' : '1-up')" title="Layout"><nb-icon icon="grid-outline"></nb-icon></button>
+      <div class="tools-divider"></div>
       <div class="tool-dropdown-group">
-        <button
-          class="tool-btn"
-          (click)="resetViewport()"
-          title="Reset Viewport"
-        >
-          <nb-icon icon="refresh-outline"></nb-icon>
-        </button>
-        <button
-          class="dropdown-caret-btn"
-          [class.active]="isMoreToolsMenuOpen()"
-          (click)="toggleMoreToolsMenu()"
-          title="More Viewport & 3D Tools"
-        >
-          ▾
-        </button>
-
+        <button class="tool-btn" (click)="resetViewport()" title="Reset"><nb-icon icon="refresh-outline"></nb-icon></button>
+        <button class="dropdown-caret-btn" [class.active]="isMoreToolsMenuOpen()" (click)="toggleMoreToolsMenu()" title="More Tools">▾</button>
         @if (isMoreToolsMenuOpen()) {
           <div class="ohif-menu-popover more-tools-menu">
             @for (tool of moreTools; track tool.id) {
@@ -179,99 +69,67 @@
           </div>
         }
       </div>
-
     </div>
 
-    <!-- Right: Undo/Redo & Patient Banner & AI Run -->
     <div class="header-right">
       <div class="history-actions">
-        <button class="tool-btn icon-only" (click)="resetViewport()" title="Undo Action">
-          <nb-icon icon="corner-up-left-outline"></nb-icon>
-        </button>
-        <button class="tool-btn icon-only" title="Redo Action">
-          <nb-icon icon="corner-up-right-outline"></nb-icon>
-        </button>
+        <button class="tool-btn icon-only" (click)="resetViewport()" title="Undo"><nb-icon icon="corner-up-left-outline"></nb-icon></button>
+        <button class="tool-btn icon-only" title="Redo"><nb-icon icon="corner-up-right-outline"></nb-icon></button>
       </div>
-
       @if (study()) {
         <div class="patient-pill">
           <nb-icon icon="person-outline"></nb-icon>
-          <span class="patient-title">{{ study()!.patientName || 'Unknown Patient' }}</span>
-          <span class="patient-id">({{ study()!.patientId || 'MRN' }})</span>
+          <span class="patient-title">{{ study()!.patientName || 'Unknown' }}</span>
+          <span class="patient-id">&nbsp;·&nbsp;{{ study()!.patientId || '' }}</span>
         </div>
       }
-
       @if (canTriggerAnalysis()) {
-        <button
-          nbButton
-          status="warning"
-          size="small"
-          [disabled]="triggeringAnalysis()"
-          [nbSpinner]="triggeringAnalysis()"
-          nbSpinnerStatus="control"
-          (click)="triggerAnalysis()"
-        >
-          <nb-icon icon="flash-outline"></nb-icon>
-          Run AI Analysis
+        <button nbButton status="warning" size="small" [disabled]="triggeringAnalysis()" [nbSpinner]="triggeringAnalysis()" nbSpinnerStatus="control" (click)="triggerAnalysis()">
+          <nb-icon icon="flash-outline"></nb-icon> Run AI
         </button>
       }
     </div>
   </header>
 
-  <!-- ── Main Layout: Series Drawer + Multi-Planar/3D Viewports + AI Panel ─── -->
+  <!-- ══ Main Three-Column Body ══════════════════════════════════════════════ -->
   <div class="viewer-body">
 
-    <!-- ── 1. Left Series Thumbnails Drawer (OHIF Study Browser style) ─── -->
+    <!-- ── LEFT: DICOM Browser ──────────────────────────────────────────── -->
     <aside class="series-drawer">
-      <!-- OHIF-style header with tabs -->
       <div class="drawer-header">
-        <span class="drawer-title">Studies</span>
+        <span class="drawer-title">DICOM Browser</span>
         <div class="drawer-header-actions">
-          <button class="drawer-icon-btn" title="List view">
-            <nb-icon icon="list-outline"></nb-icon>
-          </button>
-          <button class="drawer-icon-btn" title="Grid view">
-            <nb-icon icon="grid-outline"></nb-icon>
-          </button>
-          <button class="series-collapse-btn" title="Collapse panel">|←</button>
+          <button class="drawer-icon-btn" title="List"><nb-icon icon="list-outline"></nb-icon></button>
+          <button class="drawer-icon-btn" title="Grid"><nb-icon icon="grid-outline"></nb-icon></button>
         </div>
       </div>
-      <!-- Drawer tab row -->
       <div class="drawer-tabs">
         <button class="drawer-tab" [class.active]="drawerTab() === 'series'" (click)="switchDrawerTab('series')">Series</button>
-        <button class="drawer-tab" [class.active]="drawerTab() === 'info'"   (click)="switchDrawerTab('info')">Info</button>
+        <button class="drawer-tab" [class.active]="drawerTab() === 'info'" (click)="switchDrawerTab('info')">Info</button>
       </div>
 
-      <!-- ── Info Tab ───────────────────────────────────────────────── -->
+      <!-- Info Tab -->
       @if (drawerTab() === 'info') {
         <div class="study-info-panel">
           @if (study()) {
-            <!-- Patient section -->
             <div class="info-section-header">Patient</div>
-            <div class="info-row"><span class="info-label">Patient Name</span><span class="info-value">{{ study()!.patientName || dicomStr('00100010') || '—' }}</span></div>
-            <div class="info-row"><span class="info-label">Patient ID</span><span class="info-value">{{ study()!.patientId || dicomStr('00100020') || '—' }}</span></div>
-            <div class="info-row"><span class="info-label">Birth Date</span><span class="info-value">{{ dicomStr('00100030') }}</span></div>
+            <div class="info-row"><span class="info-label">Name</span><span class="info-value">{{ study()!.patientName || dicomStr('00100010') }}</span></div>
+            <div class="info-row"><span class="info-label">ID</span><span class="info-value">{{ study()!.patientId || dicomStr('00100020') }}</span></div>
+            <div class="info-row"><span class="info-label">Birth Date</span><span class="info-value">{{ formatDicomDate('00100030') }}</span></div>
             <div class="info-row"><span class="info-label">Sex</span><span class="info-value">{{ dicomStr('00100040') }}</span></div>
-            <div class="info-row"><span class="info-label">Other IDs</span><span class="info-value">{{ dicomStr('00101000') }}</span></div>
-
-            <!-- Study section -->
-            <div class="info-section-header" style="margin-top:.75rem">Study</div>
-            <div class="info-row"><span class="info-label">Study Date</span><span class="info-value">{{ study()!.studyDate || dicomStr('00080020') || '—' }}</span></div>
-            <div class="info-row"><span class="info-label">Study Time</span><span class="info-value">{{ dicomStr('00080030') }}</span></div>
-            <div class="info-row"><span class="info-label">Description</span><span class="info-value">{{ study()!.description || dicomStr('00081030') || '—' }}</span></div>
-            <div class="info-row"><span class="info-label">Modality</span><span class="info-value">{{ study()!.modality || dicomStr('00080060') || '—' }}</span></div>
-            <div class="info-row"><span class="info-label">Accession #</span><span class="info-value">{{ study()!.accessionNumber || dicomStr('00080050') || '—' }}</span></div>
+            <div class="info-section-header" style="margin-top:.6rem">Study</div>
+            <div class="info-row"><span class="info-label">Date</span><span class="info-value">{{ study()!.studyDate || formatDicomDate('00080020') }}</span></div>
+            <div class="info-row"><span class="info-label">Time</span><span class="info-value">{{ formatDicomTime('00080030') }}</span></div>
+            <div class="info-row"><span class="info-label">Description</span><span class="info-value">{{ study()!.description || dicomStr('00081030') }}</span></div>
+            <div class="info-row"><span class="info-label">Modality</span><span class="info-value">{{ study()!.modality || dicomStr('00080060') }}</span></div>
+            <div class="info-row"><span class="info-label">Accession #</span><span class="info-value">{{ study()!.accessionNumber || dicomStr('00080050') }}</span></div>
             <div class="info-row"><span class="info-label">Study ID</span><span class="info-value">{{ dicomStr('00200010') }}</span></div>
             <div class="info-row uid-row"><span class="info-label">Study UID</span><span class="info-value uid-value">{{ study()!.studyInstanceUid || '—' }}</span></div>
-
-            <!-- Institution section -->
-            <div class="info-section-header" style="margin-top:.75rem">Institution</div>
+            <div class="info-section-header" style="margin-top:.6rem">Institution</div>
             <div class="info-row"><span class="info-label">Institution</span><span class="info-value">{{ dicomStr('00080080') }}</span></div>
             <div class="info-row"><span class="info-label">Referring MD</span><span class="info-value">{{ dicomStr('00080090') }}</span></div>
             <div class="info-row"><span class="info-label">Requesting MD</span><span class="info-value">{{ dicomStr('00321032') }}</span></div>
-
-            <!-- Series summary -->
-            <div class="info-section-header" style="margin-top:.75rem">Series ({{ study()!.series.length }})</div>
+            <div class="info-section-header" style="margin-top:.6rem">Series ({{ study()!.series.length }})</div>
             @for (s of study()!.series; track s.id) {
               <div class="info-series-row">
                 <span class="info-series-num">S{{ s.seriesNumber ?? '?' }}</span>
@@ -279,398 +137,342 @@
                 <span class="info-series-meta">{{ s.modality }} · {{ s.imageCount }} img</span>
               </div>
             }
-          } @else {
-            <div class="info-loading">
-              <div [nbSpinner]="true" nbSpinnerStatus="primary" class="dt-spinner-wrap"></div>
-            </div>
           }
         </div>
       }
 
+      <!-- Series Tab -->
       @if (drawerTab() === 'series') {
-      <div class="series-card active">
-        <div class="series-card-top">
-          <span class="series-date">{{ study()?.studyDate || '15-Oct-2022' }}</span>
-          <div class="modality-badges">
-            <span class="modality-chip">MR</span>
-            <span class="instance-count">36</span>
+        <!-- Patient header -->
+        @if (study()) {
+          <div class="patient-tree-header">
+            <nb-icon icon="person-outline"></nb-icon>
+            <div>
+              <div class="pt-name">{{ study()!.patientName || 'Unknown' }}</div>
+              <div class="pt-meta">{{ study()!.patientId }} &nbsp;·&nbsp; {{ dicomStr('00100040') }}</div>
+            </div>
+          </div>
+          <!-- Study row -->
+          <div class="study-tree-row">
+            <nb-icon icon="folder-outline"></nb-icon>
+            <div>
+              <div class="st-desc">{{ study()!.description || study()!.modality || 'Study' }}</div>
+              <div class="st-meta">{{ study()!.studyDate }} &nbsp;·&nbsp; {{ study()!.modality }}</div>
+            </div>
+          </div>
+          <!-- Series cards -->
+          @for (ser of study()!.series; track ser.id) {
+            <div class="series-card-real" [class.active]="ser.seriesNumber === 1" (click)="setLayout('1-up')">
+              <div class="scr-thumb">
+                <div class="scr-thumb-placeholder">
+                  <nb-icon icon="image-outline"></nb-icon>
+                </div>
+                <span class="scr-modality">{{ ser.modality }}</span>
+              </div>
+              <div class="scr-meta">
+                <div class="scr-desc">{{ ser.description || 'Series ' + (ser.seriesNumber ?? '') }}</div>
+                <div class="scr-count">{{ ser.imageCount }} images &nbsp;·&nbsp; S{{ ser.seriesNumber ?? '?' }}</div>
+              </div>
+            </div>
+          }
+          @if (!study()!.series.length) {
+            <div class="series-card active">
+              <div class="series-card-top">
+                <span class="series-date">{{ study()!.studyDate || '—' }}</span>
+                <div class="modality-badges">
+                  <span class="modality-chip">{{ study()!.modality || 'MR' }}</span>
+                </div>
+              </div>
+              <div class="series-desc">{{ study()!.description || 'Study' }}</div>
+            </div>
+          }
+        }
+        <!-- 3D Recon card -->
+        <div class="series-card" [class.active]="is3dRendering()" (click)="enable3dVolume()">
+          <div class="series-card-top">
+            <span class="series-date">3D RECON</span>
+            <div class="modality-badges"><span class="modality-chip chip-3d">3D VR</span></div>
+          </div>
+          <div class="series-desc">Volumetric MPR &amp; Tissue Rendering</div>
+          <div class="thumbnail-wrapper thumb-3d">
+            <div class="reconstructed-3d-box">
+              <nb-icon icon="cube-outline" class="cube-icon"></nb-icon>
+              <span>3D Volume</span>
+            </div>
+            <div class="thumb-badge badge-3d">3D</div>
+            <div class="thumb-meta">{{ activePreset() }}</div>
           </div>
         </div>
-        <div class="series-desc">{{ study()?.description || 'Brain MRI - Routine Check' }}</div>
-
-        <div class="thumbnail-wrapper" (click)="setLayout('1-up')">
-          <img src="/assets/mri-hero.jpg" alt="Series thumbnail" class="series-thumb-img" />
-          <div class="thumb-badge">MR</div>
-          <div class="thumb-meta">S:1 &nbsp; I:{{ currentSlice() }}</div>
-        </div>
-      </div>
-
-      <!-- 3D Reconstructed Volume Card -->
-      <div class="series-card" [class.active]="is3dRendering()" (click)="enable3dVolume()">
-        <div class="series-card-top">
-          <span class="series-date">3D RECON</span>
-          <div class="modality-badges">
-            <span class="modality-chip chip-3d">3D VR</span>
-          </div>
-        </div>
-        <div class="series-desc">Volumetric MPR & Tissue Rendering</div>
-        <div class="thumbnail-wrapper thumb-3d">
-          <div class="reconstructed-3d-box">
-            <nb-icon icon="cube-outline" class="cube-icon"></nb-icon>
-            <span>3D Volume</span>
-          </div>
-          <div class="thumb-badge badge-3d">3D</div>
-          <div class="thumb-meta">{{ activePreset() }}</div>
-        </div>
-      </div>
-      } <!-- end @if series -->
+      }
     </aside>
 
-    <!-- ── 2. Center: 3D / 2D Multi-Planar DICOM Viewport ─────────── -->
+    <!-- ── CENTER: OHIF Viewport ──────────────────────────────────────── -->
     <main class="viewport-workspace">
+      @if (ohifUrl()) {
+        <iframe [src]="ohifUrl()!" class="ohif-iframe" title="OHIF DICOM Viewer"></iframe>
+      } @else {
+        <div class="viewport-placeholder">
+          <div [nbSpinner]="true" nbSpinnerStatus="primary" class="viewport-spinner"></div>
+          <span class="viewport-loading-text">Loading viewer…</span>
+        </div>
+      }
+    </main>
 
-      <!-- Viewport Display Container -->
-      <div class="viewport-grid" [class]="'layout-' + layoutMode().toLowerCase()">
+    <!-- ── RIGHT: DICOM Tags + AI Panel ──────────────────────────────── -->
+    <aside class="right-panel">
 
-        <!-- Viewport 1: Primary Axial / Main View -->
-        <div class="dicom-viewport" [class.viewport-active]="true">
-          <!-- Top Left DICOM HUD Annotations -->
-          <div class="hud hud-top-left">
-            <div class="hud-line patient-name">{{ study()?.patientName || '—' }}</div>
-            <div class="hud-line">{{ study()?.patientId || '—' }}</div>
-            <div class="hud-line">{{ study()?.studyDate || '—' }}</div>
-            <div class="hud-line">{{ study()?.accessionNumber || study()?.description || '—' }}</div>
-            <div class="hud-line">{{ study()?.description || '—' }}</div>
+      <!-- Panel Tab Bar -->
+      <div class="rp-tabs">
+        <button class="rp-tab" [class.active]="rightPanelTab() === 'dicom-tags'" (click)="rightPanelTab.set('dicom-tags')">
+          <nb-icon icon="file-text-outline"></nb-icon> DICOM Tags
+        </button>
+        <button class="rp-tab" [class.active]="rightPanelTab() === 'ai'" (click)="rightPanelTab.set('ai')">
+          <nb-icon icon="flash-outline"></nb-icon>
+          AI Analysis
+          @if (pendingRegionCount() > 0) {
+            <span class="rp-badge">{{ pendingRegionCount() }}</span>
+          }
+        </button>
+      </div>
+
+      <!-- ── DICOM Tags Panel ───────────────────────────────────────── -->
+      @if (rightPanelTab() === 'dicom-tags') {
+        <div class="dicom-tags-panel">
+
+          <!-- Patient Information -->
+          <div class="dt-section">
+            <div class="dt-section-head">
+              <nb-icon icon="person-outline"></nb-icon> Patient Information
+            </div>
+            <div class="dt-body">
+              <div class="dt-row"><span class="dt-label">Patient Name</span><span class="dt-value dt-bold">{{ study()?.patientName || dicomStr('00100010') }}</span></div>
+              <div class="dt-row"><span class="dt-label">Patient ID</span><span class="dt-value dt-mono">{{ study()?.patientId || dicomStr('00100020') }}</span></div>
+              <div class="dt-row"><span class="dt-label">Birth Date</span><span class="dt-value">{{ formatDicomDate('00100030') }}</span></div>
+              <div class="dt-row"><span class="dt-label">Sex</span><span class="dt-value">{{ dicomStr('00100040') }}</span></div>
+              <div class="dt-row"><span class="dt-label">Age</span><span class="dt-value">{{ dicomStr('00101010') }}</span></div>
+              <div class="dt-row"><span class="dt-label">Weight</span><span class="dt-value">{{ dicomStr('00101030') }}</span></div>
+              <div class="dt-row"><span class="dt-label">Other Patient IDs</span><span class="dt-value dt-mono">{{ dicomStr('00101000') }}</span></div>
+              <div class="dt-row"><span class="dt-label">Address</span><span class="dt-value">{{ dicomStr('00101040') }}</span></div>
+            </div>
           </div>
 
-          <!-- Top Center: Anatomical Orientation 'A' (Anterior) -->
-          <div class="hud hud-top-center">A</div>
-
-          <!-- Top Right HUD -->
-          <div class="hud hud-top-right">
-            <div class="hud-line">TE: 92.0 &nbsp; TR: 4200.0</div>
-            <div class="hud-line">FS: 1.5T &nbsp; Matrix: 512x512</div>
-            <div class="hud-line">Pixel: 0.468 mm</div>
+          <!-- Study Information -->
+          <div class="dt-section">
+            <div class="dt-section-head">
+              <nb-icon icon="file-text-outline"></nb-icon> Study Information
+            </div>
+            <div class="dt-body">
+              <div class="dt-row"><span class="dt-label">Study Date</span><span class="dt-value">{{ study()?.studyDate || formatDicomDate('00080020') }}</span></div>
+              <div class="dt-row"><span class="dt-label">Study Time</span><span class="dt-value dt-mono">{{ formatDicomTime('00080030') }}</span></div>
+              <div class="dt-row"><span class="dt-label">Study ID</span><span class="dt-value dt-mono">{{ dicomStr('00200010') }}</span></div>
+              <div class="dt-row"><span class="dt-label">Modality</span><span class="dt-value">{{ study()?.modality || dicomStr('00080060') }}</span></div>
+              <div class="dt-row"><span class="dt-label">Study Description</span><span class="dt-value">{{ study()?.description || dicomStr('00081030') }}</span></div>
+              <div class="dt-row"><span class="dt-label">Accession #</span><span class="dt-value dt-mono">{{ study()?.accessionNumber || dicomStr('00080050') }}</span></div>
+              <div class="dt-row"><span class="dt-label">Institution</span><span class="dt-value">{{ dicomStr('00080080') }}</span></div>
+              <div class="dt-row"><span class="dt-label">Referring MD</span><span class="dt-value">{{ dicomStr('00080090') }}</span></div>
+              <div class="dt-row"><span class="dt-label">Requesting MD</span><span class="dt-value">{{ dicomStr('00321032') }}</span></div>
+              <div class="dt-row dt-uid"><span class="dt-label">Study UID</span><span class="dt-value dt-mono dt-small">{{ study()?.studyInstanceUid || '—' }}</span></div>
+            </div>
           </div>
 
-          <!-- Left Anatomical Orientation 'R' (Right) -->
-          <div class="hud hud-middle-left">R</div>
+          <!-- Series Information (from first series) -->
+          @if (study()?.series?.length) {
+            <div class="dt-section">
+              <div class="dt-section-head">
+                <nb-icon icon="layers-outline"></nb-icon> Series ({{ study()!.series.length }} total)
+              </div>
+              <div class="dt-body">
+                @for (ser of study()!.series; track ser.id) {
+                  <div class="dt-series-row">
+                    <span class="dt-series-num">S{{ ser.seriesNumber ?? '?' }}</span>
+                    <div>
+                      <div class="dt-series-desc">{{ ser.description || 'No description' }}</div>
+                      <div class="dt-series-meta">{{ ser.modality }} &nbsp;·&nbsp; {{ ser.imageCount }} images</div>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
 
-          <!-- Right Anatomical Orientation 'L' (Left) -->
-          <div class="hud hud-middle-right">L</div>
-
-          <!-- Bottom Left HUD: Window / Level & Zoom -->
-          <div class="hud hud-bottom-left">
-            <div class="hud-line font-mono">W: {{ windowWidth() }} &nbsp; L: {{ windowLevel() }}</div>
-            <div class="hud-line">Zoom: {{ zoomLevel() }}%</div>
-            @if (isInverted()) {
-              <div class="hud-line badge-inv">INVERTED</div>
+          <!-- All Tags Browser -->
+          <div class="dt-section dt-section--all-tags">
+            <div class="dt-section-head">
+              <nb-icon icon="code-outline"></nb-icon> All DICOM Tags
+              @if (dicomMeta()) {
+                <span class="dt-tag-count">({{ allDicomTags().length }})</span>
+              }
+            </div>
+            <div class="dt-search-box">
+              <nb-icon icon="search-outline" class="dt-search-icon"></nb-icon>
+              <input
+                class="dt-search-input"
+                type="text"
+                placeholder="Search tags or values…"
+                [value]="dicomTagSearch()"
+                (input)="dicomTagSearch.set($any($event.target).value)"
+              />
+            </div>
+            @if (!dicomMeta()) {
+              <div class="dt-loading">
+                <div [nbSpinner]="true" nbSpinnerStatus="primary" class="dt-spinner-wrap"></div>
+                <span>Loading DICOM metadata…</span>
+              </div>
+            } @else {
+              <div class="dt-tags-table">
+                <div class="dt-tags-thead">
+                  <span>Tag</span><span>VR</span><span>Value</span>
+                </div>
+                <div class="dt-tags-scroll">
+                  @for (t of allDicomTags(); track t.raw) {
+                    <div class="dt-tag-row">
+                      <span class="dt-tag-id">{{ t.tag }}</span>
+                      <span class="dt-tag-vr">{{ t.vr }}</span>
+                      <span class="dt-tag-val">{{ t.value }}</span>
+                    </div>
+                  }
+                  @if (!allDicomTags().length) {
+                    <div class="dt-no-results">No matching tags</div>
+                  }
+                </div>
+              </div>
             }
           </div>
 
-          <!-- Bottom Center: Anatomical Orientation 'P' (Posterior) -->
-          <div class="hud hud-bottom-center">P</div>
+        </div>
+      }
 
-          <!-- Bottom Right HUD: Slice Index -->
-          <div class="hud hud-bottom-right">
-            <div class="hud-line font-mono">Im: {{ currentSlice() }} / {{ totalSlices() }}</div>
-            <div class="hud-line">Thick: 3.0 mm</div>
+      <!-- ── AI Analysis Panel ──────────────────────────────────────── -->
+      @if (rightPanelTab() === 'ai') {
+        <div class="ai-panel-content">
+
+          <div class="advisory-banner">
+            <nb-icon icon="alert-triangle-outline" class="advisory-icon"></nb-icon>
+            <span>AI detections are <strong>advisory only</strong>. Radiologist validation mandatory.</span>
           </div>
 
-          <!-- The Active DICOM Image Canvas -->
-          <div class="dicom-canvas-container">
-            <div
-              class="canvas-image-layer"
-              [style.transform]="'scale(' + (zoomLevel() / 100) + ') rotate(' + rotationDeg() + 'deg)' + (isFlippedH() ? ' scaleX(-1)' : '')"
-              [style.filter]="isInverted() ? 'invert(1)' : 'none'"
-            >
-              <img
-                src="/assets/mri-hero.jpg"
-                alt="Medical MRI DICOM slice"
-                class="active-slice-image"
-              />
-
-              <!-- AI Segmentation ROI Overlays -->
-              @if (showSegmentationOverlay() && regions().length > 0) {
-                <div class="ai-overlay-canvas">
-                  @for (r of regions(); track r.id) {
-                    <div
-                      class="bounding-roi"
-                      [class]="'roi-' + r.reviewStatus.toLowerCase()"
-                      [ngStyle]="getRoiStyle(r.boundingBox)"
-                    >
-                      <span class="roi-label-chip">{{ r.label }} ({{ formatConfidence(r.confidence) }})</span>
+          <nb-card class="job-status-card">
+            <nb-card-header class="panel-header">
+              <nb-icon icon="cube-outline" status="primary"></nb-icon>
+              <h4>Inference Status</h4>
+            </nb-card-header>
+            <nb-card-body>
+              @if (job()) {
+                <div class="job-meta">
+                  <div class="meta-row">
+                    <span class="meta-label">State</span>
+                    <span class="job-status-pill status-{{ job()!.status.toLowerCase() }}">{{ job()!.status }}</span>
+                  </div>
+                  @if (job()!.modelName) {
+                    <div class="meta-row">
+                      <span class="meta-label">Model</span>
+                      <span class="meta-value mono">{{ job()!.modelName }} v{{ job()!.modelVersion }}</span>
+                    </div>
+                  }
+                  @if (isAnalysisInFlight()) {
+                    <div class="polling-indicator">
+                      <span class="pulse-dot"></span>
+                      Processing volumetric segmentation...
                     </div>
                   }
                 </div>
+              } @else {
+                <div class="no-job-state">
+                  <p>No model run yet. Click <strong>Run AI</strong> in the header.</p>
+                </div>
               }
-            </div>
-          </div>
+            </nb-card-body>
+          </nb-card>
 
-          <!-- Right Slice Scrubber / Stack Scroll -->
-          <div class="slice-scrubber">
-            <input
-              type="range"
-              min="1"
-              [max]="totalSlices()"
-              [value]="currentSlice()"
-              (input)="onSliceChange(+$any($event.target).value)"
-              class="vertical-slider"
-              orient="vertical"
-            />
-          </div>
-        </div>
-
-        <!-- Secondary Viewports for 3D MPR Mode (Coronal & Sagittal Views) -->
-        @if (layoutMode() === '3D-MPR') {
-          <!-- Viewport 2: Coronal View -->
-          <div class="dicom-viewport secondary-viewport">
-            <div class="hud hud-top-left">
-              <span class="mpr-badge">CORONAL 3D</span>
-            </div>
-            <div class="hud hud-top-center">S</div>
-            <div class="hud hud-bottom-center">I</div>
-            <div class="hud hud-bottom-left">W: {{ windowWidth() }} L: {{ windowLevel() }}</div>
-            <div class="dicom-canvas-container">
-              <img src="/assets/mri-hero.jpg" alt="Coronal view" class="active-slice-image coronal" />
-            </div>
-          </div>
-
-          <!-- Viewport 3: Sagittal View -->
-          <div class="dicom-viewport secondary-viewport">
-            <div class="hud hud-top-left">
-              <span class="mpr-badge">SAGITTAL 3D</span>
-            </div>
-            <div class="hud hud-top-center">S</div>
-            <div class="hud hud-bottom-center">I</div>
-            <div class="hud hud-bottom-left">W: {{ windowWidth() }} L: {{ windowLevel() }}</div>
-            <div class="dicom-canvas-container">
-              <img src="/assets/mri-hero.jpg" alt="Sagittal view" class="active-slice-image sagittal" />
-            </div>
-          </div>
-        }
-
-      </div>
-    </main>
-
-    <!-- ── 3. RIGHT: AI Region Review & Inference Panel ───────────── -->
-    <aside class="ai-panel">
-
-      <!-- Advisory Banner -->
-      <div class="advisory-banner">
-        <nb-icon icon="alert-triangle-outline" class="advisory-icon"></nb-icon>
-        <span>AI detections are <strong>advisory only</strong>. Radiologist validation mandatory.</span>
-      </div>
-
-      <!-- Job Status Card -->
-      <nb-card class="job-status-card">
-        <nb-card-header class="panel-header">
-          <nb-icon icon="cube-outline" status="primary"></nb-icon>
-          <h4>Inference Status</h4>
-        </nb-card-header>
-        <nb-card-body>
-          @if (job()) {
-            <div class="job-meta">
-              <div class="meta-row">
-                <span class="meta-label">State</span>
-                <span class="job-status-pill status-{{ job()!.status.toLowerCase() }}">
-                  {{ job()!.status }}
-                </span>
+          <nb-card class="regions-card">
+            <nb-card-header class="panel-header">
+              <div class="header-with-count">
+                <nb-icon icon="pie-chart-outline" status="warning"></nb-icon>
+                <h4>Regions of Interest</h4>
               </div>
-              @if (job()!.modelName) {
-                <div class="meta-row">
-                  <span class="meta-label">Model</span>
-                  <span class="meta-value mono">{{ job()!.modelName }} v{{ job()!.modelVersion }}</span>
-                </div>
+              @if (pendingRegionCount() > 0) {
+                <span class="pending-count-chip">{{ pendingRegionCount() }} pending</span>
               }
-              @if (isAnalysisInFlight()) {
-                <div class="polling-indicator">
-                  <span class="pulse-dot"></span>
-                  Processing volumetric segmentation...
-                </div>
+            </nb-card-header>
+            <nb-card-body class="p-0">
+              @if (regions().length > 0) {
+                <ul class="region-list">
+                  @for (region of regions(); track region.id) {
+                    <li class="region-item" [class]="'region-status--' + region.reviewStatus.toLowerCase()">
+                      <div class="region-item-top">
+                        <span class="region-label">{{ region.label }}</span>
+                        <span class="region-confidence">Conf: <strong>{{ formatConfidence(region.confidence) }}</strong></span>
+                      </div>
+                      <div class="region-item-actions">
+                        @switch (region.reviewStatus) {
+                          @case ('PENDING') {
+                            <div class="action-buttons">
+                              <button nbButton size="tiny" status="success" (click)="reviewRegion(region.id, 'ACCEPTED')"><nb-icon icon="checkmark-outline"></nb-icon> Accept</button>
+                              <button nbButton size="tiny" status="danger" outline (click)="reviewRegion(region.id, 'REJECTED')"><nb-icon icon="close-outline"></nb-icon> Reject</button>
+                            </div>
+                          }
+                          @case ('ACCEPTED') {
+                            <span class="review-chip chip-accepted"><nb-icon icon="checkmark-circle-2-outline"></nb-icon> Accepted</span>
+                          }
+                          @case ('EDITED') {
+                            <span class="review-chip chip-edited"><nb-icon icon="edit-2-outline"></nb-icon> Edited</span>
+                          }
+                          @case ('REJECTED') {
+                            <span class="review-chip chip-rejected"><nb-icon icon="slash-outline"></nb-icon> Rejected</span>
+                          }
+                        }
+                      </div>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <div class="no-regions"><p>No segmentation regions detected.</p></div>
               }
-            </div>
-          } @else {
-            <div class="no-job-state">
-              <p>No model run yet. Click <strong>Run AI Analysis</strong> in the header.</p>
-            </div>
-          }
-        </nb-card-body>
-      </nb-card>
+            </nb-card-body>
+          </nb-card>
 
-      <!-- Suggested Regions Card -->
-      <nb-card class="regions-card">
-        <nb-card-header class="panel-header">
-          <div class="header-with-count">
-            <nb-icon icon="pie-chart-outline" status="warning"></nb-icon>
-            <h4>Regions of Interest</h4>
-          </div>
-          @if (pendingRegionCount() > 0) {
-            <span class="pending-count-chip">{{ pendingRegionCount() }} pending</span>
-          }
-        </nb-card-header>
-        <nb-card-body class="p-0">
-          @if (regions().length > 0) {
-            <ul class="region-list">
-              @for (region of regions(); track region.id) {
-                <li class="region-item" [class]="'region-status--' + region.reviewStatus.toLowerCase()">
-                  <div class="region-item-top">
-                    <span class="region-label">{{ region.label }}</span>
-                    <span class="region-confidence">
-                      Conf: <strong>{{ formatConfidence(region.confidence) }}</strong>
-                    </span>
-                  </div>
-
-                  <div class="region-item-actions">
-                    @switch (region.reviewStatus) {
-                      @case ('PENDING') {
-                        <div class="action-buttons">
-                          <button
-                            nbButton
-                            size="tiny"
-                            status="success"
-                            (click)="reviewRegion(region.id, 'ACCEPTED')"
-                          >
-                            <nb-icon icon="checkmark-outline"></nb-icon>
-                            Accept
-                          </button>
-                          <button
-                            nbButton
-                            size="tiny"
-                            status="danger"
-                            outline
-                            (click)="reviewRegion(region.id, 'REJECTED')"
-                          >
-                            <nb-icon icon="close-outline"></nb-icon>
-                            Reject
-                          </button>
-                        </div>
-                      }
-                      @case ('ACCEPTED') {
-                        <span class="review-chip chip-accepted">
-                          <nb-icon icon="checkmark-circle-2-outline"></nb-icon>
-                          Accepted
-                        </span>
-                      }
-                      @case ('EDITED') {
-                        <span class="review-chip chip-edited">
-                          <nb-icon icon="edit-2-outline"></nb-icon>
-                          Edited
-                        </span>
-                      }
-                      @case ('REJECTED') {
-                        <span class="review-chip chip-rejected">
-                          <nb-icon icon="slash-outline"></nb-icon>
-                          Rejected
-                        </span>
-                      }
-                    }
-                  </div>
-                </li>
-              }
-            </ul>
-          } @else {
-            <div class="no-regions">
-              <p>No segmentation regions detected.</p>
-            </div>
-          }
-        </nb-card-body>
-      </nb-card>
+        </div>
+      }
 
     </aside>
 
   </div>
 
-  <!-- ── OHIF Bottom Floating Toolbar ─────────────────────────────────────── -->
+  <!-- ══ Bottom Floating Toolbar ═══════════════════════════════════════════ -->
   <div class="ohif-bottom-toolbar" (click)="$event.stopPropagation()">
-
-    <!-- Measure group -->
-    <button class="bt-btn" [class.active]="activeTool() === 'length'" (click)="selectTool('length')" title="Length (L)">
-      <nb-icon icon="diagonal-arrow-right-up-outline"></nb-icon>
-    </button>
-    <button class="bt-btn" [class.active]="activeTool() === 'annotation'" (click)="selectTool('annotation')" title="Annotation (A)">
-      <nb-icon icon="message-square-outline"></nb-icon>
-    </button>
-    <button class="bt-btn" [class.active]="activeTool() === 'ellipse'" (click)="selectTool('ellipse')" title="Ellipse ROI (E)">
-      <nb-icon icon="radio-button-on-outline"></nb-icon>
-    </button>
-
+    <button class="bt-btn" [class.active]="activeTool() === 'length'" (click)="selectTool('length')" title="Length"><nb-icon icon="diagonal-arrow-right-up-outline"></nb-icon></button>
+    <button class="bt-btn" [class.active]="activeTool() === 'annotation'" (click)="selectTool('annotation')" title="Annotation"><nb-icon icon="message-square-outline"></nb-icon></button>
+    <button class="bt-btn" [class.active]="activeTool() === 'ellipse'" (click)="selectTool('ellipse')" title="Ellipse ROI"><nb-icon icon="radio-button-on-outline"></nb-icon></button>
     <div class="bt-sep"></div>
-
-    <!-- Navigation group -->
-    <button class="bt-btn" [class.active]="activeTool() === 'zoom'" (click)="selectTool('zoom')" title="Zoom">
-      <nb-icon icon="search-outline"></nb-icon>
-    </button>
-    <button class="bt-btn" [class.active]="activeTool() === 'pan'" (click)="selectTool('pan')" title="Pan">
-      <nb-icon icon="move-outline"></nb-icon>
-    </button>
-
+    <button class="bt-btn" [class.active]="activeTool() === 'zoom'" (click)="selectTool('zoom')" title="Zoom"><nb-icon icon="search-outline"></nb-icon></button>
+    <button class="bt-btn" [class.active]="activeTool() === 'pan'" (click)="selectTool('pan')" title="Pan"><nb-icon icon="move-outline"></nb-icon></button>
     <div class="bt-sep"></div>
-
-    <!-- Window/Level + Windowing -->
-    <button class="bt-btn" [class.active]="activeTool() === 'window-level'" (click)="selectTool('window-level')"
-            title="Window / Level (W: {{ windowWidth() }} L: {{ windowLevel() }})">
-      <nb-icon icon="color-filter-outline"></nb-icon>
-    </button>
-
-    <!-- Capture -->
-    <button class="bt-btn" (click)="selectTool('capture')" title="Capture Key Image">
-      <nb-icon icon="camera-outline"></nb-icon>
-    </button>
-
+    <button class="bt-btn" [class.active]="activeTool() === 'window-level'" (click)="selectTool('window-level')" title="W/L"><nb-icon icon="color-filter-outline"></nb-icon></button>
+    <button class="bt-btn" (click)="selectTool('capture')" title="Capture"><nb-icon icon="camera-outline"></nb-icon></button>
     <div class="bt-sep"></div>
-
-    <!-- Layout & 3D -->
-    <button class="bt-btn" [class.active]="is3dRendering()" (click)="toggle3d()" title="3D Volume Rendering">
-      <nb-icon icon="cube-outline"></nb-icon>
-      <span class="bt-label">3D</span>
-    </button>
-    <button class="bt-btn" [class.active]="activeTool() === 'crosshair'" (click)="selectTool('crosshair')" title="Crosshairs">
-      <nb-icon icon="plus-circle-outline"></nb-icon>
-    </button>
-    <button class="bt-btn" [class.active]="activeTool() === 'cine'" (click)="selectTool('cine')" title="Cine Loop">
-      <nb-icon icon="play-circle-outline"></nb-icon>
-    </button>
-
+    <button class="bt-btn" [class.active]="is3dRendering()" (click)="toggle3d()" title="3D"><nb-icon icon="cube-outline"></nb-icon><span class="bt-label">3D</span></button>
+    <button class="bt-btn" [class.active]="activeTool() === 'crosshair'" (click)="selectTool('crosshair')" title="Crosshairs"><nb-icon icon="plus-circle-outline"></nb-icon></button>
+    <button class="bt-btn" [class.active]="activeTool() === 'cine'" (click)="selectTool('cine')" title="Cine"><nb-icon icon="play-circle-outline"></nb-icon></button>
     <div class="bt-sep"></div>
-
-    <!-- Reset, Invert, More -->
-    <button class="bt-btn" (click)="resetViewport()" title="Reset View">
-      <nb-icon icon="refresh-outline"></nb-icon>
-    </button>
-    <button class="bt-btn" [class.active]="isInverted()" (click)="selectTool('invert')" title="Invert">
-      <nb-icon icon="contrast-outline"></nb-icon>
-    </button>
+    <button class="bt-btn" (click)="resetViewport()" title="Reset"><nb-icon icon="refresh-outline"></nb-icon></button>
+    <button class="bt-btn" [class.active]="isInverted()" (click)="selectTool('invert')" title="Invert"><nb-icon icon="contrast-outline"></nb-icon></button>
     <button class="bt-btn" [class.active]="isMoreToolsMenuOpen()" (click)="toggleMoreToolsMenu()" title="More Tools">
       <nb-icon icon="more-horizontal-outline"></nb-icon>
       @if (isMoreToolsMenuOpen()) {
         <div class="bt-popover">
           @for (tool of moreTools; track tool.id) {
-            <div class="bt-popover-item" (click)="selectTool(tool.id)">
-              <nb-icon [icon]="tool.icon"></nb-icon>
-              <span>{{ tool.name }}</span>
-            </div>
+            <div class="bt-popover-item" (click)="selectTool(tool.id)"><nb-icon [icon]="tool.icon"></nb-icon><span>{{ tool.name }}</span></div>
           }
         </div>
       }
     </button>
-
     <div class="bt-sep"></div>
-
-    <!-- Undo / Redo -->
-    <button class="bt-btn" (click)="resetViewport()" title="Undo">
-      <nb-icon icon="corner-up-left-outline"></nb-icon>
-    </button>
-    <button class="bt-btn" title="Redo">
-      <nb-icon icon="corner-up-right-outline"></nb-icon>
-    </button>
-
+    <button class="bt-btn" (click)="resetViewport()" title="Undo"><nb-icon icon="corner-up-left-outline"></nb-icon></button>
+    <button class="bt-btn" title="Redo"><nb-icon icon="corner-up-right-outline"></nb-icon></button>
     @if (canTriggerAnalysis()) {
       <div class="bt-sep"></div>
-      <button class="bt-btn bt-ai" (click)="triggerAnalysis()" [class.loading]="triggeringAnalysis()"
-              title="Run AI Analysis">
-        <nb-icon icon="flash-outline"></nb-icon>
-        <span class="bt-label">AI</span>
+      <button class="bt-btn bt-ai" (click)="triggerAnalysis()" [class.loading]="triggeringAnalysis()" title="Run AI">
+        <nb-icon icon="flash-outline"></nb-icon><span class="bt-label">AI</span>
       </button>
     }
   </div>
