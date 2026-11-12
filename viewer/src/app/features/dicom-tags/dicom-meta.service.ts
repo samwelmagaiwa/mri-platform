@@ -57,7 +57,7 @@ export class DicomMetaService {
         const instanceRequests = seriesList.map((s) => {
           const seriesUid = this.str(s, '0020000e');
           return this.http
-            .get<DicomDataset[]>(`${this.base}/studies/${studyInstanceUid}/series/${seriesUid}/instances`)
+            .get<DicomDataset[]>(`${this.base}/studies/${studyInstanceUid}/series/${seriesUid}/instances?limit=1`)
             .pipe(
               map((instances) => ({ series: s, instances: instances ?? [] })),
               catchError(() => of({ series: s, instances: [] as DicomDataset[] })),
@@ -82,8 +82,8 @@ export class DicomMetaService {
     studyUid: string,
   ): SeriesMeta {
     const seriesUid = this.str(s, '0020000e');
-    const firstSopUid = this.str(instances[0], '00080018');
-    const instanceCount = instances.length;
+    const firstSopUid = instances.length ? this.str(instances[0], '00080018') : '';
+    const instanceCount = this.num(s, '00201209') || instances.length;
 
     return {
       seriesInstanceUid: seriesUid,
