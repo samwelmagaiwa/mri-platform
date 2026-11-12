@@ -235,6 +235,7 @@
 .table-container {
   flex: 1;
   overflow-x: auto;
+  overflow-y: visible;
   padding: 0;
   background-color: #090c15;
 }
@@ -422,6 +423,131 @@
   color: #93a8c1;
   font-size: 0.82rem;
   font-variant-numeric: tabular-nums;
+}
+
+// ── Action Eye Menu Trigger & Dropdown ──────────────────────────────────────
+.action-menu-container {
+  position: relative;
+  display: inline-flex;
+  justify-content: flex-end;
+}
+
+.action-eye-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 4px;
+  background: rgba(56, 128, 255, 0.15);
+  border: 1px solid rgba(56, 128, 255, 0.4);
+  color: #60a5fa;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  nb-icon {
+    font-size: 1.1rem;
+  }
+
+  .trigger-caret {
+    font-size: 0.7rem;
+    color: #93a8c1;
+    transition: transform 0.15s ease;
+  }
+
+  &:hover,
+  &.active {
+    background: #2563eb;
+    border-color: #3b82f6;
+    color: #ffffff;
+
+    .trigger-caret {
+      color: #ffffff;
+    }
+  }
+
+  &.active .trigger-caret {
+    transform: rotate(180deg);
+  }
+}
+
+.action-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 10000;
+  background: #0d1527;
+  border: 1px solid #1e2d4a;
+  border-radius: 6px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.8), 0 4px 10px rgba(0, 0, 0, 0.5);
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 120px;
+  animation: modalFadeIn 0.12s ease-out;
+
+  .dropdown-action-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 10px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.12s ease;
+
+    nb-icon {
+      font-size: 1rem;
+    }
+
+    &.view-action {
+      background: rgba(56, 128, 255, 0.12);
+      border-color: rgba(56, 128, 255, 0.3);
+      color: #60a5fa;
+
+      &:hover {
+        background: #2563eb;
+        border-color: #3b82f6;
+        color: #ffffff;
+      }
+    }
+
+    &.tags-action {
+      background: rgba(80, 200, 120, 0.12);
+      border-color: rgba(80, 200, 120, 0.3);
+      color: #4ade80;
+
+      &:hover {
+        background: #16a34a;
+        border-color: #22c55e;
+        color: #ffffff;
+      }
+    }
+
+    &.delete-action {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.3);
+      color: #f87171;
+
+      &:hover:not(:disabled) {
+        background: #dc2626;
+        border-color: #ef4444;
+        color: #ffffff;
+      }
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+    }
+  }
 }
 
 .action-btn-group {

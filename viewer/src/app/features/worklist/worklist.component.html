@@ -1,4 +1,4 @@
-<div class="ohif-study-list-wrapper">
+<div class="ohif-study-list-wrapper" (click)="closeActionMenu()">
 
   <!-- ── OHIF Header Bar ────────────────────────────────────────────────── -->
   <header class="ohif-top-bar">
@@ -363,37 +363,53 @@
               </td>
             }
 
-            <!-- Action: View DICOM + Tags -->
+            <!-- Action: Eye Button Menu with View, Tags, Delete -->
             <td class="col-action text-right" (click)="$event.stopPropagation()">
-              <div class="action-btn-group">
-                @if (study.studyInstanceUid) {
-                  <button
-                    class="ohif-view-btn"
-                    (click)="openViewer(study)"
-                    title="Open OHIF Viewer"
-                  >
-                    <nb-icon icon="eye-outline"></nb-icon>
-                    <span>View</span>
-                  </button>
-                }
+              <div class="action-menu-container">
                 <button
-                  class="ohif-tags-btn"
-                  (click)="openTags(study)"
-                  title="Inspect DICOM Tags"
+                  class="action-eye-trigger-btn"
+                  [class.active]="activeActionStudyId() === study.id"
+                  (click)="toggleActionMenu(study.id, $event)"
+                  title="Actions"
                 >
-                  <nb-icon icon="code-outline"></nb-icon>
-                  <span>Tags</span>
+                  <nb-icon icon="eye-outline"></nb-icon>
+                  <span class="trigger-caret">▾</span>
                 </button>
-                @if (isAdmin()) {
-                  <button
-                    class="ohif-delete-btn"
-                    (click)="confirmDelete(study)"
-                    title="Delete Study & DICOM Images"
-                    [disabled]="deletingStudyId() === study.id"
-                  >
-                    <nb-icon icon="trash-2-outline"></nb-icon>
-                    <span>Delete</span>
-                  </button>
+
+                @if (activeActionStudyId() === study.id) {
+                  <div class="action-dropdown-menu" (click)="$event.stopPropagation()">
+                    @if (study.studyInstanceUid) {
+                      <button
+                        class="dropdown-action-btn view-action"
+                        (click)="openViewer(study)"
+                        title="Open OHIF Viewer"
+                      >
+                        <nb-icon icon="eye-outline"></nb-icon>
+                        <span>View</span>
+                      </button>
+                    }
+
+                    <button
+                      class="dropdown-action-btn tags-action"
+                      (click)="openTags(study)"
+                      title="Inspect DICOM Tags"
+                    >
+                      <nb-icon icon="code-outline"></nb-icon>
+                      <span>Tags</span>
+                    </button>
+
+                    @if (isAdmin()) {
+                      <button
+                        class="dropdown-action-btn delete-action"
+                        (click)="confirmDelete(study)"
+                        title="Delete Study & DICOM Images"
+                        [disabled]="deletingStudyId() === study.id"
+                      >
+                        <nb-icon icon="trash-2-outline"></nb-icon>
+                        <span>Delete</span>
+                      </button>
+                    }
+                  </div>
                 }
               </div>
             </td>

@@ -61,6 +61,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
   readonly isAdmin = this.authService.isAdmin;
   readonly deletingStudyId = signal<string | null>(null);
   readonly studyToDelete = signal<StudySummary | null>(null);
+  readonly activeActionStudyId = signal<string | null>(null);
 
   // ── OHIF-Style Column Filters ──────────────────────────────────────────────
   readonly patientFilter = new FormControl('');
@@ -253,14 +254,26 @@ export class WorklistComponent implements OnInit, OnDestroy {
   }
 
   openViewer(study: StudySummary): void {
+    this.activeActionStudyId.set(null);
     this.router.navigate(['/viewer', study.id]);
   }
 
   openTags(study: StudySummary): void {
+    this.activeActionStudyId.set(null);
     this.router.navigate(['/study', study.id, 'tags']);
   }
 
+  toggleActionMenu(studyId: string, event: Event): void {
+    event.stopPropagation();
+    this.activeActionStudyId.update((current) => (current === studyId ? null : studyId));
+  }
+
+  closeActionMenu(): void {
+    this.activeActionStudyId.set(null);
+  }
+
   confirmDelete(study: StudySummary): void {
+    this.activeActionStudyId.set(null);
     this.studyToDelete.set(study);
   }
 
