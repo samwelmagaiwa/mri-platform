@@ -206,7 +206,8 @@ export class DicomMetaService {
   // ── Dataset field helpers ──────────────────────────────────────────────────
 
   private str(ds: DicomDataset, tag: string): string {
-    const v = ds[tag]?.Value;
+    const key = Object.keys(ds).find(k => k.toLowerCase() === tag.toLowerCase());
+    const v = key ? ds[key]?.Value : undefined;
     if (!v?.length) return '';
     const first = v[0];
     if (typeof first === 'object' && first !== null && 'Alphabetic' in (first as object)) {
@@ -216,7 +217,8 @@ export class DicomMetaService {
   }
 
   private num(ds: DicomDataset, tag: string): number | null {
-    const v = ds[tag]?.Value?.[0];
+    const key = Object.keys(ds).find(k => k.toLowerCase() === tag.toLowerCase());
+    const v = key ? ds[key]?.Value?.[0] : undefined;
     const n = Number(v);
     return isNaN(n) ? null : n;
   }
