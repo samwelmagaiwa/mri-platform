@@ -18,6 +18,26 @@
 window.config = {
   routerBasename: '/ohif',
   showStudyList: false,
+
+  // ── Institutional White Labeling (Muhimbili Mloganzila) ─────────────────────
+  whiteLabeling: {
+    createLogoComponentFn: function (React, props) {
+      return React.createElement('img', {
+        src: '/assets/mnh-logo.png',
+        alt: 'Muhimbili National Hospital - Mloganzila',
+        className: 'mnh-header-logo',
+        style: {
+          height: '38px',
+          width: 'auto',
+          maxHeight: '38px',
+          objectFit: 'contain',
+          background: 'transparent',
+          display: 'block',
+        },
+      });
+    },
+  },
+
   maxNumberOfWebWorkers: 4,
 
   // Required by OHIF v3: empty arrays = use the extensions/modes baked into the bundle

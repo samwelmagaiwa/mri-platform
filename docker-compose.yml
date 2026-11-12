@@ -96,6 +96,9 @@ services:
     volumes:
       - ./infra/ohif/app-config.js:/usr/share/nginx/html/app-config.js:ro
       - ./infra/ohif/index.html:/usr/share/nginx/html/index.html:ro
+      - ./infra/ohif/mnh-ohif-custom.css:/usr/share/nginx/html/mnh-ohif-custom.css:ro
+      - ./infra/ohif/mnh-ohif-custom.js:/usr/share/nginx/html/mnh-ohif-custom.js:ro
+      - ./infra/ohif/mnh-logo.png:/usr/share/nginx/html/assets/mnh-logo.png:ro
     networks:
       - internal
     restart: unless-stopped

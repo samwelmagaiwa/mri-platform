@@ -1,3 +1,320 @@
-﻿<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,shrink-to-fit=no,maximum-scale=1.0,user-scalable=no"><meta name="theme-color" content="#000000"><meta name="mobile-web-app-capable" content="yes"><meta name="application-name" content="OHIF Viewer"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="@ohif/app"><meta name="msapplication-TileColor" content="#fff"><meta name="msapplication-TileImage" content="/assets/mstile-144x144.png"><meta name="msapplication-config" content="/assets/browserconfig.xml"><script>console.time("scriptToView"),window.PUBLIC_URL="/"</script><link rel="manifest" href="/manifest.json"><link rel="icon shortcut" href="/assets/favicon.ico"><link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png"><link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png"><link rel="apple-touch-icon" sizes="57x57" href="/assets/apple-touch-icon-57x57.png"><link rel="apple-touch-icon" sizes="60x60" href="/assets/apple-touch-icon-60x60.png"><link rel="apple-touch-icon" sizes="72x72" href="/assets/apple-touch-icon-72x72.png"><link rel="apple-touch-icon" sizes="76x76" href="/assets/apple-touch-icon-76x76.png"><link rel="apple-touch-icon" sizes="114x114" href="/assets/apple-touch-icon-114x114.png"><link rel="apple-touch-icon" sizes="120x120" href="/assets/apple-touch-icon-120x120.png"><link rel="apple-touch-icon" sizes="144x144" href="/assets/apple-touch-icon-144x144.png"><link rel="apple-touch-icon" sizes="152x152" href="/assets/apple-touch-icon-152x152.png"><link rel="apple-touch-icon" sizes="167x167" href="/assets/apple-touch-icon-167x167.png"><link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon-180x180.png"><link rel="apple-touch-icon" sizes="1024x1024" href="/assets/apple-touch-icon-1024x1024.png"><link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 480px) and (-webkit-device-pixel-ratio: 1)" href="/assets/apple-touch-startup-image-320x460.png"><link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 480px) and (-webkit-device-pixel-ratio: 2)" href="/assets/apple-touch-startup-image-640x920.png"><link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2)" href="/assets/apple-touch-startup-image-640x1096.png"><link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)" href="/assets/apple-touch-startup-image-750x1294.png"><link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (orientation: landscape) and (-webkit-device-pixel-ratio: 3)" href="/assets/apple-touch-startup-image-1182x2208.png"><link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (orientation: portrait) and (-webkit-device-pixel-ratio: 3)" href="/assets/apple-touch-startup-image-1242x2148.png"><link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (orientation: landscape) and (-webkit-device-pixel-ratio: 1)" href="/assets/apple-touch-startup-image-748x1024.png"><link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (orientation: portrait) and (-webkit-device-pixel-ratio: 1)" href="/assets/apple-touch-startup-image-768x1004.png"><link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (orientation: landscape) and (-webkit-device-pixel-ratio: 2)" href="/assets/apple-touch-startup-image-1496x2048.png"><link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (orientation: portrait) and (-webkit-device-pixel-ratio: 2)" href="/assets/apple-touch-startup-image-1536x2008.png"><link rel="icon" type="image/png" sizes="228x228" href="/assets/coast-228x228.png"><link rel="yandex-tableau-widget" href="/assets/yandex-browser-manifest.json"><script rel="preload" as="script" src="/app-config.js?v=12"></script><script rel="preload" as="script" type="module" src="/init-service-worker.js"></script><title>OHIF Viewer</title><script>function browserImportFunction(n){return import(n)}window.PUBLIC_URL="/"</script><script defer src="/app.bundle.90910c13c47aa004.js"></script><link href="/app.bundle.css" rel="stylesheet"></head><body><noscript> You need to enable JavaScript to run this app. </noscript>
+﻿<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,shrink-to-fit=no,maximum-scale=1.0,user-scalable=no"><meta name="theme-color" content="#000000"><meta name="mobile-web-app-capable" content="yes"><meta name="application-name" content="OHIF Viewer"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="@ohif/app"><meta name="msapplication-TileColor" content="#fff"><meta name="msapplication-TileImage" content="/assets/mstile-144x144.png"><meta name="msapplication-config" content="/assets/browserconfig.xml"><script>console.time("scriptToView"),window.PUBLIC_URL="/"</script><link rel="manifest" href="/manifest.json"><link rel="icon shortcut" href="/assets/favicon.ico"><link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png"><link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png"><link rel="apple-touch-icon" sizes="57x57" href="/assets/apple-touch-icon-57x57.png"><link rel="apple-touch-icon" sizes="60x60" href="/assets/apple-touch-icon-60x60.png"><link rel="apple-touch-icon" sizes="72x72" href="/assets/apple-touch-icon-72x72.png"><link rel="apple-touch-icon" sizes="76x76" href="/assets/apple-touch-icon-76x76.png"><link rel="apple-touch-icon" sizes="114x114" href="/assets/apple-touch-icon-114x114.png"><link rel="apple-touch-icon" sizes="120x120" href="/assets/apple-touch-icon-120x120.png"><link rel="apple-touch-icon" sizes="144x144" href="/assets/apple-touch-icon-144x144.png"><link rel="apple-touch-icon" sizes="152x152" href="/assets/apple-touch-icon-152x152.png"><link rel="apple-touch-icon" sizes="167x167" href="/assets/apple-touch-icon-167x167.png"><link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon-180x180.png"><link rel="apple-touch-icon" sizes="1024x1024" href="/assets/apple-touch-icon-1024x1024.png"><link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 480px) and (-webkit-device-pixel-ratio: 1)" href="/assets/apple-touch-startup-image-320x460.png"><link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 480px) and (-webkit-device-pixel-ratio: 2)" href="/assets/apple-touch-startup-image-640x920.png"><link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2)" href="/assets/apple-touch-startup-image-640x1096.png"><link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)" href="/assets/apple-touch-startup-image-750x1294.png"><link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (orientation: landscape) and (-webkit-device-pixel-ratio: 3)" href="/assets/apple-touch-startup-image-1182x2208.png"><link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (orientation: portrait) and (-webkit-device-pixel-ratio: 3)" href="/assets/apple-touch-startup-image-1242x2148.png"><link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (orientation: landscape) and (-webkit-device-pixel-ratio: 1)" href="/assets/apple-touch-startup-image-748x1024.png"><link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (orientation: portrait) and (-webkit-device-pixel-ratio: 1)" href="/assets/apple-touch-startup-image-768x1004.png"><link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (orientation: landscape) and (-webkit-device-pixel-ratio: 2)" href="/assets/apple-touch-startup-image-1496x2048.png"><link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (orientation: portrait) and (-webkit-device-pixel-ratio: 2)" href="/assets/apple-touch-startup-image-1536x2008.png"><link rel="icon" type="image/png" sizes="228x228" href="/assets/coast-228x228.png"><link rel="yandex-tableau-widget" href="/assets/yandex-browser-manifest.json"><script rel="preload" as="script" src="/app-config.js?v=12"></script><script rel="preload" as="script" type="module" src="/init-service-worker.js"></script><title>OHIF Viewer</title><script>function browserImportFunction(n){return import(n)}window.PUBLIC_URL="/"</script><script defer src="/app.bundle.90910c13c47aa004.js"></script><link href="/app.bundle.css" rel="stylesheet"><style>
+/* ============================================================
+   MNH OHIF Custom Styles — inlined for reliability
+   ============================================================ */
+
+/* --- Logo: no background, clean fit in 48px header --- */
+.mnh-header-logo {
+  height: 38px !important;
+  width: auto !important;
+  max-height: 38px !important;
+  object-fit: contain !important;
+  background: transparent !important;
+  display: block !important;
+}
+
+/* --- Measurement Tools Dropdown: horizontal row layout --- */
+div[role="menu"][data-radix-menu-content],
+div[role="menu"][data-radix-popper-content-wrapper] div[role="menu"] {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  gap: 4px !important;
+  padding: 8px !important;
+  min-width: unset !important;
+  width: auto !important;
+  max-width: 98vw !important;
+  overflow-x: visible !important;
+  background: #0b1120 !important;
+  border: 1px solid #1e3a5f !important;
+  border-radius: 8px !important;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.5) !important;
+}
+
+/* Each menu item: icon on top, label below */
+div[role="menu"] div[role="menuitem"],
+div[role="menu"] [role="menuitem"] {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  width: 72px !important;
+  min-width: 72px !important;
+  max-width: 72px !important;
+  height: 68px !important;
+  min-height: 68px !important;
+  padding: 6px 4px 4px !important;
+  gap: 4px !important;
+  text-align: center !important;
+  background: transparent !important;
+  border-radius: 6px !important;
+  cursor: pointer !important;
+  transition: background 0.15s ease !important;
+}
+
+div[role="menu"] div[role="menuitem"]:hover,
+div[role="menu"] [role="menuitem"]:hover {
+  background: rgba(96, 165, 250, 0.15) !important;
+}
+
+/* Icons inside menu items */
+div[role="menu"] div[role="menuitem"] svg,
+div[role="menu"] [role="menuitem"] svg {
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
+  color: #60a5fa !important;
+  flex-shrink: 0 !important;
+}
+
+div[role="menu"] div[role="menuitem"] img,
+div[role="menu"] [role="menuitem"] img {
+  width: 26px !important;
+  height: 26px !important;
+}
+
+/* Labels inside menu items */
+div[role="menu"] div[role="menuitem"] span,
+div[role="menu"] [role="menuitem"] span,
+div[role="menu"] div[role="menuitem"] p,
+div[role="menu"] [role="menuitem"] p {
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  color: #cbd5e1 !important;
+  white-space: normal !important;
+  word-break: break-word !important;
+  max-width: 68px !important;
+  line-height: 1.2 !important;
+  text-align: center !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+}
+
+/* Active / selected tool highlight */
+div[role="menu"] div[role="menuitem"][data-highlighted],
+div[role="menu"] [role="menuitem"][data-highlighted],
+div[role="menu"] div[role="menuitem"][data-state="checked"],
+div[role="menu"] [role="menuitem"][data-state="checked"] {
+  background: rgba(96, 165, 250, 0.25) !important;
+  border: 1px solid rgba(96, 165, 250, 0.5) !important;
+}
+
+/* Separators / dividers — hide in horizontal mode */
+div[role="menu"] [role="separator"],
+div[role="menu"] hr {
+  display: none !important;
+}
+
+/* Sub-menu triggers that are inline — treat same as menuitem */
+div[role="menu"] [role="menuitemradio"],
+div[role="menu"] [role="menuitemcheckbox"] {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  width: 72px !important;
+  min-width: 72px !important;
+  height: 68px !important;
+  padding: 6px 4px 4px !important;
+  gap: 4px !important;
+  text-align: center !important;
+  background: transparent !important;
+  border-radius: 6px !important;
+}
+</style><script>
+(function(){
+'use strict';
+var injected=false;
+
+function qs(sel,root){return(root||document).querySelector(sel);}
+function qsa(sel,root){return Array.from((root||document).querySelectorAll(sel));}
+
+/* ── Tool definitions (icons as inline SVG paths from OHIF icon set) ── */
+var TOOLS=[
+  {label:'Length',      toolName:'Length',         icon:'M4 20L20 4M7 4h13v13'},
+  {label:'Bidirectional',toolName:'Bidirectional', icon:'M12 4v16M4 12h16'},
+  {label:'Annotation',  toolName:'ArrowAnnotate',  icon:'M12 20V4M4 12l8-8 8 8'},
+  {label:'Ellipse',     toolName:'EllipticalROI',  icon:'M12 5C8.1 5 5 8.1 5 12s3.1 7 7 7 7-3.1 7-7-3.1-7-7-7z'},
+  {label:'Rectangle',   toolName:'RectangleROI',   icon:'M4 4h16v16H4z'},
+  {label:'Circle',      toolName:'CircleROI',      icon:'M12 2a10 10 0 100 20A10 10 0 0012 2z'},
+  {label:'Freehand ROI',toolName:'PlanarFreehandROI',icon:'M4 20c4-8 8-12 16-16'},
+  {label:'Spline ROI',  toolName:'SplineROI',      icon:'M4 20Q8 4 12 12Q16 20 20 4'},
+  {label:'Livewire',    toolName:'LivewireContour', icon:'M4 12h4l3-8 4 16 3-8h6'},
+];
+
+function makeSVG(d){
+  var svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');
+  svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','2');
+  svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
+  svg.style.cssText='width:20px;height:20px;display:block;flex-shrink:0;';
+  var path=document.createElementNS('http://www.w3.org/2000/svg','path');
+  path.setAttribute('d',d);
+  svg.appendChild(path);
+  return svg;
+}
+
+function makeBtn(tool,originalItem){
+  var btn=document.createElement('button');
+  btn.type='button';btn.title=tool.label;btn.setAttribute('data-mnh-tool',tool.label);
+  btn.style.cssText='display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:3px 4px;margin:0 1px;background:transparent;border:1px solid transparent;border-radius:6px;cursor:pointer;color:#94a3b8;min-width:50px;height:46px;font-family:inherit;vertical-align:middle;box-sizing:border-box;';
+  btn.addEventListener('mouseenter',function(){if(!btn.dataset.active){btn.style.background='rgba(96,165,250,0.12)';btn.style.color='#60a5fa';btn.style.borderColor='rgba(96,165,250,0.3)';}});
+  btn.addEventListener('mouseleave',function(){if(!btn.dataset.active){btn.style.background='transparent';btn.style.color='#94a3b8';btn.style.borderColor='transparent';}});
+
+  /* Use cloned SVG from original item if available, else fallback to our SVG */
+  var iconEl=null;
+  if(originalItem){
+    var origSvg=originalItem.querySelector('svg');
+    if(origSvg){iconEl=origSvg.cloneNode(true);iconEl.removeAttribute('class');iconEl.style.cssText='width:20px;height:20px;display:block;flex-shrink:0;';}
+  }
+  if(!iconEl)iconEl=makeSVG(tool.icon);
+  btn.appendChild(iconEl);
+
+  var lbl=document.createElement('span');
+  lbl.textContent=tool.label;
+  lbl.style.cssText='font-size:9px;font-weight:600;line-height:1.1;color:inherit;white-space:normal;word-break:break-word;text-align:center;max-width:48px;display:block;';
+  btn.appendChild(lbl);
+
+  btn.addEventListener('click',function(e){
+    e.stopPropagation();
+    qsa('[data-mnh-tool]').forEach(function(b){delete b.dataset.active;b.style.background='transparent';b.style.color='#94a3b8';b.style.borderColor='transparent';});
+    btn.dataset.active='1';btn.style.background='rgba(96,165,250,0.22)';btn.style.color='#60a5fa';btn.style.borderColor='rgba(96,165,250,0.5)';
+    activateTool(tool.toolName,tool.label,originalItem);
+  });
+  return btn;
+}
+
+function activateTool(toolName,label,originalItem){
+  /* 1. Try OHIF commandsManager */
+  try{
+    var cm=window.commandsManager||(window.ohifApp&&window.ohifApp.commandsManager);
+    if(cm){cm.runCommand('setToolActive',{toolName:toolName});console.log('[MNH] activated via commandsManager:',toolName);return;}
+  }catch(e){}
+  /* 2. Click the original item directly if we have a ref */
+  if(originalItem){
+    try{originalItem.click();console.log('[MNH] activated via originalItem click:',label);return;}catch(e){}
+  }
+  /* 3. Re-open dropdown and find item by text */
+  reOpenAndClick(label);
+}
+
+function reOpenAndClick(label){
+  /* Temporarily show the split button, click it, find item */
+  var wrapper=qs('[data-cy="MeasurementTools"]')||qs('[data-cy="MeasurementTools-split-button-secondary"]');
+  if(!wrapper)return;
+  var prev=wrapper.style.display;
+  wrapper.style.display='';
+  var chevron=qs('[data-cy="MeasurementTools-split-button-secondary"]')||wrapper.querySelector('button:last-child');
+  if(chevron){
+    fireClick(chevron);
+    /* Watch for menu to appear */
+    var obs=new MutationObserver(function(){
+      var menu=qs('div[role="menu"]');
+      if(!menu)return;
+      obs.disconnect();
+      var items=qsa('[role="menuitem"]',menu);
+      var key=label.substring(0,4).toLowerCase();
+      for(var i=0;i<items.length;i++){
+        if(items[i].textContent.trim().toLowerCase().indexOf(key)!==-1){items[i].click();break;}
+      }
+      setTimeout(function(){wrapper.style.display='none';},50);
+    });
+    obs.observe(document.body,{childList:true,subtree:true});
+    setTimeout(function(){obs.disconnect();wrapper.style.display=prev;},2000);
+  }
+}
+
+function fireClick(el){
+  el.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
+  el.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,cancelable:true}));
+  el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));
+}
+
+/* ── Core: inject buttons into toolbar ── */
+function injectIntoToolbar(splitBtnWrapper,itemMap){
+  if(injected)return;
+  var row=splitBtnWrapper.parentElement;
+  if(!row){console.warn('[MNH] no parent row');return;}
+
+  var container=document.createElement('div');
+  container.id='mnh-inline-tools';
+  container.style.cssText='display:inline-flex;flex-direction:row;align-items:center;flex-wrap:nowrap;gap:0;padding:0 2px;margin:0;height:100%;';
+
+  TOOLS.forEach(function(tool){
+    var originalItem=itemMap?itemMap[tool.label]:null;
+    container.appendChild(makeBtn(tool,originalItem));
+  });
+
+  var ref=splitBtnWrapper.nextSibling;
+  if(ref)row.insertBefore(container,ref);
+  else row.appendChild(container);
+  splitBtnWrapper.style.display='none';
+  injected=true;
+  console.log('[MNH] ✓ Measurement tools injected into toolbar row');
+}
+
+/* ── Strategy 1: open dropdown, harvest icons, then inject ── */
+function harvestThenInject(splitBtnWrapper){
+  if(injected)return;
+  var chevron=qs('[data-cy="MeasurementTools-split-button-secondary"]')||splitBtnWrapper.querySelector('button:last-child');
+  if(!chevron){injectIntoToolbar(splitBtnWrapper,null);return;}
+
+  /* Watch for menu to appear in body */
+  var menuObs=new MutationObserver(function(mutations){
+    var menu=qs('div[role="menu"]');
+    if(!menu)return;
+    menuObs.disconnect();
+    clearTimeout(fallbackTimer);
+    console.log('[MNH] dropdown detected via MutationObserver');
+
+    /* Build itemMap: label → original DOM item */
+    var items=qsa('[role="menuitem"]',menu);
+    var itemMap={};
+    items.forEach(function(item){
+      var t=item.textContent.trim();
+      TOOLS.forEach(function(tool){if(t.toLowerCase().indexOf(tool.label.toLowerCase().substring(0,4))!==-1)itemMap[tool.label]=item;});
+    });
+
+    /* Close dropdown */
+    fireClick(document.body);
+
+    setTimeout(function(){injectIntoToolbar(splitBtnWrapper,itemMap);},200);
+  });
+  menuObs.observe(document.body,{childList:true,subtree:true});
+
+  /* Fallback: inject without icon clones if dropdown never opens */
+  var fallbackTimer=setTimeout(function(){
+    menuObs.disconnect();
+    console.warn('[MNH] dropdown never opened – injecting with built-in icons');
+    injectIntoToolbar(splitBtnWrapper,null);
+  },4000);
+
+  /* Fire click on chevron using full mouse event sequence */
+  fireClick(chevron);
+  /* Also try after short delay in case first click didn't register */
+  setTimeout(function(){if(!injected)fireClick(chevron);},800);
+  setTimeout(function(){if(!injected)fireClick(chevron);},1600);
+}
+
+/* ── Wait for OHIF toolbar to render ── */
+function waitAndInject(){
+  function tryFind(){
+    var el=qs('[data-cy="MeasurementTools-split-button-secondary"]')||qs('[data-cy="MeasurementTools"]');
+    if(el&&!injected){harvestThenInject(el);return true;}
+    return false;
+  }
+  if(tryFind())return;
+  var obs=new MutationObserver(function(){if(!injected&&tryFind()){obs.disconnect();}});
+  obs.observe(document.body,{childList:true,subtree:true});
+  [1000,2000,3500,6000].forEach(function(ms){setTimeout(function(){if(!injected)tryFind();},ms);});
+}
+
+if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',waitAndInject);}
+else{waitAndInject();}
+})();
+</script></head><body><noscript> You need to enable JavaScript to run this app. </noscript>
     <div id="react-portal"></div>
     <div id="root"></div></body></html>
