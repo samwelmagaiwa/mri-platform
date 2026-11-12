@@ -30,6 +30,7 @@ import {
 import { StudyService } from '../../core/services/study.service';
 import { StudySummary, StudyWorklist } from '../../core/models/study.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
+import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
   selector: 'app-worklist',
@@ -54,7 +55,12 @@ export class WorklistComponent implements OnInit, OnDestroy {
   private readonly studyService = inject(StudyService);
   private readonly router = inject(Router);
   private readonly toastr = inject(NbToastrService);
+  private readonly authService = inject(AuthService);
   private readonly destroy$ = new Subject<void>();
+
+  readonly isAdmin = this.authService.isAdmin;
+  readonly deletingStudyId = signal<string | null>(null);
+  readonly studyToDelete = signal<StudySummary | null>(null);
 
   // ── OHIF-Style Column Filters ──────────────────────────────────────────────
   readonly patientFilter = new FormControl('');
@@ -252,6 +258,40 @@ export class WorklistComponent implements OnInit, OnDestroy {
 
   openTags(study: StudySummary): void {
     this.router.navigate(['/study', study.id, 'tags']);
+  }
+
+  confirmDelete(study: StudySummary): void {
+    this.studyToDelete.set(study);
+  }
+
+  cancelDelete(): void {
+    this.studyToDelete.set(null);
+  }
+
+  executeDelete(): void {
+    const study = this.studyToDelete();
+    if (!study) return;
+
+    this.deletingStudyId.set(study.id);
+    this.studyService.deleteStudy(study.id)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: () => {
+          this.toastr.success(
+            `Study for ${study.patientName || 'patient'} and all associated DICOM images were permanently deleted.`,
+            'Study Deleted'
+          );
+          this.deletingStudyId.set(null);
+          this.studyToDelete.set(null);
+          this.load();
+        },
+        error: (err) => {
+          const msg = err?.error?.message || err?.message || 'Failed to delete study';
+          this.toastr.danger(msg, 'Delete Failed');
+          this.deletingStudyId.set(null);
+          this.studyToDelete.set(null);
+        }
+      });
   }
 
   trackById(_: number, s: StudySummary): string {

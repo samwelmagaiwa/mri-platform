@@ -384,6 +384,17 @@
                   <nb-icon icon="code-outline"></nb-icon>
                   <span>Tags</span>
                 </button>
+                @if (isAdmin()) {
+                  <button
+                    class="ohif-delete-btn"
+                    (click)="confirmDelete(study)"
+                    title="Delete Study & DICOM Images"
+                    [disabled]="deletingStudyId() === study.id"
+                  >
+                    <nb-icon icon="trash-2-outline"></nb-icon>
+                    <span>Delete</span>
+                  </button>
+                }
               </div>
             </td>
           </tr>
@@ -402,5 +413,68 @@
       </tbody>
     </table>
   </main>
+
+  <!-- ── Delete Confirmation Dialog ────────────────────────────────────── -->
+  @if (studyToDelete()) {
+    <div class="modal-backdrop" (click)="cancelDelete()">
+      <div class="delete-modal-card" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div class="modal-title-row">
+            <nb-icon icon="alert-triangle-outline" class="warn-icon"></nb-icon>
+            <h3 class="modal-title">Delete Study & All DICOM Images?</h3>
+          </div>
+          <button class="modal-close-btn" (click)="cancelDelete()">✕</button>
+        </div>
+
+        <div class="modal-body">
+          <p class="warn-desc">
+            Are you sure you want to delete the study for
+            <strong>{{ studyToDelete()?.patientName || 'this patient' }}</strong>
+            (MRN: <strong>{{ studyToDelete()?.patientId || 'N/A' }}</strong>)?
+          </p>
+
+          <div class="deletion-details-box">
+            <div class="detail-row">
+              <span class="detail-label">Study Description:</span>
+              <span class="detail-val">{{ studyToDelete()?.description || 'N/A' }}</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Total Instances / Images:</span>
+              <span class="detail-val">{{ studyToDelete()?.imageCount || 0 }} images</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Modality:</span>
+              <span class="detail-val">{{ studyToDelete()?.modality || 'N/A' }}</span>
+            </div>
+          </div>
+
+          <div class="alert-box-critical">
+            ⚠️ <strong>Irreversible Action:</strong> All DICOM pixel data stored in the Orthanc PACS server, series metadata, AI analysis jobs, annotations, and reports associated with this study will be permanently deleted.
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button
+            class="btn-secondary"
+            (click)="cancelDelete()"
+            [disabled]="deletingStudyId() !== null"
+          >
+            Cancel
+          </button>
+          <button
+            class="btn-danger"
+            (click)="executeDelete()"
+            [disabled]="deletingStudyId() !== null"
+          >
+            @if (deletingStudyId() !== null) {
+              <span>Deleting...</span>
+            } @else {
+              <span>Permanently Delete</span>
+            }
+          </button>
+        </div>
+      </div>
+    </div>
+  }
 
 </div>

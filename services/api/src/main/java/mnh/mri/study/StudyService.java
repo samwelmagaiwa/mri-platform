@@ -6,9 +6,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import mnh.mri.analysis.repository.AnalysisJobRepository;
+import mnh.mri.analysis.repository.SuggestedRegionRepository;
+import mnh.mri.assignment.repository.AssignmentRepository;
 import mnh.mri.clinician.repository.ClinicianPatientAccessRepository;
 import mnh.mri.fhir.FhirPatientDto;
 import mnh.mri.fhir.FhirService;
+import mnh.mri.report.repository.ReportRepository;
 import mnh.mri.series.repository.SeriesRepository;
 import mnh.mri.study.dto.StudyCreateDto;
 import mnh.mri.study.dto.StudyDetailDto;
@@ -16,6 +22,7 @@ import mnh.mri.study.dto.StudySummaryDto;
 import mnh.mri.study.entity.Study;
 import mnh.mri.study.entity.StudyStatus;
 import mnh.mri.study.repository.StudyRepository;
+import mnh.mri.webhook.OrthancClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -28,10 +35,17 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class StudyService {
 
+  private static final Logger log = LoggerFactory.getLogger(StudyService.class);
+
   private final StudyRepository studyRepo;
   private final SeriesRepository seriesRepo;
   private final ClinicianPatientAccessRepository clinicianAccessRepo;
   private final FhirService fhirService;
+  private final AnalysisJobRepository analysisJobRepo;
+  private final SuggestedRegionRepository suggestedRegionRepo;
+  private final AssignmentRepository assignmentRepo;
+  private final ReportRepository reportRepo;
+  private final OrthancClient orthancClient;
 
   @Value("${fhir.cache-ttl-minutes:60}")
   private long fhirCacheTtlMinutes;
@@ -40,11 +54,21 @@ public class StudyService {
       StudyRepository studyRepo,
       SeriesRepository seriesRepo,
       ClinicianPatientAccessRepository clinicianAccessRepo,
-      FhirService fhirService) {
+      FhirService fhirService,
+      AnalysisJobRepository analysisJobRepo,
+      SuggestedRegionRepository suggestedRegionRepo,
+      AssignmentRepository assignmentRepo,
+      ReportRepository reportRepo,
+      OrthancClient orthancClient) {
     this.studyRepo = studyRepo;
     this.seriesRepo = seriesRepo;
     this.clinicianAccessRepo = clinicianAccessRepo;
     this.fhirService = fhirService;
+    this.analysisJobRepo = analysisJobRepo;
+    this.suggestedRegionRepo = suggestedRegionRepo;
+    this.assignmentRepo = assignmentRepo;
+    this.reportRepo = reportRepo;
+    this.orthancClient = orthancClient;
   }
 
   @Transactional(readOnly = true)
@@ -114,6 +138,55 @@ public class StudyService {
     study.setStudyInstanceUid(studyInstanceUid);
     study.setStatus(StudyStatus.RECEIVED);
     return StudySummaryDto.from(studyRepo.save(study));
+  }
+
+  /**
+   * Permanently deletes a study and all associated data:
+   * 1. Suggested regions (AI annotations)
+   * 2. Analysis jobs (AI inference records)
+   * 3. Assignments (radiologist assignments)
+   * 4. Reports (radiology reports)
+   * 5. Series (DICOM series metadata)
+   * 6. Study record (platform DB)
+   * 7. Orthanc PACS data (all DICOM images)
+   *
+   * This is an irreversible operation — admin only.
+   */
+  @Transactional
+  public void deleteStudy(UUID studyId) {
+    Study study = studyRepo.findById(studyId)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Study not found"));
+
+    String orthancId = study.getOrthancId();
+    String patientName = study.getPatientName();
+
+    // 1. Delete suggested regions (FK → analysis_jobs)
+    int regions = suggestedRegionRepo.deleteByStudyId(studyId);
+    // 2. Delete analysis jobs (FK → studies)
+    int jobs = analysisJobRepo.deleteByStudyId(studyId);
+    // 3. Delete assignments (FK → studies)
+    int assignments = assignmentRepo.deleteByStudyId(studyId);
+    // 4. Delete reports (FK → studies)
+    int reports = reportRepo.deleteByStudyId(studyId);
+    // 5. Delete series (FK → studies)
+    int series = seriesRepo.deleteByStudyId(studyId);
+    // 6. Delete the study record
+    studyRepo.delete(study);
+
+    log.info("Deleted study id={} patient='{}' from DB: {} regions, {} jobs, {} assignments, {} reports, {} series",
+        studyId, patientName, regions, jobs, assignments, reports, series);
+
+    // 7. Delete from Orthanc PACS (outside transaction — best effort)
+    if (orthancId != null && !orthancId.isBlank()) {
+      try {
+        orthancClient.deleteStudy(orthancId);
+        log.info("Deleted study orthancId={} from Orthanc PACS", orthancId);
+      } catch (Exception e) {
+        log.warn("DB deleted but Orthanc cleanup failed for orthancId={}: {}",
+            orthancId, e.getMessage());
+        // Don't re-throw — the DB delete is committed; PACS cleanup is best-effort
+      }
+    }
   }
 
   private Specification<Study> buildSpec(

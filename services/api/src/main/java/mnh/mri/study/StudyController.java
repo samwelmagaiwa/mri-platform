@@ -80,6 +80,22 @@ public class StudyController {
     return ResponseEntity.status(HttpStatus.CREATED).body(studyService.createStudy(dto));
   }
 
+  @Operation(
+      summary = "Delete study",
+      description = "Permanently deletes a study, its series, analysis jobs, reports, and Orthanc DICOM images. Admin only.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "204", description = "Study and DICOM images deleted"),
+    @ApiResponse(responseCode = "401", description = "Unauthenticated"),
+    @ApiResponse(responseCode = "403", description = "Forbidden (Admin role required)"),
+    @ApiResponse(responseCode = "404", description = "Study not found"),
+  })
+  @DeleteMapping("/{id}")
+  @PreAuthorize("hasRole('ADMIN')")
+  public ResponseEntity<Void> deleteStudy(@PathVariable UUID id) {
+    studyService.deleteStudy(id);
+    return ResponseEntity.noContent().build();
+  }
+
   private boolean hasRole(Collection<? extends GrantedAuthority> authorities, String role) {
     return authorities.stream().anyMatch(a -> role.equals(a.getAuthority()));
   }

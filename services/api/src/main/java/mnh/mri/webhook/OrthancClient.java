@@ -143,6 +143,32 @@ public class OrthancClient {
     }
   }
 
+  /**
+   * Deletes a study from Orthanc PACS by its Orthanc study ID.
+   * This removes all series and instances (DICOM images) belonging to the study.
+   * Returns true if deleted successfully, false if the study was not found (already gone).
+   * Throws RuntimeException on connectivity failures.
+   */
+  public boolean deleteStudy(String orthancStudyId) {
+    try {
+      String url = orthancBaseUrl + "/studies/" + orthancStudyId;
+      ResponseEntity<String> response =
+          restTemplate.exchange(url, HttpMethod.DELETE, HttpEntity.EMPTY, String.class);
+      if (response.getStatusCode().is2xxSuccessful()) {
+        log.info("Deleted study {} from Orthanc PACS", orthancStudyId);
+        return true;
+      }
+      log.warn("Orthanc returned {} when deleting study {}", response.getStatusCode(), orthancStudyId);
+      return false;
+    } catch (org.springframework.web.client.HttpClientErrorException.NotFound e) {
+      log.info("Study {} not found in Orthanc (already deleted)", orthancStudyId);
+      return false;
+    } catch (RestClientException e) {
+      log.error("Failed to delete study {} from Orthanc: {}", orthancStudyId, e.getMessage());
+      throw new RuntimeException("Cannot delete study from PACS: " + e.getMessage(), e);
+    }
+  }
+
   public static final class OrthancUploadException extends RuntimeException {
     public OrthancUploadException(String message) { super(message); }
   }

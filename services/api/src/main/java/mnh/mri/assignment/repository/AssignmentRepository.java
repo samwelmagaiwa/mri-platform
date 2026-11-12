@@ -21,4 +21,8 @@ public interface AssignmentRepository extends JpaRepository<Assignment, UUID> {
   @Query(
       "UPDATE Assignment a SET a.active = false WHERE a.study.id = :studyId AND a.active = true")
   int deactivateForStudy(@Param("studyId") UUID studyId);
+
+  @Modifying
+  @Query("DELETE FROM Assignment a WHERE a.study.id = :studyId")
+  int deleteByStudyId(@Param("studyId") UUID studyId);
 }

@@ -29,4 +29,8 @@ export class StudyService {
   getStudy(id: string): Observable<StudyDetail> {
     return this.http.get<StudyDetail>(`${this.base}/${id}`);
   }
+
+  deleteStudy(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/${id}`);
+  }
 }

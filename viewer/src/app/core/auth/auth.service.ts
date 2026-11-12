@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap, catchError, throwError } from 'rxjs';
 import { Router } from '@angular/router';
@@ -31,6 +31,11 @@ export class AuthService {
   readonly isLoggedIn = signal(false);
   readonly currentUser = signal<{ username: string; roles: string[] } | null>(null);
   readonly mustChangePassword = signal(false);
+
+  readonly isAdmin = computed(() => {
+    const roles = this.currentUser()?.roles ?? [];
+    return roles.includes('ROLE_ADMIN') || roles.includes('ADMIN');
+  });
 
   constructor(
     private http: HttpClient,
