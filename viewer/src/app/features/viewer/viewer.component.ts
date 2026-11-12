@@ -174,26 +174,26 @@ export class ViewerComponent implements OnInit, OnDestroy {
     const s = this.study();
     if (!s || !s.studyInstanceUid) return null;
 
-    // Always include SeriesInstanceUIDs: without it OHIF's hanging-protocol engine
-    // tries to match 'defaultDisplaySetId' and leaves the viewport black.
-    // Return null (keep loading overlay) until the QIDO-RS series call populates the map.
-    const map = this.seriesUidMap();
     const explicitSeries = this.selectedSeriesUid();
-    const autoSeries = (() => {
-      const keys = Object.keys(map).sort((a, b) => Number(a) - Number(b));
-      return keys.length ? map[keys[0]] : null;
-    })();
-    const seriesUid = explicitSeries ?? autoSeries;
-    if (!seriesUid) return null;
 
     const port = window.location.port;
     const devMode = port !== '' && port !== '80' && port !== '443';
     const base = devMode
       ? `${window.location.protocol}//${window.location.hostname}/ohif/viewer`
       : '/ohif/viewer';
-    return this.sanitizer.bypassSecurityTrustResourceUrl(
-      `${base}?_v=2&StudyInstanceUIDs=${encodeURIComponent(s.studyInstanceUid)}&SeriesInstanceUIDs=${encodeURIComponent(seriesUid)}`,
-    );
+
+    // Do NOT pass 'SeriesInstanceUIDs' in the query params. In OHIF v3, SeriesInstanceUIDs
+    // acts as an exclusive filter, causing OHIF to retrieve ONLY that single series and
+    // hiding all other series of the study from the left thumbnail panel.
+    // By passing only StudyInstanceUIDs, OHIF retrieves ALL series of the study (all 7 series, 2379 images).
+    // If a specific series is explicitly selected, pass 'initialSeriesInstanceUID' to guide hanging protocol.
+    const params = new URLSearchParams({
+      StudyInstanceUIDs: s.studyInstanceUid,
+    });
+    if (explicitSeries) {
+      params.set('initialSeriesInstanceUID', explicitSeries);
+    }
+    return this.sanitizer.bypassSecurityTrustResourceUrl(`${base}?${params.toString()}`);
   });
 
   readonly isAnalysisInFlight = computed(() => {
@@ -264,8 +264,13 @@ export class ViewerComponent implements OnInit, OnDestroy {
    */
   private registerOhifMessageListener(): void {
     this.ohifMessageListener = (event: MessageEvent) => {
-      // Only trust messages from same origin (the Nginx-served OHIF)
-      if (event.origin !== window.location.origin) return;
+      // Trust messages from same origin or Nginx dev port (http://localhost)
+      const allowedOrigins = new Set([
+        window.location.origin,
+        `${window.location.protocol}//${window.location.hostname}`,
+        `${window.location.protocol}//${window.location.hostname}:80`,
+      ]);
+      if (!allowedOrigins.has(event.origin)) return;
       const data = event.data;
       if (!data || typeof data !== 'object') return;
 
