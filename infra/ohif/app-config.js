@@ -18,6 +18,7 @@
 window.config = {
   routerBasename: '/ohif',
   showStudyList: false,
+  maxNumberOfWebWorkers: 4,
 
   // Required by OHIF v3: empty arrays = use the extensions/modes baked into the bundle
   extensions: [],
@@ -87,17 +88,23 @@ window.config = {
         // Treat single-part responses as valid (Orthanc default behaviour)
         singlepart: 'bulkdata,video,pdf',
 
-        // No progressive streaming: the Spring Boot proxy buffers full responses
-        // before forwarding, so streaming handshakes loop endlessly on the first frame.
-        retrieveOptions: {
-          single: {
-            streaming: false,
-          },
+        // Explicitly bypass multi-stage progressive streaming for stack retrieval.
+        // Setting $set: null causes immutability-helper to store null in imageRetrieveMetadataProvider for 'stack',
+        // which makes StackViewport fall back to native loadImages (direct loadAndCacheImage) and fire STACK_NEW_IMAGE.
+        stackRetrieveOptions: {
+          $set: null,
         },
 
         requestOptions: {
           auth: function () {
-            // 1. Try URL search params (?token=...)
+            // Helper: return false when a JWT is expired (or unreadable)
+            function isExpired(t) {
+              try {
+                return JSON.parse(atob(t.split('.')[1])).exp < Date.now() / 1000;
+              } catch (e) { return true; }
+            }
+
+            // 1. URL search param — highest priority, store for reuse
             try {
               var urlParams = new URLSearchParams(window.location.search);
               var urlToken = urlParams.get('token');
@@ -107,20 +114,34 @@ window.config = {
               }
             } catch (e) {}
 
-            // 2. Try localStorage (same-origin: production via Nginx, or viewer iframe).
-            var token = window.localStorage.getItem('mri_viewer_token');
-
-            // 3. Fall back to sessionStorage if stored there
-            if (!token) {
-              try { token = window.sessionStorage.getItem('mri_viewer_token'); } catch (e) {}
-            }
-
-            // 4. Fall back to cookie — set by the Angular app when the OHIF iframe is
-            // cross-origin (dev: Angular dev-server:4200 embeds OHIF from Nginx:80).
-            if (!token) {
+            // 2. Cookie — preferred over localStorage because Angular keeps it
+            //    fresh on every token refresh (same domain, different port).
+            var token;
+            try {
               var m = document.cookie.match(/(?:^|;\s*)mri_viewer_token=([^;]+)/);
-              if (m) token = decodeURIComponent(m[1]);
+              if (m) {
+                var t = decodeURIComponent(m[1]);
+                if (!isExpired(t)) token = t;
+              }
+            } catch (e) {}
+
+            // 3. localStorage — set once by ViewerComponent ngOnInit; can go stale
+            //    if the Angular session outlives the initial OHIF page load.
+            if (!token) {
+              try {
+                var ls = window.localStorage.getItem('mri_viewer_token');
+                if (ls && !isExpired(ls)) token = ls;
+              } catch (e) {}
             }
+
+            // 4. sessionStorage fallback
+            if (!token) {
+              try {
+                var ss = window.sessionStorage.getItem('mri_viewer_token');
+                if (ss && !isExpired(ss)) token = ss;
+              } catch (e) {}
+            }
+
             return token ? { Authorization: 'Bearer ' + token } : {};
           },
         },

@@ -122,5 +122,7 @@ export class AuthService {
     this.isLoggedIn.set(true);
     this.currentUser.set(user);
     this.mustChangePassword.set(res.mustChangePassword ?? false);
+    // Keep the OHIF viewer cookie in sync after every login/token refresh
+    this.storeTokenForViewer();
   }
 }
