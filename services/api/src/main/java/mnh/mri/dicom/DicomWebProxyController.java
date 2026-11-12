@@ -75,11 +75,14 @@ public class DicomWebProxyController {
           .forEach(name -> headers.set(name, request.getHeader(name)));
     }
 
-    // Orthanc WADO-RS /frames/ endpoint requires Accept: multipart/related.
-    // OHIF sometimes sends Accept: application/octet-stream or omits it entirely,
-    // causing Orthanc to return 400 "expecting 'Accept: multipart/related'".
-    // Force the correct Accept for all frame retrieval requests.
-    if (path.contains("/frames/")) {
+    // Orthanc WADO-RS raw pixel frame requests require Accept: multipart/related.
+    // However, /rendered endpoints (e.g. .../frames/1/rendered) return standard image/jpeg or image/png,
+    // which Orthanc rejects with 400 "Parameter out of range" if Accept is forced to multipart/related.
+    // In addition, standard browser image requests send Accept: image/avif,image/webp,image/*,*/*;q=0.8,
+    // which Orthanc DICOMweb plugin also rejects with 400. Force Accept: image/jpeg for /rendered.
+    if (path.contains("/rendered")) {
+      headers.set("Accept", "image/jpeg");
+    } else if (path.contains("/frames/")) {
       headers.set("Accept", "multipart/related; type=\"application/octet-stream\"");
     }
 
