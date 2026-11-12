@@ -75,6 +75,14 @@ public class DicomWebProxyController {
           .forEach(name -> headers.set(name, request.getHeader(name)));
     }
 
+    // Orthanc WADO-RS /frames/ endpoint requires Accept: multipart/related.
+    // OHIF sometimes sends Accept: application/octet-stream or omits it entirely,
+    // causing Orthanc to return 400 "expecting 'Accept: multipart/related'".
+    // Force the correct Accept for all frame retrieval requests.
+    if (path.contains("/frames/")) {
+      headers.set("Accept", "multipart/related; type=\"application/octet-stream\"");
+    }
+
     HttpMethod method = HttpMethod.valueOf(request.getMethod());
     HttpEntity<byte[]> entity = new HttpEntity<>(headers);
 
