@@ -37,12 +37,23 @@
     }
 
     <div class="nav-actions">
-      @if (canTriggerAnalysis()) {
-        <button class="nav-ai-btn" [disabled]="triggeringAnalysis()" (click)="triggerAnalysis()">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M7 1L8.5 5.5H13L9.5 8.5L11 13L7 10L3 13L4.5 8.5L1 5.5H5.5L7 1Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
-          </svg>
-          @if (triggeringAnalysis()) { Running… } @else { Run AI }
+      @if (canTriggerAnalysis() || isAnalysisInFlight()) {
+        <button
+          class="nav-ai-btn"
+          [class.running]="isAnalysisInFlight() || triggeringAnalysis()"
+          [disabled]="triggeringAnalysis() || isAnalysisInFlight()"
+          (click)="triggerAnalysis()"
+          [title]="isAnalysisInFlight() ? 'AI Segmentation Pipeline Active...' : 'Run MONAI Brain Segmentation AI'"
+        >
+          @if (isAnalysisInFlight() || triggeringAnalysis()) {
+            <span class="ai-spin-ring"></span>
+            <span>AI Scanning & Analyzing…</span>
+          } @else {
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M7 1L8.5 5.5H13L9.5 8.5L11 13L7 10L3 13L4.5 8.5L1 5.5H5.5L7 1Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+            </svg>
+            <span>Run AI</span>
+          }
         </button>
       }
     </div>
@@ -50,6 +61,21 @@
 
   <!-- ══ Full-screen OHIF workspace ═════════════════════════════════════════ -->
   <div class="ohif-workspace">
+    <!-- AI Scanning Line & HUD Overlay -->
+    @if (isAnalysisInFlight() || triggeringAnalysis()) {
+      <div class="ai-scan-overlay" aria-live="polite">
+        <div class="ai-scan-line"></div>
+        <div class="ai-scan-beam"></div>
+        <div class="ai-scan-hud">
+          <div class="hud-pill">
+            <span class="hud-pulse-dot"></span>
+            <span class="hud-text">AI SEGMENTATION SCANNING IN PROGRESS</span>
+          </div>
+          <div class="hud-sub">MONAI 3D Deep Neural Net evaluating volume slices…</div>
+        </div>
+      </div>
+    }
+
     @if (ohifUrl()) {
       <iframe
         [src]="ohifUrl()!"

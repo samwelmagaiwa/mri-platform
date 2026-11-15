@@ -28,7 +28,7 @@ import { StudyDetail } from '../../core/models/study.model';
 import { AnalysisJob, SuggestedRegion } from '../../core/models/analysis.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 
-const POLL_INTERVAL_MS = 10_000;
+const POLL_INTERVAL_MS = 2_000;
 const IN_FLIGHT_STATUSES = new Set(['QUEUED', 'RUNNING']);
 
 @Component({
