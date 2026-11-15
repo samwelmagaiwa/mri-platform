@@ -167,8 +167,10 @@
             <mat-spinner diameter="20" class="btn-spinner"></mat-spinner>
             <span>Authenticating…</span>
           } @else {
-            <mat-icon>login</mat-icon>
-            <span>Authenticate &amp; Enter System</span>
+            <ng-container>
+              <mat-icon>login</mat-icon>
+              <span>Authenticate &amp; Enter System</span>
+            </ng-container>
           }
         </button>
 

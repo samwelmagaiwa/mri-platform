@@ -6,12 +6,14 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { switchMap, catchError, of, EMPTY } from 'rxjs';
 
+import { RouterLink } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatInputModule } from '@angular/material/input';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { DicomMetaService } from './dicom-meta.service';
@@ -24,9 +26,9 @@ import { StudyDetail } from '../../core/models/study.model';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CommonModule, FormsModule,
+    CommonModule, FormsModule, RouterLink,
     MatCardModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule,
-    MatTooltipModule, MatInputModule,
+    MatTooltipModule, MatInputModule, MatFormFieldModule,
   ],
   templateUrl: './dicom-tags.component.html',
   styleUrl: './dicom-tags.component.scss',
@@ -39,6 +41,7 @@ export class DicomTagsComponent implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
 
   // ── State ──────────────────────────────────────────────────────────────────
+  readonly studyId = signal<string>('');
   readonly study = signal<StudyDetail | null>(null);
   readonly seriesList = signal<SeriesMeta[]>([]);
   readonly activeSeries = signal<SeriesMeta | null>(null);
@@ -84,6 +87,7 @@ export class DicomTagsComponent implements OnInit {
 
   ngOnInit(): void {
     const studyId = this.route.snapshot.paramMap.get('studyId')!;
+    this.studyId.set(studyId);
 
     this.studyService.getStudy(studyId).pipe(
       catchError(() => { this.loadingStudy.set(false); return EMPTY; }),
