@@ -3,7 +3,7 @@
 -- brain_tumor_mri_segmentation bundle with BraTS (TC/WT/ET) output labels.
 UPDATE model_versions
 SET description =
-    'MONAI Model Zoo — brain_tumor_mri_segmentation (SegResNet, BraTS labels: TC / WT / ET). '
+    'MONAI Model Zoo — brats_mri_segmentation v0.5.2 (SegResNet, BraTS labels: TC / WT / ET). '
     || 'Single best-series MRI is replicated to 4 input channels. '
     || 'Advisory only: all regions require radiologist confirmation (FR-034).'
 WHERE name = 'brain-tumour-seg'

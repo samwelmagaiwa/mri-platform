@@ -1,7 +1,7 @@
 """
 MONAI segmentation pipeline — Phase 3 (T3-03).
 
-Architecture: brain_tumor_mri_segmentation bundle from MONAI Model Zoo.
+Architecture: brats_mri_segmentation bundle from MONAI Model Zoo.
   - Model   : SegResNet, 4-channel input (T1 / T1ce / T2 / FLAIR)
   - Output  : 3-class sigmoid segmentation (TC, WT, ET)
   - Inferer : SlidingWindowInferer
@@ -35,12 +35,15 @@ from app.pipelines.dicom_loader import load_volume
 log = structlog.get_logger()
 
 # ── Bundle identity ─────────────────────────────────────────────────────────
-BUNDLE_NAME = "brain_tumor_mri_segmentation"
+# The bundle was renamed from brain_tumor_mri_segmentation to brats_mri_segmentation
+# in the MONAI Model Zoo (confirmed in model_info.json, tag dev).
+BUNDLE_NAME = "brats_mri_segmentation"
 
 # Maps our DB model names → MONAI Model Zoo bundle names
 BUNDLE_REGISTRY: dict[str, str] = {
     "brain-tumour-seg": BUNDLE_NAME,
-    "brain_tumor_mri_segmentation": BUNDLE_NAME,
+    "brats_mri_segmentation": BUNDLE_NAME,
+    "brain_tumor_mri_segmentation": BUNDLE_NAME,  # legacy alias
 }
 
 # ── BraTS output class labels ─────────────────────────────────────────────
@@ -108,7 +111,7 @@ def _load_bundle_model(bundle_dir: Path) -> Optional[torch.nn.Module]:
 
 
 def _build_brats_model() -> torch.nn.Module:
-    """Fallback: SegResNet matching the brain_tumor_mri_segmentation bundle architecture."""
+    """Fallback: SegResNet matching the brats_mri_segmentation bundle architecture."""
     from monai.networks.nets import SegResNet
     return SegResNet(
         spatial_dims=3,
@@ -117,7 +120,7 @@ def _build_brats_model() -> torch.nn.Module:
         init_filters=16,
         blocks_down=(1, 2, 2, 4),
         blocks_up=(1, 1, 1),
-        dropout_prob=0.0,
+        dropout_prob=0.2,
     )
 
 

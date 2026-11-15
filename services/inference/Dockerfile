@@ -17,16 +17,12 @@ RUN uv pip install --system --no-cache-dir \
       torch torchvision \
   && uv pip install --system --no-cache-dir .
 
-# ── Stage 2: Bundle download ───────────────────────────────────────────────────
-# Download the MONAI Model Zoo bundle at build time so the container works
-# without internet access at runtime (the internal Docker network has no egress).
-# The bundle (~200 MB) is baked into the image layer.
-FROM deps AS bundle-download
-RUN mkdir -p /app/bundles && \
-    python -c "from monai.bundle import download; download('brain_tumor_mri_segmentation', bundle_dir='/app/bundles', source='monaihosting'); print('Bundle downloaded OK')" \
-    || echo "WARNING: Bundle download failed — rebuild when internet is available"
-
-# ── Stage 3: Runtime ──────────────────────────────────────────────────────────
+# ── Stage 2: Runtime ──────────────────────────────────────────────────────────
+# The MONAI bundle (brats_mri_segmentation v0.5.2) is pre-downloaded to
+# ./bundles/ on the host by running:
+#   python services/inference/scripts/download_bundle.py
+# Docker Desktop's build network cannot resolve GitHub/NGC, so we COPY the
+# pre-downloaded bundle from the host build context into the image.
 FROM python:3.11-slim AS runtime
 WORKDIR /app
 
@@ -36,7 +32,7 @@ USER mri
 
 COPY --from=deps /usr/local/lib/python3.11 /usr/local/lib/python3.11
 COPY --from=deps /usr/local/bin /usr/local/bin
-COPY --from=bundle-download --chown=mri:mri /app/bundles ./bundles
+COPY --chown=mri:mri bundles ./bundles
 COPY app ./app
 
 # Custom model weights mounted at runtime (Git LFS — not baked into image)

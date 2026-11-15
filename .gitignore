@@ -32,6 +32,13 @@ services/inference/weights/*.pt
 services/inference/weights/*.pth
 services/inference/weights/*.onnx
 
+# ── MONAI bundle binary files (pre-downloaded on host, baked into Docker image)
+# Never commit .pt/.ts/.zip — re-run scripts/download_bundle.py after a fresh clone
+services/inference/bundles/**/*.pt
+services/inference/bundles/**/*.pth
+services/inference/bundles/**/*.ts
+services/inference/bundles/**/*.zip
+
 # ── Docker volumes / local data ───────────────────────────────────────────────
 data/
 !data/sample/
