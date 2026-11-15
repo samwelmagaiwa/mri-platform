@@ -7,6 +7,8 @@ from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     model_dir: Path = Path("/app/weights")
+    # MONAI Model Zoo bundles are downloaded here during Docker build
+    bundle_dir: Path = Path("/app/bundles")
     device: str = "cpu"
     log_level: str = "INFO"
     disable_docs: bool = True
@@ -17,9 +19,9 @@ class Settings(BaseSettings):
     orthanc_user: str = ""
     orthanc_password: str = ""
 
-    # Inference tuning
-    sliding_window_roi: tuple[int, int, int] = (128, 128, 64)
-    sliding_window_overlap: float = 0.25
+    # Inference tuning — ROI matches brain_tumor_mri_segmentation bundle default
+    sliding_window_roi: tuple[int, int, int] = (240, 240, 160)
+    sliding_window_overlap: float = 0.5
     confidence_threshold: float = 0.5   # min probability to surface a region
     min_region_voxels: int = 50          # discard tiny false-positive specks
 

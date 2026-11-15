@@ -111,6 +111,7 @@ services:
     container_name: mri_inference
     environment:
       MODEL_DIR: ${INFERENCE_MODEL_DIR:-/app/weights}
+      BUNDLE_DIR: ${INFERENCE_BUNDLE_DIR:-/app/bundles}
       DEVICE: ${INFERENCE_DEVICE:-cpu}
       LOG_LEVEL: INFO
       ORTHANC_URL: http://orthanc:8042
@@ -118,6 +119,10 @@ services:
       ORTHANC_PASSWORD: ${ORTHANC_PASSWORD}
     volumes:
       - ./services/inference/weights:/app/weights:ro
+      # NOTE: do NOT mount ./services/inference/bundles here — the bundle is
+      # baked into the image at build time.  A bind mount would shadow it with
+      # the empty host directory.  To override, run:
+      #   docker cp ./services/inference/bundles/... mri_inference:/app/bundles/
     networks:
       - internal
     restart: unless-stopped
