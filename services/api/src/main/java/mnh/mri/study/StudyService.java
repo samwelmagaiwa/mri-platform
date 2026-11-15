@@ -100,6 +100,16 @@ public class StudyService {
             .findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Study not found"));
 
+    // Self-healing: If study is missing metadata or DICOM UID, try enriching now
+    if (study.getStudyInstanceUid() == null && study.getOrthancId() != null) {
+      try {
+        enrichStudyFromOrthanc(study.getOrthancId());
+        study = studyRepo.findById(id).orElse(study);
+      } catch (Exception e) {
+        log.warn("On-demand enrichment failed for study id={}: {}", id, e.getMessage());
+      }
+    }
+
     FhirPatientDto fhirPatient = null;
     if (fhirService.isConfigured() && study.getPatientId() != null) {
       boolean stale = study.getFhirSyncedAt() == null
@@ -124,6 +134,12 @@ public class StudyService {
 
   @Transactional
   public StudySummaryDto createStudy(StudyCreateDto dto, String studyInstanceUid) {
+    return createStudy(dto, studyInstanceUid, (short) 0, 0, null);
+  }
+
+  @Transactional
+  public StudySummaryDto createStudy(
+      StudyCreateDto dto, String studyInstanceUid, short seriesCount, int imageCount, StudyStatus initialStatus) {
     if (studyRepo.existsByOrthancId(dto.orthancId())) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Study already registered");
     }
@@ -136,8 +152,40 @@ public class StudyService {
     study.setAccessionNumber(dto.accessionNumber());
     study.setModality(dto.modality());
     study.setStudyInstanceUid(studyInstanceUid);
-    study.setStatus(StudyStatus.RECEIVED);
+    study.setSeriesCount(seriesCount);
+    study.setImageCount(imageCount);
+    study.setStatus(initialStatus != null ? initialStatus : StudyStatus.RECEIVED);
     return StudySummaryDto.from(studyRepo.save(study));
+  }
+
+  @Transactional
+  public void enrichStudyFromOrthanc(String orthancId) {
+    var studyOpt = studyRepo.findByOrthancId(orthancId);
+    if (studyOpt.isEmpty()) return;
+    Study study = studyOpt.get();
+
+    OrthancClient.OrthancStudyInfo info = orthancClient.fetchStudy(orthancId);
+    if (info == null) {
+      log.warn("Enrichment: Could not fetch study info from Orthanc for orthancId={}", orthancId);
+      return;
+    }
+
+    if (info.patientId() != null) study.setPatientId(info.patientId());
+    if (info.patientName() != null) study.setPatientName(info.patientName());
+    if (info.studyDate() != null) study.setStudyDate(info.studyDate());
+    if (info.description() != null) study.setDescription(info.description());
+    if (info.accessionNumber() != null) study.setAccessionNumber(info.accessionNumber());
+    if (info.modality() != null) study.setModality(info.modality());
+    if (info.studyInstanceUid() != null) study.setStudyInstanceUid(info.studyInstanceUid());
+    if (info.seriesCount() > 0) study.setSeriesCount((short) info.seriesCount());
+    if (info.imageCount() > 0) study.setImageCount(info.imageCount());
+
+    if (study.getStatus() == StudyStatus.PROCESSING) {
+      study.setStatus(StudyStatus.RECEIVED);
+    }
+    studyRepo.save(study);
+    log.info("Enrichment complete for study id={} orthancId={} patient='{}' instances={}",
+        study.getId(), orthancId, study.getPatientName(), study.getImageCount());
   }
 
   /**

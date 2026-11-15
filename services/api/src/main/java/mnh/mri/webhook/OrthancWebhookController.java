@@ -59,13 +59,45 @@ public class OrthancWebhookController {
         : new StudyCreateDto(payload.orthancId(), null, null, null, null, null, null);
 
     String studyInstanceUid = info != null ? info.studyInstanceUid() : null;
+    short seriesCount = (short) (info != null ? info.seriesCount() : 0);
+    int imageCount = info != null ? info.imageCount() : 0;
+    mnh.mri.study.entity.StudyStatus initialStatus = (info != null && studyInstanceUid != null)
+        ? mnh.mri.study.entity.StudyStatus.RECEIVED
+        : mnh.mri.study.entity.StudyStatus.PROCESSING;
 
     try {
-      StudySummaryDto created = studyService.createStudy(dto, studyInstanceUid);
-      log.info("Study registered from Orthanc: id={} dicomUid={}", created.id(), created.studyInstanceUid());
+      StudySummaryDto created = studyService.createStudy(dto, studyInstanceUid, seriesCount, imageCount, initialStatus);
+      log.info("Study registered from Orthanc: id={} status={} dicomUid={}",
+          created.id(), initialStatus, created.studyInstanceUid());
+
+      // If initial fetch was incomplete, trigger background enrichment retry
+      if (initialStatus == mnh.mri.study.entity.StudyStatus.PROCESSING) {
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+          for (int attempt = 1; attempt <= 10; attempt++) {
+            try {
+              Thread.sleep(attempt * 3000L);
+              studyService.enrichStudyFromOrthanc(payload.orthancId());
+              var updated = studyService.getStudy(created.id());
+              if (updated != null && updated.studyInstanceUid() != null) {
+                log.info("Background enrichment succeeded for study {} on attempt {}", created.id(), attempt);
+                break;
+              }
+            } catch (Exception e) {
+              log.warn("Background enrichment attempt {} failed for {}: {}", attempt, created.id(), e.getMessage());
+            }
+          }
+        });
+      }
+
       return ResponseEntity.ok(created);
     } catch (org.springframework.web.server.ResponseStatusException ex) {
       if (ex.getStatusCode().value() == 409) {
+        // Study already exists — trigger enrichment to heal it if incomplete
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+          try {
+            studyService.enrichStudyFromOrthanc(payload.orthancId());
+          } catch (Exception ignored) {}
+        });
         return ResponseEntity.ok().build();
       }
       throw ex;

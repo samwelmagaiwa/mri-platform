@@ -5,16 +5,18 @@ import { StudyStatus } from '../../../core/models/study.model';
 interface StatusMeta {
   label: string;
   type: 'info' | 'warning' | 'primary' | 'success' | 'danger' | 'basic';
+  pulsing?: boolean;
 }
 
 const STATUS_CONFIG: Record<StudyStatus, StatusMeta> = {
-  RECEIVED:         { label: 'Received',       type: 'info' },
-  ASSIGNED:         { label: 'Assigned',       type: 'warning' },
-  IN_REVIEW:        { label: 'In Review',      type: 'primary' },
-  ANALYSIS_PENDING: { label: 'AI Pending',     type: 'warning' },
-  PENDING_REVIEW:   { label: 'Pending Review', type: 'info' },
-  REPORTED:         { label: 'Reported',       type: 'success' },
-  FAILED:           { label: 'Failed',         type: 'danger' },
+  PROCESSING:       { label: 'Retrieving Data…', type: 'warning', pulsing: true },
+  RECEIVED:         { label: 'Received',         type: 'info' },
+  ASSIGNED:         { label: 'Assigned',         type: 'warning' },
+  IN_REVIEW:        { label: 'In Review',        type: 'primary' },
+  ANALYSIS_PENDING: { label: 'AI Pending',       type: 'warning' },
+  PENDING_REVIEW:   { label: 'Pending Review',   type: 'info' },
+  REPORTED:         { label: 'Reported',         type: 'success' },
+  FAILED:           { label: 'Failed',           type: 'danger' },
 };
 
 @Component({
@@ -22,7 +24,7 @@ const STATUS_CONFIG: Record<StudyStatus, StatusMeta> = {
   standalone: true,
   imports: [CommonModule],
   template: `
-    <span class="mri-badge mri-badge--{{ meta().type }}">
+    <span class="mri-badge mri-badge--{{ meta().type }}" [class.mri-badge--pulsing]="meta().pulsing">
       <span class="badge-dot"></span>
       {{ meta().label }}
     </span>
@@ -47,6 +49,22 @@ const STATUS_CONFIG: Record<StudyStatus, StatusMeta> = {
       width: 6px;
       height: 6px;
       border-radius: 50%;
+    }
+
+    .mri-badge--pulsing .badge-dot {
+      animation: pulse-dot 1.2s infinite ease-in-out;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% {
+        transform: scale(0.9);
+        opacity: 0.7;
+      }
+      50% {
+        transform: scale(1.4);
+        opacity: 1;
+        box-shadow: 0 0 10px #ffaa00;
+      }
     }
 
     .mri-badge--info {

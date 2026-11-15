@@ -366,15 +366,25 @@
             <!-- Action: Eye Button Menu with View, Tags, Delete -->
             <td class="col-action text-right" (click)="$event.stopPropagation()">
               <div class="action-menu-container">
-                <button
-                  class="action-eye-trigger-btn"
-                  [class.active]="activeActionStudyId() === study.id"
-                  (click)="toggleActionMenu(study.id, $event)"
-                  title="Actions"
-                >
-                  <nb-icon icon="eye-outline"></nb-icon>
-                  <span class="trigger-caret">▾</span>
-                </button>
+                @if (study.status === 'PROCESSING' || !study.studyInstanceUid) {
+                  <button
+                    class="action-eye-trigger-btn processing-btn"
+                    title="Retrieving DICOM data from PACS… Ready shortly"
+                    disabled
+                  >
+                    <nb-icon icon="loader-outline" class="spin-icon"></nb-icon>
+                  </button>
+                } @else {
+                  <button
+                    class="action-eye-trigger-btn"
+                    [class.active]="activeActionStudyId() === study.id"
+                    (click)="toggleActionMenu(study.id, $event)"
+                    title="Actions"
+                  >
+                    <nb-icon icon="eye-outline"></nb-icon>
+                    <span class="trigger-caret">▾</span>
+                  </button>
+                }
 
                 @if (activeActionStudyId() === study.id) {
                   <div class="action-dropdown-menu" (click)="$event.stopPropagation()">

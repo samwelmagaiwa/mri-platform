@@ -15,6 +15,8 @@ import {
   Subject,
   takeUntil,
   merge,
+  Subscription,
+  interval,
 } from 'rxjs';
 import {
   NbCardModule,
@@ -57,6 +59,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
   private readonly toastr = inject(NbToastrService);
   private readonly authService = inject(AuthService);
   private readonly destroy$ = new Subject<void>();
+  private autoRefreshSub?: Subscription;
 
   readonly isAdmin = this.authService.isAdmin;
   readonly deletingStudyId = signal<string | null>(null);
@@ -169,12 +172,15 @@ export class WorklistComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.stopAutoRefresh();
     this.destroy$.next();
     this.destroy$.complete();
   }
 
-  load(): void {
-    this.loading.set(true);
+  load(silent = false): void {
+    if (!silent) {
+      this.loading.set(true);
+    }
     this.error.set(null);
 
     // Combine column text filters into query string q
@@ -204,13 +210,41 @@ export class WorklistComponent implements OnInit, OnDestroy {
         next: (data) => {
           this.worklist.set(data);
           this.loading.set(false);
+          this.checkAutoRefresh(data);
         },
         error: () => {
-          this.error.set('Failed to load studies.');
-          this.toastr.danger('Failed to load studies from server', 'PACS Error');
-          this.loading.set(false);
+          if (!silent) {
+            this.error.set('Failed to load studies.');
+            this.toastr.danger('Failed to load studies from server', 'PACS Error');
+            this.loading.set(false);
+          }
         },
       });
+  }
+
+  private checkAutoRefresh(data: StudyWorklist): void {
+    const hasPendingRetrieval = (data.content ?? []).some(
+      (s) => s.status === 'PROCESSING' || !s.studyInstanceUid
+    );
+
+    if (hasPendingRetrieval) {
+      if (!this.autoRefreshSub) {
+        this.autoRefreshSub = interval(5000)
+          .pipe(takeUntil(this.destroy$))
+          .subscribe(() => {
+            this.load(true);
+          });
+      }
+    } else {
+      this.stopAutoRefresh();
+    }
+  }
+
+  private stopAutoRefresh(): void {
+    if (this.autoRefreshSub) {
+      this.autoRefreshSub.unsubscribe();
+      this.autoRefreshSub = undefined;
+    }
   }
 
   resetFilters(): void {

@@ -1,4 +1,5 @@
 export type StudyStatus =
+  | 'PROCESSING'
   | 'RECEIVED'
   | 'ASSIGNED'
   | 'IN_REVIEW'

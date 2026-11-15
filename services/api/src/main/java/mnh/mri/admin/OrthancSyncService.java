@@ -142,12 +142,22 @@ public class OrthancSyncService {
                 info.studyDate(), info.description(), info.accessionNumber(), info.modality())
             : new StudyCreateDto(orthancId, null, null, null, null, null, null);
 
-        studyService.createStudy(dto, info != null ? info.studyInstanceUid() : null);
+        short seriesCount = (short) (info != null ? info.seriesCount() : 0);
+        int imageCount = info != null ? info.imageCount() : 0;
+        mnh.mri.study.entity.StudyStatus initialStatus = (info != null && info.studyInstanceUid() != null)
+            ? mnh.mri.study.entity.StudyStatus.RECEIVED
+            : mnh.mri.study.entity.StudyStatus.PROCESSING;
+
+        studyService.createStudy(dto, info != null ? info.studyInstanceUid() : null, seriesCount, imageCount, initialStatus);
         registered++;
         log.info("PACS sync: registered orthancId={}", orthancId);
 
       } catch (org.springframework.web.server.ResponseStatusException ex) {
         if (ex.getStatusCode().value() == 409) {
+          // If study already exists, self-heal metadata
+          try {
+            studyService.enrichStudyFromOrthanc(orthancId);
+          } catch (Exception ignored) {}
           skipped++;
         } else {
           failed++;
