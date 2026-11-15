@@ -1,0 +1,256 @@
+<div class="dn-page">
+
+  <!-- ── Page header ─────────────────────────────────────────────────────── -->
+  <div class="dn-header">
+    <div class="dn-header__left">
+      <nb-icon icon="wifi-outline" class="dn-header__icon"></nb-icon>
+      <div>
+        <h1 class="dn-header__title">DICOM Node Management</h1>
+        <p class="dn-header__sub">Configure scanners, remote PACS, printers and workstations</p>
+      </div>
+    </div>
+    <div class="dn-header__actions">
+      <button nbButton status="basic" ghost size="small"
+              (click)="echoAll()"
+              [disabled]="loading() || nodes().length === 0"
+              nbTooltip="Send C-ECHO ping to all nodes">
+        <nb-icon icon="refresh-outline"></nb-icon>
+        Test All
+      </button>
+      <button nbButton status="primary" size="small"
+              (click)="openAdd()"
+              [disabled]="showForm()">
+        <nb-icon icon="plus-outline"></nb-icon>
+        Add Node
+      </button>
+    </div>
+  </div>
+
+  <!-- ── Summary badges ──────────────────────────────────────────────────── -->
+  <div class="dn-summary" *ngIf="nodes().length > 0">
+    <div class="dn-summary__pill dn-summary__pill--total">
+      <nb-icon icon="hard-drive-outline"></nb-icon>
+      <span>{{ nodes().length }} Node{{ nodes().length !== 1 ? 's' : '' }}</span>
+    </div>
+    <div class="dn-summary__pill dn-summary__pill--online" *ngIf="onlineCnt() > 0">
+      <nb-icon icon="checkmark-circle-outline"></nb-icon>
+      <span>{{ onlineCnt() }} Online</span>
+    </div>
+    <div class="dn-summary__pill dn-summary__pill--offline" *ngIf="offlineCnt() > 0">
+      <nb-icon icon="close-circle-outline"></nb-icon>
+      <span>{{ offlineCnt() }} Offline</span>
+    </div>
+    <div class="dn-summary__pill dn-summary__pill--unknown" *ngIf="unknownCnt() > 0">
+      <nb-icon icon="question-mark-circle-outline"></nb-icon>
+      <span>{{ unknownCnt() }} Not tested</span>
+    </div>
+  </div>
+
+  <div class="dn-body">
+
+    <!-- ── Node list ──────────────────────────────────────────────────────── -->
+    <div class="dn-list-col">
+
+      <!-- Loading skeleton -->
+      <div *ngIf="loading()" class="dn-loading">
+        <nb-spinner status="primary" size="medium"></nb-spinner>
+        <span>Loading DICOM nodes from Orthanc…</span>
+      </div>
+
+      <!-- Empty state -->
+      <div *ngIf="!loading() && nodes().length === 0" class="dn-empty">
+        <nb-icon icon="wifi-off-outline" class="dn-empty__icon"></nb-icon>
+        <p class="dn-empty__title">No DICOM nodes configured</p>
+        <p class="dn-empty__sub">Add your first scanner, remote PACS or printer to get started.</p>
+        <button nbButton status="primary" (click)="openAdd()">
+          <nb-icon icon="plus-outline"></nb-icon>
+          Add First Node
+        </button>
+      </div>
+
+      <!-- Node cards -->
+      <div *ngFor="let ns of nodes(); trackBy: trackByName" class="dn-node-card"
+           [class.dn-node-card--online]="ns.status === 'online'"
+           [class.dn-node-card--offline]="ns.status === 'offline'"
+           [class.dn-node-card--editing]="editingName() === ns.node.name">
+
+        <!-- Status indicator bar -->
+        <div class="dn-node-card__status-bar">
+          <span class="dn-status-dot"
+                [class.dn-status-dot--online]="ns.status === 'online'"
+                [class.dn-status-dot--offline]="ns.status === 'offline'"
+                [class.dn-status-dot--testing]="ns.status === 'testing'">
+          </span>
+          <span class="dn-status-label">
+            <ng-container *ngIf="ns.status === 'online'">Online · {{ ns.latency }} ms</ng-container>
+            <ng-container *ngIf="ns.status === 'offline'">Offline</ng-container>
+            <ng-container *ngIf="ns.status === 'testing'">Testing…</ng-container>
+            <ng-container *ngIf="ns.status === 'unknown'">Not tested</ng-container>
+          </span>
+          <span class="dn-type-badge">
+            <nb-icon [icon]="typeIcon(ns.node.nodeType)"></nb-icon>
+            {{ typeLabel(ns.node.nodeType) }}
+          </span>
+        </div>
+
+        <!-- Node identity -->
+        <div class="dn-node-card__body">
+          <div class="dn-node-card__identity">
+            <span class="dn-node-card__name">{{ ns.node.name }}</span>
+            <span class="dn-node-card__aet">AET: {{ ns.node.aet }}</span>
+          </div>
+          <div class="dn-node-card__connection">
+            <span class="dn-conn-item">
+              <nb-icon icon="globe-outline"></nb-icon>
+              {{ ns.node.host }}
+            </span>
+            <span class="dn-conn-sep">:</span>
+            <span class="dn-conn-item dn-conn-item--port">{{ ns.node.port }}</span>
+            <span *ngIf="ns.node.manufacturer" class="dn-conn-mfr">· {{ ns.node.manufacturer }}</span>
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="dn-node-card__actions">
+          <button nbButton ghost size="small" status="primary"
+                  (click)="echo(ns)"
+                  [disabled]="ns.status === 'testing'"
+                  [nbSpinner]="ns.status === 'testing'"
+                  nbSpinnerStatus="primary"
+                  nbTooltip="Send C-ECHO to test connectivity">
+            <nb-icon icon="wifi-outline"></nb-icon>
+            C-ECHO
+          </button>
+          <button nbButton ghost size="small" status="basic"
+                  (click)="openEdit(ns)"
+                  nbTooltip="Edit node settings">
+            <nb-icon icon="edit-2-outline"></nb-icon>
+          </button>
+          <button nbButton ghost size="small" status="danger"
+                  (click)="delete(ns)"
+                  nbTooltip="Remove this node">
+            <nb-icon icon="trash-2-outline"></nb-icon>
+          </button>
+        </div>
+
+      </div>
+      <!-- end node cards -->
+
+    </div>
+    <!-- end list col -->
+
+    <!-- ── Add / Edit form panel ──────────────────────────────────────────── -->
+    <div class="dn-form-col" *ngIf="showForm()">
+      <div class="dn-form-card">
+
+        <div class="dn-form-card__header">
+          <div class="dn-form-card__title">
+            <nb-icon [icon]="isEditing() ? 'edit-2-outline' : 'plus-circle-outline'"></nb-icon>
+            {{ isEditing() ? 'Edit Node' : 'Add DICOM Node' }}
+          </div>
+          <button nbButton ghost size="tiny" status="basic" (click)="cancelForm()">
+            <nb-icon icon="close-outline"></nb-icon>
+          </button>
+        </div>
+
+        <form [formGroup]="form" (ngSubmit)="save()" class="dn-form" novalidate>
+
+          <!-- Node name -->
+          <div class="dn-form__group">
+            <label class="dn-form__label">Node Name <span class="dn-form__req">*</span></label>
+            <nb-form-field>
+              <nb-icon nbPrefix icon="pricetags-outline"></nb-icon>
+              <input nbInput fullWidth formControlName="name"
+                     placeholder="SIEMENS_AVANTO_1"
+                     [status]="form.get('name')?.touched && form.get('name')?.invalid ? 'danger' : 'basic'">
+            </nb-form-field>
+            <span class="dn-form__hint">Letters, digits, hyphens and underscores only</span>
+            <span class="dn-form__error" *ngIf="fieldError('name')">{{ fieldError('name') }}</span>
+          </div>
+
+          <!-- Node type -->
+          <div class="dn-form__group">
+            <label class="dn-form__label">Node Type <span class="dn-form__req">*</span></label>
+            <nb-select fullWidth formControlName="nodeType" placeholder="Select type"
+                       [status]="form.get('nodeType')?.touched && form.get('nodeType')?.invalid ? 'danger' : 'basic'">
+              <nb-option *ngFor="let t of nodeTypes" [value]="t.value">
+                {{ t.label }}
+              </nb-option>
+            </nb-select>
+          </div>
+
+          <!-- AE Title -->
+          <div class="dn-form__group">
+            <label class="dn-form__label">AE Title <span class="dn-form__req">*</span></label>
+            <nb-form-field>
+              <nb-icon nbPrefix icon="hash-outline"></nb-icon>
+              <input nbInput fullWidth formControlName="aet"
+                     placeholder="SIEMENS_AET"
+                     style="text-transform: uppercase"
+                     [status]="form.get('aet')?.touched && form.get('aet')?.invalid ? 'danger' : 'basic'">
+            </nb-form-field>
+            <span class="dn-form__hint">The Application Entity Title configured on the remote device (max 16 chars)</span>
+            <span class="dn-form__error" *ngIf="fieldError('aet')">{{ fieldError('aet') }}</span>
+          </div>
+
+          <!-- Host + Port row -->
+          <div class="dn-form__row">
+            <div class="dn-form__group dn-form__group--host">
+              <label class="dn-form__label">IP Address / Hostname <span class="dn-form__req">*</span></label>
+              <nb-form-field>
+                <nb-icon nbPrefix icon="globe-outline"></nb-icon>
+                <input nbInput fullWidth formControlName="host"
+                       placeholder="192.168.1.50"
+                       [status]="form.get('host')?.touched && form.get('host')?.invalid ? 'danger' : 'basic'">
+              </nb-form-field>
+              <span class="dn-form__error" *ngIf="fieldError('host')">{{ fieldError('host') }}</span>
+            </div>
+            <div class="dn-form__group dn-form__group--port">
+              <label class="dn-form__label">Port <span class="dn-form__req">*</span></label>
+              <input nbInput fullWidth formControlName="port"
+                     type="number" min="1" max="65535"
+                     placeholder="104"
+                     [status]="form.get('port')?.touched && form.get('port')?.invalid ? 'danger' : 'basic'">
+              <span class="dn-form__error" *ngIf="fieldError('port')">{{ fieldError('port') }}</span>
+            </div>
+          </div>
+
+          <!-- Manufacturer -->
+          <div class="dn-form__group">
+            <label class="dn-form__label">Manufacturer</label>
+            <nb-select fullWidth formControlName="manufacturer" placeholder="Select manufacturer">
+              <nb-option *ngFor="let m of manufacturers" [value]="m">{{ m }}</nb-option>
+            </nb-select>
+          </div>
+
+          <!-- DICOM port quick-fill hints -->
+          <div class="dn-form__hints">
+            <span class="dn-hint-label">Common ports:</span>
+            <button type="button" class="dn-port-pill" (click)="form.patchValue({port: 104})">104 (DICOM)</button>
+            <button type="button" class="dn-port-pill" (click)="form.patchValue({port: 11112})">11112 (Orthanc)</button>
+            <button type="button" class="dn-port-pill" (click)="form.patchValue({port: 4242})">4242 (Orthanc dev)</button>
+          </div>
+
+          <!-- Form actions -->
+          <div class="dn-form__actions">
+            <button type="button" nbButton ghost status="basic" (click)="cancelForm()">
+              Cancel
+            </button>
+            <button type="submit" nbButton status="primary"
+                    [disabled]="saving()"
+                    [nbSpinner]="saving()"
+                    nbSpinnerStatus="control">
+              <nb-icon [icon]="isEditing() ? 'save-outline' : 'plus-outline'"></nb-icon>
+              {{ isEditing() ? 'Save Changes' : 'Add Node' }}
+            </button>
+          </div>
+
+        </form>
+      </div>
+    </div>
+    <!-- end form col -->
+
+  </div>
+  <!-- end body -->
+
+</div>

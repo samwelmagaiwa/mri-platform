@@ -44,6 +44,11 @@ export const routes: Routes = [
           import('./features/admin/admin.component').then((m) => m.AdminComponent),
       },
       {
+        path: 'dicom-nodes',
+        loadComponent: () =>
+          import('./features/dicom-nodes/dicom-nodes.component').then((m) => m.DicomNodesComponent),
+      },
+      {
         path: 'audit',
         loadComponent: () =>
           import('./features/audit/audit.component').then((m) => m.AuditComponent),

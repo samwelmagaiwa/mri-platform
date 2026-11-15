@@ -71,8 +71,9 @@ export class ShellComponent implements OnInit, OnDestroy {
         : []),
       ...(roles.includes('ADMIN')
         ? [
-            { title: 'User Admin', icon: 'people-outline',    link: '/admin' },
-            { title: 'Audit Log',  icon: 'clipboard-outline', link: '/audit' },
+            { title: 'User Admin',   icon: 'people-outline',    link: '/admin' },
+            { title: 'DICOM Nodes',  icon: 'wifi-outline',      link: '/dicom-nodes' },
+            { title: 'Audit Log',    icon: 'clipboard-outline', link: '/audit' },
           ]
         : []),
     ];
