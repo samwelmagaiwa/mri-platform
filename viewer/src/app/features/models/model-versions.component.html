@@ -1,11 +1,11 @@
 <div class="models-container">
-  <nb-card class="models-card" [nbSpinner]="loading()" nbSpinnerStatus="primary" nbSpinnerMessage="Loading models...">
+  <mat-card class="models-card">
 
     <!-- ── Header ─────────────────────────────────────────── -->
-    <nb-card-header class="models-header">
+    <div class="models-header">
       <div class="header-info">
         <div class="title-with-icon">
-          <nb-icon icon="cube-outline" status="primary"></nb-icon>
+          <mat-icon>memory</mat-icon>
           <h2>AI Model Registry</h2>
         </div>
         <span class="models-count-badge">
@@ -14,88 +14,80 @@
       </div>
 
       <button
-        nbButton
-        [status]="showForm() ? 'basic' : 'primary'"
-        size="medium"
+        mat-raised-button
+        [color]="showForm() ? '' : 'primary'"
         (click)="showForm.set(!showForm())"
       >
-        <nb-icon [icon]="showForm() ? 'close-outline' : 'plus-outline'"></nb-icon>
+        <mat-icon>{{ showForm() ? 'close' : 'add' }}</mat-icon>
         {{ showForm() ? 'Cancel' : 'Register Model' }}
       </button>
-    </nb-card-header>
+    </div>
 
     <!-- ── Register Model Form ─────────────────────────────── -->
     @if (showForm()) {
       <div class="register-section">
-        <nb-card class="form-card">
-          <nb-card-header>
-            <nb-icon icon="cloud-upload-outline" status="primary"></nb-icon>
+        <mat-card class="form-card">
+          <div class="form-card-header">
+            <mat-icon>cloud_upload</mat-icon>
             <h3>Register New Model Version</h3>
-          </nb-card-header>
-          <nb-card-body>
+          </div>
+          <mat-card-content>
             <form [formGroup]="form" (ngSubmit)="register()" class="register-form">
               <div class="form-row">
                 <div class="form-group">
                   <label>Model Identifier</label>
-                  <nb-form-field>
-                    <nb-icon nbPrefix icon="cube-outline"></nb-icon>
-                    <input
-                      nbInput
-                      fullWidth
-                      formControlName="name"
-                      placeholder="e.g. brain-tumour-seg"
-                    />
-                  </nb-form-field>
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-icon matPrefix>memory</mat-icon>
+                    <input matInput formControlName="name" placeholder="e.g. brain-tumour-seg" />
+                  </mat-form-field>
                 </div>
                 <div class="form-group">
                   <label>Semantic Version</label>
-                  <nb-form-field>
-                    <nb-icon nbPrefix icon="pricetags-outline"></nb-icon>
-                    <input
-                      nbInput
-                      fullWidth
-                      formControlName="version"
-                      placeholder="e.g. 1.0.0"
-                    />
-                  </nb-form-field>
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-icon matPrefix>sell</mat-icon>
+                    <input matInput formControlName="version" placeholder="e.g. 1.0.0" />
+                  </mat-form-field>
                 </div>
               </div>
 
               <div class="form-group">
-                <label>Architecture & Documentation</label>
-                <textarea
-                  nbInput
-                  fullWidth
-                  formControlName="description"
-                  rows="3"
-                  placeholder="Architecture (e.g. MONAI UNETR), training dataset, known limitations..."
-                ></textarea>
+                <label>Architecture &amp; Documentation</label>
+                <mat-form-field appearance="outline" class="full-width">
+                  <textarea
+                    matInput
+                    formControlName="description"
+                    rows="3"
+                    placeholder="Architecture (e.g. MONAI UNETR), training dataset, known limitations..."
+                  ></textarea>
+                </mat-form-field>
               </div>
 
               <div class="form-actions">
                 <button
-                  nbButton
-                  status="success"
+                  mat-raised-button
+                  color="accent"
                   type="submit"
                   [disabled]="form.invalid || saving()"
-                  [nbSpinner]="saving()"
-                  nbSpinnerStatus="control"
                 >
-                  <nb-icon icon="checkmark-outline"></nb-icon>
+                  @if (saving()) { <mat-spinner diameter="16"></mat-spinner> }
+                  @else { <mat-icon>check</mat-icon> }
                   Register Version
                 </button>
               </div>
             </form>
-          </nb-card-body>
-        </nb-card>
+          </mat-card-content>
+        </mat-card>
       </div>
     }
 
     <!-- ── Models Table ────────────────────────────────────── -->
-    <nb-card-body class="models-body">
+    <mat-card-content class="models-body">
+      @if (loading()) {
+        <div class="table-loading"><mat-spinner diameter="40"></mat-spinner></div>
+      }
       @if (!loading() && models().length === 0) {
         <div class="table-empty">
-          <nb-icon icon="cube-outline" class="empty-icon"></nb-icon>
+          <mat-icon class="empty-icon">memory</mat-icon>
           <p class="empty-title">No AI models registered yet</p>
           <p class="empty-desc">Click "Register Model" to add a new model version to the registry.</p>
         </div>
@@ -117,7 +109,7 @@
                 <tr class="table-row">
                   <td class="name-cell">
                     <div class="model-icon">
-                      <nb-icon icon="bulb-outline"></nb-icon>
+                      <mat-icon>lightbulb</mat-icon>
                     </div>
                     <span class="model-name">{{ m.name }}</span>
                   </td>
@@ -142,38 +134,32 @@
                   <td class="text-right actions-cell">
                     @if (m.status === 'CANDIDATE') {
                       <button
-                        nbButton
-                        size="tiny"
-                        status="success"
-                        outline
+                        mat-stroked-button
+                        color="accent"
                         (click)="approve(m.id)"
-                        nbTooltip="Promote to production approved"
+                        matTooltip="Promote to production approved"
                       >
-                        <nb-icon icon="checkmark-outline"></nb-icon>
+                        <mat-icon>check</mat-icon>
                         Approve
                       </button>
                       <button
-                        nbButton
-                        size="tiny"
-                        status="danger"
-                        outline
+                        mat-stroked-button
+                        color="warn"
                         (click)="retire(m.id)"
-                        nbTooltip="Retire this version"
+                        matTooltip="Retire this version"
                       >
-                        <nb-icon icon="slash-outline"></nb-icon>
+                        <mat-icon>block</mat-icon>
                         Retire
                       </button>
                     }
                     @if (m.status === 'APPROVED') {
                       <button
-                        nbButton
-                        size="tiny"
-                        status="danger"
-                        outline
+                        mat-stroked-button
+                        color="warn"
                         (click)="retire(m.id)"
-                        nbTooltip="Retire this approved version"
+                        matTooltip="Retire this approved version"
                       >
-                        <nb-icon icon="slash-outline"></nb-icon>
+                        <mat-icon>block</mat-icon>
                         Retire
                       </button>
                     }
@@ -187,7 +173,7 @@
           </table>
         </div>
       }
-    </nb-card-body>
+    </mat-card-content>
 
-  </nb-card>
+  </mat-card>
 </div>

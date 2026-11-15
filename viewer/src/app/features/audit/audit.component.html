@@ -1,16 +1,16 @@
 <div class="audit-container">
-  <nb-card class="audit-card" [nbSpinner]="loading()" nbSpinnerStatus="primary" nbSpinnerMessage="Fetching audit logs...">
+  <mat-card class="audit-card">
 
     <!-- ── Header ─────────────────────────────────────────── -->
-    <nb-card-header class="audit-header">
+    <div class="audit-header">
       <div class="header-info">
         <div class="title-with-icon">
-          <nb-icon icon="shield-outline" status="primary"></nb-icon>
+          <mat-icon>shield</mat-icon>
           <h2>System Audit Trail</h2>
         </div>
         <div class="header-tags">
           <span class="compliance-pill">
-            <nb-icon icon="checkmark-shield-2-outline"></nb-icon>
+            <mat-icon>verified_user</mat-icon>
             Tanzania PDPA 2022 Compliant
           </span>
           <span class="record-count">
@@ -18,79 +18,44 @@
           </span>
         </div>
       </div>
-    </nb-card-header>
+    </div>
 
     <!-- ── Filter Bar ──────────────────────────────────────── -->
     <div class="audit-filters-bar">
       <form [formGroup]="filters" (ngSubmit)="search()" class="filter-form">
         <div class="filter-inputs">
-          <nb-form-field class="filter-field">
-            <nb-icon nbPrefix icon="person-outline"></nb-icon>
-            <input
-              nbInput
-              fullWidth
-              fieldSize="small"
-              formControlName="userId"
-              type="text"
-              placeholder="User ID (UUID)"
-            />
-          </nb-form-field>
+          <mat-form-field appearance="outline" class="filter-field">
+            <mat-icon matPrefix>person</mat-icon>
+            <input matInput formControlName="userId" placeholder="User ID (UUID)" />
+          </mat-form-field>
 
-          <nb-form-field class="filter-field">
-            <nb-icon nbPrefix icon="activity-outline"></nb-icon>
-            <input
-              nbInput
-              fullWidth
-              fieldSize="small"
-              formControlName="action"
-              type="text"
-              placeholder="Action (e.g. LOGIN)"
-            />
-          </nb-form-field>
+          <mat-form-field appearance="outline" class="filter-field">
+            <mat-icon matPrefix>timeline</mat-icon>
+            <input matInput formControlName="action" placeholder="Action (e.g. LOGIN)" />
+          </mat-form-field>
 
-          <nb-form-field class="filter-field">
-            <nb-icon nbPrefix icon="cube-outline"></nb-icon>
-            <input
-              nbInput
-              fullWidth
-              fieldSize="small"
-              formControlName="resourceType"
-              type="text"
-              placeholder="Resource Type"
-            />
-          </nb-form-field>
+          <mat-form-field appearance="outline" class="filter-field">
+            <mat-icon matPrefix>memory</mat-icon>
+            <input matInput formControlName="resourceType" placeholder="Resource Type" />
+          </mat-form-field>
 
-          <nb-form-field class="filter-field date-field">
-            <nb-icon nbPrefix icon="calendar-outline"></nb-icon>
-            <input
-              nbInput
-              fullWidth
-              fieldSize="small"
-              formControlName="dateFrom"
-              type="date"
-              title="From date"
-            />
-          </nb-form-field>
+          <mat-form-field appearance="outline" class="filter-field date-field">
+            <mat-icon matPrefix>calendar_today</mat-icon>
+            <input matInput formControlName="dateFrom" type="date" title="From date" />
+          </mat-form-field>
 
-          <nb-form-field class="filter-field date-field">
-            <nb-icon nbPrefix icon="calendar-outline"></nb-icon>
-            <input
-              nbInput
-              fullWidth
-              fieldSize="small"
-              formControlName="dateTo"
-              type="date"
-              title="To date"
-            />
-          </nb-form-field>
+          <mat-form-field appearance="outline" class="filter-field date-field">
+            <mat-icon matPrefix>calendar_today</mat-icon>
+            <input matInput formControlName="dateTo" type="date" title="To date" />
+          </mat-form-field>
         </div>
 
         <div class="filter-actions">
-          <button nbButton status="primary" size="small" type="submit" [disabled]="loading()">
-            <nb-icon icon="search-outline"></nb-icon>
+          <button mat-raised-button color="primary" type="submit" [disabled]="loading()">
+            <mat-icon>search</mat-icon>
             Filter
           </button>
-          <button nbButton status="basic" ghost size="small" type="button" (click)="reset()">
+          <button mat-button type="button" (click)="reset()">
             Reset
           </button>
         </div>
@@ -98,10 +63,15 @@
     </div>
 
     <!-- ── Table Body ──────────────────────────────────────── -->
-    <nb-card-body class="audit-body">
+    <mat-card-content class="audit-body">
+      @if (loading()) {
+        <div class="table-loading">
+          <mat-spinner diameter="40"></mat-spinner>
+        </div>
+      }
       @if (!loading() && entries().length === 0) {
         <div class="table-empty">
-          <nb-icon icon="file-text-outline" class="empty-icon"></nb-icon>
+          <mat-icon class="empty-icon">article</mat-icon>
           <p class="empty-title">No audit records found</p>
           <p class="empty-desc">No events matched the selected filter criteria.</p>
         </div>
@@ -155,7 +125,7 @@
           </table>
         </div>
       }
-    </nb-card-body>
+    </mat-card-content>
 
     <!-- ── Pagination ──────────────────────────────────────── -->
     @if (totalPages() > 1) {
@@ -166,28 +136,24 @@
         </div>
         <div class="pagination-buttons">
           <button
-            nbButton
-            size="small"
-            status="basic"
+            mat-stroked-button
             (click)="goToPage(currentPage() - 1)"
             [disabled]="currentPage() === 0"
           >
-            <nb-icon icon="arrow-back-outline"></nb-icon>
+            <mat-icon>arrow_back</mat-icon>
             Prev
           </button>
           <button
-            nbButton
-            size="small"
-            status="basic"
+            mat-stroked-button
             (click)="goToPage(currentPage() + 1)"
             [disabled]="currentPage() >= totalPages() - 1"
           >
             Next
-            <nb-icon icon="arrow-forward-outline"></nb-icon>
+            <mat-icon>arrow_forward</mat-icon>
           </button>
         </div>
       </div>
     }
 
-  </nb-card>
+  </mat-card>
 </div>

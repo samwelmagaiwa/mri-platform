@@ -2,17 +2,16 @@ import { Component, signal, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder } from '@angular/forms';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import {
-  NbCardModule,
-  NbInputModule,
-  NbFormFieldModule,
-  NbIconModule,
-  NbButtonModule,
-  NbSpinnerModule,
-  NbBadgeModule,
-  NbToastrService,
-  NbTooltipModule,
-} from '@nebular/theme';
+import { MatCardModule } from '@angular/material/card';
+import { MatInputModule } from '@angular/material/input';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatButtonModule } from '@angular/material/button';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatDividerModule } from '@angular/material/divider';
+import { MatTableModule } from '@angular/material/table';
 
 interface AuditLogDto {
   id: number;
@@ -39,14 +38,15 @@ interface PageResponse<T> {
   imports: [
     CommonModule,
     ReactiveFormsModule,
-    NbCardModule,
-    NbInputModule,
-    NbFormFieldModule,
-    NbIconModule,
-    NbButtonModule,
-    NbSpinnerModule,
-    NbBadgeModule,
-    NbTooltipModule,
+    MatCardModule,
+    MatInputModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatButtonModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule,
+    MatDividerModule,
+    MatTableModule,
   ],
   templateUrl: './audit.component.html',
   styleUrl: './audit.component.scss',
@@ -54,7 +54,7 @@ interface PageResponse<T> {
 export class AuditComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly http = inject(HttpClient);
-  private readonly toastr = inject(NbToastrService);
+  private readonly snackBar = inject(MatSnackBar);
 
   readonly filters = this.fb.group({
     userId: [''],
@@ -121,7 +121,7 @@ export class AuditComponent implements OnInit {
           this.loading.set(false);
         },
         error: () => {
-          this.toastr.danger('Failed to query audit logs', 'Audit Error');
+          this.snackBar.open('Failed to query audit logs', 'Dismiss', { panelClass: 'snack-error' });
           this.loading.set(false);
         },
       });

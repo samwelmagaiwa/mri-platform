@@ -3,14 +3,11 @@ import { CommonModule } from '@angular/common';
 import { HttpClient, HttpEventType, HttpRequest, HttpErrorResponse } from '@angular/common/http';
 import { timeout, catchError } from 'rxjs/operators';
 import { throwError, TimeoutError } from 'rxjs';
-import {
-  NbCardModule,
-  NbButtonModule,
-  NbIconModule,
-  NbProgressBarModule,
-  NbAlertModule,
-  NbSpinnerModule,
-} from '@nebular/theme';
+import { MatCardModule } from '@angular/material/card';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
 interface UploadResult {
   uploaded: number;
@@ -27,12 +24,11 @@ type UploadMode = 'file' | 'folder';
   standalone: true,
   imports: [
     CommonModule,
-    NbCardModule,
-    NbButtonModule,
-    NbIconModule,
-    NbProgressBarModule,
-    NbAlertModule,
-    NbSpinnerModule,
+    MatCardModule,
+    MatButtonModule,
+    MatIconModule,
+    MatProgressBarModule,
+    MatProgressSpinnerModule,
   ],
   templateUrl: './upload.component.html',
   styleUrl: './upload.component.scss',

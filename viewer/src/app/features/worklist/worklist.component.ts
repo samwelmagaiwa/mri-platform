@@ -18,17 +18,20 @@ import {
   Subscription,
   interval,
 } from 'rxjs';
-import {
-  NbCardModule,
-  NbInputModule,
-  NbFormFieldModule,
-  NbIconModule,
-  NbSelectModule,
-  NbButtonModule,
-  NbSpinnerModule,
-  NbTooltipModule,
-  NbToastrService,
-} from '@nebular/theme';
+import { MatCardModule } from '@angular/material/card';
+import { MatInputModule } from '@angular/material/input';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatSelectModule } from '@angular/material/select';
+import { MatButtonModule } from '@angular/material/button';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatTableModule } from '@angular/material/table';
+import { MatPaginatorModule } from '@angular/material/paginator';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatDialogModule, MatDialog } from '@angular/material/dialog';
+import { MatDividerModule } from '@angular/material/divider';
 import { StudyService } from '../../core/services/study.service';
 import { StudySummary, StudyWorklist } from '../../core/models/study.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
@@ -41,14 +44,19 @@ import { AuthService } from '../../core/auth/auth.service';
     CommonModule,
     ReactiveFormsModule,
     StatusBadgeComponent,
-    NbCardModule,
-    NbInputModule,
-    NbFormFieldModule,
-    NbIconModule,
-    NbSelectModule,
-    NbButtonModule,
-    NbSpinnerModule,
-    NbTooltipModule,
+    MatCardModule,
+    MatInputModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatSelectModule,
+    MatButtonModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule,
+    MatMenuModule,
+    MatTableModule,
+    MatPaginatorModule,
+    MatDialogModule,
+    MatDividerModule,
   ],
   templateUrl: './worklist.component.html',
   styleUrl: './worklist.component.scss',
@@ -56,7 +64,7 @@ import { AuthService } from '../../core/auth/auth.service';
 export class WorklistComponent implements OnInit, OnDestroy {
   private readonly studyService = inject(StudyService);
   private readonly router = inject(Router);
-  private readonly toastr = inject(NbToastrService);
+  private readonly snackBar = inject(MatSnackBar);
   private readonly authService = inject(AuthService);
   private readonly destroy$ = new Subject<void>();
   private autoRefreshSub?: Subscription;
@@ -64,86 +72,62 @@ export class WorklistComponent implements OnInit, OnDestroy {
   readonly isAdmin = this.authService.isAdmin;
   readonly deletingStudyId = signal<string | null>(null);
   readonly studyToDelete = signal<StudySummary | null>(null);
-  readonly activeActionStudyId = signal<string | null>(null);
 
-  // ── OHIF-Style Column Filters ──────────────────────────────────────────────
-  readonly patientFilter = new FormControl('');
-  readonly mrnFilter = new FormControl('');
-  readonly startDateFilter = new FormControl('');
-  readonly endDateFilter = new FormControl('');
-  readonly modalityFilter = new FormControl('');
-  readonly descriptionFilter = new FormControl('');
-  readonly accessionFilter = new FormControl('');
-  readonly statusFilter = signal<string>('');
+  // ── Filters ──────────────────────────────────────────────────────────────
+  readonly patientFilter    = new FormControl('');
+  readonly mrnFilter        = new FormControl('');
+  readonly startDateFilter  = new FormControl('');
+  readonly endDateFilter    = new FormControl('');
+  readonly modalityFilter   = new FormControl('');
+  readonly descriptionFilter= new FormControl('');
+  readonly accessionFilter  = new FormControl('');
+  readonly statusFilter     = signal<string>('');
 
-  // ── Sort State ─────────────────────────────────────────────────────────────
+  // ── Sort ─────────────────────────────────────────────────────────────────
   readonly sortField = signal<string>('receivedAt');
   readonly sortOrder = signal<'asc' | 'desc'>('desc');
 
-  // ── Column Visibility State (Matches OHIF 'View ▾' menu) ─────────────────
-  readonly isViewMenuOpen = signal(false);
-  readonly visibleColumns = signal<{
-    patient: boolean;
-    mrn: boolean;
-    studyDate: boolean;
-    modalities: boolean;
-    description: boolean;
-    status: boolean;
-    accession: boolean;
-    instances: boolean;
-  }>({
-    patient: true,
-    mrn: true,
-    studyDate: true,
-    modalities: true,
-    description: true,
-    status: true,
-    accession: true,
-    instances: true,
-  });
+  // ── Data ─────────────────────────────────────────────────────────────────
+  readonly loading        = signal(false);
+  readonly error          = signal<string | null>(null);
+  readonly worklist       = signal<StudyWorklist | null>(null);
+  readonly currentPage    = signal(0);
+  readonly pageSize       = 25;
 
-  toggleViewMenu(): void {
-    this.isViewMenuOpen.update((v) => !v);
-  }
-
-  toggleColumn(col: 'patient' | 'mrn' | 'studyDate' | 'modalities' | 'description' | 'status' | 'accession' | 'instances'): void {
-    this.visibleColumns.update((cols) => ({
-      ...cols,
-      [col]: !cols[col],
-    }));
-  }
-
-  readonly loading = signal(false);
-  readonly error = signal<string | null>(null);
-  readonly worklist = signal<StudyWorklist | null>(null);
-
-  readonly currentPage = signal(0);
-  readonly pageSize = 25;
-
-  readonly studies = computed(() => this.worklist()?.content ?? []);
-  readonly totalPages = computed(() => this.worklist()?.totalPages ?? 0);
+  readonly studies       = computed(() => this.worklist()?.content ?? []);
+  readonly totalPages    = computed(() => this.worklist()?.totalPages ?? 0);
   readonly totalElements = computed(() => this.worklist()?.totalElements ?? 0);
+
+  // Stat counts derived from current page (for the dashboard cards)
+  readonly statReceived = computed(() =>
+    this.studies().filter(s => s.status === 'RECEIVED').length);
+  readonly statInReview = computed(() =>
+    this.studies().filter(s => s.status === 'IN_REVIEW' || s.status === 'ASSIGNED').length);
+  readonly statAIPending = computed(() =>
+    this.studies().filter(s => s.status === 'ANALYSIS_PENDING' || s.status === 'PENDING_REVIEW').length);
+  readonly statReported = computed(() =>
+    this.studies().filter(s => s.status === 'REPORTED').length);
 
   readonly rangeLabel = computed(() => {
     const total = this.totalElements();
     if (total === 0) return '0 of 0';
     const start = this.currentPage() * this.pageSize + 1;
-    const end = Math.min((this.currentPage() + 1) * this.pageSize, total);
-    return `${start}-${end} of ${total}`;
+    const end   = Math.min((this.currentPage() + 1) * this.pageSize, total);
+    return `${start}–${end} of ${total}`;
   });
 
-  readonly statusOptions: { value: string; label: string }[] = [
-    { value: '', label: 'All Statuses' },
-    { value: 'RECEIVED', label: 'Received' },
-    { value: 'ASSIGNED', label: 'Assigned' },
-    { value: 'IN_REVIEW', label: 'In Review' },
-    { value: 'ANALYSIS_PENDING', label: 'AI Pending' },
-    { value: 'PENDING_REVIEW', label: 'Pending Review' },
-    { value: 'REPORTED', label: 'Reported' },
-    { value: 'FAILED', label: 'Failed' },
+  readonly statusOptions = [
+    { value: '',                label: 'All Statuses' },
+    { value: 'RECEIVED',        label: 'Received' },
+    { value: 'ASSIGNED',        label: 'Assigned' },
+    { value: 'IN_REVIEW',       label: 'In Review' },
+    { value: 'ANALYSIS_PENDING',label: 'AI Pending' },
+    { value: 'PENDING_REVIEW',  label: 'Pending Review' },
+    { value: 'REPORTED',        label: 'Reported' },
+    { value: 'FAILED',          label: 'Failed' },
   ];
 
-  readonly modalityOptions: { value: string; label: string }[] = [
+  readonly modalityOptions = [
     { value: '', label: 'All' },
     { value: 'MR', label: 'MR' },
     { value: 'CT', label: 'CT' },
@@ -151,8 +135,13 @@ export class WorklistComponent implements OnInit, OnDestroy {
     { value: 'US', label: 'US' },
   ];
 
+  // Columns shown in mat-table
+  readonly displayedColumns = [
+    'patient', 'mrn', 'studyDate', 'modality',
+    'description', 'instances', 'status', 'actions',
+  ];
+
   ngOnInit(): void {
-    // Listen to all column filter changes with debounce
     merge(
       this.patientFilter.valueChanges,
       this.mrnFilter.valueChanges,
@@ -163,10 +152,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
       this.endDateFilter.valueChanges,
     )
       .pipe(debounceTime(350), distinctUntilChanged(), takeUntil(this.destroy$))
-      .subscribe(() => {
-        this.currentPage.set(0);
-        this.load();
-      });
+      .subscribe(() => { this.currentPage.set(0); this.load(); });
 
     this.load();
   }
@@ -178,12 +164,9 @@ export class WorklistComponent implements OnInit, OnDestroy {
   }
 
   load(silent = false): void {
-    if (!silent) {
-      this.loading.set(true);
-    }
+    if (!silent) this.loading.set(true);
     this.error.set(null);
 
-    // Combine column text filters into query string q
     const queryParts = [
       this.patientFilter.value?.trim(),
       this.mrnFilter.value?.trim(),
@@ -191,20 +174,13 @@ export class WorklistComponent implements OnInit, OnDestroy {
       this.accessionFilter.value?.trim(),
     ].filter(Boolean);
 
-    const q = queryParts.length > 0 ? queryParts.join(' ') : undefined;
+    const q        = queryParts.length > 0 ? queryParts.join(' ') : undefined;
     const modality = this.modalityFilter.value?.trim() || undefined;
-    const status = this.statusFilter() || undefined;
-    const sort = `${this.sortField()},${this.sortOrder()}`;
+    const status   = this.statusFilter() || undefined;
+    const sort     = `${this.sortField()},${this.sortOrder()}`;
 
     this.studyService
-      .getWorklist({
-        q,
-        status,
-        modality,
-        page: this.currentPage(),
-        size: this.pageSize,
-        sort,
-      })
+      .getWorklist({ q, status, modality, page: this.currentPage(), size: this.pageSize, sort })
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (data) => {
@@ -215,7 +191,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
         error: () => {
           if (!silent) {
             this.error.set('Failed to load studies.');
-            this.toastr.danger('Failed to load studies from server', 'PACS Error');
+            this.snackBar.open('Failed to load studies from server', 'Dismiss', { panelClass: 'snack-error' });
             this.loading.set(false);
           }
         },
@@ -223,17 +199,12 @@ export class WorklistComponent implements OnInit, OnDestroy {
   }
 
   private checkAutoRefresh(data: StudyWorklist): void {
-    const hasPendingRetrieval = (data.content ?? []).some(
-      (s) => s.status === 'PROCESSING' || !s.studyInstanceUid
-    );
-
-    if (hasPendingRetrieval) {
+    const hasPending = (data.content ?? []).some(s => s.status === 'PROCESSING' || !s.studyInstanceUid);
+    if (hasPending) {
       if (!this.autoRefreshSub) {
         this.autoRefreshSub = interval(5000)
           .pipe(takeUntil(this.destroy$))
-          .subscribe(() => {
-            this.load(true);
-          });
+          .subscribe(() => this.load(true));
       }
     } else {
       this.stopAutoRefresh();
@@ -241,10 +212,8 @@ export class WorklistComponent implements OnInit, OnDestroy {
   }
 
   private stopAutoRefresh(): void {
-    if (this.autoRefreshSub) {
-      this.autoRefreshSub.unsubscribe();
-      this.autoRefreshSub = undefined;
-    }
+    this.autoRefreshSub?.unsubscribe();
+    this.autoRefreshSub = undefined;
   }
 
   resetFilters(): void {
@@ -262,7 +231,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
 
   toggleSort(field: string): void {
     if (this.sortField() === field) {
-      this.sortOrder.update((o) => (o === 'asc' ? 'desc' : 'asc'));
+      this.sortOrder.update(o => o === 'asc' ? 'desc' : 'asc');
     } else {
       this.sortField.set(field);
       this.sortOrder.set('asc');
@@ -283,37 +252,12 @@ export class WorklistComponent implements OnInit, OnDestroy {
     }
   }
 
-  openStudy(study: StudySummary): void {
-    this.router.navigate(['/report', study.id]);
-  }
+  openStudy(study: StudySummary): void  { this.router.navigate(['/report', study.id]); }
+  openViewer(study: StudySummary): void { this.router.navigate(['/viewer', study.id]); }
+  openTags(study: StudySummary): void   { this.router.navigate(['/study', study.id, 'tags']); }
 
-  openViewer(study: StudySummary): void {
-    this.activeActionStudyId.set(null);
-    this.router.navigate(['/viewer', study.id]);
-  }
-
-  openTags(study: StudySummary): void {
-    this.activeActionStudyId.set(null);
-    this.router.navigate(['/study', study.id, 'tags']);
-  }
-
-  toggleActionMenu(studyId: string, event: Event): void {
-    event.stopPropagation();
-    this.activeActionStudyId.update((current) => (current === studyId ? null : studyId));
-  }
-
-  closeActionMenu(): void {
-    this.activeActionStudyId.set(null);
-  }
-
-  confirmDelete(study: StudySummary): void {
-    this.activeActionStudyId.set(null);
-    this.studyToDelete.set(study);
-  }
-
-  cancelDelete(): void {
-    this.studyToDelete.set(null);
-  }
+  confirmDelete(study: StudySummary): void { this.studyToDelete.set(study); }
+  cancelDelete(): void                     { this.studyToDelete.set(null); }
 
   executeDelete(): void {
     const study = this.studyToDelete();
@@ -324,33 +268,29 @@ export class WorklistComponent implements OnInit, OnDestroy {
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: () => {
-          this.toastr.success(
-            `Study for ${study.patientName || 'patient'} and all associated DICOM images were permanently deleted.`,
-            'Study Deleted'
-          );
+          this.snackBar.open(`Study for ${study.patientName || 'patient'} permanently deleted.`, 'OK', { panelClass: 'snack-success' });
           this.deletingStudyId.set(null);
           this.studyToDelete.set(null);
           this.load();
         },
         error: (err) => {
-          const msg = err?.error?.message || err?.message || 'Failed to delete study';
-          this.toastr.danger(msg, 'Delete Failed');
+          const msg = err?.error?.message || 'Failed to delete study';
+          this.snackBar.open(msg, 'Dismiss', { panelClass: 'snack-error' });
           this.deletingStudyId.set(null);
           this.studyToDelete.set(null);
-        }
+        },
       });
   }
 
-  trackById(_: number, s: StudySummary): string {
-    return s.id;
-  }
+  trackById(_: number, s: StudySummary): string { return s.id; }
 
   formatDate(dateStr: string | null): string {
     if (!dateStr) return '—';
-    return new Date(dateStr).toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
+    return new Date(dateStr).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  }
+
+  sortIcon(field: string): string {
+    if (this.sortField() !== field) return 'unfold_more';
+    return this.sortOrder() === 'asc' ? 'arrow_upward' : 'arrow_downward';
   }
 }

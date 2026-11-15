@@ -1,95 +1,77 @@
-import { Component, inject, computed, OnInit, OnDestroy } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, inject, computed, signal, ViewChild } from '@angular/core';
+import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { CommonModule } from '@angular/common';
-import { Subscription, filter } from 'rxjs';
+import { MatSidenavModule, MatSidenav } from '@angular/material/sidenav';
+import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatIconModule } from '@angular/material/icon';
+import { MatButtonModule } from '@angular/material/button';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatDividerModule } from '@angular/material/divider';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../../core/auth/auth.service';
 
-// ── Nebular ──────────────────────────────────────────────────────────────────
-import {
-  NbLayoutModule,
-  NbSidebarModule,
-  NbSidebarService,
-  NbMenuModule,
-  NbMenuService,
-  NbContextMenuModule,
-  NbActionsModule,
-  NbButtonModule,
-  NbIconModule,
-  NbUserModule,
-  NbMenuItem,
-} from '@nebular/theme';
+interface NavItem {
+  label: string;
+  icon: string;
+  route: string;
+}
 
 @Component({
   selector: 'app-shell',
   standalone: true,
   imports: [
-    RouterOutlet,
     CommonModule,
-    // Nebular layout pieces
-    NbLayoutModule,
-    NbSidebarModule,
-    NbMenuModule,
-    NbContextMenuModule,
-    NbActionsModule,
-    NbButtonModule,
-    NbIconModule,
-    NbUserModule,
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    MatSidenavModule,
+    MatToolbarModule,
+    MatIconModule,
+    MatButtonModule,
+    MatMenuModule,
+    MatDividerModule,
+    MatTooltipModule,
   ],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
 })
-export class ShellComponent implements OnInit, OnDestroy {
+export class ShellComponent {
   private readonly auth = inject(AuthService);
-  private readonly menuService = inject(NbMenuService);
-  private readonly sidebarService = inject(NbSidebarService);
-  private menuSub?: Subscription;
+
+  @ViewChild('sidenav') sidenav!: MatSidenav;
 
   readonly username = computed<string>(() => this.auth.currentUser()?.username ?? 'User');
+  readonly userInitial = computed<string>(() => (this.auth.currentUser()?.username?.[0] ?? 'U').toUpperCase());
   readonly userRoles = computed<string[]>(() => this.auth.currentUser()?.roles ?? []);
 
-  /** Toggles the sidebar between expanded (wide) and compacted (narrow icon-only) modes */
-  toggleSidebar(): void {
-    this.sidebarService.toggle(true, 'main-sidebar');
+  readonly sidenavOpen = signal(true);
+
+  toggleSidenav(): void {
+    this.sidenavOpen.update(v => !v);
   }
 
-  /** Context-menu items on the user avatar */
-  readonly userMenu: NbMenuItem[] = [
-    { title: 'Change Password', icon: 'lock-outline', link: '/change-password' },
-    { title: 'Sign Out',        icon: 'log-out-outline' },
-  ];
+  logout(): void {
+    this.auth.logout();
+  }
 
-  /** Sidebar nav items — reactive so they update when auth state changes */
-  readonly items = computed<NbMenuItem[]>(() => {
+  readonly navItems = computed<NavItem[]>(() => {
     const roles = this.userRoles();
-    return [
-      { title: 'Worklist',   icon: 'list-outline',      link: '/worklist', home: true },
-      ...(roles.includes('ADMIN') || roles.includes('ML_ENGINEER')
-        ? [{ title: 'AI Models', icon: 'hard-drive-outline', link: '/models' }]
-        : []),
-      ...(roles.includes('ADMIN') || roles.includes('TECHNICIAN')
-        ? [{ title: 'Upload',    icon: 'upload-outline',    link: '/upload' }]
-        : []),
-      ...(roles.includes('ADMIN')
-        ? [
-            { title: 'User Admin',   icon: 'people-outline',    link: '/admin' },
-            { title: 'DICOM Nodes',  icon: 'wifi-outline',      link: '/dicom-nodes' },
-            { title: 'Audit Log',    icon: 'clipboard-outline', link: '/audit' },
-          ]
-        : []),
+    const items: NavItem[] = [
+      { label: 'Worklist',    icon: 'list',          route: '/worklist' },
     ];
+    if (roles.includes('ADMIN') || roles.includes('ML_ENGINEER')) {
+      items.push({ label: 'AI Models',  icon: 'memory',        route: '/models' });
+    }
+    if (roles.includes('ADMIN') || roles.includes('TECHNICIAN')) {
+      items.push({ label: 'Upload',     icon: 'cloud_upload',  route: '/upload' });
+    }
+    if (roles.includes('ADMIN')) {
+      items.push(
+        { label: 'User Admin',  icon: 'people',       route: '/admin' },
+        { label: 'DICOM Nodes', icon: 'wifi',         route: '/dicom-nodes' },
+        { label: 'Audit Log',   icon: 'assignment',   route: '/audit' },
+      );
+    }
+    return items;
   });
-
-  ngOnInit(): void {
-    this.menuSub = this.menuService.onItemClick()
-      .pipe(filter(({ tag }) => tag === 'user-context-menu'))
-      .subscribe(({ item }) => {
-        if (item.title === 'Sign Out') {
-          this.auth.logout();
-        }
-      });
-  }
-
-  ngOnDestroy(): void {
-    this.menuSub?.unsubscribe();
-  }
 }

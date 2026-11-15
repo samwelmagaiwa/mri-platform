@@ -6,11 +6,13 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { switchMap, catchError, of, EMPTY } from 'rxjs';
 
-import {
-  NbCardModule, NbButtonModule, NbIconModule, NbSpinnerModule,
-  NbTooltipModule, NbInputModule, NbBadgeModule, NbAlertModule,
-  NbToastrService,
-} from '@nebular/theme';
+import { MatCardModule } from '@angular/material/card';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatInputModule } from '@angular/material/input';
+import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { DicomMetaService } from './dicom-meta.service';
 import { StudyService } from '../../core/services/study.service';
@@ -23,8 +25,8 @@ import { StudyDetail } from '../../core/models/study.model';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule, FormsModule,
-    NbCardModule, NbButtonModule, NbIconModule, NbSpinnerModule,
-    NbTooltipModule, NbInputModule, NbBadgeModule, NbAlertModule,
+    MatCardModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule,
+    MatTooltipModule, MatInputModule,
   ],
   templateUrl: './dicom-tags.component.html',
   styleUrl: './dicom-tags.component.scss',
@@ -34,7 +36,7 @@ export class DicomTagsComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly studyService = inject(StudyService);
   private readonly metaService = inject(DicomMetaService);
-  private readonly toastr = inject(NbToastrService);
+  private readonly snackBar = inject(MatSnackBar);
 
   // ── State ──────────────────────────────────────────────────────────────────
   readonly study = signal<StudyDetail | null>(null);
@@ -168,7 +170,7 @@ export class DicomTagsComponent implements OnInit {
       ...sec.tags.map((t) => `${t.display}  ${t.keyword.padEnd(40)} ${t.value}`),
     ]);
     navigator.clipboard.writeText(lines.join('\n')).then(() => {
-      this.toastr.success('All tags copied to clipboard', 'Copied');
+      this.snackBar.open('All tags copied to clipboard', 'OK', { panelClass: 'snack-success' });
     });
   }
 

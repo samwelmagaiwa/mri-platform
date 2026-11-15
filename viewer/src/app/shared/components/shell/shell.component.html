@@ -1,47 +1,77 @@
-<nb-layout>
+<mat-sidenav-container class="shell-container">
 
-  <!-- ── Page header ───────────────────────────────────────────────────── -->
-  <nb-layout-header fixed class="mri-header">
-
-    <!-- Sidebar toggle -->
-    <nb-actions size="small">
-      <nb-action icon="menu-2-outline"
-                 (click)="toggleSidebar()"
-                 (keydown.enter)="toggleSidebar()"
-                 (keydown.space)="toggleSidebar()"
-                 tabindex="0"
-                 role="button"
-                 aria-label="Toggle sidebar"
-                 title="Toggle sidebar">
-      </nb-action>
-    </nb-actions>
+  <!-- ── Dark sidebar ──────────────────────────────────────────────────── -->
+  <mat-sidenav #sidenav
+               class="app-sidenav"
+               mode="side"
+               [opened]="sidenavOpen()">
 
     <!-- Brand -->
-    <div class="header-brand">
-      <span class="header-brand__badge">MRI</span>
-      <span class="header-brand__name">Platform</span>
+    <div class="sidenav-brand">
+      <div class="brand-badge">MRI</div>
+      <span class="brand-name">Platform</span>
     </div>
 
-    <span class="header-spacer"></span>
+    <!-- Nav items -->
+    <nav class="sidenav-nav">
+      @for (item of navItems(); track item.route) {
+        <a class="nav-item"
+           [routerLink]="item.route"
+           routerLinkActive="active"
+           [matTooltip]="sidenavOpen() ? '' : item.label"
+           matTooltipPosition="right">
+          <mat-icon class="nav-icon">{{ item.icon }}</mat-icon>
+          @if (sidenavOpen()) {
+            <span class="nav-label">{{ item.label }}</span>
+          }
+        </a>
+      }
+    </nav>
 
-    <!-- User avatar + context menu -->
-    <nb-user [name]="username()"
-             [nbContextMenu]="userMenu"
-             nbContextMenuTag="user-context-menu"
-             size="medium"
-             shape="round"
-             class="header-user">
-    </nb-user>
-  </nb-layout-header>
+    <!-- Bottom spacer + version -->
+    <div class="sidenav-footer">
+      <span class="version-tag">MNH · v1.0</span>
+    </div>
 
-  <!-- ── Nebular sidebar ───────────────────────────────────────────────── -->
-  <nb-sidebar tag="main-sidebar" class="mri-sidebar" responsive>
-    <nb-menu [items]="items()" tag="main-menu" />
-  </nb-sidebar>
+  </mat-sidenav>
 
-  <!-- ── Main content ──────────────────────────────────────────────────── -->
-  <nb-layout-column class="main-column">
-    <router-outlet />
-  </nb-layout-column>
+  <!-- ── Main content area ─────────────────────────────────────────────── -->
+  <mat-sidenav-content class="shell-content">
 
-</nb-layout>
+    <!-- Top toolbar -->
+    <mat-toolbar class="app-toolbar">
+      <button mat-icon-button (click)="toggleSidenav()" aria-label="Toggle sidebar">
+        <mat-icon>menu</mat-icon>
+      </button>
+
+      <span class="toolbar-title">Muhimbili National Hospital · MRI Platform</span>
+
+      <span class="spacer"></span>
+
+      <!-- User menu -->
+      <button mat-icon-button [matMenuTriggerFor]="userMenu" class="user-btn" [attr.aria-label]="'User menu for ' + username()">
+        <div class="user-avatar">{{ userInitial() }}</div>
+      </button>
+      <mat-menu #userMenu="matMenu">
+        <div class="user-menu-header">
+          <strong>{{ username() }}</strong>
+        </div>
+        <mat-divider></mat-divider>
+        <a mat-menu-item routerLink="/change-password">
+          <mat-icon>lock</mat-icon>
+          <span>Change Password</span>
+        </a>
+        <button mat-menu-item (click)="logout()">
+          <mat-icon>logout</mat-icon>
+          <span>Sign Out</span>
+        </button>
+      </mat-menu>
+    </mat-toolbar>
+
+    <!-- Page content -->
+    <div class="page-content">
+      <router-outlet />
+    </div>
+
+  </mat-sidenav-content>
+</mat-sidenav-container>

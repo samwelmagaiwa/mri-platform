@@ -2,17 +2,18 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import {
-  NbCardModule,
-  NbInputModule,
-  NbFormFieldModule,
-  NbIconModule,
-  NbButtonModule,
-  NbSpinnerModule,
-  NbBadgeModule,
-  NbToastrService,
-  NbTooltipModule,
-} from '@nebular/theme';
+import { MatCardModule } from '@angular/material/card';
+import { MatInputModule } from '@angular/material/input';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatButtonModule } from '@angular/material/button';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatSelectModule } from '@angular/material/select';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatDividerModule } from '@angular/material/divider';
+import { MatTableModule } from '@angular/material/table';
 import { UserService } from '../../core/services/user.service';
 import { UserSummary } from '../../core/models/user.model';
 
@@ -39,14 +40,17 @@ interface OrthancStudyPreview {
   imports: [
     CommonModule,
     ReactiveFormsModule,
-    NbCardModule,
-    NbInputModule,
-    NbFormFieldModule,
-    NbIconModule,
-    NbButtonModule,
-    NbSpinnerModule,
-    NbBadgeModule,
-    NbTooltipModule,
+    MatCardModule,
+    MatInputModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatButtonModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule,
+    MatSelectModule,
+    MatChipsModule,
+    MatDividerModule,
+    MatTableModule,
   ],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.scss',
@@ -55,7 +59,7 @@ export class AdminComponent implements OnInit {
   private readonly userService = inject(UserService);
   private readonly http = inject(HttpClient);
   private readonly fb = inject(FormBuilder);
-  private readonly toastr = inject(NbToastrService);
+  private readonly snackBar = inject(MatSnackBar);
 
   readonly users = signal<UserSummary[]>([]);
   readonly loading = signal(false);
@@ -92,7 +96,7 @@ export class AdminComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.toastr.danger('Failed to load users from database', 'Admin Error');
+        this.snackBar.open('Failed to load users from database', 'Dismiss', { panelClass: 'snack-error' });
         this.loading.set(false);
       },
     });
@@ -108,10 +112,10 @@ export class AdminComponent implements OnInit {
         this.creating.set(false);
         this.showCreateForm.set(false);
         this.createForm.reset({ roles: ['RADIOLOGIST'] });
-        this.toastr.success(`User "${user.username}" created successfully`, 'User Created');
+        this.snackBar.open(`User "${user.username}" created successfully`, 'OK', { panelClass: 'snack-success' });
       },
       error: (err) => {
-        this.toastr.danger(err.error?.error ?? 'Failed to create user', 'Creation Failed');
+        this.snackBar.open(err.error?.error ?? 'Failed to create user', 'Dismiss', { panelClass: 'snack-error' });
         this.creating.set(false);
       },
     });
@@ -124,13 +128,10 @@ export class AdminComponent implements OnInit {
     this.userService.updateUser(user.id, { active: !user.active }).subscribe({
       next: (updated) => {
         this.users.update((list) => list.map((u) => (u.id === updated.id ? updated : u)));
-        this.toastr.success(
-          `User "${updated.username}" ${updated.active ? 'activated' : 'deactivated'}`,
-          'Status Updated',
-        );
+        this.snackBar.open(`User "${updated.username}" ${updated.active ? 'activated' : 'deactivated'}`, 'OK', { panelClass: 'snack-success' });
       },
       error: (err) => {
-        this.toastr.danger(err.error?.error ?? 'Failed to update user', 'Action Error');
+        this.snackBar.open(err.error?.error ?? 'Failed to update user', 'Dismiss', { panelClass: 'snack-error' });
       },
     });
   }
@@ -170,12 +171,12 @@ export class AdminComponent implements OnInit {
         this.searchResults.set(results);
         this.searching.set(false);
         if (results.length === 0) {
-          this.toastr.info('No studies found matching that patient name.', 'Search Result');
+          this.snackBar.open('No studies found matching that patient name.', 'OK');
         }
       },
       error: () => {
         this.searching.set(false);
-        this.toastr.danger('Could not reach Orthanc PACS.', 'Search Failed');
+        this.snackBar.open('Could not reach Orthanc PACS.', 'Dismiss', { panelClass: 'snack-error' });
       },
     });
   }
@@ -217,14 +218,11 @@ export class AdminComponent implements OnInit {
         this.searchResults.update(list =>
           list.map(s => ids.includes(s.orthancId) ? { ...s, alreadyImported: true } : s)
         );
-        this.toastr.success(
-          `${result.registered} study records imported from PACS`,
-          'Import Complete',
-        );
+        this.snackBar.open(`${result.registered} study records imported from PACS`, 'OK', { panelClass: 'snack-success' });
       },
       error: () => {
         this.importing.set(false);
-        this.toastr.danger('Import failed. Check API logs.', 'Import Error');
+        this.snackBar.open('Import failed. Check API logs.', 'Dismiss', { panelClass: 'snack-error' });
       },
     });
   }
@@ -237,22 +235,16 @@ export class AdminComponent implements OnInit {
         this.syncResult.set(result);
         this.syncing.set(false);
         if (result.registered > 0) {
-          this.toastr.success(
-            `${result.registered} new study records imported from PACS`,
-            'Sync Complete',
-          );
+          this.snackBar.open(`${result.registered} new study records imported from PACS`, 'OK', { panelClass: 'snack-success' });
         } else if (result.failed > 0) {
-          this.toastr.warning(
-            `${result.failed} studies could not be imported. See details below.`,
-            'Sync Finished with Errors',
-          );
+          this.snackBar.open(`${result.failed} studies could not be imported. See details below.`, 'Dismiss', { panelClass: 'snack-error' });
         } else {
-          this.toastr.info('All PACS studies are already in the database.', 'Sync Complete');
+          this.snackBar.open('All PACS studies are already in the database.', 'OK');
         }
       },
       error: () => {
         this.syncing.set(false);
-        this.toastr.danger('Could not reach Orthanc PACS. Is the service running?', 'Sync Failed');
+        this.snackBar.open('Could not reach Orthanc PACS. Is the service running?', 'Dismiss', { panelClass: 'snack-error' });
       },
     });
   }

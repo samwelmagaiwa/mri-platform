@@ -1,51 +1,45 @@
 <div class="admin-container">
 
   <!-- ── PACS Import Card ─────────────────────────────────────── -->
-  <nb-card class="sync-card">
-    <nb-card-header class="sync-header">
+  <mat-card class="sync-card">
+    <div class="sync-header">
       <div class="title-with-icon">
-        <nb-icon icon="cloud-download-outline" status="info"></nb-icon>
+        <mat-icon>cloud_download</mat-icon>
         <h2>Import from PACS</h2>
       </div>
       <button
-        nbButton
-        status="basic"
-        outline
-        size="small"
+        mat-stroked-button
         [disabled]="syncing()"
-        [nbSpinner]="syncing()"
-        nbSpinnerStatus="primary"
         (click)="syncFromPacs()"
-        nbTooltip="Import all studies from Orthanc at once (no filter)"
+        matTooltip="Import all studies from Orthanc at once (no filter)"
       >
-        <nb-icon icon="sync-outline"></nb-icon>
+        @if (syncing()) { <mat-spinner diameter="16"></mat-spinner> }
+        @else { <mat-icon>sync</mat-icon> }
         {{ syncing() ? 'Syncing…' : 'Sync All' }}
       </button>
-    </nb-card-header>
+    </div>
 
     <!-- Search bar -->
-    <nb-card-body class="sync-search-body">
+    <mat-card-content class="sync-search-body">
       <div class="search-row">
-        <nb-form-field class="search-field">
-          <nb-icon nbPrefix icon="person-outline"></nb-icon>
+        <mat-form-field appearance="outline" class="search-field">
+          <mat-icon matPrefix>person</mat-icon>
           <input
-            nbInput
-            fullWidth
+            matInput
             placeholder="Search by patient name…"
             [value]="searchQuery()"
             (input)="searchQuery.set($any($event.target).value)"
             (keydown.enter)="searchPacs()"
           />
-        </nb-form-field>
+        </mat-form-field>
         <button
-          nbButton
-          status="info"
+          mat-raised-button
+          color="primary"
           [disabled]="searching()"
-          [nbSpinner]="searching()"
-          nbSpinnerStatus="control"
           (click)="searchPacs()"
         >
-          <nb-icon icon="search-outline"></nb-icon>
+          @if (searching()) { <mat-spinner diameter="16"></mat-spinner> }
+          @else { <mat-icon>search</mat-icon> }
           Search PACS
         </button>
       </div>
@@ -56,19 +50,17 @@
           <div class="results-toolbar">
             <span class="results-count">{{ searchResults().length }} study/studies found</span>
             <div class="results-actions">
-              <button nbButton size="tiny" ghost status="basic" (click)="toggleSelectAll()">
+              <button mat-button (click)="toggleSelectAll()">
                 {{ allNewSelected ? 'Deselect All' : 'Select All New' }}
               </button>
               <button
-                nbButton
-                status="success"
-                size="small"
+                mat-raised-button
+                color="accent"
                 [disabled]="selectedIds().size === 0 || importing()"
-                [nbSpinner]="importing()"
-                nbSpinnerStatus="control"
                 (click)="importSelected()"
               >
-                <nb-icon icon="download-outline"></nb-icon>
+                @if (importing()) { <mat-spinner diameter="16"></mat-spinner> }
+                @else { <mat-icon>download</mat-icon> }
                 Import Selected ({{ selectedIds().size }})
               </button>
             </div>
@@ -125,17 +117,17 @@
         <div class="sync-result">
           <div class="sync-stats">
             <div class="sync-stat sync-stat--registered">
-              <nb-icon icon="checkmark-circle-2-outline"></nb-icon>
+              <mat-icon>check_circle</mat-icon>
               <span class="stat-value">{{ r.registered }}</span>
               <span class="stat-label">Imported</span>
             </div>
             <div class="sync-stat sync-stat--skipped">
-              <nb-icon icon="minus-circle-outline"></nb-icon>
+              <mat-icon>remove_circle_outline</mat-icon>
               <span class="stat-value">{{ r.skipped }}</span>
               <span class="stat-label">Already existed</span>
             </div>
             <div class="sync-stat sync-stat--failed">
-              <nb-icon icon="alert-triangle-outline"></nb-icon>
+              <mat-icon>warning</mat-icon>
               <span class="stat-value">{{ r.failed }}</span>
               <span class="stat-label">Failed</span>
             </div>
@@ -149,16 +141,16 @@
           }
         </div>
       }
-    </nb-card-body>
-  </nb-card>
+    </mat-card-content>
+  </mat-card>
 
-  <nb-card class="admin-card" [nbSpinner]="loading()" nbSpinnerStatus="primary" nbSpinnerMessage="Loading users...">
+  <mat-card class="admin-card">
 
     <!-- ── Header ─────────────────────────────────────────── -->
-    <nb-card-header class="admin-header">
+    <div class="admin-header">
       <div class="header-info">
         <div class="title-with-icon">
-          <nb-icon icon="people-outline" status="primary"></nb-icon>
+          <mat-icon>group</mat-icon>
           <h2>User Management</h2>
         </div>
         <span class="user-count-badge">
@@ -167,40 +159,38 @@
       </div>
 
       <button
-        nbButton
-        [status]="showCreateForm() ? 'basic' : 'primary'"
-        size="medium"
+        mat-raised-button
+        [color]="showCreateForm() ? '' : 'primary'"
         (click)="showCreateForm.set(!showCreateForm())"
       >
-        <nb-icon [icon]="showCreateForm() ? 'close-outline' : 'person-add-outline'"></nb-icon>
+        <mat-icon>{{ showCreateForm() ? 'close' : 'person_add' }}</mat-icon>
         {{ showCreateForm() ? 'Cancel' : 'New User' }}
       </button>
-    </nb-card-header>
+    </div>
 
     <!-- ── Create User Drawer / Form ───────────────────────── -->
     @if (showCreateForm()) {
       <div class="create-user-section">
-        <nb-card class="form-card">
-          <nb-card-header>
-            <nb-icon icon="plus-circle-outline" status="success"></nb-icon>
+        <mat-card class="form-card">
+          <div class="form-card-header">
+            <mat-icon>add_circle</mat-icon>
             <h3>Register New User</h3>
-          </nb-card-header>
-          <nb-card-body>
+          </div>
+          <mat-card-content>
             <form [formGroup]="createForm" (ngSubmit)="createUser()" class="create-form">
               <div class="form-grid">
                 <div class="form-group">
                   <label>Username</label>
-                  <nb-form-field>
-                    <nb-icon nbPrefix icon="at-outline"></nb-icon>
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-icon matPrefix>alternate_email</mat-icon>
                     <input
-                      nbInput
-                      fullWidth
+                      matInput
                       formControlName="username"
                       type="text"
                       placeholder="e.g. dr.amina"
                       autocomplete="off"
                     />
-                  </nb-form-field>
+                  </mat-form-field>
                   @if (createForm.controls.username.invalid && createForm.controls.username.touched) {
                     @if (createForm.controls.username.hasError('required')) {
                       <span class="field-error">Username is required.</span>
@@ -212,17 +202,16 @@
 
                 <div class="form-group">
                   <label>Email Address</label>
-                  <nb-form-field>
-                    <nb-icon nbPrefix icon="email-outline"></nb-icon>
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-icon matPrefix>email</mat-icon>
                     <input
-                      nbInput
-                      fullWidth
+                      matInput
                       formControlName="email"
                       type="email"
                       placeholder="amina@hospital.tz"
                       autocomplete="off"
                     />
-                  </nb-form-field>
+                  </mat-form-field>
                   @if (createForm.controls.email.invalid && createForm.controls.email.touched) {
                     @if (createForm.controls.email.hasError('required')) {
                       <span class="field-error">Email address is required.</span>
@@ -234,17 +223,16 @@
 
                 <div class="form-group">
                   <label>Temporary Password</label>
-                  <nb-form-field>
-                    <nb-icon nbPrefix icon="lock-outline"></nb-icon>
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-icon matPrefix>lock</mat-icon>
                     <input
-                      nbInput
-                      fullWidth
+                      matInput
                       formControlName="password"
                       type="password"
                       placeholder="Min 8 characters"
                       autocomplete="new-password"
                     />
-                  </nb-form-field>
+                  </mat-form-field>
                   @if (createForm.controls.password.invalid && createForm.controls.password.touched) {
                     @if (createForm.controls.password.hasError('required')) {
                       <span class="field-error">A temporary password is required.</span>
@@ -264,13 +252,11 @@
                   @for (role of availableRoles; track role) {
                     <button
                       type="button"
-                      nbButton
-                      size="small"
-                      [status]="isRoleSelected(role) ? 'primary' : 'basic'"
-                      [appearance]="isRoleSelected(role) ? 'filled' : 'outline'"
+                      mat-stroked-button
+                      [color]="isRoleSelected(role) ? 'primary' : ''"
                       (click)="toggleRole(role)"
                     >
-                      <nb-icon [icon]="isRoleSelected(role) ? 'checkmark-circle-2-outline' : 'plus-outline'"></nb-icon>
+                      <mat-icon>{{ isRoleSelected(role) ? 'check_circle' : 'add' }}</mat-icon>
                       {{ role }}
                     </button>
                   }
@@ -279,28 +265,30 @@
 
               <div class="form-actions">
                 <button
-                  nbButton
-                  status="success"
+                  mat-raised-button
+                  color="accent"
                   type="submit"
                   [disabled]="createForm.invalid || creating()"
-                  [nbSpinner]="creating()"
-                  nbSpinnerStatus="control"
                 >
-                  <nb-icon icon="save-outline"></nb-icon>
+                  @if (creating()) { <mat-spinner diameter="16"></mat-spinner> }
+                  @else { <mat-icon>save</mat-icon> }
                   Create User Account
                 </button>
               </div>
             </form>
-          </nb-card-body>
-        </nb-card>
+          </mat-card-content>
+        </mat-card>
       </div>
     }
 
     <!-- ── Users Table ─────────────────────────────────────── -->
-    <nb-card-body class="admin-body">
+    <mat-card-content class="admin-body">
+      @if (loading()) {
+        <div class="table-loading"><mat-spinner diameter="40"></mat-spinner></div>
+      }
       @if (!loading() && users().length === 0) {
         <div class="table-empty">
-          <nb-icon icon="person-outline" class="empty-icon"></nb-icon>
+          <mat-icon class="empty-icon">person</mat-icon>
           <p>No user accounts found.</p>
         </div>
       } @else {
@@ -344,13 +332,11 @@
                   <td class="date-cell">{{ formatDate(user.createdAt) }}</td>
                   <td class="text-right actions-cell">
                     <button
-                      nbButton
-                      size="tiny"
-                      [status]="user.active ? 'danger' : 'success'"
-                      outline
+                      mat-stroked-button
+                      [color]="user.active ? 'warn' : 'accent'"
                       (click)="toggleActive(user)"
                     >
-                      <nb-icon [icon]="user.active ? 'slash-outline' : 'checkmark-outline'"></nb-icon>
+                      <mat-icon>{{ user.active ? 'block' : 'check' }}</mat-icon>
                       {{ user.active ? 'Deactivate' : 'Activate' }}
                     </button>
                   </td>
@@ -360,6 +346,6 @@
           </table>
         </div>
       }
-    </nb-card-body>
-  </nb-card>
+    </mat-card-content>
+  </mat-card>
 </div>

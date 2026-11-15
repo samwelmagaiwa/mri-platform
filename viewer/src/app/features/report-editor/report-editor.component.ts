@@ -10,17 +10,14 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { switchMap, catchError, of } from 'rxjs';
-import {
-  NbCardModule,
-  NbInputModule,
-  NbFormFieldModule,
-  NbIconModule,
-  NbButtonModule,
-  NbSpinnerModule,
-  NbBadgeModule,
-  NbToastrService,
-  NbTooltipModule,
-} from '@nebular/theme';
+import { MatCardModule } from '@angular/material/card';
+import { MatInputModule } from '@angular/material/input';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatButtonModule } from '@angular/material/button';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { StudyService } from '../../core/services/study.service';
 import { ReportService } from '../../core/services/report.service';
 import { AnalysisService } from '../../core/services/analysis.service';
@@ -37,15 +34,14 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
     ReactiveFormsModule,
     StatusBadgeComponent,
     RouterLink,
-    NbCardModule,
-    NbInputModule,
-    NbFormFieldModule,
-    NbIconModule,
-    NbButtonModule,
-    NbSpinnerModule,
-    NbBadgeModule,
-    NbTooltipModule,
-    ],
+    MatCardModule,
+    MatInputModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatButtonModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule,
+  ],
   templateUrl: './report-editor.component.html',
   styleUrl: './report-editor.component.scss',
 })
@@ -57,7 +53,7 @@ export class ReportEditorComponent implements OnInit {
   private readonly studyService = inject(StudyService);
   private readonly reportService = inject(ReportService);
   private readonly analysisService = inject(AnalysisService);
-  private readonly toastr = inject(NbToastrService);
+  private readonly snackBar = inject(MatSnackBar);
 
   readonly studyId = signal<string>('');
   readonly analysisJob = signal<AnalysisJob | null>(null);
@@ -130,7 +126,7 @@ export class ReportEditorComponent implements OnInit {
         this.loadDicomMeta();
       },
       error: () => {
-        this.toastr.danger('Could not load study details', 'Error');
+        this.snackBar.open('Could not load study details', 'Dismiss', { panelClass: 'snack-error' });
         this.loadingStudy.set(false);
       },
     });
@@ -149,7 +145,7 @@ export class ReportEditorComponent implements OnInit {
       },
       error: (err) => {
         if (err.status !== 404) {
-          this.toastr.danger('Could not load existing report', 'Error');
+          this.snackBar.open('Could not load existing report', 'Dismiss', { panelClass: 'snack-error' });
         }
         this.loadingReport.set(false);
       },
@@ -167,10 +163,10 @@ export class ReportEditorComponent implements OnInit {
         next: (r) => {
           this.report.set(r);
           this.saving.set(false);
-          this.toastr.success('Draft saved successfully', 'Draft Saved');
+          this.snackBar.open('Draft saved successfully', 'OK', { panelClass: 'snack-success' });
         },
         error: (err) => {
-          this.toastr.danger(err.error?.error ?? 'Failed to save draft', 'Save Error');
+          this.snackBar.open(err.error?.error ?? 'Failed to save draft', 'Dismiss', { panelClass: 'snack-error' });
           this.saving.set(false);
         },
       });
@@ -196,7 +192,7 @@ export class ReportEditorComponent implements OnInit {
       .pipe(
         switchMap(() => this.reportService.signReport(this.studyId())),
         catchError((err) => {
-          this.toastr.danger(err.error?.error ?? 'Failed to sign report', 'Signature Error');
+          this.snackBar.open(err.error?.error ?? 'Failed to sign report', 'Dismiss', { panelClass: 'snack-error' });
           this.signing.set(false);
           return of(null);
         })
@@ -206,7 +202,7 @@ export class ReportEditorComponent implements OnInit {
           this.report.set(r);
           this.form.disable();
           this.signing.set(false);
-          this.toastr.success('Report successfully signed and finalized', 'Report Signed');
+          this.snackBar.open('Report successfully signed and finalized', 'OK', { panelClass: 'snack-success' });
         }
       });
   }
@@ -221,10 +217,10 @@ export class ReportEditorComponent implements OnInit {
         this.addendumText.set('');
         this.showAddendumForm.set(false);
         this.addingAddendum.set(false);
-        this.toastr.success('Addendum attached to report', 'Addendum Added');
+        this.snackBar.open('Addendum attached to report', 'OK', { panelClass: 'snack-success' });
       },
       error: (err) => {
-        this.toastr.danger(err.error?.error ?? 'Failed to add addendum', 'Addendum Error');
+        this.snackBar.open(err.error?.error ?? 'Failed to add addendum', 'Dismiss', { panelClass: 'snack-error' });
         this.addingAddendum.set(false);
       },
     });

@@ -8,18 +8,16 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import {
-  NbCardModule,
-  NbButtonModule,
-  NbIconModule,
-  NbInputModule,
-  NbFormFieldModule,
-  NbSelectModule,
-  NbSpinnerModule,
-  NbToastrService,
-  NbTooltipModule,
-  NbBadgeModule,
-} from '@nebular/theme';
+import { MatCardModule } from '@angular/material/card';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatChipsModule } from '@angular/material/chips';
 import { catchError, of } from 'rxjs';
 
 export interface DicomNode {
@@ -54,15 +52,15 @@ type PanelMode = 'list' | 'add' | 'edit';
   imports: [
     CommonModule,
     ReactiveFormsModule,
-    NbCardModule,
-    NbButtonModule,
-    NbIconModule,
-    NbInputModule,
-    NbFormFieldModule,
-    NbSelectModule,
-    NbSpinnerModule,
-    NbTooltipModule,
-    NbBadgeModule,
+    MatCardModule,
+    MatButtonModule,
+    MatIconModule,
+    MatInputModule,
+    MatFormFieldModule,
+    MatSelectModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule,
+    MatChipsModule,
   ],
   templateUrl: './dicom-nodes.component.html',
   styleUrl: './dicom-nodes.component.scss',
@@ -70,7 +68,7 @@ type PanelMode = 'list' | 'add' | 'edit';
 export class DicomNodesComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly fb = inject(FormBuilder);
-  private readonly toastr = inject(NbToastrService);
+  private readonly snackBar = inject(MatSnackBar);
 
   readonly loading = signal(false);
   readonly saving = signal(false);
@@ -126,7 +124,7 @@ export class DicomNodesComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.toastr.danger('Could not load DICOM nodes from Orthanc', 'Load Failed');
+        this.snackBar.open('Could not load DICOM nodes from Orthanc', 'Dismiss', { panelClass: 'snack-error' });
         this.loading.set(false);
       },
     });
@@ -174,17 +172,17 @@ export class DicomNodesComponent implements OnInit {
             ns.node.name === this.editingName()
               ? { node: saved, status: 'unknown', latency: -1 }
               : ns));
-          this.toastr.success(`Node "${saved.name}" updated`, 'Saved');
+          this.snackBar.open(`Node "${saved.name}" updated`, 'OK', { panelClass: 'snack-success' });
         } else {
           this.nodes.update(list => [...list, { node: saved, status: 'unknown', latency: -1 }]);
-          this.toastr.success(`Node "${saved.name}" added`, 'Created');
+          this.snackBar.open(`Node "${saved.name}" added`, 'OK', { panelClass: 'snack-success' });
         }
         this.saving.set(false);
         this.mode.set('list');
         this.editingName.set(null);
       },
       error: err => {
-        this.toastr.danger(err.error?.message ?? 'Failed to save node', 'Save Error');
+        this.snackBar.open(err.error?.message ?? 'Failed to save node', 'Dismiss', { panelClass: 'snack-error' });
         this.saving.set(false);
       },
     });
@@ -195,9 +193,9 @@ export class DicomNodesComponent implements OnInit {
     this.http.delete(`/api/v1/dicom-nodes/${ns.node.name}`).subscribe({
       next: () => {
         this.nodes.update(list => list.filter(n => n.node.name !== ns.node.name));
-        this.toastr.info(`Node "${ns.node.name}" removed`, 'Removed');
+        this.snackBar.open(`Node "${ns.node.name}" removed`, 'OK');
       },
-      error: () => this.toastr.danger('Could not remove node', 'Error'),
+      error: () => this.snackBar.open('Could not remove node', 'Dismiss', { panelClass: 'snack-error' }),
     });
   }
 
@@ -215,9 +213,9 @@ export class DicomNodesComponent implements OnInit {
           ? { ...n, status, latency: result.latencyMs }
           : n));
       if (result.reachable) {
-        this.toastr.success(`${ns.node.name} responded in ${result.latencyMs} ms`, 'C-ECHO OK');
+        this.snackBar.open(`${ns.node.name} responded in ${result.latencyMs} ms`, 'OK', { panelClass: 'snack-success' });
       } else {
-        this.toastr.warning(result.message, 'C-ECHO Failed');
+        this.snackBar.open(result.message, 'Dismiss', { panelClass: 'snack-error' });
       }
     });
   }

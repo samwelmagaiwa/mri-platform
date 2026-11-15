@@ -1,11 +1,11 @@
 <div class="upload-page">
-  <nb-card class="upload-card">
-    <nb-card-header>
-      <nb-icon icon="upload-outline" class="header-icon"></nb-icon>
+  <mat-card class="upload-card">
+    <mat-card-header>
+      <mat-icon>upload</mat-icon>
       Upload DICOM Images
-    </nb-card-header>
+    </mat-card-header>
 
-    <nb-card-body>
+    <mat-card-content>
 
       <!-- Mode tabs -->
       <div class="mode-tabs">
@@ -14,7 +14,7 @@
           [class.mode-tab--active]="uploadMode() === 'file'"
           (click)="setMode('file')"
         >
-          <nb-icon icon="file-outline"></nb-icon>
+          <mat-icon>description</mat-icon>
           File / ZIP
         </button>
         <button
@@ -22,7 +22,7 @@
           [class.mode-tab--active]="uploadMode() === 'folder'"
           (click)="setMode('folder')"
         >
-          <nb-icon icon="folder-outline"></nb-icon>
+          <mat-icon>folder</mat-icon>
           Folder
         </button>
       </div>
@@ -46,10 +46,7 @@
             (change)="onFileSelected($event)"
           />
 
-          <nb-icon
-            [icon]="selectedFile ? 'file-outline' : 'cloud-upload-outline'"
-            class="drop-icon"
-          ></nb-icon>
+          <mat-icon class="drop-icon">{{ selectedFile ? 'description' : 'cloud_upload' }}</mat-icon>
 
           <ng-container *ngIf="!selectedFile; else fileSelected">
             <p class="drop-text">Drag &amp; drop a file here, or <strong>click to browse</strong></p>
@@ -74,7 +71,6 @@
           (drop)="onDrop($event)"
           (click)="folderInput.click()"
         >
-          <!-- webkitdirectory lets the user pick a whole folder -->
           <input
             #folderInput
             type="file"
@@ -84,10 +80,7 @@
             (change)="onFolderSelected($event)"
           />
 
-          <nb-icon
-            [icon]="selectedFiles.length > 0 ? 'folder-outline' : 'folder-add-outline'"
-            class="drop-icon"
-          ></nb-icon>
+          <mat-icon class="drop-icon">{{ selectedFiles.length > 0 ? 'folder' : 'create_new_folder' }}</mat-icon>
 
           <ng-container *ngIf="selectedFiles.length === 0; else folderSelected">
             <p class="drop-text">Drag &amp; drop a folder here, or <strong>click to browse</strong></p>
@@ -98,7 +91,7 @@
             <p class="drop-text file-name">{{ folderName }}</p>
             <div class="folder-meta">
               <span class="folder-meta__badge">
-                <nb-icon icon="file-outline"></nb-icon>
+                <mat-icon>description</mat-icon>
                 {{ selectedFiles.length }} file{{ selectedFiles.length !== 1 ? 's' : '' }}
               </span>
               <span class="folder-meta__size">{{ totalSizeMb }} MB total</span>
@@ -110,7 +103,7 @@
           <p class="file-preview__label">Files to upload:</p>
           <div class="file-preview__list">
             <div *ngFor="let f of selectedFiles.slice(0, 8)" class="file-preview__row">
-              <nb-icon icon="file-outline" class="file-preview__icon"></nb-icon>
+              <mat-icon class="file-preview__icon">description</mat-icon>
               <span class="file-preview__name">{{ f.name }}</span>
               <span class="file-preview__size">{{ (f.size / 1024).toFixed(0) }} KB</span>
             </div>
@@ -127,11 +120,7 @@
           <span>Uploading…</span>
           <span class="progress-pct">{{ progress() }}%</span>
         </div>
-        <nb-progress-bar
-          [value]="progress()"
-          status="primary"
-          [displayValue]="false"
-        ></nb-progress-bar>
+        <mat-progress-bar mode="determinate" [value]="progress()"></mat-progress-bar>
         <p *ngIf="uploadMode() === 'folder'" class="progress-hint">
           Sending {{ selectedFiles.length }} files — please wait
         </p>
@@ -139,61 +128,56 @@
 
       <!-- ── Result ────────────────────────────────────────────────────── -->
       <div *ngIf="state() === 'done' && result() as r" class="result-section">
-        <nb-alert *ngIf="r.uploaded > 0" status="success" closable="false">
-          <nb-icon icon="checkmark-circle-outline"></nb-icon>
+        <div *ngIf="r.uploaded > 0" class="alert-success">
+          <mat-icon>check_circle</mat-icon>
           <strong>{{ r.uploaded }}</strong> DICOM image{{ r.uploaded !== 1 ? 's' : '' }} uploaded successfully.
-        </nb-alert>
-        <nb-alert *ngIf="r.duplicates > 0" status="info" closable="false">
-          <nb-icon icon="info-outline"></nb-icon>
+        </div>
+        <div *ngIf="r.duplicates > 0" class="alert-info">
+          <mat-icon>info</mat-icon>
           <strong>{{ r.duplicates }}</strong> duplicate{{ r.duplicates !== 1 ? 's' : '' }} already in PACS — skipped.
-        </nb-alert>
-        <nb-alert *ngIf="r.invalid > 0" status="warning" closable="false">
-          <nb-icon icon="alert-triangle-outline"></nb-icon>
+        </div>
+        <div *ngIf="r.invalid > 0" class="alert-warning">
+          <mat-icon>warning</mat-icon>
           <strong>{{ r.invalid }}</strong> file{{ r.invalid !== 1 ? 's' : '' }} could not be stored (invalid or corrupt DICOM).
-        </nb-alert>
+        </div>
         <ul *ngIf="r.errors.length" class="error-list">
           <li *ngFor="let err of r.errors">{{ err }}</li>
         </ul>
-        <nb-alert
-          *ngIf="r.uploaded === 0 && r.duplicates === 0 && r.invalid === 0"
-          status="warning"
-          closable="false"
-        >
-          <nb-icon icon="alert-triangle-outline"></nb-icon>
+        <div *ngIf="r.uploaded === 0 && r.duplicates === 0 && r.invalid === 0" class="alert-warning">
+          <mat-icon>warning</mat-icon>
           No DICOM files found. Make sure the folder or archive contains files exported from a DICOM-compatible scanner or PACS.
-        </nb-alert>
+        </div>
       </div>
 
       <!-- ── Error ─────────────────────────────────────────────────────── -->
-      <nb-alert *ngIf="state() === 'error'" status="danger" closable="false">
-        <nb-icon icon="alert-circle-outline"></nb-icon>
+      <div *ngIf="state() === 'error'" class="alert-error">
+        <mat-icon>error</mat-icon>
         {{ errorMessage() }}
-      </nb-alert>
+      </div>
 
-    </nb-card-body>
+    </mat-card-content>
 
-    <nb-card-footer class="card-footer">
+    <mat-card-actions class="card-footer">
       <button
         *ngIf="state() !== 'done'; else uploadedBtn"
-        nbButton
-        status="primary"
+        mat-raised-button
+        color="primary"
         [disabled]="!hasSelection || state() === 'uploading'"
-        [nbSpinner]="state() === 'uploading'"
-        nbSpinnerStatus="control"
         (click)="upload()"
       >
-        <nb-icon icon="upload-outline"></nb-icon>
+        @if (state() === 'uploading') { <mat-spinner diameter="16"></mat-spinner> }
+        @else { <mat-icon>upload</mat-icon> }
         {{ uploadMode() === 'folder' && selectedFiles.length > 1 ? 'Upload ' + selectedFiles.length + ' Files' : 'Upload' }}
       </button>
       <ng-template #uploadedBtn>
-        <button nbButton status="success" (click)="reset()">
-          <nb-icon icon="plus-outline"></nb-icon>
+        <button mat-raised-button color="accent" (click)="reset()">
+          <mat-icon>add</mat-icon>
           Upload Another
         </button>
       </ng-template>
-      <button nbButton ghost status="basic" (click)="reset()" [disabled]="state() === 'uploading'">
+      <button mat-button (click)="reset()" [disabled]="state() === 'uploading'">
         Clear
       </button>
-    </nb-card-footer>
-  </nb-card>
+    </mat-card-actions>
+  </mat-card>
 </div>

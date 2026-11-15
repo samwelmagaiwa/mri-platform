@@ -1,189 +1,158 @@
-// OHIF PACS Dark Theme Overrides for Shell & Navigation
-:host {
-  display: block;
+// ── Shell container fills full viewport ──────────────────────────────────
+.shell-container {
   height: 100vh;
+  display: flex;
+}
 
-  ::ng-deep {
-    // ── Full-width layout, no window-mode centering ────────────────────────
-    nb-layout .layout {
-      background-color: #090c15;
+// ── Dark sidebar ──────────────────────────────────────────────────────────
+.app-sidenav {
+  width: var(--sidebar-width);
+  background: var(--sidebar-bg);
+  border-right: none;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  .sidenav-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 20px 20px 16px;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+
+    .brand-badge {
+      background: var(--brand-accent);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 4px;
+      letter-spacing: 1px;
     }
 
-    nb-layout .scrollable-container {
-      background-color: #090c15;
+    .brand-name {
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
     }
+  }
 
-    // ── Global navbar ──────────────────────────────────────────────────────
-    nb-layout-header nav {
-      background-color: #0d1829 !important;
-      border-bottom: 1px solid #1e3050 !important;
-      height: 48px !important;
-      padding: 0 1.25rem !important;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5) !important;
-      display: flex !important;
-      align-items: center !important;
-    }
+  .sidenav-nav {
+    flex: 1;
+    padding: 12px 0;
+    overflow-y: auto;
+    overflow-x: hidden;
 
-    // ── Sidebar ────────────────────────────────────────────────────────────
-    nb-sidebar.mri-sidebar {
-      background-color: #060d1a !important;
-      border-right: 1px solid #162032 !important;
-      transition: width 0.2s ease;
+    &::-webkit-scrollbar { width: 0; }
+  }
 
-      .main-container {
-        background-color: #060d1a !important;
-        padding-top: 0.5rem;
-        transition: width 0.2s ease;
-      }
+  .sidenav-footer {
+    padding: 12px 20px;
+    border-top: 1px solid rgba(255,255,255,.08);
 
-      .scrollable {
-        padding: 0;
-      }
-
-      &.compacted {
-        nb-menu .menu-item {
-          a {
-            justify-content: center !important;
-            padding: 0.65rem 0 !important;
-
-            nb-icon {
-              margin-right: 0 !important;
-              font-size: 1.25rem !important;
-            }
-
-            .menu-title {
-              display: none !important;
-            }
-          }
-
-          a.active {
-            border-left: 3px solid #3880ff !important;
-          }
-        }
-      }
-    }
-
-    // ── Sidebar menu items ─────────────────────────────────────────────────
-    nb-menu .menu-item {
-      border-bottom: none;
-
-      a {
-        padding: 0.6rem 1rem;
-        font-size: 0.85rem;
-        color: #7a94b0;
-        border-left: 3px solid transparent;
-        transition: all 0.15s ease;
-
-        nb-icon {
-          margin-right: 0.6rem;
-          font-size: 1.1rem;
-          color: #4a6580;
-        }
-      }
-
-      a.active {
-        background-color: #0e1a30 !important;
-        color: #4f9eff !important;
-        border-left-color: #3880ff !important;
-
-        nb-icon { color: #3880ff !important; }
-      }
-
-      a:hover {
-        background-color: #0b1525 !important;
-        color: #c0d4ea !important;
-
-        nb-icon { color: #93b4d4 !important; }
-      }
-    }
-
-    // ── Layout column — no extra padding, let content handle its own ───────
-    nb-layout-column.main-column {
-      padding: 0 !important;
-      background-color: #090c15 !important;
-    }
-
-    // ── Layout container fills remaining width next to sidebar ─────────────
-    .layout-container {
-      background-color: #090c15 !important;
+    .version-tag {
+      font-size: 11px;
+      color: rgba(255,255,255,.35);
+      white-space: nowrap;
     }
   }
 }
 
-// ── Header brand block ─────────────────────────────────────────────────────────
-.header-brand {
+// Nav items
+.nav-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-left: 10px;
+  gap: 14px;
+  padding: 11px 20px;
+  color: var(--sidebar-text);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background .15s, color .15s;
+  white-space: nowrap;
+  cursor: pointer;
 
-  &__badge {
-    background: #3880ff;
-    color: #ffffff;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 1px;
-    padding: 3px 7px;
-    border-radius: 4px;
+  &:hover {
+    background: var(--sidebar-hover-bg);
+    color: #fff;
+    text-decoration: none;
   }
 
-  &__name {
-    font-size: 13.5px;
-    font-weight: 600;
-    color: #93a8c1;
-    letter-spacing: 0.3px;
+  &.active {
+    background: var(--sidebar-active-bg);
+    color: var(--sidebar-active-text);
 
-    @media (max-width: 480px) { display: none; }
+    .nav-icon { color: #fff; }
   }
+
+  .nav-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    color: var(--sidebar-text);
+    flex-shrink: 0;
+  }
+
+  .nav-label { flex: 1; }
 }
 
-// ── Header layout ─────────────────────────────────────────────────────────────
-.mri-header {
-  .header-spacer { flex: 1; }
+// ── Top toolbar ──────────────────────────────────────────────────────────
+.app-toolbar {
+  background: var(--topbar-bg);
+  box-shadow: var(--topbar-shadow);
+  color: var(--text-primary);
+  height: var(--topbar-h);
+  position: sticky;
+  top: 0;
+  z-index: 100;
 
-  .header-user {
-    cursor: pointer;
+  .toolbar-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
+
+  .spacer { flex: 1 1 auto; }
 }
 
-// ── Force header controls to be clearly visible ───────────────────────────────
-:host ::ng-deep {
-  nb-layout-header {
-    nb-action {
-      cursor: pointer;
-      outline: none;
-      border-radius: 4px;
-      transition: background-color 0.15s ease;
+// User avatar button
+.user-btn { margin-left: 8px; }
 
-      &:hover {
-        background-color: rgba(255, 255, 255, 0.06);
-      }
+.user-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--brand-accent);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 
-      &:focus-visible {
-        box-shadow: 0 0 0 2px #3880ff;
-      }
-    }
+.user-menu-header {
+  padding: 10px 16px 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
 
-    nb-action nb-icon {
-      color: #93b4d4 !important;
-      font-size: 1.3rem;
-      transition: color 0.15s ease;
-    }
+  strong { color: var(--text-primary); display: block; }
+}
 
-    nb-action:hover nb-icon {
-      color: #ffffff !important;
-    }
+// ── Main content ──────────────────────────────────────────────────────────
+.shell-content {
+  display: flex;
+  flex-direction: column;
+  background: var(--content-bg);
+  min-height: 100vh;
+}
 
-    nb-user .user-name {
-      color: #c4d6ea !important;
-      font-weight: 600;
-      font-size: 0.85rem;
-    }
-
-    nb-user .user-picture {
-      background-color: #3880ff !important;
-      color: #ffffff !important;
-      font-weight: 700;
-    }
-  }
+.page-content {
+  flex: 1;
+  padding: 24px;
+  overflow-y: auto;
 }

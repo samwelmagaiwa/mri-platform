@@ -1,16 +1,13 @@
 import { Component, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
-import {
-  NbLayoutModule,
-  NbCardModule,
-  NbInputModule,
-  NbFormFieldModule,
-  NbIconModule,
-  NbButtonModule,
-  NbSpinnerModule,
-  NbToastrService,
-} from '@nebular/theme';
+import { MatCardModule } from '@angular/material/card';
+import { MatInputModule } from '@angular/material/input';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatButtonModule } from '@angular/material/button';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { AuthService } from '../../core/auth/auth.service';
 
 function passwordMatchValidator(group: AbstractControl): ValidationErrors | null {
@@ -25,13 +22,12 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
   imports: [
     CommonModule,
     ReactiveFormsModule,
-    NbLayoutModule,
-    NbCardModule,
-    NbInputModule,
-    NbFormFieldModule,
-    NbIconModule,
-    NbButtonModule,
-    NbSpinnerModule,
+    MatCardModule,
+    MatInputModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatButtonModule,
+    MatProgressSpinnerModule,
   ],
   templateUrl: './change-password.component.html',
   styleUrl: './change-password.component.scss',
@@ -39,7 +35,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
 export class ChangePasswordComponent {
   private readonly fb = inject(FormBuilder);
   readonly authService = inject(AuthService);
-  private readonly toastr = inject(NbToastrService);
+  private readonly snackBar = inject(MatSnackBar);
 
   readonly form = this.fb.group(
     {
@@ -67,13 +63,13 @@ export class ChangePasswordComponent {
       .subscribe({
         next: () => {
           this.loading.set(false);
-          this.toastr.success('Your password has been updated successfully', 'Password Changed');
+          this.snackBar.open('Your password has been updated successfully', 'OK', { panelClass: 'snack-success' });
         },
         error: (err) => {
           this.loading.set(false);
           const msg = err?.error?.message || 'Failed to change password. Please verify current password.';
           this.errorMessage.set(msg);
-          this.toastr.danger(msg, 'Update Failed');
+          this.snackBar.open(msg, 'Dismiss', { panelClass: 'snack-error' });
         },
       });
   }

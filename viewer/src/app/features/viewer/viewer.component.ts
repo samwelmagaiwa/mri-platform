@@ -12,15 +12,12 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { interval, Subscription, switchMap, of, catchError } from 'rxjs';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import {
-  NbCardModule,
-  NbButtonModule,
-  NbIconModule,
-  NbSpinnerModule,
-  NbBadgeModule,
-  NbTooltipModule,
-  NbToastrService,
-} from '@nebular/theme';
+import { MatCardModule } from '@angular/material/card';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { StudyService } from '../../core/services/study.service';
 import { AnalysisService } from '../../core/services/analysis.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -37,12 +34,11 @@ const IN_FLIGHT_STATUSES = new Set(['QUEUED', 'RUNNING']);
   imports: [
     CommonModule,
     StatusBadgeComponent,
-    NbCardModule,
-    NbButtonModule,
-    NbIconModule,
-    NbSpinnerModule,
-    NbBadgeModule,
-    NbTooltipModule,
+    MatCardModule,
+    MatButtonModule,
+    MatIconModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule,
   ],
   templateUrl: './viewer.component.html',
   styleUrl: './viewer.component.scss',
@@ -54,7 +50,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
   private readonly analysisService = inject(AnalysisService);
   private readonly auth = inject(AuthService);
   private readonly sanitizer = inject(DomSanitizer);
-  private readonly toastr = inject(NbToastrService);
+  private readonly snackBar = inject(MatSnackBar);
   private readonly http = inject(HttpClient);
   private readonly ngZone = inject(NgZone);
 
@@ -385,7 +381,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
         break;
       case 'image-overlay':
         this.showSegmentationOverlay.update(show => !show);
-        this.toastr.info(`Segmentation Overlay: ${this.showSegmentationOverlay() ? 'ON' : 'OFF'}`, 'Overlay');
+        this.snackBar.open(`Segmentation Overlay: ${this.showSegmentationOverlay() ? 'ON' : 'OFF'}`, 'OK');
         break;
       case 'cine':
         this.toggleCine();
@@ -416,14 +412,14 @@ export class ViewerComponent implements OnInit, OnDestroy {
       this.windowWidth.set(600);
       this.windowLevel.set(200);
     }
-    this.toastr.success(`Applied 3D Preset: ${preset}`, '3D Volume Rendering');
+    this.snackBar.open(`Applied 3D Preset: ${preset}`, 'OK', { panelClass: 'snack-success' });
   }
 
   setLayout(layout: '1-up' | '2-up' | '4-up' | '3D-MPR'): void {
     this.layoutMode.set(layout);
     if (layout === '3D-MPR') {
       this.is3dRendering.set(true);
-      this.toastr.info('3D Multi-Planar Reconstruction (Axial, Sagittal, Coronal) Active', '3D MPR View');
+      this.snackBar.open('3D Multi-Planar Reconstruction (Axial, Sagittal, Coronal) Active', 'OK');
     } else {
       this.is3dRendering.set(false);
     }
@@ -432,14 +428,14 @@ export class ViewerComponent implements OnInit, OnDestroy {
   enable3dVolume(): void {
     this.is3dRendering.set(true);
     this.layoutMode.set('3D-MPR');
-    this.toastr.success('3D Volume Rendering Engine Initialized', '3D Volume');
+    this.snackBar.open('3D Volume Rendering Engine Initialized', 'OK', { panelClass: 'snack-success' });
   }
 
   toggle3d(): void {
     this.is3dRendering.update(v => !v);
     if (this.is3dRendering()) {
       this.layoutMode.set('3D-MPR');
-      this.toastr.success('3D Rendering Mode Enabled', '3D PACS');
+      this.snackBar.open('3D Rendering Mode Enabled', 'OK', { panelClass: 'snack-success' });
     } else {
       this.layoutMode.set('1-up');
     }
@@ -462,7 +458,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
     this.windowLevel.set(50);
     this.currentSlice.set(18);
     this.stopCine();
-    this.toastr.info('Viewport transformations reset to default', 'Reset View');
+    this.snackBar.open('Viewport transformations reset to default', 'OK');
   }
 
   onSliceChange(slice: number): void {
@@ -516,7 +512,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
         this.loadSeriesUids(s.studyInstanceUid);
       },
       error: () => {
-        this.toastr.danger('Could not load study information', 'Viewer Error');
+        this.snackBar.open('Could not load study information', 'Dismiss', { panelClass: 'snack-error' });
         this.loading.set(false);
       },
     });
@@ -555,11 +551,11 @@ export class ViewerComponent implements OnInit, OnDestroy {
         this.loadRegions(j.id);
         this.stopPolling();
         this.loadStudy(this.studyId());
-        this.toastr.success('AI Segmentation Analysis Complete', 'Inference Finished');
+        this.snackBar.open('AI Segmentation Analysis Complete', 'OK', { panelClass: 'snack-success' });
       } else if (j.status === 'FAILED') {
         this.stopPolling();
         this.loadStudy(this.studyId());
-        this.toastr.danger('AI Segmentation Pipeline Failed', 'Inference Failed');
+        this.snackBar.open('AI Segmentation Pipeline Failed', 'Dismiss', { panelClass: 'snack-error' });
       }
     });
   }
@@ -578,10 +574,10 @@ export class ViewerComponent implements OnInit, OnDestroy {
         this.triggeringAnalysis.set(false);
         this.startPolling();
         this.loadStudy(this.studyId());
-        this.toastr.info('AI Analysis Job queued on MONAI server', 'Job Dispatched');
+        this.snackBar.open('AI Analysis Job queued on MONAI server', 'OK');
       },
       error: (err) => {
-        this.toastr.danger(err.error?.error ?? 'Failed to trigger AI analysis', 'Dispatch Error');
+        this.snackBar.open(err.error?.error ?? 'Failed to trigger AI analysis', 'Dismiss', { panelClass: 'snack-error' });
         this.triggeringAnalysis.set(false);
       },
     });
@@ -590,13 +586,13 @@ export class ViewerComponent implements OnInit, OnDestroy {
   reviewRegion(regionId: string, decision: 'ACCEPTED' | 'REJECTED'): void {
     this.analysisService.reviewRegion(regionId, decision).pipe(
       catchError(err => {
-        this.toastr.danger(err.error?.error ?? 'Failed to review region', 'Review Error');
+        this.snackBar.open(err.error?.error ?? 'Failed to review region', 'Dismiss', { panelClass: 'snack-error' });
         return of(null);
       })
     ).subscribe(updated => {
       if (updated) {
         this.regions.update(list => list.map(r => r.id === updated.id ? updated : r));
-        this.toastr.success(`Region ${decision.toLowerCase()} by reviewer`, 'Review Recorded');
+        this.snackBar.open(`Region ${decision.toLowerCase()} by reviewer`, 'OK', { panelClass: 'snack-success' });
       }
     });
   }
