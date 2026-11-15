@@ -17,8 +17,7 @@ import http from 'node:http';
 
 /** Shared keepAlive agent — reuses the TCP connection for all proxied calls */
 const keepAliveAgent = new http.Agent({
-  keepAlive: true,
-  keepAliveMsecs: 60_000,   // send TCP keep-alive probes every 60 s
+  keepAlive: false,         // fresh connection per request — avoids ECONNRESET after restart
   timeout: 600_000,         // socket inactivity timeout: 10 min
   maxSockets: 50,
 });
@@ -28,7 +27,7 @@ export default [
   // ── Spring Boot API (all /api/** routes, including /api/v1/upload) ──────────
   {
     context: ['/api'],
-    target: 'http://localhost:8080',
+    target: 'http://127.0.0.1:8080',
     secure: false,
     changeOrigin: true,
     proxyTimeout: 600_000,   // 10 min — large DICOM ZIP uploads
