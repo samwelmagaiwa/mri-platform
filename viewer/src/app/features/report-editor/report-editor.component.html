@@ -3,8 +3,8 @@
   <!-- ══ Patient Banner ═══════════════════════════════════════════════════ -->
   <header class="re-banner">
     <div class="re-banner__back">
-      <button nbButton ghost status="basic" size="small" (click)="back()">
-        <nb-icon icon="arrow-back-outline"></nb-icon>
+      <button mat-button (click)="back()">
+        <mat-icon>arrow_back</mat-icon>
         Worklist
       </button>
     </div>
@@ -28,14 +28,17 @@
 
       <div class="re-banner__right">
         <app-status-badge [status]="study()!.status" />
-        <a nbButton status="info" size="small" [routerLink]="['/viewer', studyId()]">
-          <nb-icon icon="eye-outline"></nb-icon>
+        <a mat-stroked-button color="primary" [routerLink]="['/viewer', studyId()]">
+          <mat-icon>visibility</mat-icon>
           DICOM Viewer
         </a>
       </div>
     } @else {
       <div class="re-banner__identity">
-        <span class="re-banner__name" [nbSpinner]="loadingStudy()" nbSpinnerStatus="primary">Loading…</span>
+        <span class="re-banner__name">
+          @if (loadingStudy()) { <mat-spinner diameter="16"></mat-spinner> }
+          Loading…
+        </span>
       </div>
       <div class="re-banner__right"></div>
     }
@@ -48,9 +51,9 @@
     <aside class="re-sidebar">
 
       <!-- Patient Demographics -->
-      <section class="re-card" [nbSpinner]="loadingStudy()" nbSpinnerStatus="primary">
+      <section class="re-card">
         <div class="re-card__head">
-          <nb-icon icon="person-outline"></nb-icon>
+          <mat-icon>person</mat-icon>
           <span>Patient Demographics</span>
         </div>
         <div class="re-card__body">
@@ -80,7 +83,7 @@
       <!-- Study Information -->
       <section class="re-card">
         <div class="re-card__head">
-          <nb-icon icon="file-text-outline"></nb-icon>
+          <mat-icon>article</mat-icon>
           <span>Study Information</span>
         </div>
         <div class="re-card__body">
@@ -118,7 +121,7 @@
       <!-- Institution & Referral -->
       <section class="re-card">
         <div class="re-card__head">
-          <nb-icon icon="home-outline"></nb-icon>
+          <mat-icon>home</mat-icon>
           <span>Institution &amp; Referral</span>
         </div>
         <div class="re-card__body">
@@ -141,12 +144,12 @@
       @if (analysisJob()) {
         <section class="re-card re-card--ai">
           <div class="re-card__head">
-            <nb-icon icon="flash-outline"></nb-icon>
+            <mat-icon>bolt</mat-icon>
             <span>AI-Assisted Analysis</span>
           </div>
           <div class="re-card__body">
             <div class="re-ai-banner">
-              <nb-icon icon="alert-triangle-outline"></nb-icon>
+              <mat-icon>warning</mat-icon>
               Output is <strong>advisory only</strong> — radiologist confirmation required.
             </div>
             <div class="re-field">
@@ -162,9 +165,9 @@
               </span>
             </div>
             @if (analysisJob()!.status === 'DONE') {
-              <a nbButton fullWidth status="warning" size="small" class="re-ai-btn"
+              <a mat-stroked-button color="warn" class="re-ai-btn"
                  [routerLink]="['/viewer', studyId()]">
-                <nb-icon icon="checkmark-square-outline"></nb-icon>
+                <mat-icon>check_box</mat-icon>
                 Review AI Regions
               </a>
             }
@@ -176,7 +179,7 @@
       @if (study() && study()!.series.length > 0) {
         <section class="re-card">
           <div class="re-card__head">
-            <nb-icon icon="layers-outline"></nb-icon>
+            <mat-icon>layers</mat-icon>
             <span>DICOM Series ({{ study()!.series.length }})</span>
           </div>
           <ul class="re-series">
@@ -197,12 +200,12 @@
 
     <!-- ── RIGHT: Report Editor ──────────────────────────────────────── -->
     <main class="re-editor">
-      <div class="re-report" [nbSpinner]="loadingReport()" nbSpinnerStatus="primary">
+      <div class="re-report">
 
         <!-- Signed banner -->
         @if (isSigned()) {
           <div class="re-signed-banner">
-            <nb-icon icon="checkmark-circle-2-outline" status="success"></nb-icon>
+            <mat-icon color="accent">check_circle</mat-icon>
             <div>
               <strong>Report Finalized &amp; Signed</strong>
               <p>Signed {{ formatDate(report()!.signedAt) }} by <strong>{{ report()!.authorUsername }}</strong></p>
@@ -213,7 +216,7 @@
         <!-- Report header -->
         <div class="re-report__header">
           <div class="re-report__title">
-            <nb-icon icon="edit-2-outline"></nb-icon>
+            <mat-icon>edit</mat-icon>
             <h2>Diagnostic Report</h2>
           </div>
           <span class="re-report__mode" [class.re-report__mode--signed]="isSigned()">
@@ -226,8 +229,7 @@
           <div class="re-form__group">
             <label class="re-form__label">Clinical Findings &amp; Observations</label>
             <textarea
-              nbInput
-              fullWidth
+              class="re-textarea"
               formControlName="content"
               rows="14"
               placeholder="Enter detailed radiological findings, technique, sequence parameters, and observations..."
@@ -238,11 +240,9 @@
           <div class="re-form__group">
             <label class="re-form__label">Impression / Conclusion</label>
             <textarea
-              nbInput
-              fullWidth
+              class="re-textarea re-form__textarea--impression"
               formControlName="impression"
               rows="5"
-              class="re-form__textarea--impression"
               placeholder="Summarise key diagnostic findings, differential diagnoses, and clinical recommendations..."
               [class.re-form__textarea--readonly]="isSigned()"
             ></textarea>
@@ -250,31 +250,31 @@
 
           @if (!isSigned()) {
             <div class="re-form__actions">
-              <button type="button" nbButton status="basic"
+              <button type="button" mat-stroked-button
                       [disabled]="saving() || confirmingSign()"
-                      [nbSpinner]="saving()" nbSpinnerStatus="control"
                       (click)="saveDraft()">
-                <nb-icon icon="save-outline"></nb-icon>
+                @if (saving()) { <mat-spinner diameter="16"></mat-spinner> }
+                @else { <mat-icon>save</mat-icon> }
                 Save Draft
               </button>
 
               @if (!confirmingSign()) {
-                <button type="button" nbButton status="success"
+                <button type="button" mat-raised-button color="accent"
                         [disabled]="!canSign() || signing()"
-                        [nbSpinner]="signing()" nbSpinnerStatus="control"
                         (click)="requestSign()">
-                  <nb-icon icon="checkmark-circle-2-outline"></nb-icon>
+                  @if (signing()) { <mat-spinner diameter="16"></mat-spinner> }
+                  @else { <mat-icon>check_circle</mat-icon> }
                   Sign &amp; Finalize
                 </button>
               } @else {
                 <div class="re-sign-confirm">
-                  <nb-icon icon="alert-triangle-outline"></nb-icon>
+                  <mat-icon>warning</mat-icon>
                   <span>This action is <strong>irreversible</strong>. The report becomes read-only. Continue?</span>
-                  <button type="button" nbButton status="success" size="small" (click)="sign()">
-                    <nb-icon icon="checkmark-outline"></nb-icon>
+                  <button type="button" mat-raised-button color="accent" (click)="sign()">
+                    <mat-icon>check</mat-icon>
                     Yes, Sign
                   </button>
-                  <button type="button" nbButton ghost status="basic" size="small" (click)="cancelSign()">
+                  <button type="button" mat-button (click)="cancelSign()">
                     Cancel
                   </button>
                 </div>
@@ -287,14 +287,14 @@
         @if (report()?.addenda?.length) {
           <div class="re-addenda">
             <div class="re-addenda__title">
-              <nb-icon icon="attach-outline"></nb-icon>
+              <mat-icon>attach_file</mat-icon>
               <h3>Official Addenda ({{ report()!.addenda.length }})</h3>
             </div>
             @for (a of report()!.addenda; track a.id) {
               <div class="re-addendum">
                 <div class="re-addendum__meta">
                   <span class="re-addendum__author">
-                    <nb-icon icon="person-outline"></nb-icon>
+                    <mat-icon>person</mat-icon>
                     {{ a.authorUsername }}
                   </span>
                   <span class="re-addendum__date">{{ formatDate(a.createdAt) }}</span>
@@ -308,25 +308,25 @@
         @if (isSigned()) {
           <div class="re-addendum-ctrl">
             @if (!showAddendumForm()) {
-              <button nbButton status="primary" outline (click)="showAddendumForm.set(true)">
-                <nb-icon icon="plus-outline"></nb-icon>
+              <button mat-stroked-button color="primary" (click)="showAddendumForm.set(true)">
+                <mat-icon>add</mat-icon>
                 Add Formal Addendum
               </button>
             } @else {
               <div class="re-addendum-form">
                 <label class="re-form__label">Addendum Note</label>
-                <textarea nbInput fullWidth rows="4"
+                <textarea class="re-textarea" rows="4"
                   [value]="addendumText()"
                   (input)="addendumText.set($any($event.target).value)"
                   placeholder="Enter supplementary clinical findings or corrections..."
                 ></textarea>
                 <div class="re-addendum-form__actions">
-                  <button nbButton ghost status="basic" (click)="showAddendumForm.set(false)">Cancel</button>
-                  <button nbButton status="primary"
+                  <button mat-button (click)="showAddendumForm.set(false)">Cancel</button>
+                  <button mat-raised-button color="primary"
                           [disabled]="!addendumText().trim() || addingAddendum()"
-                          [nbSpinner]="addingAddendum()" nbSpinnerStatus="control"
                           (click)="submitAddendum()">
-                    <nb-icon icon="checkmark-outline"></nb-icon>
+                    @if (addingAddendum()) { <mat-spinner diameter="16"></mat-spinner> }
+                    @else { <mat-icon>check</mat-icon> }
                     Submit Addendum
                   </button>
                 </div>

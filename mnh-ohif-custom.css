@@ -1,0 +1,115 @@
+/* ═══════════════════════════════════════════════════════════════════
+   MNH Mloganzila PACS — OHIF Viewer Custom Branding & Layout CSS
+   Injected via index.html. No rebuild required.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Hide original OHIF logo + "Open Health Imaging Foundation" text ── */
+/* Target the ohif logo SVG image */
+img[src*="ohif-logo"],
+img[src*="ohif-logo-light"] {
+  display: none !important;
+}
+
+/* Target the "Open Health" and "Imaging Foundation" text spans */
+[class*="StudyBrowser"] p,
+[class*="study-browser"] p,
+.mt-3.flex.flex-col.items-center > p,
+.flex.flex-col.items-center.pt-5 > p {
+  display: none !important;
+}
+
+/* ── 2. MNH Logo container — inject via ::before pseudo or background ── */
+/* Replace where the OHIF logo normally sits in the left panel header */
+.flex.h-\[52px\].items-center.justify-between,
+[class*="StudyBrowser"] > div:first-child,
+.h-\[52px\] {
+  /* Keep existing layout */
+}
+
+/* Target the logo wrapper in the left sidebar */
+.ohif-logo-container,
+[data-cy="ohif-logo"],
+a[href*="ohif"] img,
+/* Common OHIF v3 Tailwind pattern for logo area: */
+.mt-3.flex.flex-col.items-center,
+.flex.flex-col.items-center.pt-5 {
+  position: relative;
+}
+
+/* ── 3. MNH Logo replacement via CSS content injection ── */
+/* The logo area in OHIF left panel bottom */
+.mt-3.flex.flex-col.items-center::before,
+.flex.flex-col.items-center.pt-5::before {
+  content: '';
+  display: block;
+  width: 60px;
+  height: 60px;
+  background-image: url('/assets/mnh-logo.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  margin-bottom: 4px;
+}
+
+/* Hide any SVG-based OHIF logo in the sidebar */
+.mt-3.flex.flex-col.items-center svg,
+.flex.flex-col.items-center.pt-5 svg {
+  display: none !important;
+}
+
+/* ── 4. Toolbar dropdown: horizontal grid layout ── */
+/* The annotation tools dropdown currently shows as a vertical list.
+   Make it a horizontal row of icon+label tiles. */
+
+/* Dropdown container — make it a flex row wrap */
+[class*="ToolbarSplitButton"] [class*="dropdown"],
+[class*="ToolbarButtonList"],
+[data-cy="toolbar-end-buttons"] + div [class*="list"],
+/* OHIF v3 Tailwind classes for the split-button dropdown: */
+.absolute.top-0.flex.flex-col,
+.bg-primary-dark.flex.flex-col.gap-0\.5,
+.bg-primary-dark.flex.flex-col {
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  min-width: 320px !important;
+  max-width: 480px !important;
+  padding: 8px !important;
+  gap: 6px !important;
+}
+
+/* Each tool button in the dropdown — make square tile with icon on top */
+[class*="ToolbarSplitButton"] [class*="dropdown"] button,
+[class*="ToolbarButtonList"] button,
+.bg-primary-dark.flex.flex-col > button,
+.absolute.top-0.flex.flex-col > button {
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 68px !important;
+  height: 68px !important;
+  padding: 6px 4px !important;
+  border-radius: 6px !important;
+  gap: 4px !important;
+  font-size: 0.65rem !important;
+  text-align: center !important;
+  line-height: 1.2 !important;
+  white-space: normal !important;
+}
+
+/* Icon in each tile — ensure it shows prominently */
+[class*="ToolbarSplitButton"] [class*="dropdown"] button svg,
+[class*="ToolbarButtonList"] button svg,
+.bg-primary-dark.flex.flex-col > button svg {
+  width: 24px !important;
+  height: 24px !important;
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+}
+
+/* Label text in each tile */
+[class*="ToolbarSplitButton"] [class*="dropdown"] button span:last-child,
+[class*="ToolbarButtonList"] button span:last-child {
+  display: block !important;
+  font-size: 0.62rem !important;
+  margin-top: 2px !important;
+}
