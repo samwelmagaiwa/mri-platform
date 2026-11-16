@@ -8,6 +8,8 @@ export type StudyStatus =
   | 'REPORTED'
   | 'FAILED';
 
+export type StudyPriority = 'STAT' | 'URGENT' | 'ROUTINE';
+
 export interface StudySummary {
   id: string;
   orthancId: string;
@@ -18,9 +20,61 @@ export interface StudySummary {
   description: string | null;
   modality: string | null;
   status: StudyStatus;
+  priority: StudyPriority;
   seriesCount: number;
   imageCount: number;
   receivedAt: string;
+}
+
+export interface ShareLink {
+  id: string;
+  studyId: string;
+  token?: string;
+  expiresAt: string;
+  revokedAt?: string | null;
+}
+
+export interface ReportTemplate {
+  id: string;
+  name: string;
+  modality: string | null;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FhirOrder {
+  id: string;
+  fhirRequestId: string;
+  accessionNumber: string | null;
+  patientId: string | null;
+  patientName: string | null;
+  modality: string | null;
+  priority: string | null;
+  requester: string | null;
+  clinicalNotes: string | null;
+  status: string;
+  studyId: string | null;
+  matchedAt: string | null;
+  receivedAt: string;
+}
+
+export interface Department {
+  id: string;
+  name: string;
+  code: string;
+}
+
+export interface ResearchExportRequest {
+  id: string;
+  requesterId: string | null;
+  studyIds: string[];
+  purpose: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPORTED';
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  exportPath: string | null;
+  createdAt: string;
 }
 
 export interface SeriesInfo {

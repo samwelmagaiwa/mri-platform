@@ -56,6 +56,10 @@ public class AnalysisJob {
   @Column(name = "requested_models", columnDefinition = "text")
   private String requestedModels;
 
+  /** True when the radiologist accepted the AI result (set via PATCH …/accept). */
+  @Column(name = "accepted")
+  private Boolean accepted;
+
   public java.util.List<String> getRequestedModelList() {
     if (requestedModels == null || requestedModels.isBlank()) {
       return java.util.List.of();

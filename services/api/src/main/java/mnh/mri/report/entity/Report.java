@@ -43,6 +43,12 @@ public class Report {
   @Column(name = "signed_at")
   private Instant signedAt;
 
+  @Column(name = "pdf_version", nullable = false)
+  private int pdfVersion = 0;
+
+  @Column(name = "pdf_generated_at")
+  private Instant pdfGeneratedAt;
+
   @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt = Instant.now();
 

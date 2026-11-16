@@ -110,10 +110,33 @@
           </div>
         }
 
+        <!-- Template picker -->
+        @if (!isSigned() && templates().length > 0) {
+          <div class="re-template-bar">
+            <mat-icon>description</mat-icon>
+            <span class="re-template-bar__label">Load template:</span>
+            <div class="re-template-chips">
+              @for (t of templates(); track t.id) {
+                <button type="button" class="re-template-chip" (click)="applyTemplate(t)"
+                        [title]="t.body">{{ t.name }}</button>
+              }
+            </div>
+          </div>
+        }
+
         <!-- Form -->
         <form [formGroup]="form" class="re-form">
           <div class="re-form__group">
-            <label class="re-form__label"><mat-icon>biotech</mat-icon>Clinical Findings &amp; Observations</label>
+            <div class="re-form__label-row">
+              <label class="re-form__label"><mat-icon>biotech</mat-icon>Clinical Findings &amp; Observations</label>
+              @if (!isSigned() && speechSupported) {
+                <button type="button" class="re-mic-btn" [class.re-mic-btn--active]="isListening() && dictationTarget() === 'content'"
+                        (click)="toggleDictation('content')"
+                        [title]="isListening() && dictationTarget() === 'content' ? 'Stop dictation' : 'Dictate findings'">
+                  <mat-icon>{{ isListening() && dictationTarget() === 'content' ? 'mic' : 'mic_none' }}</mat-icon>
+                </button>
+              }
+            </div>
             <textarea
               class="re-textarea"
               formControlName="content"
@@ -124,7 +147,16 @@
           </div>
 
           <div class="re-form__group">
-            <label class="re-form__label"><mat-icon>fact_check</mat-icon>Impression / Conclusion</label>
+            <div class="re-form__label-row">
+              <label class="re-form__label"><mat-icon>fact_check</mat-icon>Impression / Conclusion</label>
+              @if (!isSigned() && speechSupported) {
+                <button type="button" class="re-mic-btn" [class.re-mic-btn--active]="isListening() && dictationTarget() === 'impression'"
+                        (click)="toggleDictation('impression')"
+                        [title]="isListening() && dictationTarget() === 'impression' ? 'Stop dictation' : 'Dictate impression'">
+                  <mat-icon>{{ isListening() && dictationTarget() === 'impression' ? 'mic' : 'mic_none' }}</mat-icon>
+                </button>
+              }
+            </div>
             <textarea
               class="re-textarea re-form__textarea--impression"
               formControlName="impression"

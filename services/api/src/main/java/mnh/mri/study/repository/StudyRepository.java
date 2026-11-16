@@ -17,6 +17,8 @@ public interface StudyRepository
 
   boolean existsByOrthancId(String orthancId);
 
+  Optional<Study> findByAccessionNumber(String accessionNumber);
+
   /** All registered Orthanc study IDs — used to diff against Orthanc during reconciliation. */
   @Query("select s.orthancId from Study s")
   Set<String> findAllOrthancIds();

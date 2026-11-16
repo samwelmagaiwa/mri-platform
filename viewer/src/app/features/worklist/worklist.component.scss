@@ -247,6 +247,34 @@ $muted:       #78849e;
   .mi--report  { color: #3f51b5; }
   .mi--details { color: #00796b; }
   .mi--tags    { color: #6d4c41; }
+  .mi--pdf     { color: #c62828; }
   .mi--delete  { color: #c62828; }
   .mi-delete span { color: #c62828; }
+}
+
+// ── Priority badges ────────────────────────────────────────────────────────
+.priority-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.priority-stat    { background: #ffcdd2; color: #b71c1c; border: 1px solid #ef9a9a; }
+.priority-urgent  { background: #fff3e0; color: #e65100; border: 1px solid #ffcc80; }
+.priority-routine { background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; }
+
+// ── Priority row highlights ────────────────────────────────────────────────
+.wl-row--stat   { background: #fff8f8 !important; }
+.wl-row--urgent { background: #fffdf5 !important; }
+
+.col-priority { width: 90px; }
+
+// ── Priority toggle ────────────────────────────────────────────────────────
+.priority-toggle {
+  .toggle-stat .mdc-button__label { color: #b71c1c; font-weight: 700; }
+  .toggle-urgent .mdc-button__label { color: #e65100; font-weight: 600; }
 }

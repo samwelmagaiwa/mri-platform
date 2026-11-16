@@ -18,6 +18,7 @@ import {
   Subscription,
   interval,
 } from 'rxjs';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatCardModule } from '@angular/material/card';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -36,7 +37,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { StudyService } from '../../core/services/study.service';
-import { StudySummary, StudyWorklist } from '../../core/models/study.model';
+import { StudySummary, StudyPriority, StudyWorklist } from '../../core/models/study.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { AuthService } from '../../core/auth/auth.service';
 
@@ -63,6 +64,7 @@ import { AuthService } from '../../core/auth/auth.service';
     MatToolbarModule,
     MatButtonToggleModule,
     MatProgressBarModule,
+    MatChipsModule,
   ],
   templateUrl: './worklist.component.html',
   styleUrl: './worklist.component.scss',
@@ -74,6 +76,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly destroy$ = new Subject<void>();
   private autoRefreshSub?: Subscription;
+  private sseSource?: EventSource;
 
   readonly isAdmin = this.authService.isAdmin;
   readonly deletingStudyId = signal<string | null>(null);
@@ -88,6 +91,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
   readonly descriptionFilter= new FormControl('');
   readonly accessionFilter  = new FormControl('');
   readonly statusFilter     = signal<string>('');
+  readonly priorityFilter   = signal<string>('');
   readonly showFilters      = signal(false);
 
   // ── Sort ─────────────────────────────────────────────────────────────────
@@ -144,8 +148,15 @@ export class WorklistComponent implements OnInit, OnDestroy {
 
   // Columns shown in mat-table
   readonly displayedColumns = [
-    'patient', 'mrn', 'studyDate', 'modality',
+    'priority', 'patient', 'mrn', 'studyDate', 'modality',
     'description', 'instances', 'status', 'actions',
+  ];
+
+  readonly priorityOptions = [
+    { value: '', label: 'All Priorities' },
+    { value: 'STAT', label: 'STAT' },
+    { value: 'URGENT', label: 'Urgent' },
+    { value: 'ROUTINE', label: 'Routine' },
   ];
 
   ngOnInit(): void {
@@ -162,12 +173,35 @@ export class WorklistComponent implements OnInit, OnDestroy {
       .subscribe(() => { this.currentPage.set(0); this.load(); });
 
     this.load();
+    this.connectSse();
   }
 
   ngOnDestroy(): void {
     this.stopAutoRefresh();
+    this.sseSource?.close();
     this.destroy$.next();
     this.destroy$.complete();
+  }
+
+  private connectSse(): void {
+    try {
+      this.sseSource = new EventSource('/api/v1/worklist/events');
+      this.sseSource.addEventListener('worklist-updated', () => {
+        this.load(true);
+        const p = this.priorityFilter();
+        if (!p) {
+          // Flash a brief banner for STAT arrivals
+          this.snackBar.open('Worklist updated', undefined, { duration: 1500 });
+        }
+      });
+      this.sseSource.onerror = () => {
+        // Reconnect after 15 s on error
+        this.sseSource?.close();
+        setTimeout(() => this.connectSse(), 15_000);
+      };
+    } catch {
+      // SSE not available (e.g. in tests)
+    }
   }
 
   load(silent = false): void {
@@ -184,10 +218,11 @@ export class WorklistComponent implements OnInit, OnDestroy {
     const q        = queryParts.length > 0 ? queryParts.join(' ') : undefined;
     const modality = this.modalityFilter.value?.trim() || undefined;
     const status   = this.statusFilter() || undefined;
+    const priority = this.priorityFilter() || undefined;
     const sort     = `${this.sortField()},${this.sortOrder()}`;
 
     this.studyService
-      .getWorklist({ q, status, modality, page: this.currentPage(), size: this.pageSize, sort })
+      .getWorklist({ q, status, modality, priority, page: this.currentPage(), size: this.pageSize, sort })
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (data) => {
@@ -250,6 +285,53 @@ export class WorklistComponent implements OnInit, OnDestroy {
     this.statusFilter.set(value);
     this.currentPage.set(0);
     this.load();
+  }
+
+  onPriorityChange(value: string): void {
+    this.priorityFilter.set(value);
+    this.currentPage.set(0);
+    this.load();
+  }
+
+  setPriority(study: StudySummary, priority: StudyPriority, event: Event): void {
+    event.stopPropagation();
+    this.studyService.setPriority(study.id, priority).subscribe({
+      next: (updated) => {
+        this.snackBar.open(`Priority set to ${priority}`, undefined, { duration: 2000 });
+        this.load(true);
+      },
+      error: () => this.snackBar.open('Failed to set priority', 'Dismiss', { duration: 3000 }),
+    });
+  }
+
+  sendStudy(study: StudySummary, nodeName: string): void {
+    this.studyService.sendStudy(study.id, nodeName).subscribe({
+      next: () => this.snackBar.open(`Sending to ${nodeName}…`, undefined, { duration: 3000 }),
+      error: () => this.snackBar.open('C-STORE failed', 'Dismiss', { duration: 3000 }),
+    });
+  }
+
+  downloadPdf(study: StudySummary, event: Event): void {
+    event.stopPropagation();
+    this.studyService.downloadReportPdf(study.id).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `report-${study.id}.pdf`;
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+      error: () => this.snackBar.open('Report PDF not available', 'Dismiss', { duration: 3000 }),
+    });
+  }
+
+  priorityClass(priority: string): string {
+    switch (priority) {
+      case 'STAT': return 'priority-stat';
+      case 'URGENT': return 'priority-urgent';
+      default: return 'priority-routine';
+    }
   }
 
   goToPage(page: number): void {

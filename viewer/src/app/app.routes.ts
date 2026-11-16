@@ -95,6 +95,37 @@ export const routes: Routes = [
           ),
         canActivate: [roleGuard(...SLICER_ROLES)],
       },
+      {
+        path: 'report-templates',
+        loadComponent: () =>
+          import('./features/report-templates/report-templates.component').then((m) => m.ReportTemplatesComponent),
+      },
+      {
+        path: 'departments',
+        loadComponent: () =>
+          import('./features/departments/departments.component').then((m) => m.DepartmentsComponent),
+        canActivate: [roleGuard('ADMIN')],
+      },
+      {
+        path: 'fhir-orders',
+        loadComponent: () =>
+          import('./features/fhir-orders/fhir-orders.component').then((m) => m.FhirOrdersComponent),
+      },
+      {
+        path: 'research-exports',
+        loadComponent: () =>
+          import('./features/research-export/research-export.component').then((m) => m.ResearchExportComponent),
+      },
+      {
+        path: 'ai-analytics',
+        loadComponent: () =>
+          import('./features/ai-analytics/ai-analytics.component').then((m) => m.AiAnalyticsComponent),
+      },
+      {
+        path: 'notifications',
+        loadComponent: () =>
+          import('./features/notification-prefs/notification-prefs.component').then((m) => m.NotificationPrefsComponent),
+      },
       { path: '', redirectTo: 'worklist', pathMatch: 'full' },
     ],
   },

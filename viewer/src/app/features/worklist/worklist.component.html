@@ -81,12 +81,22 @@
 
   <div class="table-container">
 
-    <!-- ══ Status chips + quick search ═══════════════════════════════════ -->
+    <!-- ══ Status + priority chips + quick search ═══════════════════════ -->
     <div class="table-tools">
       <mat-button-toggle-group class="status-toggle" [value]="statusFilter()"
                                (change)="onStatusChange($event.value)" aria-label="Filter by status">
         @for (opt of statusOptions; track opt.value) {
           <mat-button-toggle [value]="opt.value">{{ opt.value === '' ? 'All' : opt.label }}</mat-button-toggle>
+        }
+      </mat-button-toggle-group>
+
+      <mat-button-toggle-group class="priority-toggle" [value]="priorityFilter()"
+                               (change)="onPriorityChange($event.value)" aria-label="Filter by priority">
+        @for (opt of priorityOptions; track opt.value) {
+          <mat-button-toggle [value]="opt.value" [class.toggle-stat]="opt.value === 'STAT'"
+                             [class.toggle-urgent]="opt.value === 'URGENT'">
+            {{ opt.label }}
+          </mat-button-toggle>
         }
       </mat-button-toggle-group>
 
@@ -113,6 +123,7 @@
     <table class="rtable">
       <thead>
         <tr>
+          <th class="col-priority">Priority</th>
           <th class="col-num">#</th>
           <th class="cell-left">
             <button class="sort-btn" (click)="toggleSort('patientName')">
@@ -134,7 +145,11 @@
       </thead>
       <tbody>
         @for (s of studies(); track s.id; let i = $index) {
-          <tr class="wl-row" (click)="openViewer(s)">
+          <tr class="wl-row" [class.wl-row--stat]="s.priority === 'STAT'"
+              [class.wl-row--urgent]="s.priority === 'URGENT'" (click)="openViewer(s)">
+            <td class="col-priority" data-label="Priority">
+              <span class="priority-badge" [ngClass]="priorityClass(s.priority)">{{ s.priority }}</span>
+            </td>
             <td class="col-num" data-label="#">{{ currentPage() * pageSize + i + 1 }}</td>
             <td class="cell-left" data-label="Patient">
               <span class="wl-patient">
@@ -170,12 +185,33 @@
                     <button mat-menu-item (click)="openStudy(s)">
                       <mat-icon class="mi mi--report">description</mat-icon><span>Report</span>
                     </button>
+                    @if (s.status === 'REPORTED') {
+                      <button mat-menu-item (click)="downloadPdf(s, $event)">
+                        <mat-icon class="mi mi--pdf">picture_as_pdf</mat-icon><span>Download PDF</span>
+                      </button>
+                    }
                     <button mat-menu-item (click)="openDetails(s)">
                       <mat-icon class="mi mi--details">info</mat-icon><span>Study details</span>
                     </button>
                     <button mat-menu-item (click)="openTags(s)">
                       <mat-icon class="mi mi--tags">label</mat-icon><span>DICOM tags</span>
                     </button>
+                    <mat-divider></mat-divider>
+                    <!-- ── Priority submenu ─────────────────────────────── -->
+                    <button mat-menu-item [matMenuTriggerFor]="priorityMenu">
+                      <mat-icon class="mi">priority_high</mat-icon><span>Set priority…</span>
+                    </button>
+                    <mat-menu #priorityMenu="matMenu">
+                      <button mat-menu-item (click)="setPriority(s, 'STAT', $event)">
+                        <span class="priority-badge priority-stat">STAT</span>
+                      </button>
+                      <button mat-menu-item (click)="setPriority(s, 'URGENT', $event)">
+                        <span class="priority-badge priority-urgent">URGENT</span>
+                      </button>
+                      <button mat-menu-item (click)="setPriority(s, 'ROUTINE', $event)">
+                        <span class="priority-badge priority-routine">ROUTINE</span>
+                      </button>
+                    </mat-menu>
                     @if (isAdmin()) {
                       <mat-divider></mat-divider>
                       <button mat-menu-item class="mi-delete" (click)="confirmDelete(s)">

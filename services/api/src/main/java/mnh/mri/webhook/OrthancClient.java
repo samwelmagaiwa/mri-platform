@@ -303,6 +303,23 @@ public class OrthancClient {
     }
   }
 
+  /** Sends a study to a registered DICOM modality via C-STORE (Orthanc /modalities/{name}/store). */
+  public void sendStudyToModality(String orthancStudyId, String modalityName) {
+    try {
+      HttpHeaders headers = new HttpHeaders();
+      headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+      // Orthanc /store accepts an array of resource IDs
+      restTemplate.exchange(
+          orthancBaseUrl + "/modalities/" + modalityName + "/store",
+          HttpMethod.POST,
+          new HttpEntity<>(List.of(orthancStudyId), headers),
+          Void.class);
+      log.info("C-STORE sent orthancId={} to modality={}", orthancStudyId, modalityName);
+    } catch (RestClientException e) {
+      throw new RuntimeException("C-STORE to " + modalityName + " failed: " + e.getMessage(), e);
+    }
+  }
+
   public static final class OrthancUploadException extends RuntimeException {
     public OrthancUploadException(String message) { super(message); }
   }

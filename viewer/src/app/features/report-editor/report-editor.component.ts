@@ -19,8 +19,12 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatSelectModule } from '@angular/material/select';
+import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { StudyService } from '../../core/services/study.service';
 import { ReportService } from '../../core/services/report.service';
+import { ReportTemplateService } from '../../core/services/study.service';
+import { ReportTemplate } from '../../core/models/study.model';
 import { AnalysisService } from '../../core/services/analysis.service';
 import { StudyDetail } from '../../core/models/study.model';
 import { Report } from '../../core/models/report.model';
@@ -43,6 +47,8 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
     MatButtonModule,
     MatProgressSpinnerModule,
     MatTooltipModule,
+    MatSelectModule,
+    MatSnackBarModule,
   ],
   templateUrl: './report-editor.component.html',
   styleUrl: './report-editor.component.scss',
@@ -55,6 +61,7 @@ export class ReportEditorComponent implements OnInit {
   private readonly studyService = inject(StudyService);
   private readonly reportService = inject(ReportService);
   private readonly analysisService = inject(AnalysisService);
+  private readonly templateService = inject(ReportTemplateService);
   private readonly snackBar = inject(MatSnackBar);
 
   readonly studyId = signal<string>('');
@@ -72,6 +79,14 @@ export class ReportEditorComponent implements OnInit {
   readonly showAddendumForm = signal(false);
   readonly addendumText = signal('');
   readonly confirmingSign = signal(false);
+
+  // ── Voice dictation ──────────────────────────────────────────────────────
+  readonly isListening = signal(false);
+  readonly dictationTarget = signal<'content' | 'impression'>('content');
+  private recognition: any = null;
+
+  // ── Report templates ─────────────────────────────────────────────────────
+  readonly templates = signal<ReportTemplate[]>([]);
 
   readonly form = this.fb.nonNullable.group({
     content: [''],
@@ -120,6 +135,60 @@ export class ReportEditorComponent implements OnInit {
       this.analysisJob.set(j);
       if (j?.status === 'DONE') this.loadAiRegions(id, j.id);
     });
+    this.templateService.list().pipe(catchError(() => of([]))).subscribe(t => this.templates.set(t));
+  }
+
+  // ── Voice dictation ──────────────────────────────────────────────────────
+  get speechSupported(): boolean {
+    return !!(window as any).SpeechRecognition || !!(window as any).webkitSpeechRecognition;
+  }
+
+  toggleDictation(target: 'content' | 'impression'): void {
+    if (this.isListening()) {
+      this.stopDictation();
+    } else {
+      this.startDictation(target);
+    }
+  }
+
+  private startDictation(target: 'content' | 'impression'): void {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) { this.snackBar.open('Voice dictation not supported in this browser', 'Dismiss', { duration: 4000 }); return; }
+    this.dictationTarget.set(target);
+    this.recognition = new SR();
+    this.recognition.continuous = true;
+    this.recognition.interimResults = true;
+    this.recognition.lang = 'en-US';
+
+    let baseText = this.form.get(target)?.value ?? '';
+    this.recognition.onresult = (event: any) => {
+      let interim = '';
+      let final = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const t = event.results[i][0].transcript;
+        if (event.results[i].isFinal) { final += t + ' '; } else { interim += t; }
+      }
+      if (final) { baseText += final; }
+      this.form.patchValue({ [target]: baseText + interim });
+    };
+    this.recognition.onerror = () => { this.isListening.set(false); };
+    this.recognition.onend   = () => { this.isListening.set(false); };
+    this.recognition.start();
+    this.isListening.set(true);
+  }
+
+  private stopDictation(): void {
+    this.recognition?.stop();
+    this.isListening.set(false);
+  }
+
+  // ── Template picker ──────────────────────────────────────────────────────
+  applyTemplate(template: ReportTemplate): void {
+    const v = this.form.getRawValue();
+    if ((v.content?.trim() || v.impression?.trim()) &&
+        !confirm('Apply this template? Your current text will be replaced.')) return;
+    this.form.patchValue({ content: template.body, impression: '' });
+    this.form.markAsDirty();
   }
 
   dicomStr(tag: string): string {

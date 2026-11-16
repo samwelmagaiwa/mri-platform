@@ -104,15 +104,24 @@ export class ShellComponent {
     }
     items.push({ label: 'Worklist',    icon: 'list',          route: '/worklist',
                  section: roles.includes('ADMIN') ? undefined : 'Clinical' });
+    // Clinical workflow items (all authenticated users)
+    items.push(
+      { label: 'Report Templates', icon: 'description',    route: '/report-templates', section: 'Clinical' },
+      { label: 'FHIR Orders',      icon: 'medication',     route: '/fhir-orders' },
+      { label: 'Research Export',  icon: 'science',        route: '/research-exports' },
+      { label: 'Notifications',    icon: 'notifications',  route: '/notifications' },
+    );
     if (roles.includes('ADMIN') || roles.includes('ML_ENGINEER')) {
-      items.push({ label: 'AI Models',  icon: 'memory',        route: '/models' });
+      items.push({ label: 'AI Models',    icon: 'memory',      route: '/models',       section: 'AI' });
+      items.push({ label: 'AI Analytics', icon: 'analytics',   route: '/ai-analytics' });
     }
     if (roles.includes('ADMIN') || roles.includes('TECHNICIAN')) {
-      items.push({ label: 'Upload',     icon: 'cloud_upload',  route: '/upload' });
+      items.push({ label: 'Upload',       icon: 'cloud_upload', route: '/upload' });
     }
     if (roles.includes('ADMIN')) {
       items.push(
-        { label: 'User Admin',  icon: 'people',       route: '/admin', section: 'Administration' },
+        { label: 'User Admin',  icon: 'people',       route: '/admin',        section: 'Administration' },
+        { label: 'Departments', icon: 'business',     route: '/departments' },
         { label: 'DICOM Nodes', icon: 'wifi',         route: '/dicom-nodes' },
         { label: 'Audit Log',   icon: 'assignment',   route: '/audit' },
       );

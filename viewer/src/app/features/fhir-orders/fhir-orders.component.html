@@ -1,0 +1,58 @@
+<div class="fhir-page">
+  <mat-toolbar class="fhir-toolbar">
+    <mat-icon>medication</mat-icon>
+    <h1>FHIR Orders</h1>
+    <span class="spacer"></span>
+    <mat-button-toggle-group [value]="viewMode()" (change)="onModeChange($event.value)">
+      <mat-button-toggle value="all">All</mat-button-toggle>
+      <mat-button-toggle value="pending">Pending</mat-button-toggle>
+    </mat-button-toggle-group>
+    <button mat-icon-button (click)="load()" matTooltip="Refresh"><mat-icon>refresh</mat-icon></button>
+  </mat-toolbar>
+
+  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+  <table class="fhir-table mat-elevation-z2">
+    <thead>
+      <tr>
+        <th>Accession #</th>
+        <th>Patient</th>
+        <th>Modality</th>
+        <th>Received</th>
+        <th>Status</th>
+        <th>Match Study</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (o of orders(); track o.id) {
+        <tr>
+          <td class="mono">{{ o.accessionNumber || '—' }}</td>
+          <td>{{ o.patientName || o.patientId || '—' }}</td>
+          <td>{{ o.modality || '—' }}</td>
+          <td class="date-col">{{ formatDate(o.receivedAt) }}</td>
+          <td><span class="fhir-status" [ngClass]="statusClass(o.status)">{{ o.status }}</span></td>
+          <td class="match-col">
+            @if (o.status === 'PENDING') {
+              <div class="match-row">
+                <mat-form-field appearance="outline" class="match-field">
+                  <input matInput [formControl]="matchStudyId" placeholder="Study UUID">
+                </mat-form-field>
+                <button mat-flat-button color="accent" [disabled]="matchingOrderId() === o.id"
+                        (click)="match(o.id)">
+                  {{ matchingOrderId() === o.id ? '…' : 'Match' }}
+                </button>
+              </div>
+            } @else {
+              <span class="muted">{{ o.matchedStudyId ? 'Matched' : '—' }}</span>
+            }
+          </td>
+        </tr>
+      }
+      @empty {
+        @if (!loading()) {
+          <tr><td colspan="6" class="empty-cell">No orders found.</td></tr>
+        }
+      }
+    </tbody>
+  </table>
+</div>
