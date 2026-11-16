@@ -10,23 +10,26 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { switchMap, catchError, of } from 'rxjs';
-import {
-  NbCardModule,
-  NbInputModule,
-  NbFormFieldModule,
-  NbIconModule,
-  NbButtonModule,
-  NbSpinnerModule,
-  NbBadgeModule,
-  NbToastrService,
-  NbTooltipModule,
-} from '@nebular/theme';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { MatCardModule } from '@angular/material/card';
+import { MatInputModule } from '@angular/material/input';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatButtonModule } from '@angular/material/button';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatSelectModule } from '@angular/material/select';
+import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { StudyService } from '../../core/services/study.service';
 import { ReportService } from '../../core/services/report.service';
+import { ReportTemplateService } from '../../core/services/study.service';
+import { ReportTemplate } from '../../core/models/study.model';
 import { AnalysisService } from '../../core/services/analysis.service';
 import { StudyDetail } from '../../core/models/study.model';
 import { Report } from '../../core/models/report.model';
-import { AnalysisJob } from '../../core/models/analysis.model';
+import { AnalysisJob, SuggestedRegion } from '../../core/models/analysis.model';
+import { buildAiDraft, collectFindings } from './ai-report-draft';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 
 @Component({
@@ -37,15 +40,16 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
     ReactiveFormsModule,
     StatusBadgeComponent,
     RouterLink,
-    NbCardModule,
-    NbInputModule,
-    NbFormFieldModule,
-    NbIconModule,
-    NbButtonModule,
-    NbSpinnerModule,
-    NbBadgeModule,
-    NbTooltipModule,
-    ],
+    MatCardModule,
+    MatInputModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatButtonModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule,
+    MatSelectModule,
+    MatSnackBarModule,
+  ],
   templateUrl: './report-editor.component.html',
   styleUrl: './report-editor.component.scss',
 })
@@ -57,7 +61,8 @@ export class ReportEditorComponent implements OnInit {
   private readonly studyService = inject(StudyService);
   private readonly reportService = inject(ReportService);
   private readonly analysisService = inject(AnalysisService);
-  private readonly toastr = inject(NbToastrService);
+  private readonly templateService = inject(ReportTemplateService);
+  private readonly snackBar = inject(MatSnackBar);
 
   readonly studyId = signal<string>('');
   readonly analysisJob = signal<AnalysisJob | null>(null);
@@ -75,15 +80,49 @@ export class ReportEditorComponent implements OnInit {
   readonly addendumText = signal('');
   readonly confirmingSign = signal(false);
 
+  // ── Voice dictation ──────────────────────────────────────────────────────
+  readonly isListening = signal(false);
+  readonly dictationTarget = signal<'content' | 'impression'>('content');
+  private recognition: any = null;
+
+  // ── Report templates ─────────────────────────────────────────────────────
+  readonly templates = signal<ReportTemplate[]>([]);
+
   readonly form = this.fb.nonNullable.group({
     content: [''],
     impression: [''],
   });
 
+  readonly initials = computed(() => {
+    const raw = (this.study()?.patientName || '').replace(/\^/g, ' ').trim();
+    if (!raw) return '?';
+    const parts = raw.split(/\s+/).filter(Boolean);
+    return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+  });
+
+  /** Form value as a signal — plain `form.value` is not reactive inside computed(). */
+  private readonly formValue = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+
   readonly isSigned = computed(() => this.report()?.status === 'SIGNED');
   readonly canSign = computed(
-    () => !this.isSigned() && (this.form.value.content?.trim() ?? '').length > 0
+    () => !this.isSigned() && (this.formValue().content?.trim() ?? '').length > 0
   );
+
+  // ── AI-drafted report ────────────────────────────────────────────────────
+  readonly aiRegions = signal<SuggestedRegion[]>([]);
+  readonly confirmingDraft = signal(false);
+  readonly aiFindingCount = computed(() => collectFindings(this.aiRegions()).length);
+  /** True when the AI stored coloured overlay images for at least one finding. */
+  readonly hasAiImages = computed(() =>
+    collectFindings(this.aiRegions()).some(f => !!(f.geo as Record<string, unknown>)['overlay_series_uid']));
+  readonly canGenerateDraft = computed(
+    () => !this.isSigned() && this.analysisJob()?.status === 'DONE'
+  );
+  /** "Not analysed: …" reason when the AI rejected the study (e.g. CT head). */
+  readonly aiNotAnalysedReason = computed(() => {
+    const j = this.analysisJob();
+    return j?.status === 'FAILED' && j.errorMessage ? j.errorMessage.replace(/^Not analysed:\s*/, '') : null;
+  });
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('studyId') ?? '';
@@ -92,7 +131,64 @@ export class ReportEditorComponent implements OnInit {
     this.loadReport(id);
     this.analysisService.getLatestJob(id).pipe(
       catchError(() => of(null))
-    ).subscribe(j => this.analysisJob.set(j));
+    ).subscribe(j => {
+      this.analysisJob.set(j);
+      if (j?.status === 'DONE') this.loadAiRegions(id, j.id);
+    });
+    this.templateService.list().pipe(catchError(() => of([]))).subscribe(t => this.templates.set(t));
+  }
+
+  // ── Voice dictation ──────────────────────────────────────────────────────
+  get speechSupported(): boolean {
+    return !!(window as any).SpeechRecognition || !!(window as any).webkitSpeechRecognition;
+  }
+
+  toggleDictation(target: 'content' | 'impression'): void {
+    if (this.isListening()) {
+      this.stopDictation();
+    } else {
+      this.startDictation(target);
+    }
+  }
+
+  private startDictation(target: 'content' | 'impression'): void {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) { this.snackBar.open('Voice dictation not supported in this browser', 'Dismiss', { duration: 4000 }); return; }
+    this.dictationTarget.set(target);
+    this.recognition = new SR();
+    this.recognition.continuous = true;
+    this.recognition.interimResults = true;
+    this.recognition.lang = 'en-US';
+
+    let baseText = this.form.get(target)?.value ?? '';
+    this.recognition.onresult = (event: any) => {
+      let interim = '';
+      let final = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const t = event.results[i][0].transcript;
+        if (event.results[i].isFinal) { final += t + ' '; } else { interim += t; }
+      }
+      if (final) { baseText += final; }
+      this.form.patchValue({ [target]: baseText + interim });
+    };
+    this.recognition.onerror = () => { this.isListening.set(false); };
+    this.recognition.onend   = () => { this.isListening.set(false); };
+    this.recognition.start();
+    this.isListening.set(true);
+  }
+
+  private stopDictation(): void {
+    this.recognition?.stop();
+    this.isListening.set(false);
+  }
+
+  // ── Template picker ──────────────────────────────────────────────────────
+  applyTemplate(template: ReportTemplate): void {
+    const v = this.form.getRawValue();
+    if ((v.content?.trim() || v.impression?.trim()) &&
+        !confirm('Apply this template? Your current text will be replaced.')) return;
+    this.form.patchValue({ content: template.body, impression: '' });
+    this.form.markAsDirty();
   }
 
   dicomStr(tag: string): string {
@@ -130,7 +226,7 @@ export class ReportEditorComponent implements OnInit {
         this.loadDicomMeta();
       },
       error: () => {
-        this.toastr.danger('Could not load study details', 'Error');
+        this.snackBar.open('Could not load study details', 'Dismiss', { panelClass: 'snack-error' });
         this.loadingStudy.set(false);
       },
     });
@@ -149,7 +245,7 @@ export class ReportEditorComponent implements OnInit {
       },
       error: (err) => {
         if (err.status !== 404) {
-          this.toastr.danger('Could not load existing report', 'Error');
+          this.snackBar.open('Could not load existing report', 'Dismiss', { panelClass: 'snack-error' });
         }
         this.loadingReport.set(false);
       },
@@ -167,13 +263,44 @@ export class ReportEditorComponent implements OnInit {
         next: (r) => {
           this.report.set(r);
           this.saving.set(false);
-          this.toastr.success('Draft saved successfully', 'Draft Saved');
+          this.snackBar.open('Draft saved successfully', 'OK', { panelClass: 'snack-success' });
         },
         error: (err) => {
-          this.toastr.danger(err.error?.error ?? 'Failed to save draft', 'Save Error');
+          this.snackBar.open(err.error?.error ?? 'Failed to save draft', 'Dismiss', { panelClass: 'snack-error' });
           this.saving.set(false);
         },
       });
+  }
+
+  private loadAiRegions(studyId: string, jobId: string): void {
+    this.analysisService.getRegions(studyId, jobId).pipe(
+      catchError(() => of([] as SuggestedRegion[]))
+    ).subscribe(r => this.aiRegions.set(r));
+  }
+
+  /** Fill the form with an AI draft; ask first if the radiologist has already typed something. */
+  generateDraft(): void {
+    const v = this.form.getRawValue();
+    if ((v.content?.trim() || v.impression?.trim()) && !this.confirmingDraft()) {
+      this.confirmingDraft.set(true);
+      return;
+    }
+    const job = this.analysisJob();
+    if (!job) return;
+    const draft = buildAiDraft(this.study(), job, this.aiRegions());
+    this.form.patchValue({ content: draft.content, impression: draft.impression });
+    this.form.markAsDirty();
+    this.confirmingDraft.set(false);
+    this.snackBar.open(
+      draft.findingCount
+        ? `AI draft inserted from ${draft.findingCount} finding${draft.findingCount > 1 ? 's' : ''} — review and edit before signing`
+        : 'AI draft inserted (no AI findings) — review and edit before signing',
+      'OK', { duration: 6000, panelClass: 'snack-success' },
+    );
+  }
+
+  cancelDraft(): void {
+    this.confirmingDraft.set(false);
   }
 
   requestSign(): void {
@@ -196,7 +323,7 @@ export class ReportEditorComponent implements OnInit {
       .pipe(
         switchMap(() => this.reportService.signReport(this.studyId())),
         catchError((err) => {
-          this.toastr.danger(err.error?.error ?? 'Failed to sign report', 'Signature Error');
+          this.snackBar.open(err.error?.error ?? 'Failed to sign report', 'Dismiss', { panelClass: 'snack-error' });
           this.signing.set(false);
           return of(null);
         })
@@ -206,7 +333,7 @@ export class ReportEditorComponent implements OnInit {
           this.report.set(r);
           this.form.disable();
           this.signing.set(false);
-          this.toastr.success('Report successfully signed and finalized', 'Report Signed');
+          this.snackBar.open('Report successfully signed and finalized', 'OK', { panelClass: 'snack-success' });
         }
       });
   }
@@ -221,10 +348,10 @@ export class ReportEditorComponent implements OnInit {
         this.addendumText.set('');
         this.showAddendumForm.set(false);
         this.addingAddendum.set(false);
-        this.toastr.success('Addendum attached to report', 'Addendum Added');
+        this.snackBar.open('Addendum attached to report', 'OK', { panelClass: 'snack-success' });
       },
       error: (err) => {
-        this.toastr.danger(err.error?.error ?? 'Failed to add addendum', 'Addendum Error');
+        this.snackBar.open(err.error?.error ?? 'Failed to add addendum', 'Dismiss', { panelClass: 'snack-error' });
         this.addingAddendum.set(false);
       },
     });

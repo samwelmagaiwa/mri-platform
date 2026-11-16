@@ -5,11 +5,9 @@ import java.util.List;
 import java.util.Map;
 import mnh.mri.admin.dto.OrthancStudyPreviewDto;
 import mnh.mri.admin.dto.SyncResultDto;
-import mnh.mri.study.StudyService;
-import mnh.mri.study.dto.StudyCreateDto;
+import mnh.mri.study.StudyIngestionService;
+import mnh.mri.study.StudyIngestionService.Outcome;
 import mnh.mri.study.repository.StudyRepository;
-import mnh.mri.webhook.OrthancClient;
-import mnh.mri.webhook.OrthancClient.OrthancStudyInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,8 +32,7 @@ public class OrthancSyncService {
 
   private final RestTemplate restTemplate;
   private final String orthancBaseUrl;
-  private final OrthancClient orthancClient;
-  private final StudyService studyService;
+  private final StudyIngestionService ingestionService;
   private final StudyRepository studyRepo;
 
   public OrthancSyncService(
@@ -43,12 +40,10 @@ public class OrthancSyncService {
       @Value("${orthanc.base-url:http://orthanc:8042}") String orthancBaseUrl,
       @Value("${orthanc.username:orthanc}") String username,
       @Value("${orthanc.password:}") String password,
-      OrthancClient orthancClient,
-      StudyService studyService,
+      StudyIngestionService ingestionService,
       StudyRepository studyRepo) {
     this.orthancBaseUrl = orthancBaseUrl;
-    this.orthancClient = orthancClient;
-    this.studyService = studyService;
+    this.ingestionService = ingestionService;
     this.studyRepo = studyRepo;
     this.restTemplate = builder
         .basicAuthentication(username, password)
@@ -136,22 +131,11 @@ public class OrthancSyncService {
         continue;
       }
       try {
-        OrthancStudyInfo info = orthancClient.fetchStudy(orthancId);
-        StudyCreateDto dto = info != null
-            ? new StudyCreateDto(orthancId, info.patientId(), info.patientName(),
-                info.studyDate(), info.description(), info.accessionNumber(), info.modality())
-            : new StudyCreateDto(orthancId, null, null, null, null, null, null);
-
-        studyService.createStudy(dto, info != null ? info.studyInstanceUid() : null);
-        registered++;
-        log.info("PACS sync: registered orthancId={}", orthancId);
-
-      } catch (org.springframework.web.server.ResponseStatusException ex) {
-        if (ex.getStatusCode().value() == 409) {
-          skipped++;
+        if (ingestionService.ingest(orthancId).outcome() == Outcome.REGISTERED) {
+          registered++;
+          log.info("PACS sync: registered orthancId={}", orthancId);
         } else {
-          failed++;
-          errors.add(orthancId + ": " + ex.getReason());
+          skipped++;
         }
       } catch (Exception ex) {
         failed++;

@@ -1,0 +1,17 @@
+:host { display: block; max-width: 900px; margin: 0 auto; }
+.re-toolbar { gap: 10px; background: #fff; color: #5c6bc0; margin-bottom: 16px;
+  h1 { font-size: 1.1rem; font-weight: 600; } .spacer { flex: 1; } }
+.re-form-card { margin-bottom: 20px; }
+.re-form { display: grid; gap: 10px; }
+.re-list { display: grid; gap: 14px; }
+.re-request-card mat-card-header { align-items: flex-start; }
+.re-status {
+  margin-left: auto; align-self: flex-start; padding: 2px 10px;
+  border-radius: 10px; font-size: .75rem; font-weight: 700;
+  &--pending  { background: #fff3e0; color: #e65100; }
+  &--approved { background: #e8f5e9; color: #2e7d32; }
+  &--rejected { background: #fce4ec; color: #880e4f; }
+  &--exported { background: #e8eaf6; color: #3f51b5; }
+}
+.re-criteria { color: #78909c; }
+.re-empty { color: #90a4ae; text-align: center; padding: 32px; }

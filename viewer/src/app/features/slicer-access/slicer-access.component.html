@@ -1,0 +1,114 @@
+<div class="table-holder mat-elevation-z4">
+
+  <mat-toolbar class="table-header">
+    <mat-icon class="header-icon">view_in_ar</mat-icon>
+    <h1 class="header-title">3D Slicer Access</h1>
+    <span class="header-count">{{ list().length }} active {{ list().length === 1 ? 'token' : 'tokens' }}</span>
+    <span class="spacer"></span>
+    <button mat-icon-button (click)="load()" matTooltip="Reload" aria-label="Reload tokens">
+      <mat-icon>refresh</mat-icon>
+    </button>
+  </mat-toolbar>
+
+  @if (loading()) { <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar> }
+
+  <!-- ══ Connection details ═════════════════════════════════════════════════ -->
+  <section class="sa-intro">
+    <p>
+      To open one study, use <strong>Open in 3D Slicer</strong> on the study page.
+      To browse studies from Slicer itself, create a token below and enter these details in
+      Slicer → <em>DICOM</em> module → <em>DICOMweb browser</em>.
+    </p>
+    <div class="sa-field">
+      <span class="sa-label">DICOMweb endpoint</span>
+      <code class="sa-value">{{ endpoint }}</code>
+      <button mat-icon-button (click)="copy(endpoint, 'Endpoint')" matTooltip="Copy endpoint"
+              aria-label="Copy DICOMweb endpoint"><mat-icon>content_copy</mat-icon></button>
+    </div>
+  </section>
+
+  <!-- ══ Newly issued token (shown once) ═══════════════════════════════════ -->
+  @if (issued(); as i) {
+    <section class="sa-issued" role="status">
+      <div class="sa-issued__title">
+        <mat-icon>key</mat-icon> Token "{{ i.token.name }}" created — copy it now, it will not be shown again
+      </div>
+      <div class="sa-field">
+        <code class="sa-value sa-secret">{{ i.secret }}</code>
+        <button mat-icon-button (click)="copy(i.secret, 'Token')" matTooltip="Copy token"
+                aria-label="Copy token"><mat-icon>content_copy</mat-icon></button>
+      </div>
+      <p class="sa-note">
+        Treat it like a password: anyone holding it can view patient images until it expires
+        ({{ i.token.expiresAt | date:'mediumDate' }}). Revoke it below if it is lost.
+      </p>
+      <button mat-stroked-button (click)="dismissIssued()"><mat-icon>check</mat-icon> I have stored it</button>
+    </section>
+  }
+
+  <!-- ══ Create ════════════════════════════════════════════════════════════ -->
+  <form class="form-panel" [formGroup]="form" (ngSubmit)="create()" novalidate>
+    <div class="form-panel-title"><mat-icon>add_circle</mat-icon> New token</div>
+    <div class="form-grid sa-grid">
+      <mat-form-field appearance="outline">
+        <mat-label>Name</mat-label>
+        <mat-icon matPrefix>computer</mat-icon>
+        <input matInput formControlName="name" maxlength="60" placeholder="Neuro workstation 2" />
+        <mat-hint>Where the token will be used</mat-hint>
+        @if (form.controls.name.invalid && form.controls.name.touched) {
+          <mat-error>A name is required</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Expires after</mat-label>
+        <mat-select formControlName="expiresInDays">
+          @for (d of lifetimes; track d) { <mat-option [value]="d">{{ d }} days</mat-option> }
+        </mat-select>
+      </mat-form-field>
+    </div>
+    <div class="form-actions">
+      <button type="submit" mat-flat-button color="primary" [disabled]="saving()">
+        <mat-icon>vpn_key</mat-icon> Create token
+      </button>
+    </div>
+  </form>
+
+  <!-- ══ Active tokens ══════════════════════════════════════════════════════ -->
+  <div class="table-container">
+    @if (error()) {
+      <div class="sa-error"><mat-icon>error_outline</mat-icon>{{ error() }}</div>
+    }
+    <table class="rtable">
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col" class="col-hint">Ends with</th>
+          <th scope="col" class="col-date">Created</th>
+          <th scope="col" class="col-date">Expires</th>
+          <th scope="col" class="col-date">Last used</th>
+          <th scope="col" class="col-actions">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (t of list(); track t.id) {
+          <tr>
+            <td data-label="Name">{{ t.name }}</td>
+            <td data-label="Ends with" class="col-hint"><code>…{{ t.hint }}</code></td>
+            <td data-label="Created" class="col-date">{{ t.createdAt | date:'mediumDate' }}</td>
+            <td data-label="Expires" class="col-date">{{ t.expiresAt | date:'mediumDate' }}</td>
+            <td data-label="Last used" class="col-date">{{ t.lastUsedAt ? (t.lastUsedAt | date:'short') : 'Never' }}</td>
+            <td data-label="Actions" class="col-actions">
+              <div class="actions">
+                <button mat-stroked-button color="warn" (click)="revoke(t)">
+                  <mat-icon>block</mat-icon> Revoke
+                </button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr class="empty-row"><td colspan="6">No active tokens.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

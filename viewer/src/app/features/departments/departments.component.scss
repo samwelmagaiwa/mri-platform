@@ -1,0 +1,11 @@
+:host { display: block; max-width: 640px; margin: 0 auto; }
+.dept-toolbar { gap: 10px; background: #fff; color: #5c6bc0; border-radius: 6px 6px 0 0; margin-bottom: 16px;
+  h1 { font-size: 1.1rem; font-weight: 600; } .spacer { flex: 1; } }
+.dept-form-card { margin-bottom: 20px; }
+.dept-form { display: flex; gap: 12px; align-items: flex-start; }
+.dept-name-field { flex: 1; }
+.dept-row { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-bottom: 1px solid #eceff1;
+  &:last-child { border-bottom: none; } }
+.dept-icon { color: #5c6bc0; }
+.dept-name { flex: 1; font-size: .9rem; color: #263238; }
+.dept-empty { color: #90a4ae; text-align: center; padding: 24px; }

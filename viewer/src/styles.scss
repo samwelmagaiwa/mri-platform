@@ -1,66 +1,63 @@
-// ── Nebular Eva Design System theme imports ───────────────────────────────────
-// These must come BEFORE any custom styles so our overrides win.
-@import '@nebular/theme/styles/prebuilt/cosmic';
-// Available alternatives — swap the line above to change the whole palette:
-//   @import '@nebular/theme/styles/prebuilt/default';     // Eva light
-//   @import '@nebular/theme/styles/prebuilt/dark';        // Eva dark
-//   @import '@nebular/theme/styles/prebuilt/corporate';   // professional blue-grey
+// ── Angular Material theme ─────────────────────────────────────────────────
+@use '@angular/material' as mat;
 
-/* ── Global reset and base styles — MRI Platform ───────────────────────── */
-*, *::before, *::after {
-  box-sizing: border-box;
+@include mat.core();
+
+// cdk-admin inspired palette — indigo primary, pink accent
+$mri-primary: mat.m2-define-palette(mat.$m2-indigo-palette, 400, 300, 600);
+$mri-accent:  mat.m2-define-palette(mat.$m2-pink-palette, A200, A100, A400);
+$mri-warn:    mat.m2-define-palette(mat.$m2-red-palette);
+
+$mri-theme: mat.m2-define-light-theme((
+  color: (
+    primary: $mri-primary,
+    accent:  $mri-accent,
+    warn:    $mri-warn,
+  ),
+  typography: mat.m2-define-typography-config(
+    $font-family: "'Segoe UI', system-ui, Roboto, Arial, sans-serif",
+  ),
+  density: 0,
+));
+
+@include mat.all-component-themes($mri-theme);
+
+// ── Design tokens ──────────────────────────────────────────────────────────
+:root {
+  // Sidebar (dark, matches cdk-admin)
+  --sidebar-bg:          #2b3245;
+  --sidebar-text:        #a9b2c8;
+  --sidebar-active-bg:   #3a4461;
+  --sidebar-active-text: #ffffff;
+  --sidebar-hover-bg:    #333c56;
+  --sidebar-width:       240px;
+
+  // Top bar
+  --topbar-bg:    #ffffff;
+  --topbar-h:     64px;
+  --topbar-shadow: 0 1px 4px rgba(0,0,0,.12);
+
+  // Content area
+  --content-bg:   #f5f5f5;
+
+  // Stat card colours — same as cdk-admin screenshot
+  --card-purple:  #7e57c2;
+  --card-blue:    #42a5f5;
+  --card-teal:    #26a69a;
+  --card-green:   #66bb6a;
+
+  // Brand
+  --brand-accent: #5c6bc0;
+
+  // Surface / text
+  --surface:      #ffffff;
+  --text-primary: #212121;
+  --text-secondary:#757575;
+  --divider:      #e0e0e0;
 }
 
-// ── Strict Nebular Icon Constraints ──────────────────────────────────────────
-// Prevent SVGs from expanding beyond their intended dimensions
-nb-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.25rem;
-  height: 1.25rem;
-  font-size: 1.25rem;
-  line-height: 1;
-  vertical-align: middle;
-  flex-shrink: 0;
-
-  svg {
-    width: 100% !important;
-    height: 100% !important;
-    max-width: 100%;
-    max-height: 100%;
-  }
-
-  &[size='tiny'], &.size-tiny {
-    width: 0.875rem;
-    height: 0.875rem;
-    font-size: 0.875rem;
-  }
-
-  &[size='small'], &.size-small {
-    width: 1rem;
-    height: 1rem;
-    font-size: 1rem;
-  }
-
-  &[size='medium'], &.size-medium {
-    width: 1.25rem;
-    height: 1.25rem;
-    font-size: 1.25rem;
-  }
-
-  &[size='large'], &.size-large {
-    width: 1.75rem;
-    height: 1.75rem;
-    font-size: 1.75rem;
-  }
-
-  &[size='giant'], &.size-giant {
-    width: 2.25rem;
-    height: 2.25rem;
-    font-size: 2.25rem;
-  }
-}
+// ── Reset ──────────────────────────────────────────────────────────────────
+*, *::before, *::after { box-sizing: border-box; }
 
 html, body {
   height: 100%;
@@ -69,49 +66,63 @@ html, body {
   font-family: 'Segoe UI', system-ui, Roboto, Arial, sans-serif;
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
-
-  // Prevent any single element from forcing a horizontal scrollbar
   overflow-x: hidden;
+  background: var(--content-bg);
+  color: var(--text-primary);
 }
 
-/* ── Responsive layout helpers ────────────────────────────────────────────── */
+app-root { display: block; height: 100%; }
 
-// Nebular layout fills full width at all breakpoints
-nb-layout, nb-layout .layout, nb-layout .layout-container {
-  min-width: 0 !important;
-}
-
-// All flex/grid containers respect the viewport width
+h1, h2, h3, h4, h5, h6 { margin: 0; line-height: 1.3; }
+p { margin: 0; }
+a { color: var(--brand-accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
 * { min-width: 0; }
 
-/* Root app fills the viewport */
-app-root {
-  display: block;
-  height: 100%;
-}
-
-/* ── Typography ─────────────────────────────────────────────────────────── */
-h1, h2, h3, h4, h5, h6 {
-  margin: 0;
-  line-height: 1.3;
-}
-
-p { margin: 0; }
-
-a {
-  color: #2563eb;
-  text-decoration: none;
-  &:hover { text-decoration: underline; }
-}
-
-/* ── Scrollbar (Webkit) ─────────────────────────────────────────────────── */
+// ── Scrollbar ──────────────────────────────────────────────────────────────
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+::-webkit-scrollbar-thumb { background: #bdbdbd; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #9e9e9e; }
 
-/* ── Focus ring ─────────────────────────────────────────────────────────── */
-:focus-visible {
-  outline: 2px solid #2563eb;
-  outline-offset: 2px;
+// ── Focus ring ─────────────────────────────────────────────────────────────
+:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+
+// ── Material overrides ─────────────────────────────────────────────────────
+
+// Snackbar / toasts look cleaner
+.mat-mdc-snack-bar-container { border-radius: 8px !important; }
+
+// Dense form fields
+.mat-mdc-form-field { width: 100%; }
+
+// Dialog
+.mat-mdc-dialog-container { border-radius: 12px !important; }
+
+// Stat card icon wrapper (used in worklist dashboard)
+.stat-card-icon {
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff;
+  font-size: 28px;
+  flex-shrink: 0;
 }
+
+// Page header used by multiple feature pages
+.page-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 24px;
+
+  h2 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin: 0;
+  }
+}
+
+// ── Utility ────────────────────────────────────────────────────────────────
+.spacer { flex: 1 1 auto; }
+.text-muted { color: var(--text-secondary); }
+.w-full { width: 100%; }

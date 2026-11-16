@@ -12,14 +12,15 @@ export const authGuard: CanActivateFn = () => {
   return router.createUrlTree(['/login']);
 };
 
-export const roleGuard = (requiredRole: string): CanActivateFn => {
+/** Allows the route when the user holds any of the given roles. */
+export const roleGuard = (...requiredRoles: string[]): CanActivateFn => {
   return () => {
     const auth = inject(AuthService);
     const router = inject(Router);
     const user = auth.currentUser();
 
     if (!user) return router.createUrlTree(['/login']);
-    if (user.roles.includes(requiredRole)) return true;
+    if (requiredRoles.some(r => user.roles.includes(r))) return true;
     return router.createUrlTree(['/unauthorized']);
   };
 };

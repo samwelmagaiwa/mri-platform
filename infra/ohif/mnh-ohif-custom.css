@@ -152,3 +152,17 @@ div[role="menuitem"] {
 div[role="menuitem"]:hover span {
   color: #ffffff !important;
 }
+
+/* ── 3. MNH About Modal ─────────────────────────────────────────────────── */
+a[href*="github.com/OHIF"],
+a[href*="github.com/ohif"] {
+  display: none !important;
+}
+
+.mnh-about-content {
+  box-sizing: border-box;
+}
+
+.mnh-about-content a:hover {
+  text-decoration: underline !important;
+}

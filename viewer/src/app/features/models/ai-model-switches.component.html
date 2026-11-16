@@ -1,0 +1,76 @@
+<section class="switches mat-elevation-z4" aria-labelledby="ai-switches-title">
+  <header class="switches-header">
+    <mat-icon class="header-icon">toggle_on</mat-icon>
+    <div class="header-text">
+      <h2 id="ai-switches-title">AI models on / off</h2>
+      <p>
+        Switched-off models cannot be run and are not offered under <strong>Run AI</strong>.
+        @if (!isAdmin()) { Only administrators can change these switches. }
+      </p>
+    </div>
+    <span class="count">{{ enabledCount() }} of {{ models().length }} on</span>
+    <button mat-icon-button (click)="load()" matTooltip="Refresh" aria-label="Refresh AI model switches">
+      <mat-icon>refresh</mat-icon>
+    </button>
+  </header>
+
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  }
+
+  @if (loadError(); as message) {
+    <div class="load-error" role="alert">
+      <mat-icon>error_outline</mat-icon> {{ message }}
+    </div>
+  }
+
+  <ul class="model-list">
+    @for (m of models(); track m.id) {
+      <li class="model-row" [class.off]="!m.enabled">
+        <div class="model-main">
+          <div class="model-title">
+            <span class="model-name">{{ m.name }}</span>
+            @if (m.modality) {
+              <span class="chip chip-scope">{{ m.modality }} · {{ m.region }}</span>
+            }
+            @if (m.experimental) {
+              <span class="chip chip-experimental" matTooltip="Not clinically validated">
+                <mat-icon>science</mat-icon> Experimental
+              </span>
+            }
+            @if (!m.installed) {
+              <span class="chip chip-missing" matTooltip="The model files are not on the AI server">
+                <mat-icon>cloud_off</mat-icon> Not installed
+              </span>
+            }
+          </div>
+          @if (m.description) {
+            <p class="model-desc">{{ m.description }}</p>
+          }
+          @if (m.caution) {
+            <p class="model-caution"><mat-icon>warning_amber</mat-icon> {{ m.caution }}</p>
+          }
+          <p class="model-meta">
+            @if (m.typicalMinutes) { Typically {{ m.typicalMinutes }} min · }
+            Last changed {{ m.updatedAt | date: 'd MMM y, HH:mm' }}
+          </p>
+        </div>
+
+        <div class="model-switch">
+          <mat-slide-toggle
+            [checked]="m.enabled"
+            [disabled]="!isAdmin() || busyId() === m.id"
+            (change)="toggle(m, $event)"
+            [aria-label]="(m.enabled ? 'Switch off ' : 'Switch on ') + m.name"
+            [matTooltip]="isAdmin() ? '' : 'Only administrators can switch AI models'">
+            <span class="switch-label">{{ m.enabled ? 'On' : 'Off' }}</span>
+          </mat-slide-toggle>
+        </div>
+      </li>
+    } @empty {
+      @if (!loading() && !loadError()) {
+        <li class="model-row empty">No AI models registered.</li>
+      }
+    }
+  </ul>
+</section>

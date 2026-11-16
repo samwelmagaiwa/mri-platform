@@ -1,0 +1,54 @@
+<mat-card class="sl-card">
+  <mat-card-header>
+    <mat-icon mat-card-avatar>link</mat-icon>
+    <mat-card-title>Share Links</mat-card-title>
+    <mat-card-subtitle>72-hour read-only access</mat-card-subtitle>
+  </mat-card-header>
+
+  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+  @if (newToken()) {
+    <div class="sl-new-token">
+      <mat-icon>check_circle</mat-icon>
+      <div class="sl-new-token__body">
+        <strong>Share link created!</strong>
+        <p class="sl-url">{{ newToken() }}</p>
+        <small>Copy this token now — it will not be shown again.</small>
+      </div>
+      <button mat-icon-button matTooltip="Copy link" (click)="copyLink(newToken()!)">
+        <mat-icon>content_copy</mat-icon>
+      </button>
+    </div>
+  }
+
+  <mat-card-content>
+    @for (l of links(); track l.id) {
+      <div class="sl-row" [class.sl-row--expired]="isExpired(l.expiresAt)">
+        <mat-icon class="sl-icon">link</mat-icon>
+        <div class="sl-info">
+          <span class="sl-label">Expires {{ formatDate(l.expiresAt) }}</span>
+          @if (isExpired(l.expiresAt)) {
+            <span class="sl-badge sl-badge--expired">Expired</span>
+          } @else {
+            <span class="sl-badge sl-badge--active">Active</span>
+          }
+        </div>
+        @if (!isExpired(l.expiresAt)) {
+          <button mat-icon-button matTooltip="Revoke" color="warn" (click)="revoke(l.id)">
+            <mat-icon>link_off</mat-icon>
+          </button>
+        }
+      </div>
+    }
+    @empty {
+      <p class="sl-empty">No share links yet.</p>
+    }
+  </mat-card-content>
+
+  <mat-card-actions>
+    <button mat-flat-button color="primary" [disabled]="creating()" (click)="create()">
+      <mat-icon>add_link</mat-icon>
+      {{ creating() ? 'Creating…' : 'Create share link' }}
+    </button>
+  </mat-card-actions>
+</mat-card>

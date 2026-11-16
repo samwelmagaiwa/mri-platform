@@ -25,8 +25,23 @@ RUN rm /etc/nginx/conf.d/default.conf
 
 COPY --from=build /app/dist/mri-platform-viewer/browser /usr/share/nginx/html
 
-# Minimal Nginx config for static file serving (port 80, internal only)
-RUN printf 'server {\n    listen 80;\n    listen [::]:80;\n    root /usr/share/nginx/html;\n    index index.html;\n    location / { try_files $uri $uri/ /index.html; }\n    location /health { return 200 "ok"; add_header Content-Type text/plain; }\n}\n' \
+# Minimal Nginx config for static file serving (port 80, internal only).
+# Caching: index.html (also served for every app route) must be revalidated on each
+# load, otherwise browsers keep running the previous release after a deployment.
+# Build outputs carry a content hash in their name (main-XXXXXXXX.js), so they can be
+# cached for a year. Set here, not in the edge proxy, so the proxy's security headers
+# (CSP etc.) are not dropped by a location-level add_header.
+RUN printf '%s\n' \
+    'server {' \
+    '    listen 80;' \
+    '    listen [::]:80;' \
+    '    root /usr/share/nginx/html;' \
+    '    index index.html;' \
+    '    location = /index.html { add_header Cache-Control "no-cache" always; }' \
+    '    location ~* "-[A-Z0-9]{8}\.(js|css)$" { add_header Cache-Control "public, max-age=31536000, immutable" always; }' \
+    '    location / { try_files $uri $uri/ /index.html; }' \
+    '    location /health { return 200 "ok"; add_header Content-Type text/plain; }' \
+    '}' \
     > /etc/nginx/conf.d/app.conf
 
 EXPOSE 80

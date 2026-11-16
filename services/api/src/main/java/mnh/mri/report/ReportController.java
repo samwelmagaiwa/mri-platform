@@ -10,6 +10,10 @@ import java.util.UUID;
 import mnh.mri.report.dto.AddendumRequest;
 import mnh.mri.report.dto.ReportDto;
 import mnh.mri.report.dto.ReportSaveRequest;
+import mnh.mri.report.pdf.PdfReportService;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -22,9 +26,11 @@ import org.springframework.web.bind.annotation.*;
 public class ReportController {
 
   private final ReportService reportService;
+  private final PdfReportService pdfService;
 
-  public ReportController(ReportService reportService) {
+  public ReportController(ReportService reportService, PdfReportService pdfService) {
     this.reportService = reportService;
+    this.pdfService = pdfService;
   }
 
   @Operation(summary = "Get report for a study")
@@ -80,6 +86,22 @@ public class ReportController {
   public ResponseEntity<ReportDto> addAddendum(
       @PathVariable UUID studyId, @Valid @RequestBody AddendumRequest request) {
     return ResponseEntity.ok(reportService.addAddendum(studyId, request, currentUserId()));
+  }
+
+  @Operation(summary = "Download signed report as PDF",
+      description = "Returns the report as a PDF file. The report must be SIGNED.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "PDF file"),
+    @ApiResponse(responseCode = "404", description = "No signed report for this study"),
+  })
+  @GetMapping(value = "/pdf", produces = "application/pdf")
+  public ResponseEntity<byte[]> downloadPdf(@PathVariable UUID studyId) {
+    byte[] pdf = reportService.generatePdf(studyId, pdfService);
+    HttpHeaders headers = new HttpHeaders();
+    headers.setContentType(MediaType.APPLICATION_PDF);
+    headers.setContentDisposition(
+        ContentDisposition.attachment().filename("report-" + studyId + ".pdf").build());
+    return ResponseEntity.ok().headers(headers).body(pdf);
   }
 
   private UUID currentUserId() {

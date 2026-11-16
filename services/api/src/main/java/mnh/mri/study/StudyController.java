@@ -11,6 +11,7 @@ import java.util.UUID;
 import mnh.mri.study.dto.StudyCreateDto;
 import mnh.mri.study.dto.StudyDetailDto;
 import mnh.mri.study.dto.StudySummaryDto;
+import mnh.mri.study.entity.StudyPriority;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -47,6 +48,9 @@ public class StudyController {
       @RequestParam(required = false) String status,
       @RequestParam(required = false) String modality,
       @RequestParam(required = false) String q,
+      @RequestParam(required = false) String priority,
+      @RequestParam(required = false) UUID departmentId,
+      @RequestParam(required = false) String patientId,
       @PageableDefault(size = 25, sort = "receivedAt", direction = Sort.Direction.DESC) Pageable pageable,
       Authentication authentication) {
 
@@ -56,7 +60,8 @@ public class StudyController {
         && !hasRole(authentication.getAuthorities(), "ROLE_RADIOLOGIST")
         && !hasRole(authentication.getAuthorities(), "ROLE_TECHNICIAN");
 
-    return ResponseEntity.ok(studyService.getWorklist(status, modality, q, userId, clinicianOnly, pageable));
+    return ResponseEntity.ok(
+        studyService.getWorklist(status, modality, q, priority, departmentId, patientId, userId, clinicianOnly, pageable));
   }
 
   @Operation(summary = "Get study detail", description = "Full study with series list and FHIR status")
@@ -78,6 +83,45 @@ public class StudyController {
   @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN')")
   public ResponseEntity<StudySummaryDto> createStudy(@Valid @RequestBody StudyCreateDto dto) {
     return ResponseEntity.status(HttpStatus.CREATED).body(studyService.createStudy(dto));
+  }
+
+  @Operation(
+      summary = "Delete study",
+      description = "Permanently deletes a study, its series, analysis jobs, reports, and Orthanc DICOM images. Admin only.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "204", description = "Study and DICOM images deleted"),
+    @ApiResponse(responseCode = "401", description = "Unauthenticated"),
+    @ApiResponse(responseCode = "403", description = "Forbidden (Admin role required)"),
+    @ApiResponse(responseCode = "404", description = "Study not found"),
+  })
+  @Operation(summary = "Set study priority", description = "STAT/URGENT/ROUTINE — broadcasts SSE event to connected clients")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Priority updated"),
+    @ApiResponse(responseCode = "404", description = "Study not found"),
+  })
+  @PatchMapping("/{id}/priority")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN')")
+  public ResponseEntity<StudySummaryDto> setPriority(
+      @PathVariable UUID id, @RequestParam StudyPriority priority) {
+    return ResponseEntity.ok(studyService.setPriority(id, priority));
+  }
+
+  @Operation(summary = "Soft-delete study", description = "Hides the study from worklist; reversible. Admin only.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Study soft-deleted"),
+    @ApiResponse(responseCode = "404", description = "Study not found"),
+  })
+  @PostMapping("/{id}/soft-delete")
+  @PreAuthorize("hasRole('ADMIN')")
+  public ResponseEntity<StudySummaryDto> softDelete(@PathVariable UUID id) {
+    return ResponseEntity.ok(studyService.softDelete(id));
+  }
+
+  @Operation(summary = "Restore soft-deleted study")
+  @PostMapping("/{id}/restore")
+  @PreAuthorize("hasRole('ADMIN')")
+  public ResponseEntity<StudySummaryDto> restore(@PathVariable UUID id) {
+    return ResponseEntity.ok(studyService.restore(id));
   }
 
   @Operation(

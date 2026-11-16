@@ -11,6 +11,10 @@ spring:
       maximum-pool-size: 20
       minimum-idle: 5
       connection-timeout: 30000
+      idle-timeout: 300000        # evict idle connections after 5 min
+      max-lifetime: 600000        # retire connections after 10 min (before Postgres kills them)
+      keepalive-time: 60000       # send keepalive every 60 s to prevent server-side close
+      connection-test-query: SELECT 1  # validate before handing out from pool
 
   jpa:
     hibernate:
@@ -35,6 +39,19 @@ spring:
 
   security:
     # Configured in SecurityConfig.java
+
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:noreply@mnh.go.tz}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: false
 
 server:
   port: ${API_PORT:8080}
@@ -75,9 +92,19 @@ orthanc:
   base-url: ${ORTHANC_BASE_URL:http://orthanc:8042}
   username: ${ORTHANC_USERNAME:orthanc}
   password: ${ORTHANC_PASSWORD}
+  # Shared secret sent by the Orthanc Lua hook (X-Webhook-Secret). Required, min 32 chars.
+  webhook-secret: ${ORTHANC_WEBHOOK_SECRET}
+  # Safety net for missed webhooks: ingest stable Orthanc studies missing from the DB.
+  reconcile:
+    enabled: ${ORTHANC_RECONCILE_ENABLED:true}
+    initial-delay-ms: 60000
+    interval-ms: ${ORTHANC_RECONCILE_INTERVAL_MS:300000}
 
 inference:
   base-url: ${INFERENCE_BASE_URL:http://inference:8000}
+  # Jobs still QUEUED/RUNNING this long after being requested are failed (CPU CT can take >1 h,
+  # and jobs queue one at a time behind each other).
+  job-timeout-minutes: ${INFERENCE_JOB_TIMEOUT_MINUTES:360}
 
 fhir:
   base-url: ${FHIR_BASE_URL:}
@@ -86,6 +113,20 @@ fhir:
   token-url: ${FHIR_TOKEN_URL:}
   # Maximum cache duration for patient demographics (FR-016 / UC-16)
   cache-ttl-minutes: 60
+
+# ── Email (SMTP) ───────────────────────────────────────────────────────────────
+# Set MAIL_HOST, MAIL_PORT, MAIL_USERNAME, MAIL_PASSWORD in environment to enable.
+# mail.host is set in the top-level spring block below (see spring.mail.*)
+
+# ── App base URL (used in emails and QR codes) ────────────────────────────────
+app:
+  base-url: ${APP_BASE_URL:http://localhost:4200}
+
+# ── Hospital identity (used in PDF letterhead) ────────────────────────────────
+hospital:
+  name: ${HOSPITAL_NAME:Muhimbili National Hospital}
+  department: ${HOSPITAL_DEPARTMENT:Department of Radiology and Medical Imaging}
+  address: ${HOSPITAL_ADDRESS:P.O. Box 65000, Dar es Salaam, Tanzania}
 
 # ── OpenAPI / Swagger UI ──────────────────────────────────────────────────────
 springdoc:

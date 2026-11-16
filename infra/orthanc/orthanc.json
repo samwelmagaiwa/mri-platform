@@ -1,9 +1,12 @@
 {
   "Name": "MRI-Platform",
 
+  // ── REST API authentication ──────────────────────────────────────────────────
+  // Orthanc expands ${VAR} from the container environment (set in docker-compose),
+  // so the password lives only in .env and always matches what the API uses.
   "AuthenticationEnabled": true,
   "RegisteredUsers": {
-    "orthanc": "12345678"
+    "${ORTHANC_USERNAME}": "${ORTHANC_PASSWORD}"
   },
 
   "DicomWeb": {
@@ -17,9 +20,30 @@
     "SeriesMetadata": "Full"
   },
 
+  // ── DICOM network (scanner → PACS) ───────────────────────────────────────────
   "DicomPort": 4242,
   "DicomAet": "ORTHANC",
-  "DicomCheckCalledAet": false,
+  // Scanners must address us by our AE title (ORTHANC).
+  "DicomCheckCalledAet": true,
+  // Only modalities registered in the DICOM Nodes admin screen may push images,
+  // and only from the IP address registered for them. C-ECHO stays open so a
+  // scanner engineer can test connectivity before the node is registered.
+  "DicomAlwaysAllowStore": false,
+  "DicomAlwaysAllowEcho": true,
+  "DicomAlwaysAllowFind": false,
+  "DicomAlwaysAllowMove": false,
+  "DicomAlwaysAllowGet": false,
+  "DicomCheckModalityHost": true,
+  // Nodes added through the REST API (DICOM Nodes screen) are persisted in the
+  // Orthanc database so they survive container restarts. When this is true the
+  // "DicomModalities" section below is ignored — manage nodes in the UI only.
+  "DicomModalitiesInDatabase": true,
+  "DicomModalities": {},
+
+  // A study is "stable" (and the API webhook fires) once no new instance has
+  // arrived for this many seconds. MRI protocols can pause between sequences;
+  // a late series re-triggers the webhook and the API enriches the record.
+  "StableAge": 60,
 
   "HttpPort": 8042,
   "HttpServerEnabled": true,
@@ -35,9 +59,5 @@
   "SslEnabled": false,
 
   "Verbose": false,
-  "Trace": false,
-
-  "DicomModalities": {
-    "SCANNER": ["SCANNER_AET", "192.168.1.100", 104]
-  }
+  "Trace": false
 }

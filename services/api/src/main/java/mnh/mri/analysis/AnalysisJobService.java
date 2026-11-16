@@ -2,9 +2,12 @@ package mnh.mri.analysis;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import mnh.mri.aimodel.AiModelService;
 import mnh.mri.analysis.dto.AnalysisJobDto;
 import mnh.mri.analysis.dto.SuggestedRegionDto;
 import mnh.mri.analysis.entity.AnalysisJob;
@@ -24,6 +27,7 @@ import mnh.mri.study.entity.StudyStatus;
 import mnh.mri.study.repository.StudyRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -42,6 +46,8 @@ public class AnalysisJobService {
   private final ModelVersionService modelVersionService;
   private final InferenceClient inferenceClient;
   private final ObjectMapper objectMapper;
+  private final AiModelService aiModelService;
+  private final Duration jobTimeout;
 
   public AnalysisJobService(
       AnalysisJobRepository jobRepo,
@@ -49,13 +55,17 @@ public class AnalysisJobService {
       StudyRepository studyRepo,
       ModelVersionService modelVersionService,
       InferenceClient inferenceClient,
-      ObjectMapper objectMapper) {
+      ObjectMapper objectMapper,
+      AiModelService aiModelService,
+      @Value("${inference.job-timeout-minutes:360}") long jobTimeoutMinutes) {
+    this.aiModelService = aiModelService;
     this.jobRepo = jobRepo;
     this.regionRepo = regionRepo;
     this.studyRepo = studyRepo;
     this.modelVersionService = modelVersionService;
     this.inferenceClient = inferenceClient;
     this.objectMapper = objectMapper;
+    this.jobTimeout = Duration.ofMinutes(jobTimeoutMinutes);
   }
 
   /**
@@ -63,16 +73,21 @@ public class AnalysisJobService {
    * Requires the study to be IN_REVIEW and an APPROVED model to exist (T3-01 decision captured here).
    */
   @Transactional
-  public AnalysisJobDto triggerAnalysis(UUID studyId, UUID requestedBy) {
+  public AnalysisJobDto triggerAnalysis(UUID studyId, UUID requestedBy, List<String> requestedModels) {
     Study study = studyRepo.findById(studyId)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Study not found"));
 
+    // PENDING_REVIEW = earlier AI results exist; re-running (e.g. with other models) is allowed.
     if (study.getStatus() != StudyStatus.IN_REVIEW
         && study.getStatus() != StudyStatus.RECEIVED
-        && study.getStatus() != StudyStatus.ASSIGNED) {
+        && study.getStatus() != StudyStatus.ASSIGNED
+        && study.getStatus() != StudyStatus.PENDING_REVIEW) {
       throw new ResponseStatusException(HttpStatus.CONFLICT,
           "Analysis cannot be triggered in status: " + study.getStatus());
     }
+
+    // Refuses switched-off / unknown models before anything changes.
+    List<String> models = aiModelService.resolveRunnable(requestedModels);
 
     // Auto-advance to IN_REVIEW so the radiologist can see the results
     if (study.getStatus() != StudyStatus.IN_REVIEW) {
@@ -86,6 +101,7 @@ public class AnalysisJobService {
     job.setStudy(study);
     job.setModelVersion(model);
     job.setRequestedBy(requestedBy);
+    job.setRequestedModelList(models);
     job = jobRepo.save(job);
 
     study.setStatus(StudyStatus.ANALYSIS_PENDING);
@@ -121,16 +137,52 @@ public class AnalysisJobService {
     List<AnalysisJob> pending = jobRepo.findByStatusIn(
         List.of(AnalysisJobStatus.QUEUED, AnalysisJobStatus.RUNNING));
 
+    Instant deadline = Instant.now().minus(jobTimeout);
     for (AnalysisJob job : pending) {
       if (job.getInferenceJobId() == null) continue;
       try {
-        inferenceClient.pollJob(job.getInferenceJobId()).ifPresent(result -> handlePollResult(job, result));
+        if (job.getRequestedAt() != null && job.getRequestedAt().isBefore(deadline)) {
+          failPermanently(job, "Analysis did not finish within " + jobTimeout.toMinutes()
+              + " minutes and was stopped. It can be started again from the viewer.");
+          continue;
+        }
+        Optional<InferJobResult> result = inferenceClient.pollJob(job.getInferenceJobId());
+        if (result.isEmpty() || result.get().status() == null) {
+          markLost(job);
+        } else {
+          handlePollResult(job, result.get());
+        }
       } catch (InferenceUnavailableException ex) {
         log.warn("Cannot poll job {} — inference unreachable: {}", job.getId(), ex.getMessage());
+      } catch (RuntimeException ex) {
+        // One bad job must never stop the others from being polled.
+        log.error("Unexpected error polling analysis job {}: {}", job.getId(), ex.toString());
       }
     }
 
     retryFailedJobs();
+  }
+
+  /**
+   * The inference service keeps jobs in memory, so a restart forgets them (poll → 404).
+   * Mark the job retryable so {@link #retryFailedJobs()} resubmits it, within MAX_ATTEMPTS.
+   */
+  private void markLost(AnalysisJob job) {
+    log.warn("Inference service no longer knows job {} (restarted?) — will resubmit", job.getId());
+    job.setStatus(AnalysisJobStatus.FAILED_RETRYABLE);
+    job.setErrorMessage("The AI service restarted during the analysis; it is being resubmitted.");
+    job.setCompletedAt(Instant.now());
+    jobRepo.save(job);
+  }
+
+  private void failPermanently(AnalysisJob job, String message) {
+    log.warn("Analysis job {} failed permanently: {}", job.getId(), message);
+    job.setStatus(AnalysisJobStatus.FAILED);
+    job.setErrorMessage(message);
+    job.setCompletedAt(Instant.now());
+    job.getStudy().setStatus(StudyStatus.IN_REVIEW);
+    studyRepo.save(job.getStudy());
+    jobRepo.save(job);
   }
 
   private void retryFailedJobs() {
@@ -187,13 +239,25 @@ public class AnalysisJobService {
   }
 
   private void submitToInference(AnalysisJob job) {
+    // Re-check the switches on every (re)submission: a model switched off by an
+    // administrator after the job was requested must not run on retry.
+    List<String> models = job.getRequestedModelList().isEmpty()
+        ? aiModelService.enabledIds()                       // jobs created before V12
+        : aiModelService.stillEnabled(job.getRequestedModelList());
+    if (models.isEmpty()) {
+      failPermanently(job, "Every AI model chosen for this analysis has been switched off "
+          + "by an administrator.");
+      return;
+    }
+
     job.setAttemptCount((short) (job.getAttemptCount() + 1));
     try {
       InferRequest req = new InferRequest(
           job.getStudy().getOrthancId(),
           job.getModelVersion().getName(),
           job.getModelVersion().getVersion(),
-          job.getId().toString());
+          job.getId().toString(),
+          models);
 
       InferJobResult result = inferenceClient.submitJob(req);
       job.setInferenceJobId(result.jobId());

@@ -1,199 +1,209 @@
-<div class="upload-page">
-  <nb-card class="upload-card">
-    <nb-card-header>
-      <nb-icon icon="upload-outline" class="header-icon"></nb-icon>
-      Upload DICOM Images
-    </nb-card-header>
+<div class="table-holder mat-elevation-z4">
 
-    <nb-card-body>
+  <!-- ══ Blue toolbar header ══════════════════════════════════════════════════ -->
+  <mat-toolbar class="table-header">
+    <mat-icon class="header-icon">cloud_upload</mat-icon>
+    <h1 class="header-title">Upload DICOM Images</h1>
+    <span class="header-count">to Orthanc PACS</span>
+    <span class="spacer"></span>
+    <button mat-stroked-button class="header-btn" (click)="reset()" [disabled]="state() === 'uploading'"
+            matTooltip="Clear the current selection">
+      <mat-icon>restart_alt</mat-icon>
+      <span class="btn-label">Clear</span>
+    </button>
+  </mat-toolbar>
 
-      <!-- Mode tabs -->
-      <div class="mode-tabs">
-        <button
-          class="mode-tab"
-          [class.mode-tab--active]="uploadMode() === 'file'"
-          (click)="setMode('file')"
-        >
-          <nb-icon icon="file-outline"></nb-icon>
-          File / ZIP
-        </button>
-        <button
-          class="mode-tab"
-          [class.mode-tab--active]="uploadMode() === 'folder'"
-          (click)="setMode('folder')"
-        >
-          <nb-icon icon="folder-outline"></nb-icon>
-          Folder
-        </button>
+  @if (state() === 'uploading') {
+    <mat-progress-bar mode="determinate" [value]="progress()" class="loading-bar"></mat-progress-bar>
+  }
+
+  <div class="table-container">
+
+    <!-- ══ Mode + formats ════════════════════════════════════════════════════ -->
+    <div class="table-tools">
+      <mat-button-toggle-group class="status-toggle" [value]="uploadMode()" (change)="setMode($event.value)"
+                               [disabled]="state() === 'uploading'" aria-label="Upload mode">
+        <mat-button-toggle value="file"><mat-icon class="tg-icon">description</mat-icon> File / ZIP</mat-button-toggle>
+        <mat-button-toggle value="folder"><mat-icon class="tg-icon">folder</mat-icon> Folder</mat-button-toggle>
+      </mat-button-toggle-group>
+
+      <div class="formats">
+        <span>Accepted:</span>
+        <code>.dcm</code><code>.dicom</code><code>.ima</code><code>.zip</code>
+        <span class="sep">·</span><span>up to 2 GB</span>
       </div>
+    </div>
 
-      <!-- ── FILE MODE ─────────────────────────────────────────────────── -->
-      <ng-container *ngIf="uploadMode() === 'file'">
-        <div
-          class="drop-zone"
-          [class.drop-zone--over]="dragOver()"
-          [class.drop-zone--has-file]="selectedFile && state() === 'idle'"
-          (dragover)="onDragOver($event)"
-          (dragleave)="onDragLeave($event)"
-          (drop)="onDrop($event)"
-          (click)="fileInput.click()"
-        >
-          <input
-            #fileInput
-            type="file"
-            [accept]="acceptTypes"
-            class="file-input"
-            (change)="onFileSelected($event)"
-          />
+    <div class="upload-grid">
 
-          <nb-icon
-            [icon]="selectedFile ? 'file-outline' : 'cloud-upload-outline'"
-            class="drop-icon"
-          ></nb-icon>
+      <!-- ══ Drop zone ═════════════════════════════════════════════════════ -->
+      <div class="upload-main">
+        @if (uploadMode() === 'file') {
+          <div class="drop-zone"
+               [class.over]="dragOver()"
+               [class.has-file]="selectedFile && state() === 'idle'"
+               [class.busy]="state() === 'uploading'"
+               (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event)"
+               (click)="state() !== 'uploading' && fileInput.click()"
+               role="button" tabindex="0" (keydown.enter)="fileInput.click()"
+               aria-label="Choose a DICOM file or ZIP archive">
+            <input #fileInput type="file" [accept]="acceptTypes" class="file-input" (change)="onFileSelected($event)" />
+            <div class="dz-icon"><mat-icon>{{ selectedFile ? 'description' : 'cloud_upload' }}</mat-icon></div>
+            @if (!selectedFile) {
+              <p class="dz-title">Drag &amp; drop a file here</p>
+              <p class="dz-sub">or <strong>click to browse</strong> — a single DICOM file or a ZIP archive</p>
+            } @else {
+              <p class="dz-title file-name">{{ selectedFile.name }}</p>
+              <p class="dz-sub">{{ formatSize(selectedFile.size) }} · click to choose a different file</p>
+            }
+          </div>
+        } @else {
+          <div class="drop-zone"
+               [class.over]="dragOver()"
+               [class.has-file]="selectedFiles.length > 0 && state() === 'idle'"
+               [class.busy]="state() === 'uploading'"
+               (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event)"
+               (click)="state() !== 'uploading' && folderInput.click()"
+               role="button" tabindex="0" (keydown.enter)="folderInput.click()"
+               aria-label="Choose a folder of DICOM files">
+            <input #folderInput type="file" webkitdirectory multiple class="file-input" (change)="onFolderSelected($event)" />
+            <div class="dz-icon"><mat-icon>{{ selectedFiles.length > 0 ? 'folder' : 'create_new_folder' }}</mat-icon></div>
+            @if (selectedFiles.length === 0) {
+              <p class="dz-title">Drag &amp; drop a folder here</p>
+              <p class="dz-sub">or <strong>click to browse</strong> — every DICOM file inside is uploaded</p>
+            } @else {
+              <p class="dz-title file-name">{{ folderName }}</p>
+              <p class="dz-sub">
+                <span class="count-chip"><mat-icon>description</mat-icon>{{ selectedFiles.length }} file{{ selectedFiles.length !== 1 ? 's' : '' }}</span>
+                {{ totalSizeMb }} MB total
+              </p>
+            }
+          </div>
 
-          <ng-container *ngIf="!selectedFile; else fileSelected">
-            <p class="drop-text">Drag &amp; drop a file here, or <strong>click to browse</strong></p>
-            <p class="drop-hint">Supported: <code>.dcm</code> <code>.dicom</code> <code>.ima</code> <code>.zip</code></p>
-          </ng-container>
+          <!-- Folder preview table -->
+          @if (selectedFiles.length > 0 && state() === 'idle') {
+            <table class="rtable preview">
+              <thead>
+                <tr>
+                  <th scope="col" class="col-num">#</th>
+                  <th scope="col">File name</th>
+                  <th scope="col" class="col-size">Size</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (f of selectedFiles.slice(0, 8); track $index; let i = $index) {
+                  <tr>
+                    <td data-label="#" class="col-num">{{ i + 1 }}</td>
+                    <td data-label="File" class="cell-left"><span class="ellipsis fname"><mat-icon>description</mat-icon>{{ f.name }}</span></td>
+                    <td data-label="Size" class="col-size">{{ formatSize(f.size) }}</td>
+                  </tr>
+                }
+                @if (selectedFiles.length > 8) {
+                  <tr class="more-row"><td colspan="3">+ {{ selectedFiles.length - 8 }} more files</td></tr>
+                }
+              </tbody>
+            </table>
+          }
+        }
 
-          <ng-template #fileSelected>
-            <p class="drop-text file-name">{{ selectedFile!.name }}</p>
-            <p class="drop-hint">{{ (selectedFile!.size / 1024 / 1024).toFixed(2) }} MB</p>
-          </ng-template>
-        </div>
-      </ng-container>
-
-      <!-- ── FOLDER MODE ───────────────────────────────────────────────── -->
-      <ng-container *ngIf="uploadMode() === 'folder'">
-        <div
-          class="drop-zone"
-          [class.drop-zone--over]="dragOver()"
-          [class.drop-zone--has-file]="selectedFiles.length > 0 && state() === 'idle'"
-          (dragover)="onDragOver($event)"
-          (dragleave)="onDragLeave($event)"
-          (drop)="onDrop($event)"
-          (click)="folderInput.click()"
-        >
-          <!-- webkitdirectory lets the user pick a whole folder -->
-          <input
-            #folderInput
-            type="file"
-            webkitdirectory
-            multiple
-            class="file-input"
-            (change)="onFolderSelected($event)"
-          />
-
-          <nb-icon
-            [icon]="selectedFiles.length > 0 ? 'folder-outline' : 'folder-add-outline'"
-            class="drop-icon"
-          ></nb-icon>
-
-          <ng-container *ngIf="selectedFiles.length === 0; else folderSelected">
-            <p class="drop-text">Drag &amp; drop a folder here, or <strong>click to browse</strong></p>
-            <p class="drop-hint">All DICOM files inside the folder will be uploaded automatically</p>
-          </ng-container>
-
-          <ng-template #folderSelected>
-            <p class="drop-text file-name">{{ folderName }}</p>
-            <div class="folder-meta">
-              <span class="folder-meta__badge">
-                <nb-icon icon="file-outline"></nb-icon>
-                {{ selectedFiles.length }} file{{ selectedFiles.length !== 1 ? 's' : '' }}
-              </span>
-              <span class="folder-meta__size">{{ totalSizeMb }} MB total</span>
-            </div>
-          </ng-template>
-        </div>
-
-        <div *ngIf="selectedFiles.length > 0 && state() === 'idle'" class="file-preview">
-          <p class="file-preview__label">Files to upload:</p>
-          <div class="file-preview__list">
-            <div *ngFor="let f of selectedFiles.slice(0, 8)" class="file-preview__row">
-              <nb-icon icon="file-outline" class="file-preview__icon"></nb-icon>
-              <span class="file-preview__name">{{ f.name }}</span>
-              <span class="file-preview__size">{{ (f.size / 1024).toFixed(0) }} KB</span>
-            </div>
-            <div *ngIf="selectedFiles.length > 8" class="file-preview__more">
-              + {{ selectedFiles.length - 8 }} more files
+        <!-- ══ Progress ════════════════════════════════════════════════════ -->
+        @if (state() === 'uploading') {
+          <div class="progress-box">
+            <mat-spinner diameter="28"></mat-spinner>
+            <div class="progress-text">
+              <div class="progress-row">
+                <span>{{ progress() < 100 ? 'Uploading…' : 'Processing on server…' }}</span>
+                <strong>{{ progress() }}%</strong>
+              </div>
+              <mat-progress-bar mode="determinate" [value]="progress()"></mat-progress-bar>
+              @if (uploadMode() === 'folder') {
+                <span class="progress-hint">Sending {{ selectedFiles.length }} files — please keep this page open</span>
+              }
             </div>
           </div>
-        </div>
-      </ng-container>
+        }
 
-      <!-- ── Progress ──────────────────────────────────────────────────── -->
-      <div *ngIf="state() === 'uploading'" class="progress-section">
-        <div class="progress-label">
-          <span>Uploading…</span>
-          <span class="progress-pct">{{ progress() }}%</span>
+        <!-- ══ Result tiles ════════════════════════════════════════════════ -->
+        @if (state() === 'done' && result(); as r) {
+          <div class="result-tiles">
+            <div class="tile">
+              <div class="tile-icon" style="background:#81C784"><mat-icon>check_circle</mat-icon></div>
+              <div class="tile-body" style="background:#66BB6A"><span class="v">{{ r.uploaded }}</span><span class="l">UPLOADED</span></div>
+            </div>
+            <div class="tile">
+              <div class="tile-icon" style="background:#64B5F6"><mat-icon>content_copy</mat-icon></div>
+              <div class="tile-body" style="background:#42A5F5"><span class="v">{{ r.duplicates }}</span><span class="l">DUPLICATES</span></div>
+            </div>
+            <div class="tile">
+              <div class="tile-icon" style="background:#FFB74D"><mat-icon>warning</mat-icon></div>
+              <div class="tile-body" style="background:#FFA726"><span class="v">{{ r.invalid }}</span><span class="l">INVALID</span></div>
+            </div>
+          </div>
+
+          @if (r.uploaded > 0) {
+            <div class="banner ok"><mat-icon>check_circle</mat-icon>
+              <span><strong>{{ r.uploaded }}</strong> DICOM image{{ r.uploaded !== 1 ? 's' : '' }} stored in PACS. The study will appear in the worklist shortly.</span>
+            </div>
+          }
+          @if (r.duplicates > 0) {
+            <div class="banner info"><mat-icon>info</mat-icon>
+              <span><strong>{{ r.duplicates }}</strong> duplicate{{ r.duplicates !== 1 ? 's' : '' }} already in PACS — skipped.</span>
+            </div>
+          }
+          @if (r.invalid > 0) {
+            <div class="banner warn"><mat-icon>warning</mat-icon>
+              <span><strong>{{ r.invalid }}</strong> file{{ r.invalid !== 1 ? 's' : '' }} could not be stored (invalid or corrupt DICOM).</span>
+            </div>
+          }
+          @if (r.uploaded === 0 && r.duplicates === 0 && r.invalid === 0) {
+            <div class="banner warn"><mat-icon>warning</mat-icon>
+              <span>No DICOM files found. Make sure the folder or archive contains files exported from a DICOM-compatible scanner or PACS.</span>
+            </div>
+          }
+          @if (r.errors.length) {
+            <ul class="error-list">
+              @for (err of r.errors; track $index) { <li>{{ err }}</li> }
+            </ul>
+          }
+        }
+
+        <!-- ══ Error ═══════════════════════════════════════════════════════ -->
+        @if (state() === 'error') {
+          <div class="banner error"><mat-icon>error</mat-icon><span>{{ errorMessage() }}</span></div>
+        }
+
+        <!-- ══ Actions ═════════════════════════════════════════════════════ -->
+        <div class="upload-actions">
+          <button mat-button (click)="reset()" [disabled]="state() === 'uploading'">
+            <mat-icon>close</mat-icon> Clear
+          </button>
+          @if (state() !== 'done') {
+            <button mat-flat-button color="primary" class="upload-btn"
+                    [disabled]="!hasSelection || state() === 'uploading'" (click)="upload()">
+              @if (state() === 'uploading') { <mat-spinner diameter="16"></mat-spinner> } @else { <mat-icon>upload</mat-icon> }
+              {{ uploadMode() === 'folder' && selectedFiles.length > 1 ? 'Upload ' + selectedFiles.length + ' files' : 'Upload' }}
+            </button>
+          } @else {
+            <button mat-flat-button class="btn-green upload-btn" (click)="reset()">
+              <mat-icon>add</mat-icon> Upload another
+            </button>
+          }
         </div>
-        <nb-progress-bar
-          [value]="progress()"
-          status="primary"
-          [displayValue]="false"
-        ></nb-progress-bar>
-        <p *ngIf="uploadMode() === 'folder'" class="progress-hint">
-          Sending {{ selectedFiles.length }} files — please wait
-        </p>
       </div>
 
-      <!-- ── Result ────────────────────────────────────────────────────── -->
-      <div *ngIf="state() === 'done' && result() as r" class="result-section">
-        <nb-alert *ngIf="r.uploaded > 0" status="success" closable="false">
-          <nb-icon icon="checkmark-circle-outline"></nb-icon>
-          <strong>{{ r.uploaded }}</strong> DICOM image{{ r.uploaded !== 1 ? 's' : '' }} uploaded successfully.
-        </nb-alert>
-        <nb-alert *ngIf="r.duplicates > 0" status="info" closable="false">
-          <nb-icon icon="info-outline"></nb-icon>
-          <strong>{{ r.duplicates }}</strong> duplicate{{ r.duplicates !== 1 ? 's' : '' }} already in PACS — skipped.
-        </nb-alert>
-        <nb-alert *ngIf="r.invalid > 0" status="warning" closable="false">
-          <nb-icon icon="alert-triangle-outline"></nb-icon>
-          <strong>{{ r.invalid }}</strong> file{{ r.invalid !== 1 ? 's' : '' }} could not be stored (invalid or corrupt DICOM).
-        </nb-alert>
-        <ul *ngIf="r.errors.length" class="error-list">
-          <li *ngFor="let err of r.errors">{{ err }}</li>
-        </ul>
-        <nb-alert
-          *ngIf="r.uploaded === 0 && r.duplicates === 0 && r.invalid === 0"
-          status="warning"
-          closable="false"
-        >
-          <nb-icon icon="alert-triangle-outline"></nb-icon>
-          No DICOM files found. Make sure the folder or archive contains files exported from a DICOM-compatible scanner or PACS.
-        </nb-alert>
-      </div>
-
-      <!-- ── Error ─────────────────────────────────────────────────────── -->
-      <nb-alert *ngIf="state() === 'error'" status="danger" closable="false">
-        <nb-icon icon="alert-circle-outline"></nb-icon>
-        {{ errorMessage() }}
-      </nb-alert>
-
-    </nb-card-body>
-
-    <nb-card-footer class="card-footer">
-      <button
-        *ngIf="state() !== 'done'; else uploadedBtn"
-        nbButton
-        status="primary"
-        [disabled]="!hasSelection || state() === 'uploading'"
-        [nbSpinner]="state() === 'uploading'"
-        nbSpinnerStatus="control"
-        (click)="upload()"
-      >
-        <nb-icon icon="upload-outline"></nb-icon>
-        {{ uploadMode() === 'folder' && selectedFiles.length > 1 ? 'Upload ' + selectedFiles.length + ' Files' : 'Upload' }}
-      </button>
-      <ng-template #uploadedBtn>
-        <button nbButton status="success" (click)="reset()">
-          <nb-icon icon="plus-outline"></nb-icon>
-          Upload Another
-        </button>
-      </ng-template>
-      <button nbButton ghost status="basic" (click)="reset()" [disabled]="state() === 'uploading'">
-        Clear
-      </button>
-    </nb-card-footer>
-  </nb-card>
+      <!-- ══ Side info panel ═══════════════════════════════════════════════ -->
+      <aside class="upload-side">
+        <h3>How it works</h3>
+        <ol class="steps">
+          <li><span class="n">1</span><div><strong>Choose</strong> a DICOM file, a ZIP archive or a whole folder exported from the scanner.</div></li>
+          <li><span class="n">2</span><div><strong>Upload</strong> — files are sent to the Orthanc PACS over the hospital network.</div></li>
+          <li><span class="n">3</span><div><strong>Review</strong> — the study appears in the worklist, ready for assignment and reporting.</div></li>
+        </ol>
+        <div class="side-note">
+          <mat-icon>lock</mat-icon>
+          <span>Only Technicians and Administrators can upload. Duplicate images already in PACS are skipped automatically.</span>
+        </div>
+      </aside>
+    </div>
+  </div>
 </div>

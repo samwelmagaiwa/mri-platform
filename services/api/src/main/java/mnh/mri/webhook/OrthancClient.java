@@ -34,8 +34,8 @@ public class OrthancClient {
     this.orthancBaseUrl = orthancBaseUrl;
     this.restTemplate = builder
         .basicAuthentication(username, password)
-        .setConnectTimeout(java.time.Duration.ofSeconds(5))
-        .setReadTimeout(java.time.Duration.ofSeconds(15))
+        .setConnectTimeout(java.time.Duration.ofSeconds(15))
+        .setReadTimeout(java.time.Duration.ofSeconds(120))
         .build();
   }
 
@@ -72,9 +72,27 @@ public class OrthancClient {
 
       LocalDate studyDate = parseDate((String) mainTags.get("StudyDate"));
 
+      int seriesCount = 0;
+      int imageCount = 0;
+      var seriesList = (java.util.List<?>) body.get("Series");
+      if (seriesList != null) {
+        seriesCount = seriesList.size();
+        for (Object sId : seriesList) {
+          try {
+            String sUrl = orthancBaseUrl + "/series/" + sId;
+            ResponseEntity<Map> sRes =
+                restTemplate.exchange(sUrl, HttpMethod.GET, HttpEntity.EMPTY, Map.class);
+            if (sRes.getStatusCode().is2xxSuccessful() && sRes.getBody() != null) {
+              var instList = (java.util.List<?>) sRes.getBody().get("Instances");
+              if (instList != null) imageCount += instList.size();
+            }
+          } catch (Exception ignored) {}
+        }
+      }
+
       return new OrthancStudyInfo(
           studyInstanceUid, patientId, patientName, studyDate,
-          description, accessionNumber, modality);
+          description, accessionNumber, modality, seriesCount, imageCount);
 
     } catch (RestClientException e) {
       log.warn("Could not fetch study {} from Orthanc: {}", orthancStudyId, e.getMessage());
@@ -169,6 +187,139 @@ public class OrthancClient {
     }
   }
 
+  // ── Study inventory (reconciliation) ──────────────────────────────────────
+
+  /**
+   * Returns the IDs of every study stored in Orthanc.
+   *
+   * @throws RestClientException if Orthanc is unreachable — callers must not treat an outage as
+   *     an empty archive
+   */
+  public java.util.List<String> listStudyIds() {
+    String[] ids = restTemplate.getForObject(orthancBaseUrl + "/studies", String[].class);
+    return ids != null ? java.util.List.of(ids) : java.util.List.of();
+  }
+
+  /**
+   * True when Orthanc reports the study as stable, i.e. no new instance has arrived for
+   * {@code StableAge} seconds. Studies still being received from a scanner return false.
+   */
+  @SuppressWarnings("unchecked")
+  public boolean isStudyStable(String orthancStudyId) {
+    Map<String, Object> study =
+        restTemplate.getForObject(orthancBaseUrl + "/studies/" + orthancStudyId, Map.class);
+    return study != null && Boolean.TRUE.equals(study.get("IsStable"));
+  }
+
+  // ── DICOM Node management ─────────────────────────────────────────────────
+
+  /**
+   * Returns all configured DICOM modalities from Orthanc as a list of their names.
+   */
+  @SuppressWarnings("unchecked")
+  public java.util.List<String> listModalities() {
+    try {
+      ResponseEntity<java.util.List> res =
+          restTemplate.exchange(orthancBaseUrl + "/modalities", HttpMethod.GET,
+              HttpEntity.EMPTY, java.util.List.class);
+      if (res.getStatusCode().is2xxSuccessful() && res.getBody() != null) {
+        return (java.util.List<String>) res.getBody();
+      }
+      return java.util.List.of();
+    } catch (RestClientException e) {
+      log.warn("Could not list Orthanc modalities: {}", e.getMessage());
+      return java.util.List.of();
+    }
+  }
+
+  /**
+   * Returns the configuration for a named modality (AET, Host, Port, Manufacturer).
+   */
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> getModality(String name) {
+    try {
+      ResponseEntity<Map> res =
+          restTemplate.exchange(orthancBaseUrl + "/modalities/" + name,
+              HttpMethod.GET, HttpEntity.EMPTY, Map.class);
+      if (res.getStatusCode().is2xxSuccessful() && res.getBody() != null) {
+        return res.getBody();
+      }
+      return Map.of();
+    } catch (RestClientException e) {
+      log.warn("Could not get Orthanc modality {}: {}", name, e.getMessage());
+      return Map.of();
+    }
+  }
+
+  /**
+   * Creates or updates a DICOM modality in Orthanc.
+   */
+  public void putModality(String name, String aet, String host, int port, String manufacturer) {
+    try {
+      var body = Map.of("AET", aet, "Host", host, "Port", port,
+          "Manufacturer", manufacturer != null ? manufacturer : "Generic");
+      HttpHeaders headers = new HttpHeaders();
+      headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+      restTemplate.exchange(orthancBaseUrl + "/modalities/" + name,
+          HttpMethod.PUT, new HttpEntity<>(body, headers), String.class);
+    } catch (RestClientException e) {
+      throw new RuntimeException("Failed to configure DICOM node in Orthanc: " + e.getMessage(), e);
+    }
+  }
+
+  /**
+   * Removes a DICOM modality from Orthanc.
+   */
+  public void deleteModality(String name) {
+    try {
+      restTemplate.exchange(orthancBaseUrl + "/modalities/" + name,
+          HttpMethod.DELETE, HttpEntity.EMPTY, String.class);
+    } catch (org.springframework.web.client.HttpClientErrorException.NotFound e) {
+      log.info("Modality {} not found in Orthanc (already removed)", name);
+    } catch (RestClientException e) {
+      throw new RuntimeException("Failed to remove DICOM node: " + e.getMessage(), e);
+    }
+  }
+
+  /**
+   * Sends a C-ECHO (DICOM ping) to verify connectivity with a named modality.
+   * Returns the round-trip time in milliseconds, or -1 if the echo fails.
+   */
+  public long echoModality(String name) {
+    try {
+      HttpHeaders headers = new HttpHeaders();
+      headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+      long start = System.currentTimeMillis();
+      ResponseEntity<Map> res = restTemplate.exchange(
+          orthancBaseUrl + "/modalities/" + name + "/echo",
+          HttpMethod.POST, new HttpEntity<>(Map.of(), headers), Map.class);
+      if (res.getStatusCode().is2xxSuccessful()) {
+        return System.currentTimeMillis() - start;
+      }
+      return -1L;
+    } catch (RestClientException e) {
+      log.info("C-ECHO to {} failed: {}", name, e.getMessage());
+      return -1L;
+    }
+  }
+
+  /** Sends a study to a registered DICOM modality via C-STORE (Orthanc /modalities/{name}/store). */
+  public void sendStudyToModality(String orthancStudyId, String modalityName) {
+    try {
+      HttpHeaders headers = new HttpHeaders();
+      headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+      // Orthanc /store accepts an array of resource IDs
+      restTemplate.exchange(
+          orthancBaseUrl + "/modalities/" + modalityName + "/store",
+          HttpMethod.POST,
+          new HttpEntity<>(List.of(orthancStudyId), headers),
+          Void.class);
+      log.info("C-STORE sent orthancId={} to modality={}", orthancStudyId, modalityName);
+    } catch (RestClientException e) {
+      throw new RuntimeException("C-STORE to " + modalityName + " failed: " + e.getMessage(), e);
+    }
+  }
+
   public static final class OrthancUploadException extends RuntimeException {
     public OrthancUploadException(String message) { super(message); }
   }
@@ -180,5 +331,7 @@ public class OrthancClient {
       LocalDate studyDate,
       String description,
       String accessionNumber,
-      String modality) {}
+      String modality,
+      int seriesCount,
+      int imageCount) {}
 }

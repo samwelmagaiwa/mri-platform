@@ -1,0 +1,67 @@
+// 3D Slicer access — cdk-admin "Responsive Tables" look (shared partial).
+@use '../../shared/styles/responsive-table';
+
+.sa-intro {
+  padding: 16px 16px 0;
+  color: #3c4257;
+  font-size: .9rem;
+  p { margin: 0 0 10px; line-height: 1.5; }
+}
+
+.sa-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+
+  .sa-label { font-size: .78rem; color: #5f6578; white-space: nowrap; }
+}
+
+.sa-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 6px 10px;
+  border: 1px solid #cfd4e0;
+  border-radius: 4px;
+  background: #f6f8fb;
+  font-size: .82rem;
+}
+
+.sa-issued {
+  margin: 16px 16px 0;
+  padding: 14px 16px;
+  border: 1px solid #ffb74d;
+  border-left-width: 4px;
+  border-radius: 4px;
+  background: #fff8e1;
+
+  .sa-issued__title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    font-weight: 500;
+    color: #6d4c00;
+  }
+  .sa-secret { background: #fff; font-weight: 500; }
+  .sa-note { margin: 10px 0; font-size: .8rem; color: #6d4c00; }
+}
+
+.sa-grid {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) !important;
+  @media (max-width: 700px) { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+.sa-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: #c62828;
+}
+
+.rtable {
+  .col-hint    { width: 110px; }
+  .col-actions { width: 140px; }
+}

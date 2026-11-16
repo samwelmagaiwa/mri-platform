@@ -27,13 +27,18 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityConfig {
 
   private final JwtAuthFilter jwtAuthFilter;
+  private final DicomWebTokenFilter dicomWebTokenFilter;
   private final JwtAuthEntryPoint jwtAuthEntryPoint;
 
   @Value("${cors.allowed-origins:http://localhost:4200}")
   private List<String> allowedOrigins;
 
-  public SecurityConfig(JwtAuthFilter jwtAuthFilter, JwtAuthEntryPoint jwtAuthEntryPoint) {
+  public SecurityConfig(
+      JwtAuthFilter jwtAuthFilter,
+      DicomWebTokenFilter dicomWebTokenFilter,
+      JwtAuthEntryPoint jwtAuthEntryPoint) {
     this.jwtAuthFilter = jwtAuthFilter;
+    this.dicomWebTokenFilter = dicomWebTokenFilter;
     this.jwtAuthEntryPoint = jwtAuthEntryPoint;
   }
 
@@ -75,7 +80,10 @@ public class SecurityConfig {
         .exceptionHandling(ex -> ex.authenticationEntryPoint(jwtAuthEntryPoint))
 
         // ── JWT filter runs before Spring's UsernamePasswordAuthenticationFilter ──
-        .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+        .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+
+        // ── Desktop-viewer tokens (3D Slicer), honoured on /api/v1/dicomweb/** only ──
+        .addFilterBefore(dicomWebTokenFilter, JwtAuthFilter.class);
 
     return http.build();
   }

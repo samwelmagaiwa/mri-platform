@@ -1,0 +1,147 @@
+// DICOM Node Management — cdk-admin "Responsive Tables" look (shared partial)
+// plus summary tiles and node-specific cells.
+@use '../../shared/styles/responsive-table';
+
+// ── Summary tiles (two-tone, like the dashboard cards) ────────────────────
+.summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px 16px 0;
+
+  @media (max-width: 1100px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.tile {
+  display: flex;
+  height: 64px;
+  overflow: hidden;
+  color: #fff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, .14);
+
+  .tile-icon {
+    flex: 0 0 38%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    mat-icon { font-size: 28px; width: 28px; height: 28px; }
+  }
+  .tile-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    .v { font-family: Georgia, 'Times New Roman', serif; font-size: 1.6rem; line-height: 1.1; }
+    .l { font-size: .68rem; letter-spacing: .8px; border-top: 1px solid rgba(255, 255, 255, .8); padding-top: 2px; }
+  }
+}
+
+// ── Form extras ───────────────────────────────────────────────────────────
+.node-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  row-gap: 4px;
+  @media (max-width: 1100px) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  @media (max-width: 700px)  { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+.upper { text-transform: uppercase; }
+
+.port-hints {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 12px;
+  font-size: .78rem;
+  color: #5f6578;
+
+  .port-pill {
+    border: 1px solid #cfd4e0;
+    background: #fff;
+    border-radius: 14px;
+    padding: 4px 12px;
+    font: inherit;
+    font-size: .75rem;
+    cursor: pointer;
+    transition: border-color .15s, color .15s;
+    &:hover { border-color: #327ebd; color: #327ebd; }
+  }
+}
+
+// ── Table columns & cells ─────────────────────────────────────────────────
+.rtable {
+  .col-status  { width: 150px; }
+  .col-aet     { width: 150px; }
+  .col-host    { width: 190px; }
+  .col-type    { width: 150px; }
+  .col-mfr     { width: 170px; }
+  .col-actions { width: 250px; }
+  .col-actions .actions { flex-wrap: nowrap; }
+
+  .mono { font-family: 'Cascadia Mono', Consolas, monospace; font-size: .82rem; color: #37474f; }
+  .port { color: #327ebd; font-weight: 600; }
+
+  tr.row-editing { background: rgba(50, 126, 189, .12) !important; box-shadow: inset 3px 0 0 #327ebd; }
+}
+
+.node-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+
+  .node-icon {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    background: #7986cb;
+
+    mat-icon { font-size: 19px; width: 19px; height: 19px; }
+
+    &.type-scanner     { background: #5c6bc0; }
+    &.type-remote_pacs { background: #26a69a; }
+    &.type-printer     { background: #ffa726; }
+    &.type-workstation { background: #42a5f5; }
+  }
+
+  .node-name {
+    font-weight: 600;
+    color: #263238;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.aet-tag {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-family: 'Cascadia Mono', Consolas, monospace;
+  font-size: .78rem;
+  font-weight: 600;
+  background: #e8eaf6;
+  color: #3949ab;
+}
+
+.type-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 4px;
+  font-size: .75rem;
+  font-weight: 600;
+  background: #eceff1;
+  color: #455a64;
+}
+
+.dot.pulse { animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+
+.actions mat-spinner { display: inline-block; margin-right: 4px; }
+.empty-btn { margin-top: 12px; }
