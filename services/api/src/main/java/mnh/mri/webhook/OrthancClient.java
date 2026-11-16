@@ -187,6 +187,30 @@ public class OrthancClient {
     }
   }
 
+  // ── Study inventory (reconciliation) ──────────────────────────────────────
+
+  /**
+   * Returns the IDs of every study stored in Orthanc.
+   *
+   * @throws RestClientException if Orthanc is unreachable — callers must not treat an outage as
+   *     an empty archive
+   */
+  public java.util.List<String> listStudyIds() {
+    String[] ids = restTemplate.getForObject(orthancBaseUrl + "/studies", String[].class);
+    return ids != null ? java.util.List.of(ids) : java.util.List.of();
+  }
+
+  /**
+   * True when Orthanc reports the study as stable, i.e. no new instance has arrived for
+   * {@code StableAge} seconds. Studies still being received from a scanner return false.
+   */
+  @SuppressWarnings("unchecked")
+  public boolean isStudyStable(String orthancStudyId) {
+    Map<String, Object> study =
+        restTemplate.getForObject(orthancBaseUrl + "/studies/" + orthancStudyId, Map.class);
+    return study != null && Boolean.TRUE.equals(study.get("IsStable"));
+  }
+
   // ── DICOM Node management ─────────────────────────────────────────────────
 
   /**

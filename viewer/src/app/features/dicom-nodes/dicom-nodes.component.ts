@@ -8,7 +8,6 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -17,7 +16,11 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatChipsModule } from '@angular/material/chips';
+import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSortModule, Sort } from '@angular/material/sort';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { catchError, of } from 'rxjs';
 
 export interface DicomNode {
@@ -52,7 +55,6 @@ type PanelMode = 'list' | 'add' | 'edit';
   imports: [
     CommonModule,
     ReactiveFormsModule,
-    MatCardModule,
     MatButtonModule,
     MatIconModule,
     MatInputModule,
@@ -60,7 +62,11 @@ type PanelMode = 'list' | 'add' | 'edit';
     MatSelectModule,
     MatProgressSpinnerModule,
     MatTooltipModule,
-    MatChipsModule,
+    MatToolbarModule,
+    MatButtonToggleModule,
+    MatProgressBarModule,
+    MatSortModule,
+    MatPaginatorModule,
   ],
   templateUrl: './dicom-nodes.component.html',
   styleUrl: './dicom-nodes.component.scss',
@@ -77,10 +83,10 @@ export class DicomNodesComponent implements OnInit {
   readonly editingName = signal<string | null>(null);
 
   readonly nodeTypes = [
-    { value: 'SCANNER',     label: 'MRI / CT Scanner', icon: 'radio-button-on-outline' },
-    { value: 'REMOTE_PACS', label: 'Remote PACS',       icon: 'hard-drive-outline' },
-    { value: 'PRINTER',     label: 'DICOM Printer',     icon: 'printer-outline' },
-    { value: 'WORKSTATION', label: 'Workstation',        icon: 'monitor-outline' },
+    { value: 'SCANNER',     label: 'MRI / CT Scanner', icon: 'sensors' },
+    { value: 'REMOTE_PACS', label: 'Remote PACS',       icon: 'dns' },
+    { value: 'PRINTER',     label: 'DICOM Printer',     icon: 'print' },
+    { value: 'WORKSTATION', label: 'Workstation',        icon: 'desktop_windows' },
   ];
 
   readonly manufacturers = [
@@ -111,6 +117,63 @@ export class DicomNodesComponent implements OnInit {
   readonly onlineCnt  = computed(() => this.nodes().filter(n => n.status === 'online').length);
   readonly offlineCnt = computed(() => this.nodes().filter(n => n.status === 'offline').length);
   readonly unknownCnt = computed(() => this.nodes().filter(n => n.status === 'unknown').length);
+
+  // ── Table state (client-side) ─────────────────────────────────────────────
+  readonly search      = signal('');
+  readonly typeFilter  = signal<string>('ALL');
+  readonly sort        = signal<Sort>({ active: 'name', direction: 'asc' });
+  readonly pageIndex   = signal(0);
+  readonly pageSize    = signal(10);
+  readonly pageSizeOptions = [5, 10, 25, 50];
+
+  readonly typeCounts = computed(() => {
+    const counts: Record<string, number> = { ALL: this.nodes().length };
+    for (const t of this.nodeTypes) {
+      counts[t.value] = this.nodes().filter(n => n.node.nodeType === t.value).length;
+    }
+    return counts;
+  });
+
+  readonly filtered = computed(() => {
+    const q = this.search().trim().toLowerCase();
+    const type = this.typeFilter();
+    return this.nodes().filter(ns => {
+      if (type !== 'ALL' && ns.node.nodeType !== type) return false;
+      if (!q) return true;
+      const n = ns.node;
+      return [n.name, n.aet, n.host, String(n.port), n.manufacturer ?? '']
+        .some(v => v.toLowerCase().includes(q));
+    });
+  });
+
+  readonly sorted = computed(() => {
+    const { active, direction } = this.sort();
+    const rows = [...this.filtered()];
+    if (!active || !direction) return rows;
+    const dir = direction === 'asc' ? 1 : -1;
+    const statusRank: Record<NodeStatus, number> = { online: 0, testing: 1, unknown: 2, offline: 3 };
+    return rows.sort((a, b) => {
+      let cmp: number;
+      switch (active) {
+        case 'status': cmp = statusRank[a.status] - statusRank[b.status]; break;
+        case 'aet':    cmp = a.node.aet.localeCompare(b.node.aet); break;
+        case 'host':   cmp = a.node.host.localeCompare(b.node.host, undefined, { numeric: true }); break;
+        case 'type':   cmp = this.typeLabel(a.node.nodeType).localeCompare(this.typeLabel(b.node.nodeType)); break;
+        default:       cmp = a.node.name.localeCompare(b.node.name);
+      }
+      return cmp * dir;
+    });
+  });
+
+  readonly rows = computed(() => {
+    const start = this.pageIndex() * this.pageSize();
+    return this.sorted().slice(start, start + this.pageSize());
+  });
+
+  onSearch(value: string): void { this.search.set(value); this.pageIndex.set(0); }
+  onTypeFilter(value: string): void { this.typeFilter.set(value); this.pageIndex.set(0); }
+  onSort(sort: Sort): void { this.sort.set(sort); }
+  onPage(e: PageEvent): void { this.pageIndex.set(e.pageIndex); this.pageSize.set(e.pageSize); }
 
   ngOnInit(): void {
     this.load();
@@ -193,6 +256,8 @@ export class DicomNodesComponent implements OnInit {
     this.http.delete(`/api/v1/dicom-nodes/${ns.node.name}`).subscribe({
       next: () => {
         this.nodes.update(list => list.filter(n => n.node.name !== ns.node.name));
+        const last = Math.max(0, Math.ceil(this.filtered().length / this.pageSize()) - 1);
+        if (this.pageIndex() > last) this.pageIndex.set(last);
         this.snackBar.open(`Node "${ns.node.name}" removed`, 'OK');
       },
       error: () => this.snackBar.open('Could not remove node', 'Dismiss', { panelClass: 'snack-error' }),
@@ -229,7 +294,7 @@ export class DicomNodesComponent implements OnInit {
   }
 
   typeIcon(type: string): string {
-    return this.nodeTypes.find(t => t.value === type)?.icon ?? 'hard-drive-outline';
+    return this.nodeTypes.find(t => t.value === type)?.icon ?? 'dns';
   }
 
   trackByName(_: number, ns: NodeState): string { return ns.node.name; }

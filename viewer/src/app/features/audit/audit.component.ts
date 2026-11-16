@@ -2,7 +2,6 @@ import { Component, signal, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder } from '@angular/forms';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { MatCardModule } from '@angular/material/card';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -10,8 +9,10 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatDividerModule } from '@angular/material/divider';
-import { MatTableModule } from '@angular/material/table';
+import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSortModule, Sort } from '@angular/material/sort';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 
 interface AuditLogDto {
   id: number;
@@ -38,15 +39,16 @@ interface PageResponse<T> {
   imports: [
     CommonModule,
     ReactiveFormsModule,
-    MatCardModule,
     MatInputModule,
     MatFormFieldModule,
     MatIconModule,
     MatButtonModule,
     MatProgressSpinnerModule,
     MatTooltipModule,
-    MatDividerModule,
-    MatTableModule,
+    MatToolbarModule,
+    MatProgressBarModule,
+    MatSortModule,
+    MatPaginatorModule,
   ],
   templateUrl: './audit.component.html',
   styleUrl: './audit.component.scss',
@@ -69,7 +71,14 @@ export class AuditComponent implements OnInit {
   readonly currentPage = signal(0);
   readonly totalPages = signal(0);
   readonly loading = signal(false);
-  readonly pageSize = 50;
+  readonly pageSize = signal(50);
+  readonly pageSizeOptions = [25, 50, 100];
+  /** Server-side sort; only the timestamp is sortable. */
+  readonly sortDir = signal<'asc' | 'desc'>('desc');
+  readonly showFilters = signal(true);
+
+  readonly activeFilterCount = () =>
+    Object.values(this.filters.value).filter((v) => typeof v === 'string' && v.trim() !== '').length;
 
   ngOnInit(): void {
     this.load(0);
@@ -96,13 +105,50 @@ export class AuditComponent implements OnInit {
     }
   }
 
+  onPage(event: PageEvent): void {
+    if (event.pageSize !== this.pageSize()) {
+      this.pageSize.set(event.pageSize);
+      this.load(0);
+    } else {
+      this.load(event.pageIndex);
+    }
+  }
+
+  onSort(sort: Sort): void {
+    this.sortDir.set(sort.direction === 'asc' ? 'asc' : 'desc');
+    this.load(0);
+  }
+
+  refresh(): void {
+    this.load(this.currentPage());
+  }
+
+  /** Colour group for an action name. */
+  actionClass(action: string): string {
+    const a = action.toUpperCase();
+    if (a.includes('LOGIN') || a.includes('LOGOUT') || a.includes('AUTH') || a.includes('PASSWORD')) return 'act-auth';
+    if (a.includes('DELETE') || a.includes('REMOVE') || a.includes('RETIRE')) return 'act-delete';
+    if (a.includes('CREATE') || a.includes('UPLOAD') || a.includes('IMPORT') || a.includes('SYNC') || a.includes('REGISTER')) return 'act-create';
+    if (a.includes('UPDATE') || a.includes('EDIT') || a.includes('SIGN') || a.includes('APPROVE') || a.includes('ASSIGN')) return 'act-update';
+    if (a.includes('VIEW') || a.includes('READ') || a.includes('GET') || a.includes('ACCESS')) return 'act-view';
+    return 'act-other';
+  }
+
+  outcomeClass(outcome: string): string {
+    const o = outcome.toUpperCase();
+    if (o === 'SUCCESS') return 'pill-green';
+    if (o === 'FAILURE' || o === 'ERROR') return 'pill-red';
+    if (o === 'DENIED' || o === 'FORBIDDEN') return 'pill-orange';
+    return 'pill-grey';
+  }
+
   private load(page: number): void {
     this.loading.set(true);
     const v = this.filters.value;
     let params = new HttpParams()
       .set('page', page)
-      .set('size', this.pageSize)
-      .set('sort', 'createdAt,desc');
+      .set('size', this.pageSize())
+      .set('sort', `createdAt,${this.sortDir()}`);
 
     if (v.userId?.trim()) params = params.set('userId', v.userId.trim());
     if (v.action?.trim()) params = params.set('action', v.action.trim());

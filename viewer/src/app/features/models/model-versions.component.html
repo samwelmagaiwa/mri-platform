@@ -1,179 +1,178 @@
-<div class="models-container">
-  <mat-card class="models-card">
+<!-- ══ Administrator on/off switches for each AI model ══════════════════════ -->
+<app-ai-model-switches />
 
-    <!-- ── Header ─────────────────────────────────────────── -->
-    <div class="models-header">
-      <div class="header-info">
-        <div class="title-with-icon">
-          <mat-icon>memory</mat-icon>
-          <h2>AI Model Registry</h2>
-        </div>
-        <span class="models-count-badge">
-          <strong>{{ models().length }}</strong> model versions registered
-        </span>
+<div class="table-holder mat-elevation-z4">
+
+  <!-- ══ Blue toolbar header (cdk-admin responsive table) ═════════════════════ -->
+  <mat-toolbar class="table-header">
+    <mat-icon class="header-icon">memory</mat-icon>
+    <h1 class="header-title">AI Model Registry</h1>
+    <span class="header-count">{{ counts().ALL }} {{ counts().ALL === 1 ? 'version' : 'versions' }}</span>
+    <span class="spacer"></span>
+    <button mat-icon-button (click)="load()" matTooltip="Refresh" aria-label="Refresh model list">
+      <mat-icon>refresh</mat-icon>
+    </button>
+    <button mat-stroked-button class="header-btn" (click)="showForm.set(!showForm())">
+      <mat-icon>{{ showForm() ? 'close' : 'add' }}</mat-icon>
+      <span class="btn-label">{{ showForm() ? 'Cancel' : 'Register Model' }}</span>
+    </button>
+  </mat-toolbar>
+
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar>
+  }
+
+  <!-- ══ Register form (collapsible) ═════════════════════════════════════════ -->
+  @if (showForm()) {
+    <form class="form-panel" [formGroup]="form" (ngSubmit)="register()">
+      <div class="form-panel-title">
+        <mat-icon>cloud_upload</mat-icon>
+        Register new model version
       </div>
+      <div class="form-grid">
+        <mat-form-field appearance="outline">
+          <mat-label>Model identifier</mat-label>
+          <mat-icon matPrefix>memory</mat-icon>
+          <input matInput formControlName="name" placeholder="e.g. brain-tumour-seg" />
+          @if (form.controls.name.hasError('required') && form.controls.name.touched) {
+            <mat-error>Model identifier is required</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Version</mat-label>
+          <mat-icon matPrefix>sell</mat-icon>
+          <input matInput formControlName="version" placeholder="e.g. 1.0.0" />
+          @if (form.controls.version.hasError('required') && form.controls.version.touched) {
+            <mat-error>Version is required</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="span-all">
+          <mat-label>Architecture &amp; documentation</mat-label>
+          <textarea matInput formControlName="description" rows="3"
+                    placeholder="Architecture (e.g. MONAI SegResNet), training dataset, known limitations…"></textarea>
+        </mat-form-field>
+      </div>
+      <div class="form-actions">
+        <button mat-button type="button" (click)="showForm.set(false)">Cancel</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || saving()">
+          @if (saving()) { <mat-spinner diameter="16"></mat-spinner> } @else { <mat-icon>check</mat-icon> }
+          Register version
+        </button>
+      </div>
+    </form>
+  }
 
-      <button
-        mat-raised-button
-        [color]="showForm() ? '' : 'primary'"
-        (click)="showForm.set(!showForm())"
-      >
-        <mat-icon>{{ showForm() ? 'close' : 'add' }}</mat-icon>
-        {{ showForm() ? 'Cancel' : 'Register Model' }}
-      </button>
+  <div class="table-container">
+
+    <!-- ══ Filters ═════════════════════════════════════════════════════════ -->
+    <div class="table-tools">
+      <mat-button-toggle-group class="status-toggle" [value]="statusFilter()"
+                               (change)="onStatusFilter($event.value)" aria-label="Filter by status">
+        <mat-button-toggle value="ALL">All <span class="tcount">{{ counts().ALL }}</span></mat-button-toggle>
+        <mat-button-toggle value="APPROVED">Approved <span class="tcount">{{ counts().APPROVED }}</span></mat-button-toggle>
+        <mat-button-toggle value="CANDIDATE">Candidate <span class="tcount">{{ counts().CANDIDATE }}</span></mat-button-toggle>
+        <mat-button-toggle value="RETIRED">Retired <span class="tcount">{{ counts().RETIRED }}</span></mat-button-toggle>
+      </mat-button-toggle-group>
+
+      <div class="search-box">
+        <mat-icon>search</mat-icon>
+        <input type="search" placeholder="Search name, version or description"
+               [value]="search()" (input)="onSearch($any($event.target).value)"
+               aria-label="Search models" />
+        @if (search()) {
+          <button type="button" class="clear-btn" (click)="clearSearch()" aria-label="Clear search">
+            <mat-icon>close</mat-icon>
+          </button>
+        }
+      </div>
     </div>
 
-    <!-- ── Register Model Form ─────────────────────────────── -->
-    @if (showForm()) {
-      <div class="register-section">
-        <mat-card class="form-card">
-          <div class="form-card-header">
-            <mat-icon>cloud_upload</mat-icon>
-            <h3>Register New Model Version</h3>
-          </div>
-          <mat-card-content>
-            <form [formGroup]="form" (ngSubmit)="register()" class="register-form">
-              <div class="form-row">
-                <div class="form-group">
-                  <label>Model Identifier</label>
-                  <mat-form-field appearance="outline" class="full-width">
-                    <mat-icon matPrefix>memory</mat-icon>
-                    <input matInput formControlName="name" placeholder="e.g. brain-tumour-seg" />
-                  </mat-form-field>
-                </div>
-                <div class="form-group">
-                  <label>Semantic Version</label>
-                  <mat-form-field appearance="outline" class="full-width">
-                    <mat-icon matPrefix>sell</mat-icon>
-                    <input matInput formControlName="version" placeholder="e.g. 1.0.0" />
-                  </mat-form-field>
-                </div>
+    <!-- ══ Responsive table ═══════════════════════════════════════════════ -->
+    <table class="rtable" matSort [matSortActive]="sort().active" [matSortDirection]="sort().direction"
+           (matSortChange)="onSort($event)">
+      <thead>
+        <tr>
+          <th scope="col" class="col-num">#</th>
+          <th scope="col" mat-sort-header="name">Model</th>
+          <th scope="col" mat-sort-header="version" class="col-version">Version</th>
+          <th scope="col" class="col-desc">Description</th>
+          <th scope="col" mat-sort-header="status" class="col-status">Status</th>
+          <th scope="col" mat-sort-header="createdAt" class="col-date">Registered</th>
+          <th scope="col" class="col-actions">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (m of rows(); track m.id; let i = $index) {
+          <tr>
+            <td data-label="#" class="col-num">{{ rowNumber(i) }}</td>
+            <td data-label="Model">
+              <div class="model-cell">
+                <span class="model-icon" [class]="'model-icon icon-' + m.status.toLowerCase()">
+                  <mat-icon>psychology</mat-icon>
+                </span>
+                <span class="model-name">{{ m.name }}</span>
               </div>
-
-              <div class="form-group">
-                <label>Architecture &amp; Documentation</label>
-                <mat-form-field appearance="outline" class="full-width">
-                  <textarea
-                    matInput
-                    formControlName="description"
-                    rows="3"
-                    placeholder="Architecture (e.g. MONAI UNETR), training dataset, known limitations..."
-                  ></textarea>
-                </mat-form-field>
+            </td>
+            <td data-label="Version" class="col-version"><span class="version-tag">v{{ m.version }}</span></td>
+            <td data-label="Description" class="col-desc">
+              <span class="ellipsis desc" [matTooltip]="m.description || ''" matTooltipPosition="above"
+                    [matTooltipDisabled]="!m.description">{{ m.description || '—' }}</span>
+            </td>
+            <td data-label="Status" class="col-status">
+              <span class="status-pill" [class]="'status-pill ' + pillClass(m.status)">
+                <span class="dot"></span>{{ m.status | titlecase }}
+              </span>
+            </td>
+            <td data-label="Registered" class="col-date">{{ m.createdAt | date: 'dd MMM yyyy' }}</td>
+            <td data-label="Actions" class="col-actions">
+              <div class="actions">
+                @if (busyId() === m.id) {
+                  <mat-spinner diameter="20"></mat-spinner>
+                } @else {
+                  @if (m.status === 'CANDIDATE') {
+                    <button mat-flat-button class="btn-green" (click)="approve(m.id)"
+                            matTooltip="Approve for clinical inference">
+                      <mat-icon>verified</mat-icon> Approve
+                    </button>
+                  }
+                  @if (m.status !== 'RETIRED') {
+                    <button mat-stroked-button color="warn" (click)="retire(m.id)"
+                            matTooltip="Retire this version">
+                      <mat-icon>block</mat-icon> Retire
+                    </button>
+                  } @else {
+                    <span class="muted"><mat-icon>inventory_2</mat-icon> Archived</span>
+                  }
+                }
               </div>
-
-              <div class="form-actions">
-                <button
-                  mat-raised-button
-                  color="accent"
-                  type="submit"
-                  [disabled]="form.invalid || saving()"
-                >
-                  @if (saving()) { <mat-spinner diameter="16"></mat-spinner> }
-                  @else { <mat-icon>check</mat-icon> }
-                  Register Version
-                </button>
-              </div>
-            </form>
-          </mat-card-content>
-        </mat-card>
-      </div>
-    }
-
-    <!-- ── Models Table ────────────────────────────────────── -->
-    <mat-card-content class="models-body">
-      @if (loading()) {
-        <div class="table-loading"><mat-spinner diameter="40"></mat-spinner></div>
-      }
-      @if (!loading() && models().length === 0) {
-        <div class="table-empty">
-          <mat-icon class="empty-icon">memory</mat-icon>
-          <p class="empty-title">No AI models registered yet</p>
-          <p class="empty-desc">Click "Register Model" to add a new model version to the registry.</p>
-        </div>
-      } @else {
-        <div class="table-responsive">
-          <table class="mri-table">
-            <thead>
-              <tr>
-                <th>Model Name</th>
-                <th>Version</th>
-                <th>Description</th>
-                <th>Lifecycle Status</th>
-                <th>Registered</th>
-                <th class="text-right">Governance Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (m of models(); track m.id) {
-                <tr class="table-row">
-                  <td class="name-cell">
-                    <div class="model-icon">
-                      <mat-icon>lightbulb</mat-icon>
-                    </div>
-                    <span class="model-name">{{ m.name }}</span>
-                  </td>
-                  <td>
-                    <span class="version-tag">v{{ m.version }}</span>
-                  </td>
-                  <td class="desc-cell" [title]="m.description || ''">
-                    {{ m.description || '—' }}
-                  </td>
-                  <td>
-                    <span
-                      class="status-pill"
-                      [class.status-approved]="m.status === 'APPROVED'"
-                      [class.status-candidate]="m.status === 'CANDIDATE'"
-                      [class.status-retired]="m.status === 'RETIRED'"
-                    >
-                      <span class="status-dot"></span>
-                      {{ m.status }}
-                    </span>
-                  </td>
-                  <td class="date-cell">{{ m.createdAt | date: 'dd MMM yyyy' }}</td>
-                  <td class="text-right actions-cell">
-                    @if (m.status === 'CANDIDATE') {
-                      <button
-                        mat-stroked-button
-                        color="accent"
-                        (click)="approve(m.id)"
-                        matTooltip="Promote to production approved"
-                      >
-                        <mat-icon>check</mat-icon>
-                        Approve
-                      </button>
-                      <button
-                        mat-stroked-button
-                        color="warn"
-                        (click)="retire(m.id)"
-                        matTooltip="Retire this version"
-                      >
-                        <mat-icon>block</mat-icon>
-                        Retire
-                      </button>
-                    }
-                    @if (m.status === 'APPROVED') {
-                      <button
-                        mat-stroked-button
-                        color="warn"
-                        (click)="retire(m.id)"
-                        matTooltip="Retire this approved version"
-                      >
-                        <mat-icon>block</mat-icon>
-                        Retire
-                      </button>
-                    }
-                    @if (m.status === 'RETIRED') {
-                      <span class="text-muted">Archived</span>
-                    }
-                  </td>
-                </tr>
+            </td>
+          </tr>
+        } @empty {
+          <tr class="empty-row">
+            <td colspan="7">
+              @if (loading()) {
+                Loading models…
+              } @else if (models().length === 0) {
+                <mat-icon>memory</mat-icon>
+                <div>No AI models registered yet. Click <strong>Register Model</strong> to add one.</div>
+              } @else {
+                <mat-icon>search_off</mat-icon>
+                <div>No records found</div>
               }
-            </tbody>
-          </table>
-        </div>
-      }
-    </mat-card-content>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
 
-  </mat-card>
+    <mat-paginator [length]="filtered().length"
+                   [pageIndex]="pageIndex()"
+                   [pageSize]="pageSize()"
+                   [pageSizeOptions]="pageSizeOptions"
+                   [hidePageSize]="false"
+                   showFirstLastButtons
+                   (page)="onPage($event)"
+                   aria-label="Select page of models">
+    </mat-paginator>
+  </div>
 </div>

@@ -1,0 +1,328 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Shared "responsive table" look, modelled on the cdk-admin template
+// (admin-view/src/app/tables/responsive-table).
+//
+// Usage — at the top of a component stylesheet:
+//     @use '../../shared/styles/responsive-table';
+// The rules below are emitted into (and scoped to) that component.
+//
+// Markup building blocks:
+//   .table-holder > mat-toolbar.table-header (+ .header-icon .header-title .header-count .header-btn)
+//   .form-panel (.form-panel-title .form-grid .form-actions)
+//   .table-container > .table-tools (.status-toggle .search-box) + table.rtable + mat-paginator
+//   td[data-label] for the stacked mobile layout, .status-pill, .actions, tr.empty-row
+// ─────────────────────────────────────────────────────────────────────────────
+
+$header-blue: #327ebd;
+$zebra: rgba(145, 151, 187, .22);
+$row-hover: rgba(92, 107, 192, .12);
+$th-bg: #e3e4ea;
+$mobile-bp: 1000px;
+
+:host { display: block; }
+
+// ── Card ───────────────────────────────────────────────────────────────────
+.table-holder {
+  background: #fff;
+  border: 1px solid $header-blue;
+  max-width: 1500px;
+  margin: 0 auto 24px;
+}
+
+// ── Blue toolbar header ────────────────────────────────────────────────────
+.table-header {
+  background: $header-blue;
+  color: #fff;
+  min-height: 64px;
+  padding: 0 12px 0 20px;
+  gap: 10px;
+
+  .header-icon { font-size: 28px; width: 28px; height: 28px; opacity: .9; }
+  .header-title { font-size: 1.35rem; font-weight: 400; letter-spacing: .3px; margin: 0; }
+  .header-count {
+    font-size: .75rem;
+    padding: 3px 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, .18);
+    letter-spacing: .3px;
+  }
+  .spacer { flex: 1 1 auto; }
+
+  .header-btn {
+    color: #fff !important;
+    border-color: rgba(255, 255, 255, .7) !important;
+    margin-left: 4px;
+
+    mat-spinner { display: inline-block; margin-right: 6px; }
+    ::ng-deep circle { stroke: #fff !important; }
+  }
+
+  @media (max-width: 900px) {
+    padding: 0 6px 0 14px;
+    .header-count, .header-icon { display: none; }
+    .header-title { font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .header-btn { min-width: 0; padding: 0 8px; }
+    .header-btn .btn-label { display: none; }
+    .header-btn mat-icon { margin: 0; }
+  }
+}
+
+.loading-bar { height: 3px; }
+
+// ── Collapsible form panel under the header ────────────────────────────────
+.form-panel {
+  padding: 20px 24px 8px;
+  background: #f5f7fb;
+  border-bottom: 1px solid #dde3ee;
+  animation: rt-slide-down .25s ease;
+
+  .form-panel-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    color: $header-blue;
+    margin-bottom: 14px;
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+
+    .span-all { grid-column: 1 / -1; }
+
+    @media (max-width: 700px) { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-bottom: 12px;
+
+    mat-spinner { display: inline-block; margin-right: 6px; }
+  }
+}
+@keyframes rt-slide-down { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+// ── Table container & tool row ─────────────────────────────────────────────
+.table-container { padding: 16px 16px 4px; }
+
+.table-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+
+  .tools-info { font-size: .85rem; color: #5f6578; }
+  .tools-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+}
+
+.status-toggle {
+  border-radius: 6px;
+  max-width: 100%;
+  overflow-x: auto;
+  cursor: pointer;
+
+  .tcount {
+    display: inline-block;
+    min-width: 20px;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, .08);
+    font-size: .72rem;
+    line-height: 18px;
+  }
+
+  ::ng-deep .mat-button-toggle-checked {
+    background: $header-blue;
+    color: #fff;
+    .tcount { background: rgba(255, 255, 255, .25); }
+  }
+}
+
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 340px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid #cfd4e0;
+  border-radius: 6px;
+  background: #fff;
+  transition: border-color .15s, box-shadow .15s;
+
+  &:focus-within { border-color: $header-blue; box-shadow: 0 0 0 3px rgba(50, 126, 189, .15); }
+
+  mat-icon { color: #9aa3b5; font-size: 20px; width: 20px; height: 20px; }
+  input {
+    flex: 1;
+    border: 0;
+    outline: none;
+    font: inherit;
+    background: transparent;
+    min-width: 0;
+  }
+  input::-webkit-search-cancel-button { display: none; }
+  .clear-btn {
+    border: 0; background: none; cursor: pointer; padding: 0; display: flex;
+    mat-icon { font-size: 18px; width: 18px; height: 18px; }
+  }
+
+  @media (max-width: $mobile-bp) { flex-basis: 100%; }
+}
+
+// ── The table ──────────────────────────────────────────────────────────────
+.rtable {
+  width: 100%;
+  border: 1px solid #d6d9e3;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: .9rem;
+
+  th, td {
+    padding: .75em .625em;
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  thead th {
+    background: $th-bg;
+    color: #4a4f63;
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    border-bottom: 2px solid #c9cddb;
+  }
+
+  // centre the sort header label like the template
+  ::ng-deep .mat-sort-header-container { justify-content: center; }
+
+  tbody tr {
+    background: #fff;
+    border-bottom: 1px solid #e3e5ec;
+    transition: background-color .15s;
+  }
+  tbody tr:nth-child(even) { background: $zebra; }
+  tbody tr:not(.empty-row):hover { background: $row-hover; }
+
+  .col-num { width: 52px; color: #8a90a2; }
+  .col-check { width: 52px; }
+  .col-date { width: 130px; white-space: nowrap; color: #5f6578; }
+
+  .cell-left { text-align: left; }
+  .ellipsis { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  input[type='checkbox'] { width: 17px; height: 17px; cursor: pointer; accent-color: $header-blue; }
+}
+
+// ── Status pill (colour classes are set per page) ──────────────────────────
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px;
+  border-radius: 14px;
+  font-size: .78rem;
+  font-weight: 600;
+  letter-spacing: .3px;
+  white-space: nowrap;
+
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+  &.pill-green  { background: rgba(102, 187, 106, .16); color: #2e7d32; }
+  &.pill-orange { background: rgba(255, 167, 38, .18);  color: #e65100; }
+  &.pill-grey   { background: rgba(158, 158, 158, .18); color: #616161; }
+  &.pill-blue   { background: rgba(50, 126, 189, .14);  color: #1f5f96; }
+  &.pill-red    { background: rgba(239, 83, 80, .14);   color: #c62828; }
+}
+
+// ── Row actions ────────────────────────────────────────────────────────────
+.actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+
+  button { height: 32px; line-height: 32px; padding: 0 12px; font-size: .8rem; }
+  button mat-icon { font-size: 17px; width: 17px; height: 17px; }
+
+  .btn-green { background: #66bb6a; color: #fff; }
+
+  .muted {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: .8rem; color: #8a90a2;
+    mat-icon { font-size: 17px; width: 17px; height: 17px; }
+  }
+}
+
+.empty-row td {
+  padding: 40px 12px !important;
+  color: #8a90a2;
+  background: #fff;
+
+  mat-icon { font-size: 36px; width: 36px; height: 36px; opacity: .5; margin-bottom: 6px; }
+}
+
+mat-paginator { background: transparent; }
+
+// ── Small screens: rows become labelled cards (template behaviour) ──────────
+@media screen and (max-width: $mobile-bp) {
+  .rtable {
+    border: 0;
+    table-layout: auto;
+
+    thead {
+      border: none;
+      clip: rect(0 0 0 0);
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      padding: 0;
+      position: absolute;
+      width: 1px;
+    }
+
+    tbody tr {
+      display: block;
+      margin-bottom: 12px;
+      border: 1px solid #d6d9e3;
+      border-bottom: 3px solid #c9cddb;
+      border-radius: 4px;
+      background: #fff !important;
+    }
+
+    td {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: auto !important;
+      text-align: right;
+      border-bottom: 1px solid #eef0f4;
+      font-size: .85rem;
+
+      &::before {
+        content: attr(data-label);
+        flex-shrink: 0;
+        font-weight: 700;
+        font-size: .72rem;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        color: #4a4f63;
+      }
+      &:last-child { border-bottom: 0; }
+    }
+
+    .col-num { display: none; }
+    .ellipsis { white-space: normal; text-align: right; }
+    .empty-row td { display: block; text-align: center; &::before { content: none; } }
+  }
+}

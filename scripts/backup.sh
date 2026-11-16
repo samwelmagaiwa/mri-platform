@@ -7,6 +7,16 @@
 
 set -euo pipefail
 
+# Load BACKUP_DIR / BACKUP_RETENTION_DAYS / BACKUP_GPG_KEY_ID / POSTGRES_* from the
+# project .env so cron (which has an empty environment) uses the same settings.
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ -f "$REPO_ROOT/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$REPO_ROOT/.env"
+  set +a
+fi
+
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/mri-platform}"
 RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-30}"
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")

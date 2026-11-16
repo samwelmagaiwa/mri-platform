@@ -127,6 +127,14 @@ public class StudyService {
     return StudyDetailDto.from(study, seriesRepo.findByStudyIdOrderBySeriesNumberAsc(id), fhirPatient);
   }
 
+  /** True once the study's DICOM identity (StudyInstanceUID) has been read from Orthanc. */
+  @Transactional(readOnly = true)
+  public boolean isEnriched(String orthancId) {
+    return studyRepo.findByOrthancId(orthancId)
+        .map(s -> s.getStudyInstanceUid() != null)
+        .orElse(false);
+  }
+
   @Transactional
   public StudySummaryDto createStudy(StudyCreateDto dto) {
     return createStudy(dto, null);

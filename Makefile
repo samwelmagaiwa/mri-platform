@@ -1,4 +1,4 @@
-.PHONY: up down logs build test lint migrate backup restore clean
+.PHONY: up down logs build test lint migrate backup backup-schedule restore clean
 
 # ── Stack lifecycle ────────────────────────────────────────────────────────────
 up:
@@ -76,7 +76,10 @@ backup:
 	bash scripts/backup.sh
 
 restore:
-	bash scripts/restore_test.sh
+	bash scripts/restore_test.sh $(BACKUP)
+
+backup-schedule:
+	bash scripts/install_backup_cron.sh
 
 # ── Dev data ──────────────────────────────────────────────────────────────────
 seed:

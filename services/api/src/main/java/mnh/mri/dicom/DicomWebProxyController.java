@@ -50,11 +50,13 @@ public class DicomWebProxyController {
       summary = "DICOMweb proxy",
       description =
           "Forwards WADO-RS, STOW-RS, and QIDO-RS requests to Orthanc under /dicom-web. "
-              + "Requires a valid JWT (enforced by Spring Security filter). "
+              + "Requires a valid JWT, or a DICOMweb token (mnhdw_…) for desktop viewers such as "
+              + "3D Slicer — see /api/v1/dicomweb-tokens. "
               + "Orthanc Basic-auth credentials are injected server-side — never exposed to the client.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "Response from Orthanc forwarded"),
-    @ApiResponse(responseCode = "401", description = "Missing or invalid JWT"),
+    @ApiResponse(responseCode = "401", description = "Missing or invalid JWT / DICOMweb token"),
+    @ApiResponse(responseCode = "403", description = "DICOMweb token does not cover this study or method"),
     @ApiResponse(responseCode = "502", description = "Orthanc unreachable or returned an error"),
   })
   @RequestMapping(value = "/**", method = {
@@ -87,9 +89,13 @@ public class DicomWebProxyController {
     }
 
     HttpMethod method = HttpMethod.valueOf(request.getMethod());
-    HttpEntity<byte[]> entity = new HttpEntity<>(headers);
 
     try {
+      // STOW-RS (e.g. a segmentation edited in 3D Slicer) carries the DICOM instances
+      // as a multipart body; GET/OPTIONS have none.
+      byte[] body = method == HttpMethod.POST ? request.getInputStream().readAllBytes() : null;
+      HttpEntity<byte[]> entity = new HttpEntity<>(body, headers);
+
       ResponseEntity<byte[]> response =
           restTemplate.exchange(targetUrl, method, entity, byte[].class);
 

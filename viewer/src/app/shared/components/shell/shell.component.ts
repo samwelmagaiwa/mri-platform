@@ -1,5 +1,8 @@
-import { Component, inject, computed, signal, ViewChild } from '@angular/core';
-import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
+import { Component, DestroyRef, inject, computed, signal, ViewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { NavigationEnd, Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { MatSidenavModule, MatSidenav } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
@@ -14,7 +17,12 @@ interface NavItem {
   label: string;
   icon: string;
   route: string;
+  /** Section heading shown above this item (expanded sidebar only). */
+  section?: string;
 }
+
+/** Below this width the sidebar collapses to the icon-only rail. */
+const COMPACT_QUERY = '(max-width: 960px)';
 
 @Component({
   selector: 'app-shell',
@@ -37,17 +45,51 @@ interface NavItem {
 })
 export class ShellComponent {
   private readonly auth = inject(AuthService);
+  private readonly breakpoints = inject(BreakpointObserver);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
+
+  /** Pages that take over the whole window (the OHIF viewer) — hide the sidebar there. */
+  readonly fullscreen = signal(isFullscreenUrl(this.router.url));
 
   @ViewChild('sidenav') sidenav!: MatSidenav;
 
   readonly username = computed<string>(() => this.auth.currentUser()?.username ?? 'User');
   readonly userInitial = computed<string>(() => (this.auth.currentUser()?.username?.[0] ?? 'U').toUpperCase());
   readonly userRoles = computed<string[]>(() => this.auth.currentUser()?.roles ?? []);
+  readonly canUseSlicer = this.auth.canUseSlicer;
 
-  readonly sidenavOpen = signal(true);
+  /** true = full 250px sidebar, false = 80px icon-only rail (cdk-admin drawer). */
+  readonly sidenavOpen = signal(!this.breakpoints.isMatched(COMPACT_QUERY));
+
+  /** Main role shown under the avatar. */
+  readonly primaryRole = computed<string>(() => {
+    const roles = this.userRoles();
+    const order = ['ADMIN', 'RADIOLOGIST', 'ML_ENGINEER', 'TECHNICIAN', 'CLINICIAN'];
+    return order.find(r => roles.includes(r)) ?? roles[0] ?? '';
+  });
+
+  constructor() {
+    // Collapse to the icon rail automatically on small screens.
+    this.breakpoints
+      .observe(COMPACT_QUERY)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(state => this.sidenavOpen.set(!state.matches));
+
+    this.router.events
+      .pipe(
+        filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(e => this.fullscreen.set(isFullscreenUrl(e.urlAfterRedirects)));
+  }
 
   toggleSidenav(): void {
     this.sidenavOpen.update(v => !v);
+  }
+
+  roleLabel(role: string): string {
+    return role.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
   }
 
   logout(): void {
@@ -56,9 +98,12 @@ export class ShellComponent {
 
   readonly navItems = computed<NavItem[]>(() => {
     const roles = this.userRoles();
-    const items: NavItem[] = [
-      { label: 'Worklist',    icon: 'list',          route: '/worklist' },
-    ];
+    const items: NavItem[] = [];
+    if (roles.includes('ADMIN')) {
+      items.push({ label: 'Dashboard', icon: 'dashboard', route: '/dashboard', section: 'Overview' });
+    }
+    items.push({ label: 'Worklist',    icon: 'list',          route: '/worklist',
+                 section: roles.includes('ADMIN') ? undefined : 'Clinical' });
     if (roles.includes('ADMIN') || roles.includes('ML_ENGINEER')) {
       items.push({ label: 'AI Models',  icon: 'memory',        route: '/models' });
     }
@@ -67,11 +112,15 @@ export class ShellComponent {
     }
     if (roles.includes('ADMIN')) {
       items.push(
-        { label: 'User Admin',  icon: 'people',       route: '/admin' },
+        { label: 'User Admin',  icon: 'people',       route: '/admin', section: 'Administration' },
         { label: 'DICOM Nodes', icon: 'wifi',         route: '/dicom-nodes' },
         { label: 'Audit Log',   icon: 'assignment',   route: '/audit' },
       );
     }
     return items;
   });
+}
+
+function isFullscreenUrl(url: string): boolean {
+  return url.startsWith('/viewer/');
 }

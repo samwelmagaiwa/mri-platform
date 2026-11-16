@@ -277,9 +277,181 @@
     }, 120);
   }
 
+  /* ── MNH About Modal Customizer ── */
+  function getMnhAboutHtml() {
+    return [
+      '<div class="mnh-about-content" style="padding: 12px 18px 18px; font-family: inherit; color: #f8fafc; text-align: center; max-width: 480px; margin: 0 auto; box-sizing: border-box;">',
+        '<div style="display: flex; justify-content: center; align-items: center; margin-bottom: 12px;">',
+          '<div style="background: radial-gradient(circle, rgba(56,189,248,0.2) 0%, rgba(15,23,42,0) 70%); padding: 10px; border-radius: 50%;">',
+            '<img src="/assets/mnh-logo.png" alt="Muhimbili National Hospital - Mloganzila" style="height: 62px; width: auto; object-fit: contain; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.6)); display: block;" />',
+          '</div>',
+        '</div>',
+        '<div style="font-size: 20px; font-weight: 700; color: #ffffff; letter-spacing: 0.3px; line-height: 1.25; margin-bottom: 3px;">',
+          'Muhimbili National Hospital',
+        '</div>',
+        '<div style="font-size: 13px; font-weight: 600; color: #38bdf8; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px;">',
+          'Mloganzila &bull; Radiology & Medical Imaging',
+        '</div>',
+        '<div style="display: inline-flex; align-items: center; gap: 8px; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.35); border-radius: 9999px; padding: 4px 16px; font-size: 11px; font-weight: 600; color: #7dd3fc; margin-bottom: 16px;">',
+          '<span>3D MRI/CT PACS & AI Platform</span>',
+          '<span style="opacity: 0.5;">&bull;</span>',
+          '<span style="color: #60a5fa;">v1.0.0 (MNH Edition)</span>',
+        '</div>',
+        '<div style="background: rgba(15, 23, 42, 0.85); border: 1px solid #1e293b; border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; text-align: left; font-size: 12px; line-height: 1.6; box-sizing: border-box;">',
+          '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 5px;">',
+            '<span style="color: #94a3b8;">Hospital Facility:</span>',
+            '<span style="color: #f1f5f9; font-weight: 500;">MNH Mloganzila Campus</span>',
+          '</div>',
+          '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 5px;">',
+            '<span style="color: #94a3b8;">Department:</span>',
+            '<span style="color: #f1f5f9; font-weight: 500;">Diagnostic & Interventional Radiology</span>',
+          '</div>',
+          '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 5px;">',
+            '<span style="color: #94a3b8;">Integrated PACS:</span>',
+            '<span style="color: #38bdf8; font-weight: 500;">Orthanc DICOMweb Server</span>',
+          '</div>',
+          '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 5px;">',
+            '<span style="color: #94a3b8;">AI Inference Engine:</span>',
+            '<span style="color: #a78bfa; font-weight: 500;">MONAI Deep Learning Suite</span>',
+          '</div>',
+          '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 5px;">',
+            '<span style="color: #94a3b8;">3D Engine:</span>',
+            '<span style="color: #f1f5f9; font-weight: 500;">Cornerstone3D GPU Multiplanar</span>',
+          '</div>',
+          '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 5px;">',
+            '<span style="color: #94a3b8;">Location:</span>',
+            '<span style="color: #f1f5f9; font-weight: 500;">Dar es Salaam, Tanzania</span>',
+          '</div>',
+          '<div style="display: flex; justify-content: space-between; align-items: center;">',
+            '<span style="color: #94a3b8;">System Status:</span>',
+            '<span style="color: #4ade80; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;">',
+              '<span style="width: 7px; height: 7px; background: #22c55e; border-radius: 50%; box-shadow: 0 0 8px #22c55e; display: inline-block;"></span> Operational & Active',
+            '</span>',
+          '</div>',
+        '</div>',
+        '<div style="border-top: 1px solid #1e293b; padding-top: 12px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #64748b;">',
+          '<div>',
+            'ICT Support: <a href="mailto:pacs-support@mnh.go.tz" style="color: #60a5fa; text-decoration: none; font-weight: 500;">pacs-support@mnh.go.tz</a>',
+          '</div>',
+          '<div style="color: #94a3b8; font-weight: 500;">',
+            '&copy; 2026 MNH Mloganzila',
+          '</div>',
+        '</div>',
+      '</div>'
+    ].join('');
+  }
+
+  function patchAboutModal() {
+    try {
+      // 1. Rename any settings menu item that says "About" or "About OHIF Viewer"
+      var menuItems = document.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]');
+      for (var m = 0; m < menuItems.length; m++) {
+        var rawText = (menuItems[m].textContent || '').trim().toLowerCase();
+        if (rawText === 'about' || rawText === 'about ohif viewer') {
+          var innerSpan = menuItems[m].querySelector('span, p, div');
+          if (innerSpan) {
+            innerSpan.textContent = 'About MNH Platform';
+          } else {
+            menuItems[m].textContent = 'About MNH Platform';
+          }
+        }
+      }
+
+      // 2. Look for the About modal
+      var ghLink = document.querySelector('a[href*="github.com/OHIF"], a[href*="github.com/ohif"]');
+      var allHeaders = document.querySelectorAll('h1, h2, h3, h4, div, span, p');
+      var targetHeader = null;
+
+      for (var i = 0; i < allHeaders.length; i++) {
+        var txt = (allHeaders[i].textContent || '').trim();
+        if ((txt === 'About OHIF Viewer' || txt === 'About MNH 3D PACS Platform') && allHeaders[i].children.length === 0) {
+          targetHeader = allHeaders[i];
+          break;
+        }
+      }
+
+      if (!ghLink && !targetHeader) return;
+
+      // Find modal root
+      var modalEl = null;
+      if (targetHeader) {
+        modalEl = targetHeader.closest('[role="dialog"], [class*="modal"], [class*="Dialog"], div[data-state="open"]');
+        if (!modalEl) {
+          var p = targetHeader.parentElement;
+          while (p && p !== document.body && p !== document.documentElement) {
+            if (p.querySelector('a[href*="github.com/OHIF"]') || p.getAttribute('role') === 'dialog' || (p.className && typeof p.className === 'string' && p.className.indexOf('modal') !== -1)) {
+              modalEl = p;
+              break;
+            }
+            p = p.parentElement;
+          }
+        }
+      }
+      if (!modalEl && ghLink) {
+        modalEl = ghLink.closest('[role="dialog"], [class*="modal"], [class*="Dialog"], div[data-state="open"]');
+        if (!modalEl) {
+          var p2 = ghLink.parentElement;
+          while (p2 && p2 !== document.body && p2 !== document.documentElement) {
+            if (p2.getAttribute('role') === 'dialog' || (p2.className && typeof p2.className === 'string' && p2.className.indexOf('modal') !== -1)) {
+              modalEl = p2;
+              break;
+            }
+            p2 = p2.parentElement;
+          }
+        }
+      }
+
+      if (!modalEl) return;
+      if (modalEl.getAttribute('data-mnh-patched') === '1') return;
+
+      // Update header text
+      if (targetHeader) {
+        targetHeader.textContent = 'About MNH 3D PACS Platform';
+      } else {
+        var h = modalEl.querySelector('h1, h2, h3, h4, p, span');
+        if (h && (h.textContent || '').indexOf('About') !== -1) {
+          h.textContent = 'About MNH 3D PACS Platform';
+        }
+      }
+
+      // Find body element
+      var bodyEl = null;
+      if (ghLink) {
+        var cur = ghLink.parentElement;
+        while (cur && cur.parentElement && cur.parentElement !== modalEl && cur.parentElement.getAttribute('role') !== 'dialog') {
+          cur = cur.parentElement;
+        }
+        bodyEl = cur;
+      }
+
+      if (!bodyEl && modalEl.children.length >= 2) {
+        bodyEl = modalEl.children[modalEl.children.length - 1];
+      }
+
+      if (!bodyEl) {
+        bodyEl = modalEl;
+      }
+
+      modalEl.setAttribute('data-mnh-patched', '1');
+      modalEl.style.minWidth = '460px';
+      modalEl.style.maxWidth = '540px';
+
+      bodyEl.innerHTML = getMnhAboutHtml();
+      console.log('[MNH] ✓ About modal updated with Muhimbili National Hospital information');
+    } catch (err) {
+      console.warn('[MNH] error patching about modal:', err);
+    }
+  }
+
   /* ── boot ── */
   function boot() {
     waitForToolbar(inject);
+    patchAboutModal();
+    var modalObs = new MutationObserver(function() {
+      patchAboutModal();
+    });
+    modalObs.observe(document.body, { childList: true, subtree: true, attributes: true });
+    setInterval(patchAboutModal, 300);
   }
 
   if (document.readyState === 'loading') {

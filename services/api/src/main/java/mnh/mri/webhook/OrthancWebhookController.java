@@ -1,16 +1,18 @@
 package mnh.mri.webhook;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import mnh.mri.study.StudyService;
-import mnh.mri.study.dto.StudyCreateDto;
-import mnh.mri.study.dto.StudySummaryDto;
-import mnh.mri.webhook.OrthancClient.OrthancStudyInfo;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import mnh.mri.study.StudyIngestionService;
 import mnh.mri.webhook.dto.OrthancWebhookPayload;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -19,88 +21,64 @@ import org.springframework.web.bind.annotation.*;
 @Tag(name = "Webhooks", description = "Orthanc PACS event receiver")
 public class OrthancWebhookController {
 
+  static final String SECRET_HEADER = "X-Webhook-Secret";
+  private static final int MIN_SECRET_LENGTH = 32;
   private static final Logger log = LoggerFactory.getLogger(OrthancWebhookController.class);
 
-  private final StudyService studyService;
-  private final OrthancClient orthancClient;
+  private final StudyIngestionService ingestionService;
+  private final byte[] expectedSecret;
 
-  public OrthancWebhookController(StudyService studyService, OrthancClient orthancClient) {
-    this.studyService = studyService;
-    this.orthancClient = orthancClient;
+  public OrthancWebhookController(
+      StudyIngestionService ingestionService,
+      @Value("${orthanc.webhook-secret}") String webhookSecret) {
+    if (webhookSecret == null || webhookSecret.length() < MIN_SECRET_LENGTH) {
+      throw new IllegalStateException(
+          "orthanc.webhook-secret (ORTHANC_WEBHOOK_SECRET) must be at least "
+              + MIN_SECRET_LENGTH + " characters");
+    }
+    this.ingestionService = ingestionService;
+    this.expectedSecret = webhookSecret.getBytes(StandardCharsets.UTF_8);
   }
 
   @Operation(
       summary = "Orthanc StableStudy event",
       description =
-          "Called by Orthanc when a study is stable (no new DICOM instances for 60 s). "
-              + "Fetches DICOM metadata from Orthanc and creates a study record. Idempotent.")
+          "Called by the Orthanc Lua hook when a study is stable (no new DICOM instances for "
+              + "StableAge seconds). Requires the shared secret in the " + SECRET_HEADER
+              + " header. Acknowledges immediately (202) and registers the study in the "
+              + "background — Orthanc blocks while waiting for this reply, so the API must not "
+              + "call back into Orthanc before answering. Idempotent. "
+              + "Not reachable through Nginx — internal Docker network only.")
   @ApiResponses({
-    @ApiResponse(responseCode = "200", description = "Study registered or already exists"),
+    @ApiResponse(responseCode = "202", description = "Study event accepted for ingestion"),
+    @ApiResponse(responseCode = "200", description = "Event ignored (not a study event)"),
+    @ApiResponse(responseCode = "401", description = "Missing or invalid webhook secret"),
   })
   @PostMapping
-  public ResponseEntity<StudySummaryDto> onStableStudy(@RequestBody OrthancWebhookPayload payload) {
-    log.info("Orthanc webhook: resourceType={} id={}", payload.resourceType(), payload.orthancId());
+  public ResponseEntity<Void> onStableStudy(
+      @Parameter(description = "Shared secret configured in ORTHANC_WEBHOOK_SECRET")
+          @RequestHeader(value = SECRET_HEADER, required = false) String secret,
+      @RequestBody OrthancWebhookPayload payload) {
 
-    if (!"Study".equalsIgnoreCase(payload.resourceType())) {
+    if (!isValidSecret(secret)) {
+      log.warn("Rejected Orthanc webhook call with missing or invalid secret");
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
+
+    log.info("Orthanc webhook: resourceType={} id={}", payload.resourceType(), payload.orthancId());
+    if (!"Study".equalsIgnoreCase(payload.resourceType()) || payload.orthancId() == null) {
       return ResponseEntity.ok().build();
     }
 
-    OrthancStudyInfo info = orthancClient.fetchStudy(payload.orthancId());
+    ingestionService.ingestAsync(payload.orthancId());
+    return ResponseEntity.accepted().build();
+  }
 
-    StudyCreateDto dto = info != null
-        ? new StudyCreateDto(
-            payload.orthancId(),
-            info.patientId(),
-            info.patientName(),
-            info.studyDate(),
-            info.description(),
-            info.accessionNumber(),
-            info.modality())
-        : new StudyCreateDto(payload.orthancId(), null, null, null, null, null, null);
-
-    String studyInstanceUid = info != null ? info.studyInstanceUid() : null;
-    short seriesCount = (short) (info != null ? info.seriesCount() : 0);
-    int imageCount = info != null ? info.imageCount() : 0;
-    mnh.mri.study.entity.StudyStatus initialStatus = (info != null && studyInstanceUid != null)
-        ? mnh.mri.study.entity.StudyStatus.RECEIVED
-        : mnh.mri.study.entity.StudyStatus.PROCESSING;
-
-    try {
-      StudySummaryDto created = studyService.createStudy(dto, studyInstanceUid, seriesCount, imageCount, initialStatus);
-      log.info("Study registered from Orthanc: id={} status={} dicomUid={}",
-          created.id(), initialStatus, created.studyInstanceUid());
-
-      // If initial fetch was incomplete, trigger background enrichment retry
-      if (initialStatus == mnh.mri.study.entity.StudyStatus.PROCESSING) {
-        java.util.concurrent.CompletableFuture.runAsync(() -> {
-          for (int attempt = 1; attempt <= 10; attempt++) {
-            try {
-              Thread.sleep(attempt * 3000L);
-              studyService.enrichStudyFromOrthanc(payload.orthancId());
-              var updated = studyService.getStudy(created.id());
-              if (updated != null && updated.studyInstanceUid() != null) {
-                log.info("Background enrichment succeeded for study {} on attempt {}", created.id(), attempt);
-                break;
-              }
-            } catch (Exception e) {
-              log.warn("Background enrichment attempt {} failed for {}: {}", attempt, created.id(), e.getMessage());
-            }
-          }
-        });
-      }
-
-      return ResponseEntity.ok(created);
-    } catch (org.springframework.web.server.ResponseStatusException ex) {
-      if (ex.getStatusCode().value() == 409) {
-        // Study already exists — trigger enrichment to heal it if incomplete
-        java.util.concurrent.CompletableFuture.runAsync(() -> {
-          try {
-            studyService.enrichStudyFromOrthanc(payload.orthancId());
-          } catch (Exception ignored) {}
-        });
-        return ResponseEntity.ok().build();
-      }
-      throw ex;
+  private boolean isValidSecret(String provided) {
+    if (provided == null) {
+      return false;
     }
+    // Constant-time comparison to avoid leaking the secret through response timing.
+    return MessageDigest.isEqual(expectedSecret, provided.getBytes(StandardCharsets.UTF_8));
   }
 }

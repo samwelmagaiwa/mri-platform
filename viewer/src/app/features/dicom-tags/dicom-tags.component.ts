@@ -7,19 +7,19 @@ import { FormsModule } from '@angular/forms';
 import { switchMap, catchError, of, EMPTY } from 'rxjs';
 
 import { RouterLink } from '@angular/router';
-import { MatCardModule } from '@angular/material/card';
+import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatInputModule } from '@angular/material/input';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { DicomMetaService } from './dicom-meta.service';
 import { StudyService } from '../../core/services/study.service';
 import { SeriesMeta, DicomSection, DicomTag } from './dicom-meta.model';
 import { StudyDetail } from '../../core/models/study.model';
+import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 
 @Component({
   selector: 'app-dicom-tags',
@@ -27,8 +27,8 @@ import { StudyDetail } from '../../core/models/study.model';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule, FormsModule, RouterLink,
-    MatCardModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule,
-    MatTooltipModule, MatInputModule, MatFormFieldModule,
+    MatToolbarModule, MatProgressBarModule, MatButtonModule, MatIconModule,
+    MatProgressSpinnerModule, MatTooltipModule, StatusBadgeComponent,
   ],
   templateUrl: './dicom-tags.component.html',
   styleUrl: './dicom-tags.component.scss',
@@ -82,6 +82,15 @@ export class DicomTagsComponent implements OnInit {
   readonly matchCount = computed(() =>
     this.filteredSections().reduce((n, s) => n + s.tags.length, 0),
   );
+
+  readonly initials = computed(() => {
+    const parts = (this.study()?.patientName || '').replace(/\^/g, ' ').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '?';
+    return ((parts[0][0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+  });
+
+  readonly allCollapsed = computed(() =>
+    this.sections().length > 0 && this.sections().every((s) => s.collapsed));
 
   // ── Lifecycle ─────────────────────────────────────────────────────────────
 
@@ -158,6 +167,10 @@ export class DicomTagsComponent implements OnInit {
         s.name === sectionName ? { ...s, collapsed: !s.collapsed } : s,
       ),
     );
+  }
+
+  setAllCollapsed(collapsed: boolean): void {
+    this.sections.update((secs) => secs.map((s) => ({ ...s, collapsed })));
   }
 
   copyTag(tag: DicomTag): void {

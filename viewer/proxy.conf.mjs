@@ -62,7 +62,7 @@ export default [
   // ── OHIF viewer (proxied through Nginx on port 80) ───────────────────────────
   {
     context: ['/ohif'],
-    target: 'http://localhost',
+    target: 'http://127.0.0.1',
     secure: false,
     changeOrigin: true,
     proxyTimeout: 60_000,
@@ -83,7 +83,7 @@ export default [
       '/init-service-worker.js',
       '/manifest.json',
     ],
-    target: 'http://localhost',
+    target: 'http://127.0.0.1',
     secure: false,
     changeOrigin: true,
   },

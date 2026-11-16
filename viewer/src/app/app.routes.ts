@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
-import { authGuard } from './core/auth/auth.guard';
+import { authGuard, roleGuard } from './core/auth/auth.guard';
+import { SLICER_ROLES } from './core/services/dicomweb-token.service';
 
 export const routes: Routes = [
   {
@@ -22,6 +23,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       {
+        path: 'dashboard',
+        loadComponent: () =>
+          import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
+        canActivate: [roleGuard('ADMIN')],
+      },
+      {
         path: 'worklist',
         loadComponent: () =>
           import('./features/worklist/worklist.component').then((m) => m.WorklistComponent),
@@ -32,6 +39,16 @@ export const routes: Routes = [
           import('./features/report-editor/report-editor.component').then(
             (m) => m.ReportEditorComponent,
           ),
+      },
+      {
+        path: 'study/:studyId',
+        loadComponent: () =>
+          import('./features/study-details/study-details.component').then((m) => m.StudyDetailsComponent),
+      },
+      {
+        path: 'ai-findings/:studyId',
+        loadComponent: () =>
+          import('./features/ai-findings/ai-findings.component').then((m) => m.AiFindingsComponent),
       },
       {
         path: 'viewer/:studyId',
@@ -69,6 +86,14 @@ export const routes: Routes = [
         path: 'study/:studyId/tags',
         loadComponent: () =>
           import('./features/dicom-tags/dicom-tags.component').then((m) => m.DicomTagsComponent),
+      },
+      {
+        path: 'slicer-access',
+        loadComponent: () =>
+          import('./features/slicer-access/slicer-access.component').then(
+            (m) => m.SlicerAccessComponent,
+          ),
+        canActivate: [roleGuard(...SLICER_ROLES)],
       },
       { path: '', redirectTo: 'worklist', pathMatch: 'full' },
     ],

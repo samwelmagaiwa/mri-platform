@@ -5,8 +5,10 @@ services:
     image: nginx:stable
     container_name: mri_nginx
     ports:
-      - "${NGINX_HTTP_PORT:-80}:80"
-      - "${NGINX_HTTPS_PORT:-443}:443"
+      # IPv4 only ("0.0.0.0:"): still reachable from the hospital LAN, but Docker Desktop
+      # no longer opens an IPv6 [::] listener that resets connections to "localhost".
+      - "0.0.0.0:${NGINX_HTTP_PORT:-80}:80"
+      - "0.0.0.0:${NGINX_HTTPS_PORT:-443}:443"
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./infra/nginx/certs:/etc/nginx/certs:ro
@@ -47,6 +49,8 @@ services:
       ORTHANC_BASE_URL: http://orthanc:8042
       ORTHANC_USERNAME: ${ORTHANC_USERNAME:-orthanc}
       ORTHANC_PASSWORD: ${ORTHANC_PASSWORD}
+      ORTHANC_WEBHOOK_SECRET: ${ORTHANC_WEBHOOK_SECRET:?ORTHANC_WEBHOOK_SECRET must be set in .env}
+      ORTHANC_RECONCILE_INTERVAL_MS: ${ORTHANC_RECONCILE_INTERVAL_MS:-300000}
       INFERENCE_BASE_URL: http://inference:8000
       FHIR_BASE_URL: ${FHIR_BASE_URL:-}
       FHIR_CLIENT_ID: ${FHIR_CLIENT_ID:-}
@@ -56,7 +60,7 @@ services:
       SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE: 2GB
       SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: 2GB
     ports:
-      - "${API_PORT:-8080}:8080"   # host access for dev tools (DBeaver, Swagger UI, curl tests)
+      - "127.0.0.1:${API_PORT:-8080}:8080"   # dev tools only (Swagger UI, curl) — IPv4 loopback: avoids Docker Desktop IPv6 resets on "localhost" and keeps it off the LAN
     depends_on:
       postgres:
         condition: service_healthy
@@ -75,15 +79,23 @@ services:
 
   # ── Orthanc PACS — DICOM storage and DICOMweb endpoints ──────────────────────
   orthanc:
-    image: orthancteam/orthanc:latest
+    # Pinned by digest (Orthanc 1.13.0, image built 2026-11-05) so rebuilds are
+    # reproducible. Upgrade deliberately: pull a new tag, test, then update this digest.
+    image: orthancteam/orthanc@sha256:06b8baab0c63cd58de5474a74b64096a82ea3f7eab2aa471e217cc48c9ae11bf
     container_name: mri_orthanc
+    environment:
+      # Expanded by Orthanc inside orthanc.json (RegisteredUsers) and read by the
+      # Lua webhook script — single source of truth is .env.
+      ORTHANC_USERNAME: ${ORTHANC_USERNAME:-orthanc}
+      ORTHANC_PASSWORD: ${ORTHANC_PASSWORD:?ORTHANC_PASSWORD must be set in .env}
+      ORTHANC_WEBHOOK_SECRET: ${ORTHANC_WEBHOOK_SECRET:?ORTHANC_WEBHOOK_SECRET must be set in .env}
     volumes:
       - ./infra/orthanc/orthanc.json:/etc/orthanc/orthanc.json:ro
       - ./infra/orthanc/lua:/etc/orthanc/lua:ro
       - orthanc_data:/var/lib/orthanc/db
     ports:
       - "${ORTHANC_DICOM_PORT:-4242}:4242"   # DICOM C-STORE from scanner (internal network only in production)
-      - "${ORTHANC_HTTP_PORT:-8042}:8042"     # Orthanc web UI — always bind in dev (default 8042)
+      - "127.0.0.1:${ORTHANC_HTTP_PORT:-8042}:8042"     # Orthanc web UI — dev only, IPv4 loopback (http://localhost:8042/ui/app/)
     networks:
       - internal
       - devtools    # non-internal network required for host port binding to work
@@ -145,7 +157,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
     ports:
-      - "5432:5432"   # exposed to host so DBeaver / pgAdmin can connect
+      - "127.0.0.1:5432:5432"   # DBeaver / pgAdmin on this PC only (IPv4 loopback)
     networks:
       - internal
       - devtools    # non-internal network required for host port binding to work

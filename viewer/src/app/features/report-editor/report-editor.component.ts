@@ -10,6 +10,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { switchMap, catchError, of } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatCardModule } from '@angular/material/card';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -23,7 +24,8 @@ import { ReportService } from '../../core/services/report.service';
 import { AnalysisService } from '../../core/services/analysis.service';
 import { StudyDetail } from '../../core/models/study.model';
 import { Report } from '../../core/models/report.model';
-import { AnalysisJob } from '../../core/models/analysis.model';
+import { AnalysisJob, SuggestedRegion } from '../../core/models/analysis.model';
+import { buildAiDraft, collectFindings } from './ai-report-draft';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 
 @Component({
@@ -76,10 +78,36 @@ export class ReportEditorComponent implements OnInit {
     impression: [''],
   });
 
+  readonly initials = computed(() => {
+    const raw = (this.study()?.patientName || '').replace(/\^/g, ' ').trim();
+    if (!raw) return '?';
+    const parts = raw.split(/\s+/).filter(Boolean);
+    return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+  });
+
+  /** Form value as a signal — plain `form.value` is not reactive inside computed(). */
+  private readonly formValue = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+
   readonly isSigned = computed(() => this.report()?.status === 'SIGNED');
   readonly canSign = computed(
-    () => !this.isSigned() && (this.form.value.content?.trim() ?? '').length > 0
+    () => !this.isSigned() && (this.formValue().content?.trim() ?? '').length > 0
   );
+
+  // ── AI-drafted report ────────────────────────────────────────────────────
+  readonly aiRegions = signal<SuggestedRegion[]>([]);
+  readonly confirmingDraft = signal(false);
+  readonly aiFindingCount = computed(() => collectFindings(this.aiRegions()).length);
+  /** True when the AI stored coloured overlay images for at least one finding. */
+  readonly hasAiImages = computed(() =>
+    collectFindings(this.aiRegions()).some(f => !!(f.geo as Record<string, unknown>)['overlay_series_uid']));
+  readonly canGenerateDraft = computed(
+    () => !this.isSigned() && this.analysisJob()?.status === 'DONE'
+  );
+  /** "Not analysed: …" reason when the AI rejected the study (e.g. CT head). */
+  readonly aiNotAnalysedReason = computed(() => {
+    const j = this.analysisJob();
+    return j?.status === 'FAILED' && j.errorMessage ? j.errorMessage.replace(/^Not analysed:\s*/, '') : null;
+  });
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('studyId') ?? '';
@@ -88,7 +116,10 @@ export class ReportEditorComponent implements OnInit {
     this.loadReport(id);
     this.analysisService.getLatestJob(id).pipe(
       catchError(() => of(null))
-    ).subscribe(j => this.analysisJob.set(j));
+    ).subscribe(j => {
+      this.analysisJob.set(j);
+      if (j?.status === 'DONE') this.loadAiRegions(id, j.id);
+    });
   }
 
   dicomStr(tag: string): string {
@@ -170,6 +201,37 @@ export class ReportEditorComponent implements OnInit {
           this.saving.set(false);
         },
       });
+  }
+
+  private loadAiRegions(studyId: string, jobId: string): void {
+    this.analysisService.getRegions(studyId, jobId).pipe(
+      catchError(() => of([] as SuggestedRegion[]))
+    ).subscribe(r => this.aiRegions.set(r));
+  }
+
+  /** Fill the form with an AI draft; ask first if the radiologist has already typed something. */
+  generateDraft(): void {
+    const v = this.form.getRawValue();
+    if ((v.content?.trim() || v.impression?.trim()) && !this.confirmingDraft()) {
+      this.confirmingDraft.set(true);
+      return;
+    }
+    const job = this.analysisJob();
+    if (!job) return;
+    const draft = buildAiDraft(this.study(), job, this.aiRegions());
+    this.form.patchValue({ content: draft.content, impression: draft.impression });
+    this.form.markAsDirty();
+    this.confirmingDraft.set(false);
+    this.snackBar.open(
+      draft.findingCount
+        ? `AI draft inserted from ${draft.findingCount} finding${draft.findingCount > 1 ? 's' : ''} — review and edit before signing`
+        : 'AI draft inserted (no AI findings) — review and edit before signing',
+      'OK', { duration: 6000, panelClass: 'snack-success' },
+    );
+  }
+
+  cancelDraft(): void {
+    this.confirmingDraft.set(false);
   }
 
   requestSign(): void {

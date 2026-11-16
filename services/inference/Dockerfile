@@ -18,8 +18,8 @@ RUN uv pip install --system --no-cache-dir \
   && uv pip install --system --no-cache-dir .
 
 # ── Stage 2: Runtime ──────────────────────────────────────────────────────────
-# The MONAI bundle (brats_mri_segmentation v0.5.2) is pre-downloaded to
-# ./bundles/ on the host by running:
+# The MONAI bundles (brain MRI, chest CT, abdominal CT — see the script) are
+# pre-downloaded to ./bundles/ on the host by running:
 #   python services/inference/scripts/download_bundle.py
 # Docker Desktop's build network cannot resolve GitHub/NGC, so we COPY the
 # pre-downloaded bundle from the host build context into the image.

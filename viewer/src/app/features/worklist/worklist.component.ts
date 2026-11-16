@@ -32,6 +32,9 @@ import { MatPaginatorModule } from '@angular/material/paginator';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialogModule, MatDialog } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
+import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { StudyService } from '../../core/services/study.service';
 import { StudySummary, StudyWorklist } from '../../core/models/study.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
@@ -57,6 +60,9 @@ import { AuthService } from '../../core/auth/auth.service';
     MatPaginatorModule,
     MatDialogModule,
     MatDividerModule,
+    MatToolbarModule,
+    MatButtonToggleModule,
+    MatProgressBarModule,
   ],
   templateUrl: './worklist.component.html',
   styleUrl: './worklist.component.scss',
@@ -82,6 +88,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
   readonly descriptionFilter= new FormControl('');
   readonly accessionFilter  = new FormControl('');
   readonly statusFilter     = signal<string>('');
+  readonly showFilters      = signal(false);
 
   // ── Sort ─────────────────────────────────────────────────────────────────
   readonly sortField = signal<string>('receivedAt');
@@ -253,6 +260,19 @@ export class WorklistComponent implements OnInit, OnDestroy {
   }
 
   openStudy(study: StudySummary): void  { this.router.navigate(['/report', study.id]); }
+  openDetails(study: StudySummary): void { this.router.navigate(['/study', study.id]); }
+
+  /** Number of filters set in the filter panel (shown as a badge on its button). */
+  activeFilterCount(): number {
+    return [this.mrnFilter.value, this.startDateFilter.value, this.endDateFilter.value, this.modalityFilter.value]
+      .filter(v => !!v).length;
+  }
+
+  initials(name: string | null): string {
+    const parts = (name || '').replace(/\^/g, ' ').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '?';
+    return ((parts[0][0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+  }
   openViewer(study: StudySummary): void { this.router.navigate(['/viewer', study.id]); }
   openTags(study: StudySummary): void   { this.router.navigate(['/study', study.id, 'tags']); }
 

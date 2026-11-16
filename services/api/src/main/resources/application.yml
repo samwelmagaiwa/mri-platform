@@ -79,9 +79,19 @@ orthanc:
   base-url: ${ORTHANC_BASE_URL:http://orthanc:8042}
   username: ${ORTHANC_USERNAME:orthanc}
   password: ${ORTHANC_PASSWORD}
+  # Shared secret sent by the Orthanc Lua hook (X-Webhook-Secret). Required, min 32 chars.
+  webhook-secret: ${ORTHANC_WEBHOOK_SECRET}
+  # Safety net for missed webhooks: ingest stable Orthanc studies missing from the DB.
+  reconcile:
+    enabled: ${ORTHANC_RECONCILE_ENABLED:true}
+    initial-delay-ms: 60000
+    interval-ms: ${ORTHANC_RECONCILE_INTERVAL_MS:300000}
 
 inference:
   base-url: ${INFERENCE_BASE_URL:http://inference:8000}
+  # Jobs still QUEUED/RUNNING this long after being requested are failed (CPU CT can take >1 h,
+  # and jobs queue one at a time behind each other).
+  job-timeout-minutes: ${INFERENCE_JOB_TIMEOUT_MINUTES:360}
 
 fhir:
   base-url: ${FHIR_BASE_URL:}

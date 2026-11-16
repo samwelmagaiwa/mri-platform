@@ -1,100 +1,265 @@
+// ── Shell — sidebar modelled on the cdk-admin template ──────────────────────
+// Indigo (Material indigo-400) sidebar, raised brand bar, centred profile,
+// white nav items; collapses to an 80px icon-only rail like the template's drawer.
+
+$side-bg:        #5c6bc0;   // indigo 400 — template sidenav colour
+$side-bg-dark:   #3f51b5;   // indigo 500 — template brand toolbar
+$side-bg-bottom: #4f5db3;
+$side-text:      rgba(255, 255, 255, .82);
+$side-muted:     rgba(255, 255, 255, .55);
+$full-width:     250px;
+$rail-width:     80px;
+
 // ── Shell container fills full viewport ──────────────────────────────────
 .shell-container {
   height: 100vh;
   display: flex;
 }
 
-// ── Dark sidebar ──────────────────────────────────────────────────────────
+// ── Indigo sidebar ───────────────────────────────────────────────────────
 .app-sidenav {
-  width: var(--sidebar-width);
-  background: var(--sidebar-bg);
+  width: $full-width;
   border-right: none;
+  background: linear-gradient(180deg, $side-bg 0%, $side-bg 55%, $side-bg-bottom 100%);
+  color: #fff;
+  box-shadow: 2px 0 8px rgba(0, 0, 0, .18);
+  transition: width .25s cubic-bezier(.35, 0, .25, 1);
+
+  ::ng-deep .mat-drawer-inner-container {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  &.collapsed { width: $rail-width; }
+}
+
+// Brand bar (template: <mat-toolbar color="primary" class="mat-elevation-z4">)
+.sidenav-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--topbar-h, 64px);
+  flex-shrink: 0;
+  padding: 0 18px;
+  background: $side-bg-dark;
+  position: relative;
+  z-index: 1;
+
+  .brand-badge {
+    flex-shrink: 0;
+    background: #fff;
+    color: $side-bg-dark;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 5px 8px;
+    border-radius: 4px;
+    letter-spacing: 1px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, .2);
+  }
+
+  .brand-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.15;
+  }
+  .brand-name {
+    color: #fff;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: .3px;
+    white-space: nowrap;
+  }
+  .brand-sub {
+    color: $side-muted;
+    font-size: 11px;
+    letter-spacing: .3px;
+    white-space: nowrap;
+  }
+
+  .collapsed & { justify-content: center; padding: 0; }
+}
+
+// Profile block (template: centred round user image)
+.sidenav-profile {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 22px 12px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, .14);
 
-  .sidenav-brand {
+  .profile-avatar {
+    position: relative;
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    background: #fff;
+    color: $side-bg-dark;
+    font-size: 30px;
+    font-weight: 600;
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 20px 20px 16px;
-    border-bottom: 1px solid rgba(255,255,255,.08);
-
-    .brand-badge {
-      background: var(--brand-accent);
-      color: #fff;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 4px 8px;
-      border-radius: 4px;
-      letter-spacing: 1px;
-    }
-
-    .brand-name {
-      color: #fff;
-      font-size: 15px;
-      font-weight: 600;
-      white-space: nowrap;
-    }
+    justify-content: center;
+    box-shadow: 0 0 0 4px rgba(255, 255, 255, .22), 0 4px 10px rgba(0, 0, 0, .2);
+    transition: width .25s, height .25s, font-size .25s;
   }
 
-  .sidenav-nav {
-    flex: 1;
-    padding: 12px 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-
-    &::-webkit-scrollbar { width: 0; }
+  .online-dot {
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #66bb6a;
+    border: 2px solid #fff;
   }
 
-  .sidenav-footer {
-    padding: 12px 20px;
-    border-top: 1px solid rgba(255,255,255,.08);
+  .profile-name {
+    margin-top: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #fff;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .profile-role {
+    margin-top: 4px;
+    padding: 2px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .18);
+    color: #fff;
+    font-size: 11px;
+    letter-spacing: .4px;
+  }
 
-    .version-tag {
-      font-size: 11px;
-      color: rgba(255,255,255,.35);
-      white-space: nowrap;
-    }
+  .collapsed & {
+    padding: 16px 0 14px;
+    .profile-avatar { width: 46px; height: 46px; font-size: 18px; }
+    .online-dot { width: 11px; height: 11px; right: 0; bottom: 0; }
   }
 }
 
-// Nav items
+// Nav
+.sidenav-nav {
+  flex: 1;
+  padding: 8px 0 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  &::-webkit-scrollbar { width: 0; }
+}
+
+.nav-section {
+  padding: 16px 22px 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: $side-muted;
+  white-space: nowrap;
+}
+.nav-section-rule {
+  height: 1px;
+  margin: 10px 18px;
+  background: rgba(255, 255, 255, .16);
+}
+
 .nav-item {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 11px 20px;
-  color: var(--sidebar-text);
+  gap: 16px;
+  height: 48px;                 // template mat-list-item height
+  padding: 0 22px;
+  margin: 1px 10px;
+  border-radius: 6px;
+  color: $side-text;
   text-decoration: none;
   font-size: 14px;
   font-weight: 500;
-  transition: background .15s, color .15s;
   white-space: nowrap;
   cursor: pointer;
+  transition: background .15s, color .15s;
+
+  .nav-icon {
+    font-size: 20px;            // template icon size
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    color: $side-text;
+    transition: color .15s, transform .15s;
+  }
+
+  .nav-label { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 
   &:hover {
-    background: var(--sidebar-hover-bg);
+    background: rgba(255, 255, 255, .12);
     color: #fff;
     text-decoration: none;
+    .nav-icon { color: #fff; transform: translateX(2px); }
   }
 
   &.active {
-    background: var(--sidebar-active-bg);
-    color: var(--sidebar-active-text);
+    background: #fff;
+    color: $side-bg-dark;
+    font-weight: 600;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, .18);
 
-    .nav-icon { color: #fff; }
+    .nav-icon { color: $side-bg-dark; }
   }
 
-  .nav-icon {
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
-    color: var(--sidebar-text);
-    flex-shrink: 0;
+  .collapsed & {
+    justify-content: center;
+    padding: 0;
+    margin: 2px 14px;
+    .nav-icon { font-size: 22px; width: 22px; height: 22px; }
+    &:hover .nav-icon { transform: none; }
+  }
+}
+
+// Footer
+.sidenav-footer {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px 14px;
+  border-top: 1px solid rgba(255, 255, 255, .14);
+  background: rgba(0, 0, 0, .06);
+
+  .footer-btn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid rgba(255, 255, 255, .3);
+    border-radius: 6px;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background .15s;
+
+    mat-icon { font-size: 18px; width: 18px; height: 18px; }
+    &:hover { background: rgba(255, 255, 255, .12); }
+    &.icon-only { justify-content: center; padding: 0; }
   }
 
-  .nav-label { flex: 1; }
+  .version-tag {
+    font-size: 11px;
+    color: $side-muted;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .collapsed & { padding: 12px 14px 14px; }
 }
 
 // ── Top toolbar ──────────────────────────────────────────────────────────
@@ -108,6 +273,7 @@
   z-index: 100;
 
   .toolbar-title {
+    margin-left: 8px;
     font-size: 14px;
     font-weight: 500;
     color: var(--text-secondary);
@@ -119,14 +285,32 @@
   .spacer { flex: 1 1 auto; }
 }
 
-// User avatar button
-.user-btn { margin-left: 8px; }
+// User button (template: avatar + name + caret)
+.user-btn {
+  margin-left: 8px;
+  height: 44px;
+  padding: 0 8px 0 4px;
+  border-radius: 22px;
+
+  ::ng-deep .mdc-button__label { display: flex; align-items: center; gap: 10px; }
+
+  .user-btn-name {
+    font-weight: 500;
+    color: var(--text-primary);
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    @media (max-width: 600px) { display: none; }
+  }
+  .user-caret { margin: 0; color: var(--text-secondary); }
+}
 
 .user-avatar {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: var(--brand-accent);
+  background: $side-bg;
   color: #fff;
   font-size: 15px;
   font-weight: 600;
@@ -136,15 +320,19 @@
 }
 
 .user-menu-header {
-  padding: 10px 16px 6px;
-  font-size: 13px;
+  padding: 10px 16px 8px;
+  font-size: 12px;
   color: var(--text-secondary);
 
-  strong { color: var(--text-primary); display: block; }
+  strong { color: var(--text-primary); display: block; font-size: 14px; }
 }
 
 // ── Main content ──────────────────────────────────────────────────────────
 .shell-content {
+  // .shell-container is display:flex, so without this the content area only
+  // grows to the width of its content and leaves a blank strip on the right.
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   background: var(--content-bg);
@@ -155,4 +343,6 @@
   flex: 1;
   padding: 24px;
   overflow-y: auto;
+
+  @media (max-width: 600px) { padding: 14px; }
 }

@@ -7,8 +7,11 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.UUID;
+import mnh.mri.aimodel.AiModelService;
+import mnh.mri.aimodel.dto.AiPlanDto;
 import mnh.mri.analysis.dto.AnalysisJobDto;
 import mnh.mri.analysis.dto.SuggestedRegionDto;
+import mnh.mri.analysis.dto.TriggerAnalysisRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,27 +25,51 @@ import org.springframework.web.bind.annotation.*;
 public class AnalysisJobController {
 
   private final AnalysisJobService service;
+  private final AiModelService aiModelService;
 
-  public AnalysisJobController(AnalysisJobService service) {
+  public AnalysisJobController(AnalysisJobService service, AiModelService aiModelService) {
     this.service = service;
+    this.aiModelService = aiModelService;
   }
 
   @Operation(
       summary = "Trigger AI analysis",
-      description = "Submits the study to the MONAI inference service. "
-          + "Study must be IN_REVIEW and an APPROVED model must exist. "
+      description = "Submits the study to the MONAI inference service with the chosen AI models "
+          + "(or every switched-on model when none are given). Models switched off by an "
+          + "administrator are refused. An APPROVED model version must exist. "
           + "AI output is advisory only — radiologist must confirm all findings (FR-034).")
   @ApiResponses({
     @ApiResponse(responseCode = "202", description = "Analysis job created and queued"),
+    @ApiResponse(responseCode = "400", description = "Unknown AI model id"),
     @ApiResponse(responseCode = "404", description = "Study not found"),
-    @ApiResponse(responseCode = "409", description = "Study not in IN_REVIEW status"),
+    @ApiResponse(responseCode = "409",
+        description = "Study status does not allow analysis, or a requested model is switched off"),
     @ApiResponse(responseCode = "422", description = "No APPROVED model version available"),
   })
   @PostMapping
   @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
-  public ResponseEntity<AnalysisJobDto> triggerAnalysis(@PathVariable UUID studyId) {
+  public ResponseEntity<AnalysisJobDto> triggerAnalysis(
+      @PathVariable UUID studyId,
+      @RequestBody(required = false) TriggerAnalysisRequest request) {
     return ResponseEntity.status(HttpStatus.ACCEPTED)
-        .body(service.triggerAnalysis(studyId, currentUserId()));
+        .body(service.triggerAnalysis(studyId, currentUserId(),
+            request != null ? request.models() : null));
+  }
+
+  @Operation(
+      summary = "AI models available for this study",
+      description = "Models that fit the study (decided by the inference service from its DICOM "
+          + "tags) and are switched on. Switched-off models are not listed; 'reason' explains "
+          + "when nothing can run.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Runnable AI models for the study"),
+    @ApiResponse(responseCode = "404", description = "Study not found"),
+    @ApiResponse(responseCode = "503", description = "AI service unreachable"),
+  })
+  @GetMapping("/models")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  public ResponseEntity<AiPlanDto> availableModels(@PathVariable UUID studyId) {
+    return ResponseEntity.ok(aiModelService.planForStudy(studyId));
   }
 
   @Operation(

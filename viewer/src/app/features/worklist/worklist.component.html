@@ -1,300 +1,244 @@
-<!-- ══ Stat cards ═══════════════════════════════════════════════════════════ -->
-<div class="stat-row">
-
-  <mat-card class="stat-card stat-purple">
-    <mat-card-content>
-      <div class="stat-card-icon" style="background:#7e57c2">
-        <mat-icon>inbox</mat-icon>
-      </div>
-      <div class="stat-info">
-        <div class="stat-num">{{ totalElements() }}</div>
-        <div class="stat-label">STUDIES</div>
-      </div>
-    </mat-card-content>
-  </mat-card>
-
-  <mat-card class="stat-card stat-blue">
-    <mat-card-content>
-      <div class="stat-card-icon" style="background:#42a5f5">
-        <mat-icon>rate_review</mat-icon>
-      </div>
-      <div class="stat-info">
-        <div class="stat-num">{{ statInReview() }}</div>
-        <div class="stat-label">IN REVIEW</div>
-      </div>
-    </mat-card-content>
-  </mat-card>
-
-  <mat-card class="stat-card stat-teal">
-    <mat-card-content>
-      <div class="stat-card-icon" style="background:#26a69a">
-        <mat-icon>smart_toy</mat-icon>
-      </div>
-      <div class="stat-info">
-        <div class="stat-num">{{ statAIPending() }}</div>
-        <div class="stat-label">AI PENDING</div>
-      </div>
-    </mat-card-content>
-  </mat-card>
-
-  <mat-card class="stat-card stat-green">
-    <mat-card-content>
-      <div class="stat-card-icon" style="background:#66bb6a">
-        <mat-icon>task_alt</mat-icon>
-      </div>
-      <div class="stat-info">
-        <div class="stat-num">{{ statReported() }}</div>
-        <div class="stat-label">REPORTED</div>
-      </div>
-    </mat-card-content>
-  </mat-card>
-
-</div>
-
-<!-- ══ Study list card ══════════════════════════════════════════════════════ -->
-<mat-card class="list-card">
-
-  <!-- Card header -->
-  <mat-card-header>
-    <mat-card-title>
-      <mat-icon>format_list_bulleted</mat-icon>
-      Study List
-      <span class="facility-chip">Muhimbili National Hospital – Mloganzila</span>
-    </mat-card-title>
-    <span class="spacer"></span>
-    <div class="header-actions">
-      <button mat-icon-button (click)="load()" matTooltip="Refresh">
-        <mat-icon>refresh</mat-icon>
-      </button>
-    </div>
-  </mat-card-header>
-
-  <!-- Filters row -->
-  <div class="filters-row">
-    <mat-form-field appearance="outline" class="filter-field">
-      <mat-label>Patient</mat-label>
-      <mat-icon matPrefix>person</mat-icon>
-      <input matInput [formControl]="patientFilter" placeholder="Name…">
-    </mat-form-field>
-
-    <mat-form-field appearance="outline" class="filter-field filter-mrn">
-      <mat-label>MRN</mat-label>
-      <input matInput [formControl]="mrnFilter">
-    </mat-form-field>
-
-    <mat-form-field appearance="outline" class="filter-field filter-date">
-      <mat-label>Start date</mat-label>
-      <input matInput type="date" [formControl]="startDateFilter">
-    </mat-form-field>
-
-    <mat-form-field appearance="outline" class="filter-field filter-date">
-      <mat-label>End date</mat-label>
-      <input matInput type="date" [formControl]="endDateFilter">
-    </mat-form-field>
-
-    <mat-form-field appearance="outline" class="filter-field filter-select">
-      <mat-label>Status</mat-label>
-      <mat-select [value]="statusFilter()" (selectionChange)="onStatusChange($event.value)">
-        @for (opt of statusOptions; track opt.value) {
-          <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
-
-    <mat-form-field appearance="outline" class="filter-field filter-select">
-      <mat-label>Modality</mat-label>
-      <mat-select [formControl]="modalityFilter">
-        @for (opt of modalityOptions; track opt.value) {
-          <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
-
-    <button mat-stroked-button (click)="resetFilters()" matTooltip="Clear filters">
-      <mat-icon>filter_list_off</mat-icon>
-      Reset
-    </button>
+<!-- ══ Summary tiles (same look as Study details / dashboard) ════════════════ -->
+<section class="wl-tiles">
+  <div class="wl-tile wl-tile--indigo">
+    <mat-icon>inbox</mat-icon>
+    <div><span class="wl-tile__value">{{ totalElements() }}</span><span class="wl-tile__label">Studies</span></div>
   </div>
+  <div class="wl-tile wl-tile--blue">
+    <mat-icon>rate_review</mat-icon>
+    <div><span class="wl-tile__value">{{ statInReview() }}</span><span class="wl-tile__label">In review</span></div>
+  </div>
+  <div class="wl-tile wl-tile--teal">
+    <mat-icon>smart_toy</mat-icon>
+    <div><span class="wl-tile__value">{{ statAIPending() }}</span><span class="wl-tile__label">AI pending</span></div>
+  </div>
+  <div class="wl-tile wl-tile--green">
+    <mat-icon>task_alt</mat-icon>
+    <div><span class="wl-tile__value">{{ statReported() }}</span><span class="wl-tile__label">Reported</span></div>
+  </div>
+</section>
 
-  <mat-divider></mat-divider>
+<!-- ══ Study list (cdk-admin responsive table) ══════════════════════════════ -->
+<div class="table-holder mat-elevation-z4">
 
-  <!-- Loading / error -->
-  @if (loading()) {
-    <div class="list-state">
-      <mat-spinner diameter="36"></mat-spinner>
-      <span>Loading studies…</span>
-    </div>
-  } @else if (error()) {
-    <div class="list-state list-error">
-      <mat-icon>error_outline</mat-icon>
-      <span>{{ error() }}</span>
-      <button mat-stroked-button color="warn" (click)="load()">Retry</button>
-    </div>
-  } @else {
+  <mat-toolbar class="table-header">
+    <mat-icon class="header-icon">format_list_bulleted</mat-icon>
+    <h1 class="header-title">Study Worklist</h1>
+    <span class="header-count">{{ totalElements() }} {{ totalElements() === 1 ? 'study' : 'studies' }}</span>
+    <span class="facility">Muhimbili National Hospital – Mloganzila</span>
+    <span class="spacer"></span>
+    <button mat-icon-button (click)="load()" matTooltip="Refresh" aria-label="Refresh worklist">
+      <mat-icon>refresh</mat-icon>
+    </button>
+    <button mat-stroked-button class="header-btn" (click)="showFilters.set(!showFilters())">
+      <mat-icon>{{ showFilters() ? 'filter_list_off' : 'filter_list' }}</mat-icon>
+      <span class="btn-label">{{ showFilters() ? 'Hide filters' : 'Filters' }}</span>
+      @if (activeFilterCount()) { <span class="filter-badge">{{ activeFilterCount() }}</span> }
+    </button>
+  </mat-toolbar>
 
-    <!-- Material table -->
-    <div class="table-wrapper">
-      <table mat-table [dataSource]="studies()" class="study-table">
+  @if (loading()) { <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar> }
 
-        <!-- Patient column -->
-        <ng-container matColumnDef="patient">
-          <th mat-header-cell *matHeaderCellDef>
-            <button class="sort-btn" (click)="toggleSort('patientName')">
-              Patient <mat-icon class="sort-icon">{{ sortIcon('patientName') }}</mat-icon>
-            </button>
-          </th>
-          <td mat-cell *matCellDef="let s" class="cell-patient">
-            <strong>{{ s.patientName || '—' }}</strong>
-          </td>
-        </ng-container>
-
-        <!-- MRN column -->
-        <ng-container matColumnDef="mrn">
-          <th mat-header-cell *matHeaderCellDef>MRN</th>
-          <td mat-cell *matCellDef="let s" class="cell-mono">{{ s.patientId || '—' }}</td>
-        </ng-container>
-
-        <!-- Study date column -->
-        <ng-container matColumnDef="studyDate">
-          <th mat-header-cell *matHeaderCellDef>
-            <button class="sort-btn" (click)="toggleSort('studyDate')">
-              Study Date <mat-icon class="sort-icon">{{ sortIcon('studyDate') }}</mat-icon>
-            </button>
-          </th>
-          <td mat-cell *matCellDef="let s">{{ formatDate(s.studyDate) }}</td>
-        </ng-container>
-
-        <!-- Modality column -->
-        <ng-container matColumnDef="modality">
-          <th mat-header-cell *matHeaderCellDef>Modality</th>
-          <td mat-cell *matCellDef="let s">
-            @if (s.modality) {
-              <span class="modality-chip">{{ s.modality }}</span>
-            } @else { <span class="text-muted">—</span> }
-          </td>
-        </ng-container>
-
-        <!-- Description column -->
-        <ng-container matColumnDef="description">
-          <th mat-header-cell *matHeaderCellDef>Description</th>
-          <td mat-cell *matCellDef="let s" class="cell-desc">{{ s.description || '—' }}</td>
-        </ng-container>
-
-        <!-- Instances column -->
-        <ng-container matColumnDef="instances">
-          <th mat-header-cell *matHeaderCellDef>Instances</th>
-          <td mat-cell *matCellDef="let s" class="cell-center">
-            @if (s.imageCount) {
-              <span class="instances-pill">{{ s.imageCount }}</span>
-            } @else { <span class="text-muted">—</span> }
-          </td>
-        </ng-container>
-
-        <!-- Status column -->
-        <ng-container matColumnDef="status">
-          <th mat-header-cell *matHeaderCellDef>Status</th>
-          <td mat-cell *matCellDef="let s">
-            <app-status-badge [status]="s.status"></app-status-badge>
-          </td>
-        </ng-container>
-
-        <!-- Actions column -->
-        <ng-container matColumnDef="actions">
-          <th mat-header-cell *matHeaderCellDef></th>
-          <td mat-cell *matCellDef="let s" class="cell-actions" (click)="$event.stopPropagation()">
-
-            @if (s.status === 'PROCESSING' || !s.studyInstanceUid) {
-              <button mat-icon-button disabled matTooltip="Retrieving DICOM data… ready shortly">
-                <mat-icon class="spin-icon">loop</mat-icon>
-              </button>
-            } @else {
-              <button mat-icon-button [matMenuTriggerFor]="actionMenu" matTooltip="Actions">
-                <mat-icon>more_vert</mat-icon>
-              </button>
-
-              <mat-menu #actionMenu="matMenu">
-                <button mat-menu-item (click)="openViewer(s)">
-                  <mat-icon>visibility</mat-icon><span>Open Viewer</span>
-                </button>
-                <button mat-menu-item (click)="openStudy(s)">
-                  <mat-icon>description</mat-icon><span>Report</span>
-                </button>
-                <button mat-menu-item (click)="openTags(s)">
-                  <mat-icon>label</mat-icon><span>DICOM Tags</span>
-                </button>
-                @if (isAdmin()) {
-                  <mat-divider></mat-divider>
-                  <button mat-menu-item class="delete-item" (click)="confirmDelete(s)">
-                    <mat-icon color="warn">delete</mat-icon><span>Delete Study</span>
-                  </button>
-                }
-              </mat-menu>
+  <!-- ══ Filter panel ═════════════════════════════════════════════════════ -->
+  @if (showFilters()) {
+    <div class="form-panel">
+      <div class="form-panel-title"><mat-icon>tune</mat-icon> Filter studies</div>
+      <div class="wl-filter-grid">
+        <mat-form-field appearance="outline">
+          <mat-label>Patient name</mat-label>
+          <mat-icon matPrefix>person</mat-icon>
+          <input matInput [formControl]="patientFilter" placeholder="Name…">
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>MRN / Patient ID</mat-label>
+          <mat-icon matPrefix>badge</mat-icon>
+          <input matInput [formControl]="mrnFilter">
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>From date</mat-label>
+          <input matInput type="date" [formControl]="startDateFilter">
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>To date</mat-label>
+          <input matInput type="date" [formControl]="endDateFilter">
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Modality</mat-label>
+          <mat-select [formControl]="modalityFilter">
+            @for (opt of modalityOptions; track opt.value) {
+              <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
             }
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="form-actions">
+        <button mat-stroked-button type="button" (click)="resetFilters()">
+          <mat-icon>filter_list_off</mat-icon> Reset filters
+        </button>
+      </div>
+    </div>
+  }
 
-          </td>
-        </ng-container>
+  <div class="table-container">
 
-        <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
-        <tr mat-row *matRowDef="let row; columns: displayedColumns;"
-            class="study-row"
-            (click)="openViewer(row)"></tr>
+    <!-- ══ Status chips + quick search ═══════════════════════════════════ -->
+    <div class="table-tools">
+      <mat-button-toggle-group class="status-toggle" [value]="statusFilter()"
+                               (change)="onStatusChange($event.value)" aria-label="Filter by status">
+        @for (opt of statusOptions; track opt.value) {
+          <mat-button-toggle [value]="opt.value">{{ opt.value === '' ? 'All' : opt.label }}</mat-button-toggle>
+        }
+      </mat-button-toggle-group>
 
-      </table>
-
-      @if (studies().length === 0) {
-        <div class="empty-state">
-          <mat-icon>inbox</mat-icon>
-          <p>No studies match your filters.</p>
-        </div>
-      }
+      <div class="search-box">
+        <mat-icon>search</mat-icon>
+        <input type="search" placeholder="Search patient name" [formControl]="patientFilter"
+               aria-label="Search patient name" />
+        @if (patientFilter.value) {
+          <button type="button" class="clear-btn" (click)="patientFilter.setValue('')" aria-label="Clear search">
+            <mat-icon>close</mat-icon>
+          </button>
+        }
+      </div>
     </div>
 
-    <!-- Pagination -->
-    <div class="pagination-row">
+    @if (error()) {
+      <div class="wl-error">
+        <mat-icon>error_outline</mat-icon><span>{{ error() }}</span>
+        <button mat-stroked-button (click)="load()"><mat-icon>refresh</mat-icon> Retry</button>
+      </div>
+    }
+
+    <!-- ══ Responsive table ═══════════════════════════════════════════════ -->
+    <table class="rtable">
+      <thead>
+        <tr>
+          <th class="col-num">#</th>
+          <th class="cell-left">
+            <button class="sort-btn" (click)="toggleSort('patientName')">
+              Patient <mat-icon>{{ sortIcon('patientName') }}</mat-icon>
+            </button>
+          </th>
+          <th>MRN</th>
+          <th>
+            <button class="sort-btn" (click)="toggleSort('studyDate')">
+              Study date <mat-icon>{{ sortIcon('studyDate') }}</mat-icon>
+            </button>
+          </th>
+          <th>Modality</th>
+          <th class="cell-left">Description</th>
+          <th>Images</th>
+          <th>Status</th>
+          <th class="col-actions">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (s of studies(); track s.id; let i = $index) {
+          <tr class="wl-row" (click)="openViewer(s)">
+            <td class="col-num" data-label="#">{{ currentPage() * pageSize + i + 1 }}</td>
+            <td class="cell-left" data-label="Patient">
+              <span class="wl-patient">
+                <span class="wl-avatar">{{ initials(s.patientName) }}</span>
+                <strong>{{ s.patientName || '—' }}</strong>
+              </span>
+            </td>
+            <td data-label="MRN" class="mono">{{ s.patientId || '—' }}</td>
+            <td data-label="Study date" class="col-date">{{ formatDate(s.studyDate) }}</td>
+            <td data-label="Modality">
+              @if (s.modality) { <span class="status-pill pill-blue">{{ s.modality }}</span> }
+              @else { <span class="muted-text">—</span> }
+            </td>
+            <td class="cell-left" data-label="Description">{{ s.description || '—' }}</td>
+            <td data-label="Images">
+              @if (s.imageCount) { <span class="wl-count">{{ s.imageCount | number }}</span> }
+              @else { <span class="muted-text">—</span> }
+            </td>
+            <td data-label="Status"><app-status-badge [status]="s.status"></app-status-badge></td>
+            <td class="col-actions" data-label="Actions" (click)="$event.stopPropagation()">
+              @if (s.status === 'PROCESSING' || !s.studyInstanceUid) {
+                <span class="wl-processing"><mat-icon class="spin-icon">loop</mat-icon> Retrieving…</span>
+              } @else {
+                <div class="wl-actions">
+                  <button mat-icon-button class="act act--more" [matMenuTriggerFor]="rowMenu"
+                          matTooltip="More actions" aria-label="More actions">
+                    <mat-icon>more_vert</mat-icon>
+                  </button>
+                  <mat-menu #rowMenu="matMenu" xPosition="before" class="wl-menu">
+                    <button mat-menu-item (click)="openViewer(s)">
+                      <mat-icon class="mi mi--view">visibility</mat-icon><span>Open viewer</span>
+                    </button>
+                    <button mat-menu-item (click)="openStudy(s)">
+                      <mat-icon class="mi mi--report">description</mat-icon><span>Report</span>
+                    </button>
+                    <button mat-menu-item (click)="openDetails(s)">
+                      <mat-icon class="mi mi--details">info</mat-icon><span>Study details</span>
+                    </button>
+                    <button mat-menu-item (click)="openTags(s)">
+                      <mat-icon class="mi mi--tags">label</mat-icon><span>DICOM tags</span>
+                    </button>
+                    @if (isAdmin()) {
+                      <mat-divider></mat-divider>
+                      <button mat-menu-item class="mi-delete" (click)="confirmDelete(s)">
+                        <mat-icon class="mi mi--delete">delete</mat-icon><span>Delete study</span>
+                      </button>
+                    }
+                  </mat-menu>
+                </div>
+              }
+            </td>
+          </tr>
+        } @empty {
+          @if (!loading()) {
+            <tr class="empty-row">
+              <td colspan="9">
+                <mat-icon>inbox</mat-icon>
+                <div>No studies match your filters.</div>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+
+    <!-- ══ Pagination ══════════════════════════════════════════════════════ -->
+    <div class="wl-pager">
       <span class="range-label">{{ rangeLabel() }}</span>
       <div class="page-btns">
-        <button mat-icon-button [disabled]="currentPage() === 0" (click)="goToPage(0)" matTooltip="First page">
+        <button mat-icon-button [disabled]="currentPage() === 0" (click)="goToPage(0)" matTooltip="First page" aria-label="First page">
           <mat-icon>first_page</mat-icon>
         </button>
-        <button mat-icon-button [disabled]="currentPage() === 0" (click)="goToPage(currentPage() - 1)" matTooltip="Previous page">
+        <button mat-icon-button [disabled]="currentPage() === 0" (click)="goToPage(currentPage() - 1)" matTooltip="Previous page" aria-label="Previous page">
           <mat-icon>chevron_left</mat-icon>
         </button>
         <span class="page-num">{{ currentPage() + 1 }} / {{ totalPages() || 1 }}</span>
-        <button mat-icon-button [disabled]="currentPage() >= totalPages() - 1" (click)="goToPage(currentPage() + 1)" matTooltip="Next page">
+        <button mat-icon-button [disabled]="currentPage() >= totalPages() - 1" (click)="goToPage(currentPage() + 1)" matTooltip="Next page" aria-label="Next page">
           <mat-icon>chevron_right</mat-icon>
         </button>
-        <button mat-icon-button [disabled]="currentPage() >= totalPages() - 1" (click)="goToPage(totalPages() - 1)" matTooltip="Last page">
+        <button mat-icon-button [disabled]="currentPage() >= totalPages() - 1" (click)="goToPage(totalPages() - 1)" matTooltip="Last page" aria-label="Last page">
           <mat-icon>last_page</mat-icon>
         </button>
       </div>
     </div>
-
-  }
-
-</mat-card>
+  </div>
+</div>
 
 <!-- ══ Delete confirm dialog ════════════════════════════════════════════════ -->
 @if (studyToDelete()) {
   <div class="confirm-overlay" role="dialog" aria-modal="true">
-    <mat-card class="confirm-card mat-elevation-z8">
-      <mat-card-header>
-        <mat-icon color="warn" class="confirm-icon">warning</mat-icon>
-        <mat-card-title>Confirm Permanent Deletion</mat-card-title>
-      </mat-card-header>
-      <mat-card-content>
-        <p>This will permanently delete the study for <strong>{{ studyToDelete()?.patientName || 'this patient' }}</strong> and all associated DICOM images. This action cannot be undone.</p>
-      </mat-card-content>
-      <mat-card-actions align="end">
+    <div class="confirm-card mat-elevation-z8">
+      <mat-toolbar class="confirm-head">
+        <mat-icon>warning</mat-icon>
+        <span>Confirm permanent deletion</span>
+      </mat-toolbar>
+      <p>This will permanently delete the study for <strong>{{ studyToDelete()?.patientName || 'this patient' }}</strong>
+         and all associated DICOM images. This action cannot be undone.</p>
+      <div class="confirm-actions">
         <button mat-stroked-button (click)="cancelDelete()">Cancel</button>
-        <button mat-raised-button color="warn"
-                [disabled]="!!deletingStudyId()"
-                (click)="executeDelete()">
-          @if (deletingStudyId()) {
-            <mat-spinner diameter="18" class="btn-spinner"></mat-spinner>
-          }
-          Delete Permanently
+        <button mat-flat-button class="btn-delete" [disabled]="!!deletingStudyId()" (click)="executeDelete()">
+          @if (deletingStudyId()) { <mat-spinner diameter="18" class="btn-spinner"></mat-spinner> }
+          Delete permanently
         </button>
-      </mat-card-actions>
-    </mat-card>
+      </div>
+    </div>
   </div>
 }

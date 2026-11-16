@@ -1,0 +1,324 @@
+// AI findings — original vs coloured overlay, in the app's indigo template look.
+
+$indigo:      #3f51b5;
+$indigo-dark: #283593;
+$indigo-deep: #1a237e;
+$header-blue: #327ebd;
+$ink:         #263238;
+$muted:       #78849e;
+$line:        #e3e6f0;
+$stage:       #0b1220;
+
+:host { display: block; }
+
+.af-root {
+  min-height: 100%;
+  background: #eef0f6;
+  padding: 20px 24px 32px;
+
+  @media (max-width: 700px) { padding: 12px; }
+}
+
+// ── Banner ──────────────────────────────────────────────────────────────────
+.af-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+  padding: 16px 22px;
+  margin-bottom: 16px;
+  border-radius: 6px;
+  color: #fff;
+  background: linear-gradient(120deg, $indigo 0%, $indigo-dark 60%, $indigo-deep 100%);
+  box-shadow: 0 6px 18px rgba(40, 53, 147, .28);
+
+  &__title { flex: 1 1 220px; display: flex; flex-direction: column; min-width: 0; }
+  &__eyebrow { font-size: .74rem; letter-spacing: .4px; opacity: .8; text-transform: uppercase; }
+  &__name { font-size: 1.3rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  &__right { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+}
+
+.af-back {
+  color: #fff !important;
+  border-color: rgba(255, 255, 255, .55) !important;
+  @media (max-width: 600px) { .af-back__label { display: none; } }
+}
+
+.af-viewer-btn { background: #fff !important; color: $indigo-dark !important; white-space: nowrap; }
+
+.af-mode {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, .14);
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 16px;
+    font: inherit;
+    font-size: .8rem;
+    color: #fff;
+    background: transparent;
+    cursor: pointer;
+
+    mat-icon { font-size: 17px; width: 17px; height: 17px; }
+    &.active { color: $indigo-dark; background: #fff; font-weight: 600; }
+  }
+}
+
+// ── States ──────────────────────────────────────────────────────────────────
+.af-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 60px 20px;
+  border-radius: 6px;
+  color: $muted;
+  background: #fff;
+  border: 1px solid $line;
+
+  &--warn { color: #c62828; }
+
+  &--explain {
+    justify-content: flex-start;
+    align-items: flex-start;
+    padding: 28px 32px;
+    > mat-icon { flex: none; color: #9fa8c3; font-size: 36px; width: 36px; height: 36px; }
+  }
+}
+
+.af-explain {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: .9rem;
+  color: #546e7a;
+
+  strong { font-size: 1.05rem; color: #263238; }
+
+  &__action {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-weight: 500;
+    color: #283593;
+    background: #e8eaf6;
+    align-self: flex-start;
+    mat-icon { font-size: 18px; width: 18px; height: 18px; }
+  }
+}
+
+// ── Series tabs ─────────────────────────────────────────────────────────────
+.af-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+
+  button {
+    padding: 7px 14px;
+    border-radius: 18px;
+    border: 1px solid #c5cae9;
+    font: inherit;
+    font-size: .82rem;
+    color: $indigo-dark;
+    background: #fff;
+    cursor: pointer;
+
+    &.active { color: #fff; background: $indigo; border-color: $indigo; }
+  }
+}
+
+// ── Layout ──────────────────────────────────────────────────────────────────
+.af-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 16px;
+  align-items: start;
+
+  @media (max-width: 1100px) { grid-template-columns: 1fr; }
+}
+
+.af-stage {
+  padding: 14px;
+  border-radius: 6px;
+  background: $stage;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+}
+
+.af-panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+
+  &--single { grid-template-columns: 1fr; max-width: 760px; margin: 0 auto; }
+  @media (max-width: 760px) { grid-template-columns: 1fr; }
+}
+
+.af-panel {
+  position: relative;
+  margin: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #000;
+  border: 2px solid #263046;
+
+  &--ai { border-color: #5e35b1; }
+
+  figcaption {
+    position: absolute;
+    inset: 0 0 auto 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+    color: #fff;
+    background: linear-gradient(180deg, rgba(0, 0, 0, .75), transparent);
+  }
+
+  img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: contain; }
+}
+
+.af-ph { display: grid; place-items: center; aspect-ratio: 1 / 1; }
+
+.af-flip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, .5);
+  border-radius: 14px;
+  font: inherit;
+  font-size: .72rem;
+  text-transform: none;
+  color: #fff;
+  background: rgba(94, 53, 177, .7);
+  cursor: pointer;
+
+  mat-icon { font-size: 16px; width: 16px; height: 16px; }
+  kbd { margin-left: 4px; padding: 0 4px; border-radius: 3px; font-size: .65rem; background: rgba(255, 255, 255, .2); }
+}
+
+.af-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  color: #cfd8e6;
+
+  button { color: #fff; }
+  .af-slider { flex: 1; }
+}
+
+.af-count {
+  min-width: 110px;
+  text-align: right;
+  font-size: .85rem;
+  font-variant-numeric: tabular-nums;
+
+  small { display: block; font-size: .7rem; color: #8ea0bf; }
+}
+
+.af-hint { margin: 4px 0 0; font-size: .72rem; color: #8ea0bf; text-align: center; }
+
+// ── Side cards ──────────────────────────────────────────────────────────────
+.af-side { display: flex; flex-direction: column; gap: 14px; }
+
+.af-card {
+  background: #fff;
+  border: 1px solid $header-blue;
+  border-radius: 4px;
+  overflow: hidden;
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    color: #fff;
+    background: $header-blue;
+    font-size: .9rem;
+
+    mat-icon { font-size: 19px; width: 19px; height: 19px; }
+  }
+}
+
+.af-swatch {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25);
+}
+
+.af-legend {
+  list-style: none;
+  margin: 0;
+  padding: 6px 0;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 14px;
+    font-size: .85rem;
+    color: $ink;
+
+    small { margin-left: auto; color: $muted; font-size: .7rem; text-transform: uppercase; }
+  }
+}
+
+.af-muted { color: $muted !important; font-style: italic; }
+
+.af-findings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li + li { border-top: 1px solid $line; }
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 10px 14px;
+    border: 0;
+    font: inherit;
+    text-align: left;
+    background: #fff;
+    cursor: pointer;
+
+    &:hover { background: rgba(92, 107, 192, .08); }
+  }
+
+  &__text { display: flex; flex-direction: column; min-width: 0; flex: 1;
+    strong { font-size: .85rem; color: $ink; font-weight: 600; }
+    small { font-size: .74rem; color: $muted; }
+  }
+
+  .af-go { color: $indigo; font-size: 18px; width: 18px; height: 18px; }
+}
+
+.af-tag {
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: .66rem;
+  font-weight: 600;
+  color: #8a5300;
+  background: #fff4e5;
+  white-space: nowrap;
+}

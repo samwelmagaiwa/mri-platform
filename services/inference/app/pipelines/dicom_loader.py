@@ -1,24 +1,83 @@
 """
-Download a study's DICOM instances from Orthanc and return a sorted 3-D volume.
+Read a study's series metadata from Orthanc and convert chosen series to NIfTI.
 
 Uses Orthanc's REST API (not DICOMweb) for direct, authenticated access from
 within the Docker-internal network.  The DICOMweb proxy is JWT-gated for
-browser clients; the inference service bypasses it and talks to Orthanc directly.
+browser clients; the inference service talks to Orthanc directly.
+
+Volumes are assembled with SimpleITK/GDCM, which orders slices by their real
+position (ImagePositionPatient) and keeps pixel spacing, slice spacing and
+orientation.  The result is written as NIfTI so every MONAI bundle can run
+its own published preprocessing (LoadImage → Orientation → Spacing …) and
+all measurements come out in real millimetres.
 """
 
 from __future__ import annotations
 
 import io
+import zipfile
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import httpx
-import numpy as np
-import pydicom
 import structlog
 
 from app.core.config import settings
 
 log = structlog.get_logger()
+
+
+# ── Series description used by routing ──────────────────────────────────────
+
+
+@dataclass
+class SeriesInfo:
+    orthanc_id: str
+    modality: str
+    series_description: str
+    study_description: str
+    body_part: str
+    num_instances: int
+    orientation: str = ""            # ImageOrientationPatient (first instance)
+    slice_thickness: float | None = None
+    image_type: str = ""             # e.g. ORIGINAL\PRIMARY\AXIAL
+    kernel: str = ""                 # CT ConvolutionKernel
+    contrast_agent: str = ""         # ContrastBolusAgent
+    series_uid: str = ""
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def text(self) -> str:
+        """All free-text descriptors, upper-cased, for keyword matching."""
+        return " ".join(
+            [self.series_description, self.study_description, self.body_part,
+             self.image_type, self.kernel, self.contrast_agent]
+        ).upper()
+
+    @property
+    def is_axial(self) -> bool:
+        parts = [p for p in self.orientation.replace(",", "\\").split("\\") if p.strip()]
+        if len(parts) != 6:
+            return "AXIAL" in self.image_type.upper()
+        try:
+            r = [float(x) for x in parts]
+        except ValueError:
+            return False
+        # Slice normal = row × column; axial when it points mostly along z
+        nx = r[1] * r[5] - r[2] * r[4]
+        ny = r[2] * r[3] - r[0] * r[5]
+        nz = r[0] * r[4] - r[1] * r[3]
+        return abs(nz) >= max(abs(nx), abs(ny))
+
+    @property
+    def is_localizer(self) -> bool:
+        t = self.text
+        return (
+            "LOCALIZER" in t or "SCOUT" in t or "TOPOGRAM" in t or "SURVEY" in t
+            or self.num_instances < settings.min_series_slices
+        )
+
 
 # ── Orthanc REST helpers ────────────────────────────────────────────────────
 
@@ -29,7 +88,7 @@ def _client() -> httpx.AsyncClient:
         if settings.orthanc_user
         else None
     )
-    return httpx.AsyncClient(base_url=settings.orthanc_url, auth=auth, timeout=60.0)
+    return httpx.AsyncClient(base_url=settings.orthanc_url, auth=auth, timeout=300.0)
 
 
 async def _get_json(client: httpx.AsyncClient, path: str) -> Any:
@@ -38,91 +97,101 @@ async def _get_json(client: httpx.AsyncClient, path: str) -> Any:
     return r.json()
 
 
-async def _get_bytes(client: httpx.AsyncClient, path: str) -> bytes:
-    r = await client.get(path)
-    r.raise_for_status()
-    return r.content
+def _float(v: Any) -> float | None:
+    try:
+        return float(str(v).split("\\")[0])
+    except (TypeError, ValueError):
+        return None
 
 
-# ── Series selection ────────────────────────────────────────────────────────
-
-
-def _axial_score(series_meta: dict) -> int:
-    """Rank series to prefer axial MRI slices for volumetric segmentation."""
-    tags = series_meta.get("MainDicomTags", {})
-    desc = (tags.get("SeriesDescription", "") or "").upper()
-    orientation = (tags.get("ImageOrientationPatient", "") or "").strip()
-    score = 0
-    # Prefer T1 post-contrast (most informative for tumour boundaries)
-    for kw in ("T1", "T1CE", "T1C+", "POST", "GAD", "CONTRAST"):
-        if kw in desc:
-            score += 3
-    for kw in ("T2", "FLAIR"):
-        if kw in desc:
-            score += 2
-    # Standard axial cosine vectors (1,0,0 / 0,1,0)
-    if orientation.startswith("1\\0\\0\\0\\1\\0") or orientation.startswith("1,0,0,0,1,0"):
-        score += 1
-    return score
-
-
-# ── Main loader ─────────────────────────────────────────────────────────────
-
-
-async def load_volume(orthanc_study_id: str) -> np.ndarray:
-    """
-    Download the best-matching series for the study and return a float32 3-D
-    numpy array shaped (D, H, W) sorted by slice position (ascending Z).
-
-    Raises RuntimeError if no usable series is found.
-    """
+async def list_series(orthanc_study_id: str) -> list[SeriesInfo]:
+    """Describe every series in the study (one REST call per series + one per first instance)."""
     async with _client() as client:
-        # List series in the study
         study = await _get_json(client, f"/studies/{orthanc_study_id}")
-        series_ids: list[str] = study.get("Series", [])
-        if not series_ids:
-            raise RuntimeError(f"Study {orthanc_study_id} has no series")
-
-        # Score and pick the best series
-        scored: list[tuple[int, str]] = []
-        for sid in series_ids:
+        study_tags = study.get("MainDicomTags", {})
+        study_desc = study_tags.get("StudyDescription", "") or ""
+        out: list[SeriesInfo] = []
+        for sid in study.get("Series", []):
             meta = await _get_json(client, f"/series/{sid}")
-            modality = meta.get("MainDicomTags", {}).get("Modality", "")
-            if modality not in ("MR", "CT", ""):
-                continue
-            scored.append((_axial_score(meta), sid))
+            tags = meta.get("MainDicomTags", {})
+            instances = meta.get("Instances", [])
+            first: dict[str, Any] = {}
+            if instances:
+                try:
+                    first = await _get_json(client, f"/instances/{instances[0]}/simplified-tags")
+                except httpx.HTTPError:
+                    first = {}
+            out.append(SeriesInfo(
+                orthanc_id=sid,
+                modality=(tags.get("Modality") or first.get("Modality") or "").upper(),
+                series_description=tags.get("SeriesDescription", "") or first.get("SeriesDescription", "") or "",
+                study_description=study_desc or first.get("StudyDescription", "") or "",
+                body_part=(tags.get("BodyPartExamined") or first.get("BodyPartExamined") or ""),
+                num_instances=len(instances),
+                orientation=first.get("ImageOrientationPatient", "") or tags.get("ImageOrientationPatient", "") or "",
+                slice_thickness=_float(first.get("SliceThickness")),
+                image_type=first.get("ImageType", "") or "",
+                kernel=first.get("ConvolutionKernel", "") or "",
+                contrast_agent=first.get("ContrastBolusAgent", "") or "",
+                series_uid=tags.get("SeriesInstanceUID", "") or "",
+            ))
+    log.info("study_series_listed", study=orthanc_study_id, series=len(out))
+    return out
 
-        if not scored:
-            raise RuntimeError(f"No MR/CT series in study {orthanc_study_id}")
 
-        scored.sort(reverse=True)
-        best_series_id = scored[0][1]
-        log.info("series_selected", study=orthanc_study_id, series=best_series_id)
+async def series_to_nifti(series: SeriesInfo, work_dir: Path) -> Path:
+    """
+    Download one series as a ZIP archive from Orthanc, assemble the 3-D volume
+    with SimpleITK (geometry-aware slice ordering) and write it as NIfTI.
+    """
 
-        # List instances in the chosen series
-        series_meta = await _get_json(client, f"/series/{best_series_id}")
-        instance_ids: list[str] = series_meta.get("Instances", [])
-        if not instance_ids:
-            raise RuntimeError(f"Series {best_series_id} has no instances")
+    dicom_dir = work_dir / f"dcm_{series.orthanc_id}"
+    dicom_dir.mkdir(parents=True, exist_ok=True)
 
-        # Download all instances and sort by SliceLocation / InstanceNumber
-        slices: list[tuple[float, np.ndarray]] = []
-        for iid in instance_ids:
-            raw = await _get_bytes(client, f"/instances/{iid}/file")
-            ds = pydicom.dcmread(io.BytesIO(raw), force=True)
-            pixels = ds.pixel_array.astype(np.float32)
-            # Apply rescale slope/intercept (Hounsfield / signal units)
-            slope = float(getattr(ds, "RescaleSlope", 1) or 1)
-            intercept = float(getattr(ds, "RescaleIntercept", 0) or 0)
-            pixels = pixels * slope + intercept
-            # Sort key: SliceLocation preferred, fall back to InstanceNumber
-            z = float(getattr(ds, "SliceLocation", None) or getattr(ds, "InstanceNumber", 0))
-            slices.append((z, pixels))
+    async with _client() as client:
+        r = await client.get(f"/series/{series.orthanc_id}/archive")
+        r.raise_for_status()
+        with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
+            for i, name in enumerate(n for n in zf.namelist() if not n.endswith("/")):
+                (dicom_dir / f"{i:05d}.dcm").write_bytes(zf.read(name))
 
-    if not slices:
-        raise RuntimeError("No pixel data downloaded")
+    out = work_dir / f"{series.orthanc_id}.nii.gz"
+    image = assemble_volume(dicom_dir, out, clamp_min=CT_AIR_HU if series.modality == "CT" else None)
+    log.info(
+        "series_converted",
+        series=series.orthanc_id,
+        size=list(image.GetSize()),
+        spacing=[round(v, 3) for v in image.GetSpacing()],
+    )
+    return out
 
-    slices.sort(key=lambda t: t[0])
-    volume = np.stack([s[1] for s in slices], axis=0)  # (D, H, W)
-    log.info("volume_loaded", shape=list(volume.shape), dtype=str(volume.dtype))
-    return volume
+
+# Scanners pad the area outside the reconstruction circle with values far below
+# air (often -3024 or -2048 HU). Bundles that normalise by the volume's own
+# min/max (e.g. wholeBody_ct_segmentation) then squash all soft tissue into a
+# narrow band and segment almost nothing, so CT is clamped to air first.
+CT_AIR_HU = -1024.0
+
+
+def assemble_volume(dicom_dir: Path, out: Path, clamp_min: float | None = None):
+    """
+    Read a folder of DICOM slices (any file order) into one volume and save NIfTI.
+    ``clamp_min`` raises every voxel below it to that value (CT padding → air).
+    """
+    import SimpleITK as sitk
+
+    reader = sitk.ImageSeriesReader()
+    uids = reader.GetGDCMSeriesIDs(str(dicom_dir)) or []
+    if not uids:
+        raise RuntimeError(f"{dicom_dir.name}: no readable image slices")
+    # A series can hold several stacks (e.g. two orientations) — keep the largest
+    files = max((reader.GetGDCMSeriesFileNames(str(dicom_dir), u) for u in uids), key=len)
+    reader.SetFileNames(files)
+    image = reader.Execute()
+    if image.GetDimension() != 3 or image.GetSize()[2] < 2:
+        raise RuntimeError(f"{dicom_dir.name} is not a 3-D volume")
+
+    if clamp_min is not None:
+        image = sitk.Maximum(sitk.Cast(image, sitk.sitkFloat32), float(clamp_min))
+    sitk.WriteImage(image, str(out))
+    return image

@@ -3,11 +3,13 @@ import { CommonModule } from '@angular/common';
 import { HttpClient, HttpEventType, HttpRequest, HttpErrorResponse } from '@angular/common/http';
 import { timeout, catchError } from 'rxjs/operators';
 import { throwError, TimeoutError } from 'rxjs';
-import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
 interface UploadResult {
   uploaded: number;
@@ -24,11 +26,13 @@ type UploadMode = 'file' | 'folder';
   standalone: true,
   imports: [
     CommonModule,
-    MatCardModule,
     MatButtonModule,
     MatIconModule,
     MatProgressBarModule,
     MatProgressSpinnerModule,
+    MatToolbarModule,
+    MatButtonToggleModule,
+    MatTooltipModule,
   ],
   templateUrl: './upload.component.html',
   styleUrl: './upload.component.scss',
@@ -62,6 +66,12 @@ export class UploadComponent {
   get totalSizeMb(): string {
     const bytes = this.selectedFiles.reduce((acc, f) => acc + f.size, 0);
     return (bytes / 1024 / 1024).toFixed(2);
+  }
+
+  /** Human-readable size for the file preview table. */
+  formatSize(bytes: number): string {
+    if (bytes >= 1024 * 1024) return (bytes / 1024 / 1024).toFixed(2) + ' MB';
+    return Math.max(1, Math.round(bytes / 1024)) + ' KB';
   }
 
   get acceptTypes(): string {

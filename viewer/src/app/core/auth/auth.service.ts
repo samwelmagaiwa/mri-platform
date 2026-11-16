@@ -1,6 +1,6 @@
 import { Injectable, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, tap, catchError, throwError } from 'rxjs';
+import { Observable, tap, catchError, throwError, finalize, shareReplay } from 'rxjs';
 import { Router } from '@angular/router';
 import { TokenService } from './token.service';
 
@@ -32,9 +32,18 @@ export class AuthService {
   readonly currentUser = signal<{ username: string; roles: string[] } | null>(null);
   readonly mustChangePassword = signal(false);
 
+  /** In-flight refresh, shared so parallel 401s / expiring requests trigger only ONE refresh call. */
+  private refreshInFlight$: Observable<AuthResponse> | null = null;
+
   readonly isAdmin = computed(() => {
     const roles = this.currentUser()?.roles ?? [];
     return roles.includes('ROLE_ADMIN') || roles.includes('ADMIN');
+  });
+
+  /** May open studies in 3D Slicer (see DicomWebTokenService.ALLOWED_ROLES in the API). */
+  readonly canUseSlicer = computed(() => {
+    const roles = this.currentUser()?.roles ?? [];
+    return ['ADMIN', 'RADIOLOGIST', 'ML_ENGINEER'].some(r => roles.includes(r) || roles.includes('ROLE_' + r));
   });
 
   constructor(
@@ -67,14 +76,22 @@ export class AuthService {
   }
 
   refresh(): Observable<AuthResponse> {
+    if (this.refreshInFlight$) {
+      return this.refreshInFlight$;
+    }
     const refreshToken = this.tokenService.getRefreshToken();
     if (!refreshToken) {
       this.logout();
       return throwError(() => new Error('No refresh token'));
     }
-    return this.http
+    this.refreshInFlight$ = this.http
       .post<AuthResponse>(`${this.apiBase}/refresh`, { refreshToken })
-      .pipe(tap((res) => this.handleAuthSuccess(res)));
+      .pipe(
+        tap((res) => this.handleAuthSuccess(res)),
+        finalize(() => (this.refreshInFlight$ = null)),
+        shareReplay({ bufferSize: 1, refCount: false }),
+      );
+    return this.refreshInFlight$;
   }
 
   changePassword(request: ChangePasswordRequest): Observable<void> {
