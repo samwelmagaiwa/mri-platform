@@ -1,0 +1,38 @@
+<div class="dept-page">
+  <mat-toolbar class="dept-toolbar">
+    <mat-icon>business</mat-icon>
+    <h1>Departments</h1>
+    <span class="spacer"></span>
+  </mat-toolbar>
+
+  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+  <mat-card class="dept-form-card">
+    <mat-card-content>
+      <form [formGroup]="form" class="dept-form" (ngSubmit)="create()">
+        <mat-form-field appearance="outline" class="dept-name-field">
+          <mat-label>Department name</mat-label>
+          <input matInput formControlName="name" placeholder="e.g. Radiology">
+        </mat-form-field>
+        <button mat-flat-button color="primary" type="submit" [disabled]="saving()">
+          <mat-icon>add</mat-icon> {{ saving() ? 'Creating…' : 'Add' }}
+        </button>
+      </form>
+    </mat-card-content>
+  </mat-card>
+
+  <div class="dept-list">
+    @for (d of departments(); track d.id) {
+      <div class="dept-row">
+        <mat-icon class="dept-icon">business</mat-icon>
+        <span class="dept-name">{{ d.name }}</span>
+        <button mat-icon-button color="warn" matTooltip="Delete" (click)="delete(d)">
+          <mat-icon>delete</mat-icon>
+        </button>
+      </div>
+    }
+    @empty {
+      <p class="dept-empty">No departments defined yet.</p>
+    }
+  </div>
+</div>

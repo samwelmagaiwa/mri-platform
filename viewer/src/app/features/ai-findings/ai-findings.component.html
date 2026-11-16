@@ -1,0 +1,148 @@
+<div class="af-root">
+
+  <!-- ══ Banner ═══════════════════════════════════════════════════════════ -->
+  <header class="af-banner">
+    <button mat-stroked-button class="af-back" (click)="back()">
+      <mat-icon>arrow_back</mat-icon>
+      <span class="af-back__label">Report</span>
+    </button>
+    <div class="af-banner__title">
+      <span class="af-banner__eyebrow">AI findings — advisory, confirm against the images</span>
+      <span class="af-banner__name">{{ study()?.patientName || 'Loading…' }}</span>
+    </div>
+    <div class="af-banner__right">
+      <div class="af-mode" role="group" aria-label="Comparison mode">
+        <button type="button" [class.active]="mode() === 'side'" (click)="mode.set('side')">
+          <mat-icon>view_column</mat-icon> Side by side
+        </button>
+        <button type="button" [class.active]="mode() === 'flick'" (click)="mode.set('flick')">
+          <mat-icon>flip</mat-icon> Toggle overlay
+        </button>
+      </div>
+      <a mat-flat-button class="af-viewer-btn" [routerLink]="['/viewer', studyId()]"
+         matTooltip="Open the study in the DICOM viewer — the AI Findings segmentation can be switched on per finding">
+        <mat-icon>visibility</mat-icon> DICOM Viewer
+      </a>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="af-state"><mat-spinner diameter="36"></mat-spinner><span>Loading AI findings…</span></div>
+  } @else if (error()) {
+    <div class="af-state af-state--warn"><mat-icon>error_outline</mat-icon><span>{{ error() }}</span></div>
+  } @else if (!sets().length) {
+    <div class="af-state af-state--explain">
+      <mat-icon>image_not_supported</mat-icon>
+      <div class="af-explain">
+        @if (emptyReason(); as r) {
+          <strong>{{ r.title }}</strong>
+          <span>{{ r.detail }}</span>
+          <span class="af-explain__action"><mat-icon>arrow_forward</mat-icon>{{ r.action }}</span>
+        } @else {
+          <strong>No overlay images found</strong>
+          <span>The findings reference coloured images that could not be loaded from the image archive.</span>
+          <span class="af-explain__action"><mat-icon>arrow_forward</mat-icon>Run the AI again to recreate them.</span>
+        }
+      </div>
+    </div>
+  } @else {
+
+    <!-- ── Series tabs (one per analysed series) ───────────────────────── -->
+    @if (sets().length > 1) {
+      <nav class="af-tabs">
+        @for (s of sets(); track s.overlaySeriesUid; let i = $index) {
+          <button type="button" [class.active]="i === active()" (click)="selectSet(i)">{{ s.title }}</button>
+        }
+      </nav>
+    }
+
+    <div class="af-body">
+
+      <!-- ── Images ───────────────────────────────────────────────────── -->
+      <section class="af-stage">
+        <div class="af-panels" [class.af-panels--single]="mode() === 'flick'" (wheel)="onWheel($event)">
+          @if (mode() === 'side') {
+            <figure class="af-panel">
+              <figcaption>Original</figcaption>
+              @if (originalSrc(); as src) { <img [src]="src" alt="Original slice"> }
+              @else { <div class="af-ph"><mat-spinner diameter="28"></mat-spinner></div> }
+            </figure>
+            <figure class="af-panel af-panel--ai">
+              <figcaption>AI findings</figcaption>
+              @if (overlaySrc(); as src) { <img [src]="src" alt="Slice with AI findings in colour"> }
+              @else { <div class="af-ph"><mat-spinner diameter="28"></mat-spinner></div> }
+            </figure>
+          } @else {
+            <figure class="af-panel" [class.af-panel--ai]="showOverlay()">
+              <figcaption>
+                {{ showOverlay() ? 'AI findings' : 'Original' }}
+                <button type="button" class="af-flip" (click)="showOverlay.set(!showOverlay())">
+                  <mat-icon>{{ showOverlay() ? 'layers_clear' : 'layers' }}</mat-icon>
+                  {{ showOverlay() ? 'Hide findings' : 'Show findings' }} <kbd>Space</kbd>
+                </button>
+              </figcaption>
+              @if (showOverlay() ? overlaySrc() : originalSrc(); as src) {
+                <img [src]="src" [alt]="showOverlay() ? 'Slice with AI findings' : 'Original slice'">
+              } @else { <div class="af-ph"><mat-spinner diameter="28"></mat-spinner></div> }
+            </figure>
+          }
+        </div>
+
+        <!-- slice navigation -->
+        <div class="af-nav">
+          <button mat-icon-button (click)="go(index() - 1)" [disabled]="index() === 0" aria-label="Previous slice">
+            <mat-icon>chevron_left</mat-icon>
+          </button>
+          <mat-slider class="af-slider" [min]="0" [max]="sliceCount() - 1" [step]="1" [discrete]="false">
+            <input matSliderThumb [value]="index()" (valueChange)="go($event)" aria-label="Slice">
+          </mat-slider>
+          <button mat-icon-button (click)="go(index() + 1)" [disabled]="index() >= sliceCount() - 1" aria-label="Next slice">
+            <mat-icon>chevron_right</mat-icon>
+          </button>
+          <span class="af-count">
+            {{ index() + 1 }} / {{ sliceCount() }}
+            <small>(original slice {{ sliceNo() }})</small>
+          </span>
+        </div>
+        <p class="af-hint">Scroll the mouse wheel or use the arrow keys to move through slices with findings.</p>
+      </section>
+
+      <!-- ── Legend + findings ─────────────────────────────────────────── -->
+      <aside class="af-side">
+        <section class="af-card">
+          <div class="af-card__head"><mat-icon>palette</mat-icon><span>Colour key — this slice</span></div>
+          <ul class="af-legend">
+            @for (l of visibleLegend(); track l.segmentNumber) {
+              <li>
+                <span class="af-swatch" [style.background]="l.color"></span>
+                <span>{{ l.name }}</span>
+                <small>{{ l.isLesion ? 'finding' : 'organ' }}</small>
+              </li>
+            } @empty {
+              <li class="af-muted">No finding on this slice.</li>
+            }
+          </ul>
+        </section>
+
+        <section class="af-card">
+          <div class="af-card__head"><mat-icon>list_alt</mat-icon><span>AI findings ({{ findings().length }})</span></div>
+          <ul class="af-findings">
+            @for (f of findings(); track f.region.id) {
+              <li>
+                <button type="button" (click)="jumpToFinding(f)">
+                  <span class="af-swatch" [style.background]="findingColor($any(f.geo))"></span>
+                  <span class="af-findings__text">
+                    <strong>{{ f.region.label }}</strong>
+                    <small>{{ findingText(f) }} · {{ (f.region.confidence * 100) | number:'1.0-0' }}%</small>
+                  </span>
+                  @if (f.region.reviewStatus === 'PENDING') { <span class="af-tag">not reviewed</span> }
+                  <mat-icon class="af-go">my_location</mat-icon>
+                </button>
+              </li>
+            }
+          </ul>
+        </section>
+      </aside>
+    </div>
+  }
+</div>

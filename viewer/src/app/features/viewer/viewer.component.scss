@@ -248,3 +248,133 @@
   color: rgba(120, 150, 180, 0.6);
   margin-top: -4px;
 }
+
+// Link to the side-by-side AI findings page
+.nav-findings-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(179, 136, 255, .6);
+  color: #d1c4e9;
+  background: rgba(94, 53, 177, .25);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background .15s;
+
+  &:hover { background: rgba(94, 53, 177, .45); color: #fff; }
+}
+
+// ── "Run AI" model picker ──────────────────────────────────────────────────
+.nav-actions { position: relative; }
+
+// While the picker is open the bar (and its fixed panel) must sit above the
+// OHIF loading overlay, which otherwise blurs it.
+.viewer-nav-bar.menu-open { z-index: 10002; }
+
+.ai-menu-backdrop { position: fixed; inset: 0; z-index: 10000; }
+
+// Fixed (not absolute): the nav bar clips overflow, so anchor to the window instead
+.ai-menu {
+  position: fixed;
+  top: 60px;
+  right: 14px;
+  z-index: 10001;
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  width: min(440px, calc(100vw - 24px));
+  padding: 14px;
+  border-radius: 10px;
+  color: #e3e8f2;
+  background: #111a2e;
+  border: 1px solid #2c3a5c;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .55);
+
+  &__head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: 10px;
+    strong { font-size: 14px; color: #fff; }
+    span { font-size: 12px; color: #93a3c4; }
+  }
+
+  &__state { display: flex; align-items: center; gap: 10px; padding: 16px 4px; font-size: 13px; color: #b6c2da; }
+
+  &__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    li {
+      border-radius: 8px;
+      border: 1px solid #26324f;
+      background: #16213a;
+      transition: border-color .15s, background .15s;
+
+      &:not(.disabled):hover { border-color: #5c6bc0; background: #1b2846; }
+      &.disabled { opacity: .5; }
+    }
+
+    label { display: flex; gap: 10px; padding: 10px 12px; cursor: pointer; }
+    li.disabled label { cursor: not-allowed; }
+    input { margin-top: 3px; accent-color: #7986cb; width: 16px; height: 16px; flex: none; }
+  }
+
+  &__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  &__name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+    em { margin-left: 6px; font-style: normal; font-weight: 500; font-size: 11px; color: #8fa0c8; text-transform: uppercase; }
+  }
+  &__desc { font-size: 12px; color: #aab6cf; line-height: 1.4; }
+  &__meta { font-size: 11px; color: #7fd3a8; }
+  &__experimental {
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .3px;
+    text-transform: uppercase;
+    color: #1a1a1a;
+    background: #ffb74d;
+  }
+  &__caution { font-size: 11px; line-height: 1.4; color: #ffcc80; }
+  li.disabled &__meta { color: #e0a86b; }
+
+  &__reason {
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: #ffcc80;
+    background: rgba(255, 152, 0, .1);
+    border-left: 3px solid #ff9800;
+  }
+  &__note { margin-top: 8px; font-size: 11px; color: #7f8db0; font-style: italic; }
+
+  &__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+
+  &__btn {
+    padding: 7px 12px;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid #3a4870;
+    color: #d6deee;
+    background: transparent;
+
+    &.primary { border-color: transparent; color: #fff; background: linear-gradient(90deg, #5e35b1, #3f51b5); }
+    &:disabled { opacity: .45; cursor: not-allowed; }
+  }
+}

@@ -1,365 +1,315 @@
-<div class="admin-container">
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     Import from PACS
+     ═══════════════════════════════════════════════════════════════════════════ -->
+<div class="table-holder mat-elevation-z4">
+  <mat-toolbar class="table-header">
+    <mat-icon class="header-icon">cloud_download</mat-icon>
+    <h1 class="header-title">Import from PACS</h1>
+    <span class="spacer"></span>
+    <button mat-stroked-button class="header-btn" [disabled]="syncing()" (click)="syncFromPacs()"
+            matTooltip="Import all studies from Orthanc at once (no filter)">
+      @if (syncing()) { <mat-spinner diameter="16"></mat-spinner> } @else { <mat-icon>sync</mat-icon> }
+      <span class="btn-label">{{ syncing() ? 'Syncing…' : 'Sync All' }}</span>
+    </button>
+  </mat-toolbar>
 
-  <!-- ── PACS Import Card ─────────────────────────────────────── -->
-  <nb-card class="sync-card">
-    <nb-card-header class="sync-header">
-      <div class="title-with-icon">
-        <nb-icon icon="cloud-download-outline" status="info"></nb-icon>
-        <h2>Import from PACS</h2>
+  @if (searching() || importing()) {
+    <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar>
+  }
+
+  <div class="table-container">
+    <!-- Search row -->
+    <div class="pacs-search">
+      <div class="search-box pacs-box">
+        <mat-icon>person_search</mat-icon>
+        <input type="search" placeholder="Search Orthanc by patient name…  (leave empty to list all)"
+               [value]="searchQuery()"
+               (input)="searchQuery.set($any($event.target).value)"
+               (keydown.enter)="searchPacs()"
+               aria-label="Patient name" />
       </div>
-      <button
-        nbButton
-        status="basic"
-        outline
-        size="small"
-        [disabled]="syncing()"
-        [nbSpinner]="syncing()"
-        nbSpinnerStatus="primary"
-        (click)="syncFromPacs()"
-        nbTooltip="Import all studies from Orthanc at once (no filter)"
-      >
-        <nb-icon icon="sync-outline"></nb-icon>
-        {{ syncing() ? 'Syncing…' : 'Sync All' }}
+      <button mat-flat-button color="primary" class="pacs-btn" [disabled]="searching()" (click)="searchPacs()">
+        @if (searching()) { <mat-spinner diameter="16"></mat-spinner> } @else { <mat-icon>search</mat-icon> }
+        Search PACS
       </button>
-    </nb-card-header>
+    </div>
 
-    <!-- Search bar -->
-    <nb-card-body class="sync-search-body">
-      <div class="search-row">
-        <nb-form-field class="search-field">
-          <nb-icon nbPrefix icon="person-outline"></nb-icon>
-          <input
-            nbInput
-            fullWidth
-            placeholder="Search by patient name…"
-            [value]="searchQuery()"
-            (input)="searchQuery.set($any($event.target).value)"
-            (keydown.enter)="searchPacs()"
-          />
-        </nb-form-field>
-        <button
-          nbButton
-          status="info"
-          [disabled]="searching()"
-          [nbSpinner]="searching()"
-          nbSpinnerStatus="control"
-          (click)="searchPacs()"
-        >
-          <nb-icon icon="search-outline"></nb-icon>
-          Search PACS
-        </button>
-      </div>
-
-      <!-- Search results table -->
-      @if (searchResults().length > 0) {
-        <div class="search-results">
-          <div class="results-toolbar">
-            <span class="results-count">{{ searchResults().length }} study/studies found</span>
-            <div class="results-actions">
-              <button nbButton size="tiny" ghost status="basic" (click)="toggleSelectAll()">
-                {{ allNewSelected ? 'Deselect All' : 'Select All New' }}
-              </button>
-              <button
-                nbButton
-                status="success"
-                size="small"
-                [disabled]="selectedIds().size === 0 || importing()"
-                [nbSpinner]="importing()"
-                nbSpinnerStatus="control"
-                (click)="importSelected()"
-              >
-                <nb-icon icon="download-outline"></nb-icon>
-                Import Selected ({{ selectedIds().size }})
-              </button>
-            </div>
-          </div>
-
-          <div class="table-responsive">
-            <table class="mri-table search-table">
-              <thead>
-                <tr>
-                  <th class="col-check"></th>
-                  <th>Patient Name</th>
-                  <th>Patient ID</th>
-                  <th>Study Date</th>
-                  <th>Description</th>
-                  <th>Modality</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (study of searchResults(); track study.orthancId) {
-                  <tr class="table-row" [class.row-imported]="study.alreadyImported">
-                    <td class="col-check">
-                      @if (!study.alreadyImported) {
-                        <input
-                          type="checkbox"
-                          class="study-checkbox"
-                          [checked]="isSelected(study.orthancId)"
-                          (change)="toggleSelect(study.orthancId)"
-                        />
-                      }
-                    </td>
-                    <td>{{ study.patientName || '—' }}</td>
-                    <td>{{ study.patientId || '—' }}</td>
-                    <td>{{ study.studyDate ? formatDicomDate(study.studyDate) : '—' }}</td>
-                    <td>{{ study.description || '—' }}</td>
-                    <td>{{ study.modality || '—' }}</td>
-                    <td>
-                      @if (study.alreadyImported) {
-                        <span class="badge-imported">Already imported</span>
-                      } @else {
-                        <span class="badge-new">New</span>
-                      }
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </div>
-      }
-
-      <!-- Sync result summary -->
-      @if (syncResult(); as r) {
-        <div class="sync-result">
-          <div class="sync-stats">
-            <div class="sync-stat sync-stat--registered">
-              <nb-icon icon="checkmark-circle-2-outline"></nb-icon>
-              <span class="stat-value">{{ r.registered }}</span>
-              <span class="stat-label">Imported</span>
-            </div>
-            <div class="sync-stat sync-stat--skipped">
-              <nb-icon icon="minus-circle-outline"></nb-icon>
-              <span class="stat-value">{{ r.skipped }}</span>
-              <span class="stat-label">Already existed</span>
-            </div>
-            <div class="sync-stat sync-stat--failed">
-              <nb-icon icon="alert-triangle-outline"></nb-icon>
-              <span class="stat-value">{{ r.failed }}</span>
-              <span class="stat-label">Failed</span>
-            </div>
-          </div>
-          @if (r.errors.length > 0) {
-            <ul class="sync-errors">
-              @for (err of r.errors; track err) {
-                <li>{{ err }}</li>
-              }
-            </ul>
-          }
-        </div>
-      }
-    </nb-card-body>
-  </nb-card>
-
-  <nb-card class="admin-card" [nbSpinner]="loading()" nbSpinnerStatus="primary" nbSpinnerMessage="Loading users...">
-
-    <!-- ── Header ─────────────────────────────────────────── -->
-    <nb-card-header class="admin-header">
-      <div class="header-info">
-        <div class="title-with-icon">
-          <nb-icon icon="people-outline" status="primary"></nb-icon>
-          <h2>User Management</h2>
-        </div>
-        <span class="user-count-badge">
-          <strong>{{ users().length }}</strong> registered users
+    <!-- Results -->
+    @if (searchResults().length > 0) {
+      <div class="table-tools">
+        <span class="tools-info">
+          <strong>{{ searchResults().length }}</strong> {{ searchResults().length === 1 ? 'study' : 'studies' }} found ·
+          <strong>{{ newResultCount() }}</strong> new
         </span>
+        <div class="tools-actions">
+          <button mat-button (click)="toggleSelectAll()" [disabled]="newResultCount() === 0">
+            <mat-icon>{{ allNewSelected ? 'deselect' : 'select_all' }}</mat-icon>
+            {{ allNewSelected ? 'Deselect all' : 'Select all new' }}
+          </button>
+          <button mat-flat-button class="btn-import" [disabled]="selectedIds().size === 0 || importing()"
+                  (click)="importSelected()">
+            @if (importing()) { <mat-spinner diameter="16"></mat-spinner> } @else { <mat-icon>download</mat-icon> }
+            Import selected ({{ selectedIds().size }})
+          </button>
+        </div>
       </div>
 
-      <button
-        nbButton
-        [status]="showCreateForm() ? 'basic' : 'primary'"
-        size="medium"
-        (click)="showCreateForm.set(!showCreateForm())"
-      >
-        <nb-icon [icon]="showCreateForm() ? 'close-outline' : 'person-add-outline'"></nb-icon>
-        {{ showCreateForm() ? 'Cancel' : 'New User' }}
-      </button>
-    </nb-card-header>
-
-    <!-- ── Create User Drawer / Form ───────────────────────── -->
-    @if (showCreateForm()) {
-      <div class="create-user-section">
-        <nb-card class="form-card">
-          <nb-card-header>
-            <nb-icon icon="plus-circle-outline" status="success"></nb-icon>
-            <h3>Register New User</h3>
-          </nb-card-header>
-          <nb-card-body>
-            <form [formGroup]="createForm" (ngSubmit)="createUser()" class="create-form">
-              <div class="form-grid">
-                <div class="form-group">
-                  <label>Username</label>
-                  <nb-form-field>
-                    <nb-icon nbPrefix icon="at-outline"></nb-icon>
-                    <input
-                      nbInput
-                      fullWidth
-                      formControlName="username"
-                      type="text"
-                      placeholder="e.g. dr.amina"
-                      autocomplete="off"
-                    />
-                  </nb-form-field>
-                  @if (createForm.controls.username.invalid && createForm.controls.username.touched) {
-                    @if (createForm.controls.username.hasError('required')) {
-                      <span class="field-error">Username is required.</span>
-                    } @else if (createForm.controls.username.hasError('maxlength')) {
-                      <span class="field-error">Username cannot exceed 50 characters.</span>
-                    }
-                  }
-                </div>
-
-                <div class="form-group">
-                  <label>Email Address</label>
-                  <nb-form-field>
-                    <nb-icon nbPrefix icon="email-outline"></nb-icon>
-                    <input
-                      nbInput
-                      fullWidth
-                      formControlName="email"
-                      type="email"
-                      placeholder="amina@hospital.tz"
-                      autocomplete="off"
-                    />
-                  </nb-form-field>
-                  @if (createForm.controls.email.invalid && createForm.controls.email.touched) {
-                    @if (createForm.controls.email.hasError('required')) {
-                      <span class="field-error">Email address is required.</span>
-                    } @else if (createForm.controls.email.hasError('email')) {
-                      <span class="field-error">Enter a valid email address (e.g. doctor&#64;hospital.tz).</span>
-                    }
-                  }
-                </div>
-
-                <div class="form-group">
-                  <label>Temporary Password</label>
-                  <nb-form-field>
-                    <nb-icon nbPrefix icon="lock-outline"></nb-icon>
-                    <input
-                      nbInput
-                      fullWidth
-                      formControlName="password"
-                      type="password"
-                      placeholder="Min 8 characters"
-                      autocomplete="new-password"
-                    />
-                  </nb-form-field>
-                  @if (createForm.controls.password.invalid && createForm.controls.password.touched) {
-                    @if (createForm.controls.password.hasError('required')) {
-                      <span class="field-error">A temporary password is required.</span>
-                    } @else if (createForm.controls.password.hasError('minlength')) {
-                      <span class="field-error">Password must be at least 8 characters. The user will be prompted to change it on first login.</span>
-                    }
-                  }
-                </div>
-              </div>
-
-              <div class="role-selection">
-                <label>Assigned Roles</label>
-                @if (!(createForm.value.roles?.length) && createForm.touched) {
-                  <span class="field-error">At least one role must be assigned before creating this account.</span>
+      <table class="rtable">
+        <thead>
+          <tr>
+            <th scope="col" class="col-check">
+              <input type="checkbox" [checked]="allNewSelected" [disabled]="newResultCount() === 0"
+                     (change)="toggleSelectAll()" aria-label="Select all new studies" />
+            </th>
+            <th scope="col">Patient name</th>
+            <th scope="col" class="col-pid">Patient ID</th>
+            <th scope="col" class="col-date">Study date</th>
+            <th scope="col">Description</th>
+            <th scope="col" class="col-mod">Modality</th>
+            <th scope="col" class="col-state">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (study of searchResults(); track study.orthancId) {
+            <tr [class.row-imported]="study.alreadyImported" [class.row-selected]="isSelected(study.orthancId)">
+              <td data-label="Select" class="col-check">
+                @if (!study.alreadyImported) {
+                  <input type="checkbox" [checked]="isSelected(study.orthancId)"
+                         (change)="toggleSelect(study.orthancId)"
+                         [attr.aria-label]="'Select ' + (study.patientName || 'study')" />
+                } @else {
+                  <mat-icon class="done-icon">check</mat-icon>
                 }
-                <div class="roles-chips">
-                  @for (role of availableRoles; track role) {
-                    <button
-                      type="button"
-                      nbButton
-                      size="small"
-                      [status]="isRoleSelected(role) ? 'primary' : 'basic'"
-                      [appearance]="isRoleSelected(role) ? 'filled' : 'outline'"
-                      (click)="toggleRole(role)"
-                    >
-                      <nb-icon [icon]="isRoleSelected(role) ? 'checkmark-circle-2-outline' : 'plus-outline'"></nb-icon>
-                      {{ role }}
-                    </button>
-                  }
-                </div>
-              </div>
-
-              <div class="form-actions">
-                <button
-                  nbButton
-                  status="success"
-                  type="submit"
-                  [disabled]="createForm.invalid || creating()"
-                  [nbSpinner]="creating()"
-                  nbSpinnerStatus="control"
-                >
-                  <nb-icon icon="save-outline"></nb-icon>
-                  Create User Account
-                </button>
-              </div>
-            </form>
-          </nb-card-body>
-        </nb-card>
+              </td>
+              <td data-label="Patient" class="cell-strong"><span class="ellipsis">{{ study.patientName || '—' }}</span></td>
+              <td data-label="Patient ID" class="col-pid mono">{{ study.patientId || '—' }}</td>
+              <td data-label="Study date" class="col-date">{{ study.studyDate ? formatDicomDate(study.studyDate) : '—' }}</td>
+              <td data-label="Description"><span class="ellipsis">{{ study.description || '—' }}</span></td>
+              <td data-label="Modality" class="col-mod"><span class="mod-chip">{{ study.modality || '—' }}</span></td>
+              <td data-label="Status" class="col-state">
+                @if (study.alreadyImported) {
+                  <span class="status-pill pill-grey"><span class="dot"></span>Imported</span>
+                } @else {
+                  <span class="status-pill pill-blue"><span class="dot"></span>New</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else if (searched() && !searching()) {
+      <div class="pacs-empty"><mat-icon>search_off</mat-icon>No studies found in Orthanc for that search.</div>
+    } @else if (!searching()) {
+      <div class="pacs-hint">
+        <mat-icon>info</mat-icon>
+        Search Orthanc to choose which studies to import into the worklist, or use <strong>Sync All</strong> to import everything.
       </div>
     }
 
-    <!-- ── Users Table ─────────────────────────────────────── -->
-    <nb-card-body class="admin-body">
-      @if (!loading() && users().length === 0) {
-        <div class="table-empty">
-          <nb-icon icon="person-outline" class="empty-icon"></nb-icon>
-          <p>No user accounts found.</p>
-        </div>
-      } @else {
-        <div class="table-responsive">
-          <table class="mri-table">
-            <thead>
-              <tr>
-                <th>User</th>
-                <th>Email</th>
-                <th>Roles</th>
-                <th>Status</th>
-                <th>Created</th>
-                <th class="text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (user of users(); track trackById($index, user)) {
-                <tr class="table-row" [class.row-inactive]="!user.active">
-                  <td class="user-cell">
-                    <div class="user-avatar" [class.avatar-inactive]="!user.active">
-                      {{ user.username.substring(0, 2).toUpperCase() }}
-                    </div>
-                    <span class="user-name">{{ user.username }}</span>
-                  </td>
-                  <td class="email-cell">{{ user.email }}</td>
-                  <td>
-                    <div class="roles-container">
-                      @for (role of user.roles; track role) {
-                        <span class="role-badge" [class.badge-admin]="role === 'ADMIN'">
-                          {{ role }}
-                        </span>
-                      }
-                    </div>
-                  </td>
-                  <td>
-                    <span class="status-indicator" [class.status-active]="user.active">
-                      <span class="status-dot"></span>
-                      {{ user.active ? 'Active' : 'Inactive' }}
-                    </span>
-                  </td>
-                  <td class="date-cell">{{ formatDate(user.createdAt) }}</td>
-                  <td class="text-right actions-cell">
-                    <button
-                      nbButton
-                      size="tiny"
-                      [status]="user.active ? 'danger' : 'success'"
-                      outline
-                      (click)="toggleActive(user)"
-                    >
-                      <nb-icon [icon]="user.active ? 'slash-outline' : 'checkmark-outline'"></nb-icon>
-                      {{ user.active ? 'Deactivate' : 'Activate' }}
-                    </button>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+    <!-- Sync / import result -->
+    @if (syncResult(); as r) {
+      <div class="sync-result">
+        <div class="sync-stat stat-green"><mat-icon>check_circle</mat-icon><span class="v">{{ r.registered }}</span><span class="l">Imported</span></div>
+        <div class="sync-stat stat-grey"><mat-icon>remove_circle_outline</mat-icon><span class="v">{{ r.skipped }}</span><span class="l">Already existed</span></div>
+        <div class="sync-stat stat-red"><mat-icon>warning</mat-icon><span class="v">{{ r.failed }}</span><span class="l">Failed</span></div>
+      </div>
+      @if (r.errors.length > 0) {
+        <ul class="sync-errors">
+          @for (err of r.errors; track err) { <li>{{ err }}</li> }
+        </ul>
       }
-    </nb-card-body>
-  </nb-card>
+    }
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     User Management
+     ═══════════════════════════════════════════════════════════════════════════ -->
+<div class="table-holder mat-elevation-z4">
+  <mat-toolbar class="table-header">
+    <mat-icon class="header-icon">group</mat-icon>
+    <h1 class="header-title">User Management</h1>
+    <span class="header-count">{{ userCounts().ALL }} {{ userCounts().ALL === 1 ? 'user' : 'users' }}</span>
+    <span class="spacer"></span>
+    <button mat-icon-button (click)="loadUsers()" matTooltip="Refresh" aria-label="Refresh users">
+      <mat-icon>refresh</mat-icon>
+    </button>
+    <button mat-stroked-button class="header-btn" (click)="showCreateForm.set(!showCreateForm())">
+      <mat-icon>{{ showCreateForm() ? 'close' : 'person_add' }}</mat-icon>
+      <span class="btn-label">{{ showCreateForm() ? 'Cancel' : 'New User' }}</span>
+    </button>
+  </mat-toolbar>
+
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar>
+  }
+
+  <!-- Create user form -->
+  @if (showCreateForm()) {
+    <form class="form-panel" [formGroup]="createForm" (ngSubmit)="createUser()">
+      <div class="form-panel-title"><mat-icon>person_add</mat-icon> Register new user</div>
+
+      <div class="form-grid user-grid">
+        <mat-form-field appearance="outline">
+          <mat-label>Username</mat-label>
+          <mat-icon matPrefix>alternate_email</mat-icon>
+          <input matInput formControlName="username" placeholder="e.g. dr.amina" autocomplete="off" />
+          @if (createForm.controls.username.hasError('required')) {
+            <mat-error>Username is required.</mat-error>
+          } @else if (createForm.controls.username.hasError('maxlength')) {
+            <mat-error>Username cannot exceed 50 characters.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Email address</mat-label>
+          <mat-icon matPrefix>email</mat-icon>
+          <input matInput type="email" formControlName="email" placeholder="amina@hospital.tz" autocomplete="off" />
+          @if (createForm.controls.email.hasError('required')) {
+            <mat-error>Email address is required.</mat-error>
+          } @else if (createForm.controls.email.hasError('email')) {
+            <mat-error>Enter a valid email address.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Temporary password</mat-label>
+          <mat-icon matPrefix>lock</mat-icon>
+          <input matInput type="password" formControlName="password" placeholder="Min 8 characters" autocomplete="new-password" />
+          @if (createForm.controls.password.hasError('required')) {
+            <mat-error>A temporary password is required.</mat-error>
+          } @else if (createForm.controls.password.hasError('minlength')) {
+            <mat-error>At least 8 characters.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <div class="role-picker">
+        <span class="role-picker-label">Assigned roles</span>
+        <div class="role-options">
+          @for (role of availableRoles; track role) {
+            <button type="button" class="role-option" [class.selected]="isRoleSelected(role)"
+                    [attr.aria-pressed]="isRoleSelected(role)" (click)="toggleRole(role)">
+              <mat-icon>{{ isRoleSelected(role) ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+              {{ role }}
+            </button>
+          }
+        </div>
+        @if (!(createForm.value.roles?.length) && createForm.touched) {
+          <span class="field-error">At least one role must be assigned before creating this account.</span>
+        }
+      </div>
+
+      <div class="form-actions">
+        <button mat-button type="button" (click)="showCreateForm.set(false)">Cancel</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="createForm.invalid || creating()">
+          @if (creating()) { <mat-spinner diameter="16"></mat-spinner> } @else { <mat-icon>save</mat-icon> }
+          Create user account
+        </button>
+      </div>
+    </form>
+  }
+
+  <div class="table-container">
+    <div class="table-tools">
+      <mat-button-toggle-group class="status-toggle" [value]="userFilter()"
+                               (change)="onUserFilter($event.value)" aria-label="Filter by account status">
+        <mat-button-toggle value="ALL">All <span class="tcount">{{ userCounts().ALL }}</span></mat-button-toggle>
+        <mat-button-toggle value="ACTIVE">Active <span class="tcount">{{ userCounts().ACTIVE }}</span></mat-button-toggle>
+        <mat-button-toggle value="INACTIVE">Inactive <span class="tcount">{{ userCounts().INACTIVE }}</span></mat-button-toggle>
+      </mat-button-toggle-group>
+
+      <div class="search-box">
+        <mat-icon>search</mat-icon>
+        <input type="search" placeholder="Search username, email or role"
+               [value]="userSearch()" (input)="onUserSearch($any($event.target).value)"
+               aria-label="Search users" />
+        @if (userSearch()) {
+          <button type="button" class="clear-btn" (click)="onUserSearch('')" aria-label="Clear search">
+            <mat-icon>close</mat-icon>
+          </button>
+        }
+      </div>
+    </div>
+
+    <table class="rtable" matSort [matSortActive]="userSort().active" [matSortDirection]="userSort().direction"
+           (matSortChange)="onUserSort($event)">
+      <thead>
+        <tr>
+          <th scope="col" class="col-num">#</th>
+          <th scope="col" mat-sort-header="username">User</th>
+          <th scope="col" mat-sort-header="email">Email</th>
+          <th scope="col" class="col-roles">Roles</th>
+          <th scope="col" mat-sort-header="status" class="col-state">Status</th>
+          <th scope="col" mat-sort-header="createdAt" class="col-date">Created</th>
+          <th scope="col" class="col-action">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (user of userRows(); track user.id; let i = $index) {
+          <tr [class.row-inactive]="!user.active">
+            <td data-label="#" class="col-num">{{ userRowNumber(i) }}</td>
+            <td data-label="User">
+              <div class="user-cell">
+                <span class="user-avatar" [class.avatar-inactive]="!user.active">{{ initials(user.username) }}</span>
+                <span class="user-name">{{ user.username }}</span>
+              </div>
+            </td>
+            <td data-label="Email"><span class="ellipsis email">{{ user.email }}</span></td>
+            <td data-label="Roles" class="col-roles">
+              <div class="roles">
+                @for (role of user.roles; track role) {
+                  <span class="role-badge" [class]="'role-badge ' + roleClass(role)">{{ role }}</span>
+                }
+              </div>
+            </td>
+            <td data-label="Status" class="col-state">
+              <span class="status-pill" [class]="'status-pill ' + (user.active ? 'pill-green' : 'pill-grey')">
+                <span class="dot"></span>{{ user.active ? 'Active' : 'Inactive' }}
+              </span>
+            </td>
+            <td data-label="Created" class="col-date">{{ user.createdAt | date: 'dd MMM yyyy' }}</td>
+            <td data-label="Action" class="col-action">
+              <div class="actions">
+                @if (busyUserId() === user.id) {
+                  <mat-spinner diameter="20"></mat-spinner>
+                } @else if (user.active) {
+                  <button mat-stroked-button color="warn" (click)="toggleActive(user)" matTooltip="Block sign-in for this account">
+                    <mat-icon>block</mat-icon> Deactivate
+                  </button>
+                } @else {
+                  <button mat-flat-button class="btn-green" (click)="toggleActive(user)" matTooltip="Allow sign-in again">
+                    <mat-icon>check</mat-icon> Activate
+                  </button>
+                }
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr class="empty-row">
+            <td colspan="7">
+              @if (loading()) {
+                Loading users…
+              } @else if (users().length === 0) {
+                <mat-icon>person_off</mat-icon>
+                <div>No user accounts found.</div>
+              } @else {
+                <mat-icon>search_off</mat-icon>
+                <div>No records found</div>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <mat-paginator [length]="filteredUsers().length"
+                   [pageIndex]="userPageIndex()"
+                   [pageSize]="userPageSize()"
+                   [pageSizeOptions]="pageSizeOptions"
+                   showFirstLastButtons
+                   (page)="onUserPage($event)"
+                   aria-label="Select page of users">
+    </mat-paginator>
+  </div>
 </div>

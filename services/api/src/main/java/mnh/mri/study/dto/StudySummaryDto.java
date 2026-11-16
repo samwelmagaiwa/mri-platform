@@ -6,6 +6,8 @@ import java.util.UUID;
 import mnh.mri.study.entity.Study;
 import mnh.mri.study.entity.StudyStatus;
 
+import mnh.mri.study.entity.StudyPriority;
+
 public record StudySummaryDto(
     UUID id,
     String orthancId,
@@ -16,6 +18,7 @@ public record StudySummaryDto(
     String description,
     String modality,
     StudyStatus status,
+    StudyPriority priority,
     short seriesCount,
     int imageCount,
     Instant receivedAt) {
@@ -31,6 +34,7 @@ public record StudySummaryDto(
         s.getDescription(),
         s.getModality(),
         s.getStatus(),
+        s.getPriority() != null ? s.getPriority() : StudyPriority.ROUTINE,
         s.getSeriesCount(),
         s.getImageCount(),
         s.getReceivedAt());

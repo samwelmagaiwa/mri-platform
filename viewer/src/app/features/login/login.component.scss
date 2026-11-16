@@ -1,28 +1,35 @@
+// Login — cdk-admin template colours (indigo hero, light form side).
+// The DICOM / MRI scanning mock-up (.dicom-mockup … .dicom-bottombar) is
+// intentionally unchanged.
+
+$indigo-300: #7986cb;
+$indigo-400: #5c6bc0;
+$indigo-500: #3f51b5;
+$indigo-700: #303f9f;
+$indigo-800: #283593;
+$indigo-900: #1a237e;
+$header-blue: #327ebd;
+
 :host {
   display: block;
   min-height: 100vh;
-  background: #04070f;
-
-  ::ng-deep {
-    .login-layout { min-height: 100vh; background: #04070f; .layout { min-height: 100vh; background: #04070f; } }
-    .login-column { padding: 0 !important; }
-  }
+  background: #f5f5f5;
 }
 
-// ── Page wrapper ──────────────────────────────────────────────────────────────
+// ── Page wrapper ─────────────────────────────────────────────────────────────
 .login-wrapper {
   display: flex;
   min-height: 100vh;
   width: 100%;
   overflow: hidden;
-  background: #04070f;
+  background: #f5f5f5;
 
   @media (max-width: 1024px) { flex-direction: column; }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// LEFT PANEL — DICOM Viewer showcase
-// ═══════════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════════════
+// LEFT PANEL — indigo hero around the (unchanged) DICOM viewer mock-up
+// ═══════════════════════════════════════════════════════════════════════════
 .hero-showcase {
   flex: 1.4;
   position: relative;
@@ -31,18 +38,20 @@
   padding: 2rem 2.5rem;
   overflow: hidden;
   min-height: 100vh;
-  background: #04070f;
+  background:
+    radial-gradient(circle at 85% 10%, rgba(255,255,255,.12), transparent 40%),
+    radial-gradient(circle at 10% 95%, rgba(121,134,203,.35), transparent 45%),
+    linear-gradient(150deg, $indigo-500 0%, $indigo-800 55%, $indigo-900 100%);
 
   @media (max-width: 1024px) { min-height: 60vh; padding: 1.5rem; }
 }
 
-// Subtle grid background (like a medical workstation desktop)
 .hero-bg-grid {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(rgba(53, 140, 253, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(53, 140, 253, 0.04) 1px, transparent 1px);
+    linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px);
   background-size: 40px 40px;
   pointer-events: none;
 }
@@ -56,13 +65,12 @@
   gap: 1.25rem;
 }
 
-// ── Institution badge row ─────────────────────────────────────────────────────
 .hospital-badge-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: .75rem;
 }
 
 .hospital-badge {
@@ -70,25 +78,21 @@
   align-items: center;
   gap: 10px;
   padding: 5px 14px 5px 5px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.25);
   border-radius: 30px;
+  box-shadow: 0 2px 6px rgba(0,0,0,.15);
 
   .mnh-tag {
-    background: rgba(37, 99, 235, 0.3);
-    border: 1px solid rgba(59, 130, 246, 0.5);
-    color: #93c5fd;
-    font-size: 0.72rem;
+    background: #fff;
+    color: $indigo-500;
+    font-size: .72rem;
     font-weight: 800;
     letter-spacing: 1.5px;
     padding: 3px 10px;
     border-radius: 20px;
   }
-  .hospital-name {
-    color: #e2e8f0;
-    font-size: 0.85rem;
-    font-weight: 600;
-  }
+  .hospital-name { color: #fff; font-size: .85rem; font-weight: 600; }
 }
 
 .ai-status-indicator {
@@ -96,476 +100,321 @@
   align-items: center;
   gap: 8px;
   padding: 5px 14px;
-  background: rgba(16, 185, 129, 0.08);
-  border: 1px solid rgba(16, 185, 129, 0.25);
+  background: rgba(102,187,106,.18);
+  border: 1px solid rgba(165,214,167,.55);
   border-radius: 20px;
 
   .status-pulse {
-    width: 7px;
-    height: 7px;
+    width: 7px; height: 7px;
     border-radius: 50%;
-    background: #10b981;
-    box-shadow: 0 0 8px #10b981;
+    background: #66bb6a;
+    box-shadow: 0 0 8px #66bb6a;
     animation: live-pulse 2s infinite ease-in-out;
   }
-  .status-text {
-    font-size: 0.72rem;
-    font-weight: 700;
-    color: #10b981;
-    letter-spacing: 0.6px;
-  }
+  .status-text { font-size: .72rem; font-weight: 700; color: #c8e6c9; letter-spacing: .6px; }
 }
 
 @keyframes live-pulse {
-  0%   { transform: scale(0.9); opacity: 0.7; }
-  50%  { transform: scale(1.3); opacity: 1; box-shadow: 0 0 10px #10b981; }
-  100% { transform: scale(0.9); opacity: 0.7; }
+  0%,100% { transform: scale(.9); opacity: .7; }
+  50% { transform: scale(1.3); opacity: 1; box-shadow: 0 0 10px #66bb6a; }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// DICOM MOCKUP — the core visual element
-// ═══════════════════════════════════════════════════════════════════════════════
-.dicom-mockup {
+// ── Animated MRI scanner scene (pure SVG + CSS) ────────────────────────────
+.scanner-scene {
+  position: relative;
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid rgba(53, 140, 253, 0.2);
-  border-radius: 8px;
-  overflow: hidden;
-  background: #000;
-  box-shadow:
-    0 0 0 1px rgba(53, 140, 253, 0.08),
-    0 20px 60px rgba(0, 0, 0, 0.8);
   min-height: 340px;
-  max-height: 460px;
-}
-
-// DICOM top bar (like OHIF)
-.dicom-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 36px;
-  background: #041c49;
-  padding: 0 12px;
-  flex-shrink: 0;
-  border-bottom: 1px solid rgba(53, 140, 253, 0.15);
-
-  .dicom-topbar-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .dicom-topbar-right {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .dcm-tag {
-    font-size: 0.6rem;
-    font-weight: 800;
-    color: #358cfd;
-    background: rgba(53, 140, 253, 0.15);
-    padding: 2px 7px;
-    border-radius: 3px;
-    letter-spacing: 1px;
-  }
-  .dcm-pt {
-    font-size: 0.72rem;
-    color: #8fa8c8;
-    font-family: 'Courier New', monospace;
-  }
-  .dcm-meta {
-    font-size: 0.65rem;
-    color: #5a7a9e;
-    font-family: 'Courier New', monospace;
-  }
-  .dcm-badge {
-    font-size: 0.62rem;
-    font-weight: 700;
-    padding: 2px 7px;
-    border-radius: 3px;
-    &.ai-on { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3); }
-  }
-}
-
-.dicom-body {
-  display: flex;
-  flex: 1;
+  max-height: 520px;
+  border-radius: 12px;
   overflow: hidden;
+  background: #041a4a;
+  border: 1px solid rgba(179,229,252,.25);
+  box-shadow: 0 24px 60px rgba(4,12,48,.6), 0 0 0 6px rgba(255,255,255,.06);
 }
 
-// Thumbnail strip
-.thumb-strip {
-  width: 72px;
-  flex-shrink: 0;
-  background: #090c2a;
-  border-right: 1px solid rgba(255, 255, 255, 0.07);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 8px 4px;
-  gap: 6px;
-  overflow-y: auto;
-  scrollbar-width: none;
+.sc-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
-  &::-webkit-scrollbar { display: none; }
+// grid sparkle + particles
+.sc-twinkle { opacity: .25; animation: sc-twinkle 4s ease-in-out infinite; }
+@keyframes sc-twinkle { 0%,100% { opacity: .15; } 50% { opacity: .9; } }
+
+.sc-particle {
+  opacity: 0;
+  animation-name: sc-rise;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@keyframes sc-rise {
+  0%   { transform: translateY(0);     opacity: 0; }
+  20%  { opacity: .8; }
+  80%  { opacity: .6; }
+  100% { transform: translateY(-70px); opacity: 0; }
 }
 
-.thumb-item {
-  width: 56px;
-  cursor: pointer;
-  border-radius: 4px;
-  overflow: hidden;
-  outline: 2px solid transparent;
-  outline-offset: 1px;
-  transition: outline-color 0.12s ease;
-  position: relative;
-
-  svg { display: block; width: 100%; border-radius: 3px; }
-
-  .thumb-num {
-    position: absolute;
-    bottom: 2px;
-    right: 3px;
-    font-size: 0.55rem;
-    color: #8fa8c8;
-    font-family: monospace;
-  }
-
-  &.active {
-    outline-color: #358cfd;
-    svg { filter: brightness(1.15); }
-  }
-  &:hover:not(.active) { outline-color: rgba(53, 140, 253, 0.4); }
+// halo rings pulse outward
+.sc-halo { transform-box: fill-box; transform-origin: center; animation: sc-halo 3.6s ease-out infinite; }
+.sc-halo-2 { animation-delay: 1.8s; }
+@keyframes sc-halo {
+  0%   { transform: scale(.82); opacity: 0; }
+  25%  { opacity: .9; }
+  100% { transform: scale(1.12); opacity: 0; }
 }
 
-// Main scan viewport
-.scan-viewport {
-  flex: 1;
-  position: relative;
-  background: #000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
+// rotating gantry assembly (tube + detectors + fan beam)
+.sc-rotor { transform-box: view-box; transform-origin: 560px 215px; animation: sc-spin 5s linear infinite; }
+@keyframes sc-spin { to { transform: rotate(360deg); } }
+.sc-fan { animation: sc-fan 0.9s ease-in-out infinite; }
+@keyframes sc-fan { 0%,100% { opacity: .55; } 50% { opacity: .95; } }
+
+.sc-ring { animation: sc-dash 4s linear infinite reverse; }
+@keyframes sc-dash { to { stroke-dashoffset: -180; } }
+
+.sc-bore { animation: sc-glow 2.4s ease-in-out infinite; }
+@keyframes sc-glow { 0%,100% { opacity: .8; } 50% { opacity: 1; } }
+
+.sc-bar { animation: sc-glow 1.8s ease-in-out infinite; }
+
+// table glides into the bore and back out
+.sc-table { animation: sc-slide 10s ease-in-out infinite; }
+@keyframes sc-slide {
+  0%, 10%   { transform: translateY(0); }
+  45%, 62%  { transform: translateY(-34px); }
+  95%, 100% { transform: translateY(0); }
 }
 
-.brain-svg {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
+// hologram flicker
+.sc-patient { animation: sc-flicker 5s ease-in-out infinite; }
+@keyframes sc-flicker {
+  0%,100% { opacity: .95; }
+  47% { opacity: .95; } 48% { opacity: .65; } 49% { opacity: .95; }
+  72% { opacity: .85; }
 }
+
+// lesion hotspot
+.sc-hot { transform-box: fill-box; transform-origin: center; animation: sc-hot 1.6s ease-in-out infinite; }
+@keyframes sc-hot { 0%,100% { transform: scale(.85); opacity: .85; } 50% { transform: scale(1.2); opacity: 1; } }
+.sc-hot-ring { transform-box: fill-box; transform-origin: center; animation: sc-ping 1.6s ease-out infinite; }
+@keyframes sc-ping { 0% { transform: scale(.6); opacity: .9; } 100% { transform: scale(2.4); opacity: 0; } }
+
+.sc-laser { animation: sc-laser 2s ease-in-out infinite; }
+@keyframes sc-laser { 0%,100% { opacity: .2; } 50% { opacity: .85; } }
 
 // HUD overlays
-.hud {
+.sc-hud {
   position: absolute;
-  font-size: 0.6rem;
-  font-family: 'Courier New', monospace;
-  color: rgba(255, 255, 255, 0.75);
-  text-shadow: 0 0 4px rgba(0,0,0,1);
-  pointer-events: none;
-  line-height: 1.5;
-  z-index: 10;
-
-  &.hud-tl { top: 8px; left: 8px; }
-  &.hud-tr { top: 8px; right: 8px; text-align: right; }
-  &.hud-bl { bottom: 8px; left: 8px; }
-  &.hud-br { bottom: 8px; right: 8px; text-align: right; }
-}
-
-.orient {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.5);
-  font-family: 'Courier New', monospace;
-  pointer-events: none;
-  z-index: 10;
-
-  &.orient-l { left: 8px; }
-  &.orient-r { right: 8px; }
-}
-
-// Animated scan line across the brain
-.scan-line {
-  animation: scan-sweep 4s ease-in-out infinite;
-  transform-origin: left center;
-}
-
-@keyframes scan-sweep {
-  0%   { transform: translateX(0px); opacity: 0; }
-  10%  { opacity: 1; }
-  90%  { opacity: 1; }
-  100% { transform: translateX(300px); opacity: 0; }
-}
-
-// AI ROI boxes pulse
-.roi-box {
-  animation: roi-pulse 2.5s ease-in-out infinite;
-}
-.roi-box-2 {
-  animation: roi-pulse 2.5s ease-in-out infinite 1.2s;
-}
-
-@keyframes roi-pulse {
-  0%, 100% { opacity: 0.6; }
-  50%       { opacity: 1; }
-}
-
-// DICOM bottom bar
-.dicom-bottombar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 30px;
-  background: #090c2a;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  padding: 0 12px;
-  font-size: 0.6rem;
-  color: #5a7a9e;
-  font-family: 'Courier New', monospace;
-  flex-shrink: 0;
-
-  .ai-report-chip {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    color: #ffc107;
-    font-weight: 600;
-  }
-
-  .dot-green {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #10b981;
-    flex-shrink: 0;
-  }
-}
-
-// ── Platform headline (below DICOM mockup) ────────────────────────────────────
-.hero-headline-box {
-  .hero-title {
-    font-size: 1.55rem;
-    font-weight: 800;
-    line-height: 1.25;
-    color: #ffffff;
-    margin: 0 0 0.5rem 0;
-
-    @media (max-width: 1400px) { font-size: 1.35rem; }
-  }
-  .hero-tagline {
-    font-size: 0.82rem;
-    line-height: 1.55;
-    color: #94a3b8;
-    margin: 0;
-  }
-}
-
-// ── Hero trust footer ─────────────────────────────────────────────────────────
-.hero-footer-trust {
-  display: flex;
+  z-index: 2;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding-top: 0.75rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  color: #64748b;
-  font-size: 0.75rem;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(6,23,58,.55);
+  border: 1px solid rgba(179,229,252,.3);
+  backdrop-filter: blur(6px);
+  color: #e1f5fe;
+  font-size: .68rem;
+  font-weight: 600;
+  letter-spacing: .6px;
 
-  .trust-icon { font-size: 1.1rem; color: #358cfd; flex-shrink: 0; }
+  mat-icon { font-size: 16px; width: 16px; height: 16px; color: #4fc3f7; }
+  strong { color: #ff8a80; }
+}
+.sc-hud-tl { top: 14px; left: 14px; }
+.sc-hud-tr { top: 14px; right: 14px; }
+.sc-hud-bl {
+  left: 14px; bottom: 14px;
+  flex-direction: column; align-items: stretch; gap: 6px;
+  width: min(280px, 60%);
+  strong { color: #fff; }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// RIGHT PANEL — Login Form
-// ═══════════════════════════════════════════════════════════════════════════════
+.sc-live {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #66bb6a; box-shadow: 0 0 8px #66bb6a;
+  animation: live-pulse 2s infinite ease-in-out;
+}
+
+.sc-progress-label { display: flex; justify-content: space-between; gap: 10px; }
+
+.sc-progress {
+  height: 4px; border-radius: 2px; overflow: hidden;
+  background: rgba(179,229,252,.2);
+  span { display: block; height: 100%; background: linear-gradient(90deg, #4fc3f7, #e1f5fe); animation: sc-progress 10s linear infinite; transform-origin: left; }
+}
+@keyframes sc-progress { from { transform: scaleX(.02); } to { transform: scaleX(1); } }
+
+// live slice counter (1 → 36), kept in step with the progress bar
+@property --sc-slice { syntax: '<integer>'; inherits: false; initial-value: 18; }
+.sc-slice { animation: sc-count 10s linear infinite; counter-reset: sl var(--sc-slice); }
+.sc-slice::after { content: counter(sl); }
+@keyframes sc-count { from { --sc-slice: 1; } to { --sc-slice: 36; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .scanner-scene * { animation: none !important; }
+}
+
+.hero-headline-box {
+  .hero-title {
+    font-size: 1.55rem; font-weight: 800; line-height: 1.25; color: #fff; margin: 0 0 .5rem;
+    text-shadow: 0 2px 8px rgba(0,0,0,.2);
+    @media (max-width: 1400px) { font-size: 1.35rem; }
+  }
+  .hero-tagline { font-size: .85rem; line-height: 1.55; color: rgba(255,255,255,.82); }
+}
+
+.hero-footer-trust {
+  display: flex; align-items: center; gap: 8px;
+  padding-top: .75rem; border-top: 1px solid rgba(255,255,255,.2);
+  color: rgba(255,255,255,.72); font-size: .75rem;
+
+  .trust-icon { font-size: 1.1rem !important; color: #c5cae9; flex-shrink: 0; }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// RIGHT PANEL — light side with a white template card
+// ═══════════════════════════════════════════════════════════════════════════
 .login-aside {
   flex: 0.72;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: flex; align-items: center; justify-content: center;
   padding: 2.5rem 2rem;
-  background: #070912;
-  border-left: 1px solid rgba(53, 140, 253, 0.1);
-  position: relative;
-  z-index: 5;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(92,107,192,.10), transparent 45%),
+    #f5f5f5;
 
   @media (max-width: 1024px) { flex: none; padding: 2rem 1.25rem; }
 }
 
 .login-card {
-  width: 100%;
-  max-width: 420px;
-  background: rgba(4, 28, 73, 0.3);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(53, 140, 253, 0.15);
-  border-radius: 14px;
-  padding: 2.25rem 2rem;
-  box-shadow:
-    0 20px 60px rgba(0, 0, 0, 0.6),
-    0 0 0 1px rgba(53, 140, 253, 0.05);
+  width: 100%; max-width: 420px;
+  background: #fff;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 2px 4px -1px rgba(0,0,0,.2), 0 4px 5px rgba(0,0,0,.14), 0 1px 10px rgba(0,0,0,.12);
 }
 
+// Indigo header band (like the template's toolbar / sidebar brand)
 .login-header {
   text-align: center;
-  margin-bottom: 1.75rem;
+  padding: 1.75rem 2rem 1.5rem;
+  background: linear-gradient(135deg, $indigo-400 0%, $indigo-500 100%);
+  color: #fff;
+  position: relative;
 
   .login-icon-avatar {
-    width: 48px;
-    height: 48px;
-    margin: 0 auto 1rem;
-    border-radius: 12px;
-    background: rgba(53, 140, 253, 0.12);
-    border: 1px solid rgba(53, 140, 253, 0.3);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    nb-icon { font-size: 1.5rem; color: #358cfd; }
+    width: 60px; height: 60px; margin: 0 auto .85rem;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 0 4px rgba(255,255,255,.25), 0 4px 10px rgba(0,0,0,.2);
+    display: flex; align-items: center; justify-content: center;
+    mat-icon { color: $indigo-500; font-size: 30px; width: 30px; height: 30px; }
   }
-
-  .portal-title {
-    font-size: 1.35rem;
-    font-weight: 700;
-    color: #e8edf5;
-    margin: 0 0 0.35rem 0;
-  }
-  .portal-subtitle {
-    font-size: 0.82rem;
-    color: #64748b;
-    margin: 0;
-  }
+  .portal-title { font-size: 1.3rem; font-weight: 600; color: #fff; margin: 0 0 .3rem; }
+  .portal-subtitle { font-size: .82rem; color: rgba(255,255,255,.8); }
 }
 
-.clinical-login-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1.1rem;
+.login-form {
+  display: flex; flex-direction: column; gap: .5rem;
+  padding: 1.75rem 2rem .25rem;
 
-  .form-field-group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-
-    label {
-      font-size: 0.72rem;
-      font-weight: 700;
-      color: #8fa8c8;
-      text-transform: uppercase;
-      letter-spacing: 0.7px;
-    }
-
-    .label-with-hint {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      .label-hint { font-size: 0.68rem; color: #4a5568; }
-    }
-
-    nb-form-field {
-      width: 100%;
-      nb-icon { color: #5a7a9e; }
-
-      input {
-        background: rgba(4, 28, 73, 0.4) !important;
-        border: 1px solid rgba(53, 140, 253, 0.15) !important;
-        color: #e8edf5 !important;
-        border-radius: 7px !important;
-        font-size: 0.88rem !important;
-        transition: border-color 0.15s ease, box-shadow 0.15s ease;
-
-        &::placeholder { color: #3d4f65; }
-        &:focus {
-          border-color: #358cfd !important;
-          box-shadow: 0 0 0 3px rgba(53, 140, 253, 0.15) !important;
-          background: rgba(4, 28, 73, 0.6) !important;
-        }
-      }
-    }
-
-    .field-validation-error {
-      font-size: 0.72rem;
-      color: #f87171;
-      font-weight: 500;
-    }
-  }
-
-  .login-alert-box {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    padding: 0.75rem;
-    border-radius: 7px;
-    background: rgba(239, 68, 68, 0.1);
-    border: 1px solid rgba(239, 68, 68, 0.25);
-    color: #f87171;
-    font-size: 0.8rem;
-
-    .alert-icon { font-size: 1.1rem; flex-shrink: 0; }
-  }
-
-  .btn-clinical-signin {
-    margin-top: 0.5rem;
-    height: 44px;
-    border-radius: 7px;
-    font-size: 0.88rem;
-    font-weight: 700;
-    letter-spacing: 0.3px;
-    color: #ffffff;
-    background: #2563eb;
-    border: 1px solid rgba(53, 140, 253, 0.6);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    cursor: pointer;
-    box-shadow: 0 4px 16px rgba(37, 99, 235, 0.35);
-    transition: background 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
-
-    .btn-icon { font-size: 1.1rem; color: #ffffff; }
-
-    &:hover:not(:disabled) {
-      background: #1d4ed8;
-      transform: translateY(-1px);
-      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.5);
-    }
-    &:active:not(:disabled) { transform: translateY(0); background: #1e40af; }
-    &:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
-  }
+  mat-icon[matprefix] { color: $indigo-300; margin-right: 6px; }
 }
+
+.error-alert {
+  display: flex; align-items: center; gap: .6rem;
+  padding: .75rem; border-radius: 4px;
+  background: #ffebee; border-left: 4px solid #ef5350;
+  color: #c62828; font-size: .82rem;
+  mat-icon { font-size: 1.1rem; flex-shrink: 0; }
+}
+
+.submit-btn {
+  margin-top: .75rem !important;
+  height: 46px !important;
+  font-size: .9rem !important;
+  font-weight: 600 !important;
+  letter-spacing: .3px;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  border-radius: 4px !important;
+
+  &:not(:disabled) {
+    background: linear-gradient(135deg, $indigo-400 0%, $indigo-500 100%) !important;
+    color: #fff !important;
+    box-shadow: 0 3px 8px rgba(63,81,181,.35) !important;
+    transition: transform .2s, box-shadow .2s;
+  }
+  &:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(63,81,181,.4) !important; }
+}
+
+.btn-spinner { margin-right: 4px; }
 
 .card-security-footer {
-  margin-top: 1.75rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  text-align: center;
+  margin: 1.5rem 2rem 0;
+  padding: 1rem 0 1.25rem;
+  border-top: 1px solid #e0e0e0; text-align: center;
 
   .security-badges {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    font-size: 0.68rem;
-    color: #64748b;
-    margin-bottom: 0.6rem;
+    display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+    gap: 8px; font-size: .7rem; color: #616161; margin-bottom: .6rem;
 
     .sec-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      nb-icon { font-size: 0.85rem; color: #10b981; }
+      display: inline-flex; align-items: center; gap: 4px;
+      mat-icon { font-size: .9rem !important; height: .9rem; width: .9rem; color: #66bb6a; }
     }
-    .dot { color: #2d3748; }
+    .dot { color: #bdbdbd; }
   }
+  .copyright-text { font-size: .68rem; color: #9e9e9e; line-height: 1.4; }
+}
 
-  .copyright-text {
-    font-size: 0.65rem;
-    color: #374151;
-    margin: 0;
-    line-height: 1.4;
-  }
+// ═══════════════════════════════════════════════════════════════════════════
+// Full-bleed scene: the animated scanner fills the whole left panel and the
+// hospital / AI-status badges float on top of it.
+// ═══════════════════════════════════════════════════════════════════════════
+.hero-showcase {
+  padding: 0;
+  background: #041a4a;
+}
+
+.hero-bg-grid { display: none; }
+
+.hero-content {
+  position: relative;
+  flex: 1;
+  min-height: 100vh;
+  gap: 0;
+
+  @media (max-width: 1024px) { min-height: 60vh; }
+}
+
+.scanner-scene {
+  position: absolute;
+  inset: 0;
+  max-height: none;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.hospital-badge-row {
+  position: relative;
+  z-index: 3;
+  padding: 1.75rem 2.25rem 0;
+
+  @media (max-width: 1024px) { padding: 1.25rem 1.25rem 0; }
+}
+
+// keep the scene's own HUD chips clear of the floating badges
+.sc-hud-tl { top: 84px; left: 2.25rem; }
+.sc-hud-tr { top: 84px; right: 2.25rem; }
+.sc-hud-bl { left: 2.25rem; bottom: 2rem; }
+
+@media (max-width: 1024px) {
+  .sc-hud-tl, .sc-hud-tr { top: 70px; }
+  .sc-hud-tl { left: 1.25rem; }
+  .sc-hud-tr { right: 1.25rem; }
+  .sc-hud-bl { left: 1.25rem; bottom: 1.25rem; }
 }

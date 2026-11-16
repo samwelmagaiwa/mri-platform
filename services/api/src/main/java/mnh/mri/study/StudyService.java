@@ -20,7 +20,10 @@ import mnh.mri.study.dto.StudyCreateDto;
 import mnh.mri.study.dto.StudyDetailDto;
 import mnh.mri.study.dto.StudySummaryDto;
 import mnh.mri.study.entity.Study;
+import mnh.mri.study.entity.StudyPriority;
 import mnh.mri.study.entity.StudyStatus;
+import mnh.mri.notification.NotificationService;
+import mnh.mri.worklist.WorklistSseController;
 import mnh.mri.study.repository.StudyRepository;
 import mnh.mri.webhook.OrthancClient;
 import org.springframework.beans.factory.annotation.Value;
@@ -46,6 +49,8 @@ public class StudyService {
   private final AssignmentRepository assignmentRepo;
   private final ReportRepository reportRepo;
   private final OrthancClient orthancClient;
+  private final WorklistSseController worklistSse;
+  private final NotificationService notificationService;
 
   @Value("${fhir.cache-ttl-minutes:60}")
   private long fhirCacheTtlMinutes;
@@ -59,7 +64,9 @@ public class StudyService {
       SuggestedRegionRepository suggestedRegionRepo,
       AssignmentRepository assignmentRepo,
       ReportRepository reportRepo,
-      OrthancClient orthancClient) {
+      OrthancClient orthancClient,
+      WorklistSseController worklistSse,
+      NotificationService notificationService) {
     this.studyRepo = studyRepo;
     this.seriesRepo = seriesRepo;
     this.clinicianAccessRepo = clinicianAccessRepo;
@@ -69,16 +76,21 @@ public class StudyService {
     this.assignmentRepo = assignmentRepo;
     this.reportRepo = reportRepo;
     this.orthancClient = orthancClient;
+    this.worklistSse = worklistSse;
+    this.notificationService = notificationService;
   }
 
   @Transactional(readOnly = true)
   public Page<StudySummaryDto> getWorklist(
-      String status, String modality, String q,
+      String status, String modality, String q, String priority, UUID departmentId,
+      String patientId,
       UUID requestingUserId, boolean clinicianOnly,
       Pageable pageable) {
 
     List<String> allowedPatientIds = null;
-    if (clinicianOnly && requestingUserId != null) {
+    if (patientId != null && !patientId.isBlank()) {
+      allowedPatientIds = List.of(patientId);
+    } else if (clinicianOnly && requestingUserId != null) {
       allowedPatientIds = clinicianAccessRepo.findByClinicianId(requestingUserId)
           .stream()
           .map(a -> a.getPatientId())
@@ -89,8 +101,37 @@ public class StudyService {
     }
 
     final List<String> patientIdFilter = allowedPatientIds;
-    return studyRepo.findAll(buildSpec(status, modality, q, patientIdFilter), pageable)
+    return studyRepo.findAll(buildSpec(status, modality, q, priority, departmentId, patientIdFilter), pageable)
         .map(StudySummaryDto::from);
+  }
+
+  @Transactional
+  public StudySummaryDto setPriority(UUID studyId, StudyPriority priority) {
+    Study study = studyRepo.findById(studyId)
+        .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+            org.springframework.http.HttpStatus.NOT_FOUND, "Study not found"));
+    study.setPriority(priority);
+    StudySummaryDto dto = StudySummaryDto.from(studyRepo.save(study));
+    worklistSse.broadcast(new WorklistSseController.WorklistEvent("worklist-updated", dto));
+    return dto;
+  }
+
+  @Transactional
+  public StudySummaryDto softDelete(UUID studyId) {
+    Study study = studyRepo.findById(studyId)
+        .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+            org.springframework.http.HttpStatus.NOT_FOUND, "Study not found"));
+    study.setDeletedAt(java.time.Instant.now());
+    return StudySummaryDto.from(studyRepo.save(study));
+  }
+
+  @Transactional
+  public StudySummaryDto restore(UUID studyId) {
+    Study study = studyRepo.findById(studyId)
+        .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+            org.springframework.http.HttpStatus.NOT_FOUND, "Study not found"));
+    study.setDeletedAt(null);
+    return StudySummaryDto.from(studyRepo.save(study));
   }
 
   @Transactional
@@ -99,6 +140,16 @@ public class StudyService {
         studyRepo
             .findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Study not found"));
+
+    // Self-healing: If study is missing metadata or DICOM UID, try enriching now
+    if (study.getStudyInstanceUid() == null && study.getOrthancId() != null) {
+      try {
+        enrichStudyFromOrthanc(study.getOrthancId());
+        study = studyRepo.findById(id).orElse(study);
+      } catch (Exception e) {
+        log.warn("On-demand enrichment failed for study id={}: {}", id, e.getMessage());
+      }
+    }
 
     FhirPatientDto fhirPatient = null;
     if (fhirService.isConfigured() && study.getPatientId() != null) {
@@ -117,6 +168,14 @@ public class StudyService {
     return StudyDetailDto.from(study, seriesRepo.findByStudyIdOrderBySeriesNumberAsc(id), fhirPatient);
   }
 
+  /** True once the study's DICOM identity (StudyInstanceUID) has been read from Orthanc. */
+  @Transactional(readOnly = true)
+  public boolean isEnriched(String orthancId) {
+    return studyRepo.findByOrthancId(orthancId)
+        .map(s -> s.getStudyInstanceUid() != null)
+        .orElse(false);
+  }
+
   @Transactional
   public StudySummaryDto createStudy(StudyCreateDto dto) {
     return createStudy(dto, null);
@@ -124,6 +183,12 @@ public class StudyService {
 
   @Transactional
   public StudySummaryDto createStudy(StudyCreateDto dto, String studyInstanceUid) {
+    return createStudy(dto, studyInstanceUid, (short) 0, 0, null);
+  }
+
+  @Transactional
+  public StudySummaryDto createStudy(
+      StudyCreateDto dto, String studyInstanceUid, short seriesCount, int imageCount, StudyStatus initialStatus) {
     if (studyRepo.existsByOrthancId(dto.orthancId())) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Study already registered");
     }
@@ -136,8 +201,48 @@ public class StudyService {
     study.setAccessionNumber(dto.accessionNumber());
     study.setModality(dto.modality());
     study.setStudyInstanceUid(studyInstanceUid);
-    study.setStatus(StudyStatus.RECEIVED);
-    return StudySummaryDto.from(studyRepo.save(study));
+    study.setSeriesCount(seriesCount);
+    study.setImageCount(imageCount);
+    study.setStatus(initialStatus != null ? initialStatus : StudyStatus.RECEIVED);
+    Study saved = studyRepo.save(study);
+    StudySummaryDto dto = StudySummaryDto.from(saved);
+    // Broadcast SSE event so connected worklist clients refresh
+    worklistSse.broadcast(new WorklistSseController.WorklistEvent("worklist-updated", dto));
+    // Notify users if STAT
+    if (saved.getPriority() == StudyPriority.STAT) {
+      notificationService.notifyStatArrived(saved);
+    }
+    return dto;
+  }
+
+  @Transactional
+  public void enrichStudyFromOrthanc(String orthancId) {
+    var studyOpt = studyRepo.findByOrthancId(orthancId);
+    if (studyOpt.isEmpty()) return;
+    Study study = studyOpt.get();
+
+    OrthancClient.OrthancStudyInfo info = orthancClient.fetchStudy(orthancId);
+    if (info == null) {
+      log.warn("Enrichment: Could not fetch study info from Orthanc for orthancId={}", orthancId);
+      return;
+    }
+
+    if (info.patientId() != null) study.setPatientId(info.patientId());
+    if (info.patientName() != null) study.setPatientName(info.patientName());
+    if (info.studyDate() != null) study.setStudyDate(info.studyDate());
+    if (info.description() != null) study.setDescription(info.description());
+    if (info.accessionNumber() != null) study.setAccessionNumber(info.accessionNumber());
+    if (info.modality() != null) study.setModality(info.modality());
+    if (info.studyInstanceUid() != null) study.setStudyInstanceUid(info.studyInstanceUid());
+    if (info.seriesCount() > 0) study.setSeriesCount((short) info.seriesCount());
+    if (info.imageCount() > 0) study.setImageCount(info.imageCount());
+
+    if (study.getStatus() == StudyStatus.PROCESSING) {
+      study.setStatus(StudyStatus.RECEIVED);
+    }
+    studyRepo.save(study);
+    log.info("Enrichment complete for study id={} orthancId={} patient='{}' instances={}",
+        study.getId(), orthancId, study.getPatientName(), study.getImageCount());
   }
 
   /**
@@ -190,9 +295,13 @@ public class StudyService {
   }
 
   private Specification<Study> buildSpec(
-      String status, String modality, String q, List<String> patientIdFilter) {
+      String status, String modality, String q, String priority, UUID departmentId,
+      List<String> patientIdFilter) {
     return (root, query, cb) -> {
       List<Predicate> predicates = new ArrayList<>();
+
+      // Exclude soft-deleted by default
+      predicates.add(cb.isNull(root.get("deletedAt")));
 
       if (status != null && !status.isBlank()) {
         List<StudyStatus> statuses =
@@ -213,6 +322,18 @@ public class StudyService {
                 cb.like(cb.lower(root.get("patientName")), pattern),
                 cb.like(cb.lower(root.get("patientId")), pattern),
                 cb.like(cb.lower(root.get("accessionNumber")), pattern)));
+      }
+
+      if (priority != null && !priority.isBlank()) {
+        List<StudyPriority> priorities =
+            Arrays.stream(priority.split(","))
+                .map(p -> StudyPriority.valueOf(p.trim().toUpperCase()))
+                .toList();
+        predicates.add(root.get("priority").in(priorities));
+      }
+
+      if (departmentId != null) {
+        predicates.add(cb.equal(root.get("departmentId"), departmentId));
       }
 
       if (patientIdFilter != null) {

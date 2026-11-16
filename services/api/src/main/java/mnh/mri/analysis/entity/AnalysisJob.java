@@ -51,4 +51,24 @@ public class AnalysisJob {
 
   @Column(name = "error_message", columnDefinition = "text")
   private String errorMessage;
+
+  /** Comma-separated AI model ids this analysis runs; null for jobs created before V12. */
+  @Column(name = "requested_models", columnDefinition = "text")
+  private String requestedModels;
+
+  /** True when the radiologist accepted the AI result (set via PATCH …/accept). */
+  @Column(name = "accepted")
+  private Boolean accepted;
+
+  public java.util.List<String> getRequestedModelList() {
+    if (requestedModels == null || requestedModels.isBlank()) {
+      return java.util.List.of();
+    }
+    return java.util.Arrays.stream(requestedModels.split(",")).map(String::trim)
+        .filter(s -> !s.isEmpty()).toList();
+  }
+
+  public void setRequestedModelList(java.util.List<String> ids) {
+    this.requestedModels = ids == null || ids.isEmpty() ? null : String.join(",", ids);
+  }
 }

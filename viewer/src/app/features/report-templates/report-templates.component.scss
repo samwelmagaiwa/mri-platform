@@ -1,0 +1,41 @@
+:host { display: block; max-width: 1200px; margin: 0 auto; }
+
+.rt-toolbar {
+  gap: 10px;
+  background: var(--surface, #fff);
+  color: var(--brand-accent, #5c6bc0);
+  border-radius: 6px 6px 0 0;
+  margin-bottom: 16px;
+  h1 { font-size: 1.1rem; font-weight: 600; }
+  .spacer { flex: 1; }
+}
+
+.rt-form-card { margin-bottom: 20px; }
+.rt-form { display: grid; grid-template-columns: 1fr 220px; gap: 12px; }
+.rt-name { grid-column: 1; }
+.rt-body { grid-column: 1 / -1; }
+
+.rt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.rt-card .rt-preview {
+  font-size: .78rem;
+  white-space: pre-wrap;
+  max-height: 120px;
+  overflow: hidden;
+  color: #546e7a;
+}
+
+.modality-chip {
+  background: #e8eaf6;
+  color: #3f51b5;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: .75rem;
+  font-weight: 600;
+}
+
+.empty-msg { color: #90a4ae; text-align: center; padding: 32px; }

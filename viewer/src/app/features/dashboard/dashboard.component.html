@@ -1,0 +1,133 @@
+<div class="dash">
+
+  @if (loading() && !lastUpdated()) {
+    <mat-progress-bar mode="indeterminate" class="top-progress"></mat-progress-bar>
+  }
+  @if (error(); as e) {
+    <div class="error-banner"><mat-icon>error_outline</mat-icon>{{ e }}</div>
+  }
+
+  <!-- ══ Row 1 · KPI cards ═══════════════════════════════════════════════════ -->
+  <div class="row row-cards">
+    @for (c of cards(); track c.title) {
+      <a class="dashcard mat-elevation-z4" routerLink="/worklist" [attr.aria-label]="c.title + ': ' + (c.value ?? '—')">
+        <div class="dc-icon" [style.background]="c.light">
+          <mat-icon>{{ c.icon }}</mat-icon>
+        </div>
+        <div class="dc-body" [style.background]="c.dark">
+          <div class="dc-num">{{ c.value == null ? '—' : (c.value | number) }}</div>
+          <div class="dc-title">{{ c.title }}</div>
+        </div>
+      </a>
+    }
+  </div>
+
+  <!-- ══ Row 2 · bar chart · doughnut · today tile ══════════════════════════ -->
+  <div class="row row-2">
+    <section class="panel mat-elevation-z4">
+      <h3 class="panel-title">STUDIES RECEIVED</h3>
+      <app-bar-chart [labels]="monthLabels8()" [series]="monthlySeries()"
+                     ariaLabel="Studies received per month by modality" />
+    </section>
+
+    <section class="panel mat-elevation-z4">
+      <h3 class="panel-title">STUDY STATUS</h3>
+      @if (statusSegments().length) {
+        <app-donut-chart [segments]="statusSegments()" centerLabel="STUDIES"
+                         ariaLabel="Studies by workflow status" />
+      } @else {
+        <div class="empty"><mat-icon>donut_large</mat-icon>No studies yet</div>
+      }
+    </section>
+
+    <section class="today-tile mat-elevation-z4">
+      <mat-icon class="today-icon">today</mat-icon>
+      <div class="today-num">{{ todayStudies().length }}<sup>studies</sup></div>
+      <div class="today-sub">{{ todayImages() | number }} images received today</div>
+      <div class="today-place">{{ today | date: 'EEE d MMM' | uppercase }} · DAR ES SALAAM</div>
+    </section>
+  </div>
+
+  <!-- ══ Row 3 · area chart · images tile ═══════════════════════════════════ -->
+  <div class="row row-3">
+    <section class="panel mat-elevation-z4">
+      <h3 class="panel-title">IMAGES ARCHIVED PER MONTH</h3>
+      <app-area-chart [labels]="monthLabels10()" [values]="imagesPerMonth()"
+                      color="#7986CB" ariaLabel="Images archived per month" />
+    </section>
+
+    <section class="share-tile mat-elevation-z4">
+      <div class="share-num">{{ totalImages() | number }}</div>
+      <div class="share-label">Images in PACS</div>
+      @if (sampleIsPartial()) {
+        <div class="share-note">from the latest {{ sample().length }} studies</div>
+      }
+      <div class="share-spark">
+        <app-sparkline [values]="studiesPerDay()" [labels]="dayLabels14()" />
+      </div>
+      <div class="share-foot">Studies per day · last 14 days</div>
+    </section>
+  </div>
+
+  <!-- ══ Row 4 · progress rings ═════════════════════════════════════════════ -->
+  <div class="row row-rings">
+    @for (r of rings(); track r.title) {
+      <app-ring-progress [title]="r.title" [current]="r.current" [max]="r.max"
+                         [boxColor]="r.box" [trackColor]="r.track" [ringColor]="r.ring"
+                         [caption]="r.caption" />
+    }
+  </div>
+
+  <!-- ══ Row 5 · modality report + recent studies ═══════════════════════════ -->
+  <section class="report mat-elevation-z4">
+    <h2 class="report-title">MODALITY REPORT</h2>
+
+    <div class="report-grid">
+      <table class="report-table">
+        <thead>
+          <tr><th>Modality</th><th class="num">Studies</th><th class="num">Images</th><th class="num">Share</th></tr>
+        </thead>
+        <tbody>
+          @for (m of modalityRows(); track m.modality) {
+            <tr>
+              <td class="mod"><span class="mod-chip">{{ m.modality }}</span></td>
+              <td class="num">{{ m.studies | number }}</td>
+              <td class="num">{{ m.images | number }}</td>
+              <td class="num">
+                <div class="share-cell">
+                  <div class="share-bar"><span [style.width.%]="m.percent"></span></div>
+                  {{ m.percent | number: '1.0-1' }}%
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="4" class="empty-row">No studies have been received yet.</td></tr>
+          }
+        </tbody>
+      </table>
+
+      <div class="recent">
+        <div class="recent-head">
+          <h4>Recent studies</h4>
+          <a routerLink="/worklist" class="see-all">Open worklist <mat-icon>chevron_right</mat-icon></a>
+        </div>
+        @for (s of recentStudies(); track s.id) {
+          <button type="button" class="recent-item" (click)="openStudy(s)"
+                  [attr.aria-label]="'Open ' + (s.patientName || 'study') + ' in viewer'">
+            <div class="avatar">{{ (s.patientName || '?').charAt(0) | uppercase }}</div>
+            <div class="recent-main">
+              <div class="recent-name">{{ s.patientName || 'Unknown patient' }}</div>
+              <div class="recent-meta">
+                {{ s.modality || '—' }} · {{ s.imageCount | number }} images · {{ s.receivedAt | date: 'd MMM, HH:mm' }}
+              </div>
+            </div>
+            <app-status-badge [status]="s.status" />
+          </button>
+        } @empty {
+          <div class="empty small"><mat-icon>inbox</mat-icon>Nothing received yet</div>
+        }
+      </div>
+    </div>
+  </section>
+
+</div>

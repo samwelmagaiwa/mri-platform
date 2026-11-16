@@ -8,19 +8,16 @@ import {
   NgZone,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
-import { interval, Subscription, switchMap, of, catchError } from 'rxjs';
+import { interval, Subscription, switchMap, of, catchError, map } from 'rxjs';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import {
-  NbCardModule,
-  NbButtonModule,
-  NbIconModule,
-  NbSpinnerModule,
-  NbBadgeModule,
-  NbTooltipModule,
-  NbToastrService,
-} from '@nebular/theme';
+import { MatCardModule } from '@angular/material/card';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { StudyService } from '../../core/services/study.service';
 import { AnalysisService } from '../../core/services/analysis.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -28,8 +25,9 @@ import { StudyDetail } from '../../core/models/study.model';
 import { AnalysisJob, SuggestedRegion } from '../../core/models/analysis.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 
-const POLL_INTERVAL_MS = 10_000;
+const POLL_INTERVAL_MS = 2_000;
 const IN_FLIGHT_STATUSES = new Set(['QUEUED', 'RUNNING']);
+import { AiPlan, fallbackPlan } from '../../core/ai/ai-functions';
 
 @Component({
   selector: 'app-viewer',
@@ -37,12 +35,12 @@ const IN_FLIGHT_STATUSES = new Set(['QUEUED', 'RUNNING']);
   imports: [
     CommonModule,
     StatusBadgeComponent,
-    NbCardModule,
-    NbButtonModule,
-    NbIconModule,
-    NbSpinnerModule,
-    NbBadgeModule,
-    NbTooltipModule,
+    MatCardModule,
+    MatButtonModule,
+    MatIconModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule,
+    RouterLink,
   ],
   templateUrl: './viewer.component.html',
   styleUrl: './viewer.component.scss',
@@ -54,7 +52,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
   private readonly analysisService = inject(AnalysisService);
   private readonly auth = inject(AuthService);
   private readonly sanitizer = inject(DomSanitizer);
-  private readonly toastr = inject(NbToastrService);
+  private readonly snackBar = inject(MatSnackBar);
   private readonly http = inject(HttpClient);
   private readonly ngZone = inject(NgZone);
 
@@ -92,6 +90,15 @@ export class ViewerComponent implements OnInit, OnDestroy {
 
   readonly loading = signal(true);
   readonly triggeringAnalysis = signal(false);
+
+  // ── "Run AI" model picker ────────────────────────────────────────────────
+  readonly aiMenuOpen = signal(false);
+  readonly aiPlan = signal<AiPlan | null>(null);
+  readonly aiPlanLoading = signal(false);
+  readonly aiSelected = signal<Set<string>>(new Set());
+  /** Models that can run on this study: fit it, installed, and switched on by an administrator. */
+  readonly runnableFunctions = computed(() =>
+    (this.aiPlan()?.functions ?? []).filter(f => f.applicable && f.installed && f.enabled !== false));
 
   // ── OHIF loading state ────────────────────────────────────────────────────
   readonly ohifLoading = signal(true);
@@ -204,7 +211,8 @@ export class ViewerComponent implements OnInit, OnDestroy {
   readonly canTriggerAnalysis = computed(() => {
     const s = this.study();
     const j = this.job();
-    const triggerableStatuses = new Set(['RECEIVED', 'ASSIGNED', 'IN_REVIEW']);
+    // PENDING_REVIEW = earlier AI results exist; re-running (e.g. other models) is allowed.
+    const triggerableStatuses = new Set(['RECEIVED', 'ASSIGNED', 'IN_REVIEW', 'PENDING_REVIEW']);
     return s != null && triggerableStatuses.has(s.status) && (j == null || (!IN_FLIGHT_STATUSES.has(j.status)));
   });
 
@@ -251,9 +259,12 @@ export class ViewerComponent implements OnInit, OnDestroy {
     });
     const instanceCount = selectedSeries?.imageCount ?? study?.imageCount ?? 100;
 
-    // 10 s base + 15 ms/instance, min 10 s, max 90 s
-    const waitMs = Math.min(90_000, Math.max(10_000, 10_000 + instanceCount * 15));
-    this.ohifLoadTimer = setTimeout(() => this.ohifLoading.set(false), waitMs);
+    // OHIF v3 does not post "image rendered" messages to the parent window, so the
+    // old heuristic (10 s + 15 ms per image, up to 90 s) kept this overlay on top of a
+    // viewer that was already working. OHIF shows its own per-viewport progress, so
+    // hand over to it shortly after its page has loaded.
+    void instanceCount;
+    this.ohifLoadTimer = setTimeout(() => this.ohifLoading.set(false), 2_500);
   }
 
   /**
@@ -385,7 +396,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
         break;
       case 'image-overlay':
         this.showSegmentationOverlay.update(show => !show);
-        this.toastr.info(`Segmentation Overlay: ${this.showSegmentationOverlay() ? 'ON' : 'OFF'}`, 'Overlay');
+        this.snackBar.open(`Segmentation Overlay: ${this.showSegmentationOverlay() ? 'ON' : 'OFF'}`, 'OK');
         break;
       case 'cine':
         this.toggleCine();
@@ -416,14 +427,14 @@ export class ViewerComponent implements OnInit, OnDestroy {
       this.windowWidth.set(600);
       this.windowLevel.set(200);
     }
-    this.toastr.success(`Applied 3D Preset: ${preset}`, '3D Volume Rendering');
+    this.snackBar.open(`Applied 3D Preset: ${preset}`, 'OK', { panelClass: 'snack-success' });
   }
 
   setLayout(layout: '1-up' | '2-up' | '4-up' | '3D-MPR'): void {
     this.layoutMode.set(layout);
     if (layout === '3D-MPR') {
       this.is3dRendering.set(true);
-      this.toastr.info('3D Multi-Planar Reconstruction (Axial, Sagittal, Coronal) Active', '3D MPR View');
+      this.snackBar.open('3D Multi-Planar Reconstruction (Axial, Sagittal, Coronal) Active', 'OK');
     } else {
       this.is3dRendering.set(false);
     }
@@ -432,14 +443,14 @@ export class ViewerComponent implements OnInit, OnDestroy {
   enable3dVolume(): void {
     this.is3dRendering.set(true);
     this.layoutMode.set('3D-MPR');
-    this.toastr.success('3D Volume Rendering Engine Initialized', '3D Volume');
+    this.snackBar.open('3D Volume Rendering Engine Initialized', 'OK', { panelClass: 'snack-success' });
   }
 
   toggle3d(): void {
     this.is3dRendering.update(v => !v);
     if (this.is3dRendering()) {
       this.layoutMode.set('3D-MPR');
-      this.toastr.success('3D Rendering Mode Enabled', '3D PACS');
+      this.snackBar.open('3D Rendering Mode Enabled', 'OK', { panelClass: 'snack-success' });
     } else {
       this.layoutMode.set('1-up');
     }
@@ -462,7 +473,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
     this.windowLevel.set(50);
     this.currentSlice.set(18);
     this.stopCine();
-    this.toastr.info('Viewport transformations reset to default', 'Reset View');
+    this.snackBar.open('Viewport transformations reset to default', 'OK');
   }
 
   onSliceChange(slice: number): void {
@@ -516,7 +527,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
         this.loadSeriesUids(s.studyInstanceUid);
       },
       error: () => {
-        this.toastr.danger('Could not load study information', 'Viewer Error');
+        this.snackBar.open('Could not load study information', 'Dismiss', { panelClass: 'snack-error' });
         this.loading.set(false);
       },
     });
@@ -555,11 +566,11 @@ export class ViewerComponent implements OnInit, OnDestroy {
         this.loadRegions(j.id);
         this.stopPolling();
         this.loadStudy(this.studyId());
-        this.toastr.success('AI Segmentation Analysis Complete', 'Inference Finished');
+        this.snackBar.open('AI Segmentation Analysis Complete', 'OK', { panelClass: 'snack-success' });
       } else if (j.status === 'FAILED') {
         this.stopPolling();
         this.loadStudy(this.studyId());
-        this.toastr.danger('AI Segmentation Pipeline Failed', 'Inference Failed');
+        this.snackBar.open('AI Segmentation Pipeline Failed', 'Dismiss', { panelClass: 'snack-error' });
       }
     });
   }
@@ -569,19 +580,65 @@ export class ViewerComponent implements OnInit, OnDestroy {
     this.pollSub = undefined;
   }
 
-  triggerAnalysis(): void {
+  /**
+   * Open the model picker. Always asks the server again, so a model an administrator has
+   * just switched on or off is reflected immediately. If the per-study list is unavailable,
+   * fall back to the description estimate — still limited to switched-on models.
+   */
+  toggleAiMenu(): void {
+    if (this.aiMenuOpen()) { this.aiMenuOpen.set(false); return; }
+    if (!this.canTriggerAnalysis()) return;
+    this.aiMenuOpen.set(true);
+    this.aiPlanLoading.set(true);
+    this.analysisService.getAiPlan(this.studyId()).pipe(
+      catchError(() => this.analysisService.listAiModels().pipe(
+        map(switches => fallbackPlan(this.study(), switches)),
+        catchError(() => of<AiPlan>({
+          modality: null, regions: [], functions: [], fromServer: false,
+          reason: 'Could not reach the server to check which AI models are switched on. Try again shortly.',
+        })),
+      )),
+    ).subscribe(plan => {
+      this.aiPlan.set(plan);
+      // Experimental models are never pre-ticked: the radiologist must opt in knowingly.
+      this.aiSelected.set(new Set(this.runnableFunctions().filter(f => !f.experimental).map(f => f.id)));
+      this.aiPlanLoading.set(false);
+    });
+  }
+
+  toggleAiFunction(id: string): void {
+    this.aiSelected.update(s => {
+      const next = new Set(s);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
+
+  /** Run the ticked models, or every listed (fitting, switched-on) model when `all` is true. */
+  runAi(all: boolean): void {
+    const runnable = new Set(this.runnableFunctions().map(f => f.id));
+    const ids = all ? [...runnable] : [...this.aiSelected()].filter(id => runnable.has(id));
+    if (!ids.length) return;
+    this.aiMenuOpen.set(false);
+    this.triggerAnalysis(ids);
+  }
+
+  triggerAnalysis(models: string[] = []): void {
     if (!this.canTriggerAnalysis()) return;
     this.triggeringAnalysis.set(true);
-    this.analysisService.triggerAnalysis(this.studyId()).subscribe({
+    this.analysisService.triggerAnalysis(this.studyId(), models).subscribe({
       next: (j) => {
         this.job.set(j);
         this.triggeringAnalysis.set(false);
         this.startPolling();
         this.loadStudy(this.studyId());
-        this.toastr.info('AI Analysis Job queued on MONAI server', 'Job Dispatched');
+        const names = (this.aiPlan()?.functions ?? []).filter(f => models.includes(f.id)).map(f => f.name);
+        this.snackBar.open(
+          names.length ? `AI queued: ${names.join(', ')}` : 'AI queued: all models that fit this study', 'OK',
+          { duration: 5000 });
       },
       error: (err) => {
-        this.toastr.danger(err.error?.error ?? 'Failed to trigger AI analysis', 'Dispatch Error');
+        this.snackBar.open(err.error?.error ?? 'Failed to trigger AI analysis', 'Dismiss', { panelClass: 'snack-error' });
         this.triggeringAnalysis.set(false);
       },
     });
@@ -590,13 +647,13 @@ export class ViewerComponent implements OnInit, OnDestroy {
   reviewRegion(regionId: string, decision: 'ACCEPTED' | 'REJECTED'): void {
     this.analysisService.reviewRegion(regionId, decision).pipe(
       catchError(err => {
-        this.toastr.danger(err.error?.error ?? 'Failed to review region', 'Review Error');
+        this.snackBar.open(err.error?.error ?? 'Failed to review region', 'Dismiss', { panelClass: 'snack-error' });
         return of(null);
       })
     ).subscribe(updated => {
       if (updated) {
         this.regions.update(list => list.map(r => r.id === updated.id ? updated : r));
-        this.toastr.success(`Region ${decision.toLowerCase()} by reviewer`, 'Review Recorded');
+        this.snackBar.open(`Region ${decision.toLowerCase()} by reviewer`, 'OK', { panelClass: 'snack-success' });
       }
     });
   }

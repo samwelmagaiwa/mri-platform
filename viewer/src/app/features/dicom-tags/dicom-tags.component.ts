@@ -6,25 +6,29 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { switchMap, catchError, of, EMPTY } from 'rxjs';
 
-import {
-  NbCardModule, NbButtonModule, NbIconModule, NbSpinnerModule,
-  NbTooltipModule, NbInputModule, NbBadgeModule, NbAlertModule,
-  NbToastrService,
-} from '@nebular/theme';
+import { RouterLink } from '@angular/router';
+import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { DicomMetaService } from './dicom-meta.service';
 import { StudyService } from '../../core/services/study.service';
 import { SeriesMeta, DicomSection, DicomTag } from './dicom-meta.model';
 import { StudyDetail } from '../../core/models/study.model';
+import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 
 @Component({
   selector: 'app-dicom-tags',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CommonModule, FormsModule,
-    NbCardModule, NbButtonModule, NbIconModule, NbSpinnerModule,
-    NbTooltipModule, NbInputModule, NbBadgeModule, NbAlertModule,
+    CommonModule, FormsModule, RouterLink,
+    MatToolbarModule, MatProgressBarModule, MatButtonModule, MatIconModule,
+    MatProgressSpinnerModule, MatTooltipModule, StatusBadgeComponent,
   ],
   templateUrl: './dicom-tags.component.html',
   styleUrl: './dicom-tags.component.scss',
@@ -34,9 +38,10 @@ export class DicomTagsComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly studyService = inject(StudyService);
   private readonly metaService = inject(DicomMetaService);
-  private readonly toastr = inject(NbToastrService);
+  private readonly snackBar = inject(MatSnackBar);
 
   // ── State ──────────────────────────────────────────────────────────────────
+  readonly studyId = signal<string>('');
   readonly study = signal<StudyDetail | null>(null);
   readonly seriesList = signal<SeriesMeta[]>([]);
   readonly activeSeries = signal<SeriesMeta | null>(null);
@@ -78,10 +83,20 @@ export class DicomTagsComponent implements OnInit {
     this.filteredSections().reduce((n, s) => n + s.tags.length, 0),
   );
 
+  readonly initials = computed(() => {
+    const parts = (this.study()?.patientName || '').replace(/\^/g, ' ').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '?';
+    return ((parts[0][0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+  });
+
+  readonly allCollapsed = computed(() =>
+    this.sections().length > 0 && this.sections().every((s) => s.collapsed));
+
   // ── Lifecycle ─────────────────────────────────────────────────────────────
 
   ngOnInit(): void {
     const studyId = this.route.snapshot.paramMap.get('studyId')!;
+    this.studyId.set(studyId);
 
     this.studyService.getStudy(studyId).pipe(
       catchError(() => { this.loadingStudy.set(false); return EMPTY; }),
@@ -154,6 +169,10 @@ export class DicomTagsComponent implements OnInit {
     );
   }
 
+  setAllCollapsed(collapsed: boolean): void {
+    this.sections.update((secs) => secs.map((s) => ({ ...s, collapsed })));
+  }
+
   copyTag(tag: DicomTag): void {
     const text = `${tag.display}  ${tag.keyword}: ${tag.value}`;
     navigator.clipboard.writeText(text).then(() => {
@@ -168,7 +187,7 @@ export class DicomTagsComponent implements OnInit {
       ...sec.tags.map((t) => `${t.display}  ${t.keyword.padEnd(40)} ${t.value}`),
     ]);
     navigator.clipboard.writeText(lines.join('\n')).then(() => {
-      this.toastr.success('All tags copied to clipboard', 'Copied');
+      this.snackBar.open('All tags copied to clipboard', 'OK', { panelClass: 'snack-success' });
     });
   }
 

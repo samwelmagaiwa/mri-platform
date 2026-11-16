@@ -1,0 +1,318 @@
+// Admin dashboard — layout and tiles modelled on the cdk-admin "dashboard-crm" page.
+// Charts live in ./widgets (pure SVG, no chart library).
+
+:host {
+  display: block;
+}
+
+.dash {
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+// ── Header ────────────────────────────────────────────────────────────────
+.dash-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+
+  h2 { font-size: 1.25rem; font-weight: 600; color: var(--text-primary); }
+  .dash-sub { font-size: .8rem; color: var(--text-secondary); }
+  .updated { font-size: .78rem; color: var(--text-secondary); }
+
+  .spin { animation: spin 1s linear infinite; }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.top-progress { margin-bottom: 12px; }
+
+.error-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  background: #ffebee;
+  color: #c62828;
+  border-radius: 4px;
+  font-size: .85rem;
+}
+
+// ── Grid rows ─────────────────────────────────────────────────────────────
+.row {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.row-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.row-2     { grid-template-columns: 1.5fr 1.5fr 1fr; }   // 37.5 / 37.5 / 25
+.row-3     { grid-template-columns: 3fr 1fr; }           // 75 / 25
+.row-rings { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+@media (max-width: 1280px) {
+  .row-2 { grid-template-columns: 1fr 1fr; }
+  .row-2 .today-tile { grid-column: 1 / -1; min-height: 200px; }
+  .row-3 { grid-template-columns: 2fr 1fr; }
+}
+@media (max-width: 1100px) {
+  .row-cards, .row-rings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .row-cards, .row-rings, .row-2, .row-3 { grid-template-columns: minmax(0, 1fr); }
+}
+
+// Shared lift-on-hover (cdk-admin .nav-item)
+%lift {
+  transition: transform .6s cubic-bezier(.165, .84, .44, 1), box-shadow .6s;
+  &:hover { transform: translateY(-4px); box-shadow: 0 16px 20px rgba(0, 0, 0, .16); }
+}
+
+// ── Row 1 · split KPI cards ──────────────────────────────────────────────
+.dashcard {
+  @extend %lift;
+  display: flex;
+  height: 120px;
+  overflow: hidden;
+  color: #fff;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover { text-decoration: none; }
+
+  .dc-icon {
+    flex: 0 0 40%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    mat-icon { font-size: 44px; width: 44px; height: 44px; color: #fff; }
+  }
+
+  .dc-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+  }
+
+  .dc-num {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 2.6rem;
+    line-height: 1.1;
+  }
+
+  .dc-title {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid rgba(255, 255, 255, .85);
+    font-size: .95rem;
+    letter-spacing: .3px;
+    text-align: center;
+    white-space: nowrap;
+  }
+}
+
+// ── Panels (white chart cards) ───────────────────────────────────────────
+.panel {
+  background: var(--surface);
+  padding: 14px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  min-height: 300px;
+}
+
+.panel-title {
+  text-align: center;
+  font-size: .85rem;
+  font-weight: 700;
+  letter-spacing: .5px;
+  color: #555;
+  margin-bottom: 8px;
+}
+
+.empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: .85rem;
+
+  mat-icon { font-size: 40px; width: 40px; height: 40px; opacity: .4; }
+  &.small { padding: 24px 0; mat-icon { font-size: 28px; width: 28px; height: 28px; } }
+}
+
+// ── Row 2 · today tile (replaces weather) ────────────────────────────────
+.today-tile {
+  @extend %lift;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 20px;
+  color: #fff;
+  background:
+    radial-gradient(circle at 80% 15%, rgba(255, 255, 255, .18), transparent 45%),
+    linear-gradient(160deg, #9fa8da 0%, #7986cb 100%);
+  text-align: center;
+
+  .today-icon { font-size: 40px; width: 40px; height: 40px; }
+  .today-num  { font-size: 3rem; font-weight: 300; line-height: 1.1; }
+  .today-num sup { font-size: .9rem; margin-left: 6px; letter-spacing: 1px; vertical-align: super; }
+  .today-sub  { font-size: .85rem; opacity: .9; }
+  .today-place { margin-top: 10px; font-size: 1.1rem; letter-spacing: .5px; }
+}
+
+// ── Row 3 · images tile (replaces live share value) ──────────────────────
+.share-tile {
+  @extend %lift;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 300px;
+  overflow: hidden;
+  color: #fff;
+  background: #4db6ac;
+
+  .share-num {
+    width: 100%;
+    text-align: center;
+    font-size: 3rem;
+    font-weight: 300;
+    padding: 14px 0 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, .25);
+  }
+  .share-label { margin-top: 12px; font-size: 1.3rem; font-weight: 600; }
+  .share-note  { font-size: .75rem; opacity: .85; margin-top: 2px; }
+  .share-spark { position: absolute; left: 0; right: 0; bottom: 0; height: 55%; }
+  .share-foot  {
+    position: absolute; bottom: 8px; left: 0; right: 0;
+    text-align: center; font-size: .72rem; opacity: .85; letter-spacing: .3px;
+  }
+}
+
+// ── Row 4 · rings ────────────────────────────────────────────────────────
+.row-rings app-ring-progress { min-height: 100%; }
+
+// ── Row 5 · modality report ──────────────────────────────────────────────
+.report {
+  background: var(--surface);
+  padding: 20px 28px 24px;
+  margin-bottom: 24px;
+}
+
+.report-title {
+  font-size: 1.5rem;
+  font-weight: 400;
+  letter-spacing: .5px;
+  color: #212121;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--divider);
+  margin-bottom: 12px;
+}
+
+.report-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 40px;
+
+  @media (max-width: 1000px) { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+}
+
+.report-table {
+  width: 100%;
+  align-self: start;
+  border-collapse: collapse;
+  font-size: .95rem;
+
+  th {
+    text-align: left;
+    font-size: .72rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--divider);
+  }
+  td {
+    padding: 16px 12px;
+    border-bottom: 1px solid var(--divider);
+    color: #212121;
+  }
+  .num { text-align: right; }
+  tbody tr:hover { background: #e8eaf6; }
+
+  .mod-chip {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 4px;
+    background: #e8eaf6;
+    color: #3949ab;
+    font-weight: 600;
+    font-size: .8rem;
+  }
+
+  .share-cell { display: inline-flex; align-items: center; gap: 10px; justify-content: flex-end; }
+  .share-bar {
+    width: 80px; height: 6px; border-radius: 3px; background: #eeeeee; overflow: hidden;
+    span { display: block; height: 100%; background: #7986cb; border-radius: 3px; }
+  }
+  .empty-row { text-align: center; color: var(--text-secondary); padding: 32px 12px; }
+}
+
+.recent {
+  .recent-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 4px;
+    border-bottom: 1px solid var(--divider);
+
+    h4 {
+      font-size: .72rem; font-weight: 600; letter-spacing: 1px;
+      text-transform: uppercase; color: var(--text-secondary);
+    }
+    .see-all {
+      display: inline-flex; align-items: center; font-size: .8rem;
+      mat-icon { font-size: 18px; width: 18px; height: 18px; }
+    }
+  }
+}
+
+.recent-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--divider);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover { background: #e8eaf6; }
+
+  .avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: #7986cb; color: #fff; font-weight: 600;
+  }
+  .recent-main { flex: 1; min-width: 0; }
+  .recent-name {
+    font-weight: 600; color: #212121;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .recent-meta { font-size: .78rem; color: var(--text-secondary); margin-top: 2px; }
+}

@@ -1,0 +1,217 @@
+<div class="sd-root">
+
+  <!-- ══ Patient banner ════════════════════════════════════════════════════ -->
+  <header class="sd-banner">
+    <a mat-stroked-button class="sd-back" routerLink="/worklist">
+      <mat-icon>arrow_back</mat-icon><span class="sd-back__label">Worklist</span>
+    </a>
+    <div class="sd-avatar">{{ initials() }}</div>
+    <div class="sd-banner__identity">
+      <span class="sd-banner__eyebrow">Study details</span>
+      <span class="sd-banner__name">{{ study()?.patientName || (loading() ? 'Loading…' : 'Unknown patient') }}</span>
+      @if (study(); as s) {
+        <div class="sd-banner__meta">
+          <span class="sd-chip"><mat-icon>badge</mat-icon>{{ s.patientId || '—' }}</span>
+          <span class="sd-chip"><mat-icon>event</mat-icon>{{ s.studyDate || '—' }}</span>
+          <span class="sd-chip sd-chip--modality">{{ s.modality || '—' }}</span>
+        </div>
+      }
+    </div>
+    @if (study(); as s) {
+      <div class="sd-banner__actions">
+        <span class="sd-badge-wrap"><app-status-badge [status]="s.status" /></span>
+        <a mat-flat-button class="sd-btn-white" [routerLink]="['/report', studyId()]">
+          <mat-icon>description</mat-icon> Report
+        </a>
+        <a mat-stroked-button class="sd-btn-ghost" [routerLink]="['/viewer', studyId()]">
+          <mat-icon>visibility</mat-icon> Viewer
+        </a>
+        @if (canUseSlicer()) {
+          <button mat-stroked-button class="sd-btn-ghost" (click)="openInSlicer()"
+                  [disabled]="launchingSlicer() || !s.studyInstanceUid"
+                  matTooltip="Download this study into 3D Slicer on this computer (Slicer 5.2 or newer must be installed)">
+            <mat-icon>view_in_ar</mat-icon> 3D Slicer
+          </button>
+        }
+      </div>
+    }
+  </header>
+
+  @if (loading()) { <mat-progress-bar mode="indeterminate" class="sd-loading"></mat-progress-bar> }
+
+  @if (error()) {
+    <div class="sd-error">
+      <mat-icon>error_outline</mat-icon><span>{{ error() }}</span>
+      <button mat-stroked-button (click)="load()"><mat-icon>refresh</mat-icon> Retry</button>
+    </div>
+  }
+
+  @if (study(); as s) {
+
+    <!-- ══ Summary tiles ═══════════════════════════════════════════════════ -->
+    <section class="sd-tiles">
+      <div class="sd-tile sd-tile--indigo">
+        <mat-icon>medical_services</mat-icon>
+        <div><span class="sd-tile__value">{{ s.modality || '—' }}</span><span class="sd-tile__label">Modality</span></div>
+      </div>
+      <div class="sd-tile sd-tile--blue">
+        <mat-icon>layers</mat-icon>
+        <div><span class="sd-tile__value">{{ s.series.length || s.seriesCount }}</span><span class="sd-tile__label">Series</span></div>
+      </div>
+      <div class="sd-tile sd-tile--teal">
+        <mat-icon>photo_library</mat-icon>
+        <div><span class="sd-tile__value">{{ totalImages() | number }}</span><span class="sd-tile__label">Images</span></div>
+      </div>
+      <div class="sd-tile" [class.sd-tile--green]="job()?.status === 'DONE'"
+           [class.sd-tile--orange]="job()?.status === 'QUEUED' || job()?.status === 'RUNNING'"
+           [class.sd-tile--red]="job()?.status === 'FAILED'" [class.sd-tile--grey]="!job()">
+        <mat-icon>psychology</mat-icon>
+        <div>
+          <span class="sd-tile__value">{{ job() ? (job()!.status === 'DONE' ? findings().length : job()!.status) : '—' }}</span>
+          <span class="sd-tile__label">{{ job()?.status === 'DONE' ? 'AI findings' : 'AI analysis' }}</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ Info cards ══════════════════════════════════════════════════════ -->
+    <section class="sd-grid">
+      @for (card of [
+        { title: 'Patient Demographics', icon: 'person', rows: patientRows() },
+        { title: 'Study Information', icon: 'article', rows: studyRows() },
+        { title: 'Institution & Referral', icon: 'local_hospital', rows: referralRows() }
+      ]; track card.title) {
+        <article class="sd-card mat-elevation-z2">
+          <mat-toolbar class="sd-card__head">
+            <mat-icon>{{ card.icon }}</mat-icon>
+            <h2>{{ card.title }}</h2>
+          </mat-toolbar>
+          <dl class="sd-rows">
+            @for (r of card.rows; track r.label) {
+              <div class="sd-row" [class.sd-row--wide]="r.wide">
+                <dt>{{ r.label }}</dt>
+                <dd [class.mono]="r.mono" [class.muted]="r.value === '—'">
+                  <span class="sd-row__value">{{ r.value }}</span>
+                  @if (r.copy && r.value !== '—') {
+                    <button type="button" class="sd-copy" (click)="copy(r.value, r.label)"
+                            [matTooltip]="'Copy ' + r.label" [attr.aria-label]="'Copy ' + r.label">
+                      <mat-icon>content_copy</mat-icon>
+                    </button>
+                  }
+                </dd>
+              </div>
+            }
+          </dl>
+        </article>
+      }
+    </section>
+
+    <!-- ══ AI-assisted analysis ════════════════════════════════════════════ -->
+    <article class="sd-card sd-card--ai mat-elevation-z2">
+      <mat-toolbar class="sd-card__head">
+        <mat-icon>bolt</mat-icon>
+        <h2>AI-Assisted Analysis</h2>
+        @if (job(); as j) {
+          <span class="status-pill {{ jobPill(j.status) }}"><span class="dot"></span>{{ j.status }}</span>
+        }
+        <span class="spacer"></span>
+        @if (hasAiImages()) {
+          <a mat-stroked-button class="sd-head-btn" [routerLink]="['/ai-findings', studyId()]">
+            <mat-icon>compare</mat-icon><span class="btn-label">AI findings on images</span>
+          </a>
+        }
+      </mat-toolbar>
+
+      <div class="sd-ai">
+        <div class="sd-advisory">
+          <mat-icon>warning</mat-icon>
+          <span>Output is <strong>advisory only</strong> — radiologist confirmation required.</span>
+        </div>
+
+        @if (!job()) {
+          <div class="sd-ai__empty">
+            <mat-icon>science</mat-icon>
+            <span>No AI analysis has been run for this study.</span>
+            <a mat-flat-button class="sd-btn-primary" [routerLink]="['/viewer', studyId()]">
+              <mat-icon>auto_awesome</mat-icon> Run AI in the viewer
+            </a>
+          </div>
+        } @else {
+          <div class="sd-ai__facts">
+            <div><span>Pipeline</span><strong class="mono">{{ job()!.modelName }} v{{ job()!.modelVersion }}</strong></div>
+            <div><span>Models run</span><strong>{{ aiModels().length ? aiModels().join(', ') : '—' }}</strong></div>
+            <div><span>Requested</span><strong>{{ job()!.requestedAt ? (job()!.requestedAt | date: 'dd MMM yyyy, HH:mm') : '—' }}</strong></div>
+            <div><span>Completed</span><strong>{{ job()!.completedAt ? (job()!.completedAt | date: 'dd MMM yyyy, HH:mm') : '—' }}</strong></div>
+          </div>
+
+          @if (notAnalysedReason(); as reason) {
+            <div class="sd-reason"><mat-icon>info</mat-icon><span><strong>Not analysed.</strong> {{ reason }}</span></div>
+          }
+
+          @if (job()!.status === 'DONE') {
+            <table class="rtable sd-findings">
+              <thead>
+                <tr><th class="col-num">#</th><th class="cell-left">Finding</th><th>Measurements</th>
+                    <th>Confidence</th><th>Review</th></tr>
+              </thead>
+              <tbody>
+                @for (f of findings(); track f.region.id; let i = $index) {
+                  <tr>
+                    <td class="col-num" data-label="#">{{ i + 1 }}</td>
+                    <td class="cell-left" data-label="Finding">
+                      <span class="sd-swatch" [style.background]="findingColor(f)"></span>{{ f.region.label }}
+                    </td>
+                    <td data-label="Measurements">{{ findingSummary(f) }}</td>
+                    <td data-label="Confidence">{{ f.region.confidence | percent: '1.0-0' }}</td>
+                    <td data-label="Review">
+                      <span class="status-pill {{ reviewPill(f.region.reviewStatus) }}">
+                        <span class="dot"></span>{{ f.region.reviewStatus }}
+                      </span>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr class="empty-row"><td colspan="5">The AI did not report any finding for this study.</td></tr>
+                }
+              </tbody>
+            </table>
+            <div class="sd-ai__actions">
+              <a mat-stroked-button class="sd-btn-outline" [routerLink]="['/viewer', studyId()]">
+                <mat-icon>check_box</mat-icon> Review AI regions
+              </a>
+              <a mat-flat-button class="sd-btn-primary" [routerLink]="['/report', studyId()]">
+                <mat-icon>edit_note</mat-icon> Write report
+              </a>
+            </div>
+          }
+        }
+      </div>
+    </article>
+
+    <!-- ══ DICOM series (responsive table) ═════════════════════════════════ -->
+    <article class="sd-card mat-elevation-z2">
+      <mat-toolbar class="sd-card__head">
+        <mat-icon>layers</mat-icon>
+        <h2>DICOM Series</h2>
+        <span class="header-count">{{ s.series.length }}</span>
+      </mat-toolbar>
+      <div class="sd-table-wrap">
+        <table class="rtable">
+          <thead>
+            <tr><th class="col-num">No.</th><th class="cell-left">Description</th><th>Modality</th><th>Images</th></tr>
+          </thead>
+          <tbody>
+            @for (ser of sortedSeries(); track ser.id) {
+              <tr>
+                <td class="col-num" data-label="No.">{{ ser.seriesNumber ?? '—' }}</td>
+                <td class="cell-left" data-label="Description">{{ ser.description || 'Unnamed series' }}</td>
+                <td data-label="Modality"><span class="status-pill pill-blue">{{ ser.modality || '—' }}</span></td>
+                <td data-label="Images">{{ ser.imageCount | number }}</td>
+              </tr>
+            } @empty {
+              <tr class="empty-row"><td colspan="4">No series recorded for this study.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </article>
+  }
+</div>

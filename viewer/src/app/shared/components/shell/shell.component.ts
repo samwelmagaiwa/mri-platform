@@ -1,94 +1,135 @@
-import { Component, inject, computed, OnInit, OnDestroy } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, DestroyRef, inject, computed, signal, ViewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { NavigationEnd, Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter } from 'rxjs';
 import { CommonModule } from '@angular/common';
-import { Subscription, filter } from 'rxjs';
+import { MatSidenavModule, MatSidenav } from '@angular/material/sidenav';
+import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatIconModule } from '@angular/material/icon';
+import { MatButtonModule } from '@angular/material/button';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatDividerModule } from '@angular/material/divider';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../../core/auth/auth.service';
 
-// ── Nebular ──────────────────────────────────────────────────────────────────
-import {
-  NbLayoutModule,
-  NbSidebarModule,
-  NbSidebarService,
-  NbMenuModule,
-  NbMenuService,
-  NbContextMenuModule,
-  NbActionsModule,
-  NbButtonModule,
-  NbIconModule,
-  NbUserModule,
-  NbMenuItem,
-} from '@nebular/theme';
+interface NavItem {
+  label: string;
+  icon: string;
+  route: string;
+  /** Section heading shown above this item (expanded sidebar only). */
+  section?: string;
+}
+
+/** Below this width the sidebar collapses to the icon-only rail. */
+const COMPACT_QUERY = '(max-width: 960px)';
 
 @Component({
   selector: 'app-shell',
   standalone: true,
   imports: [
-    RouterOutlet,
     CommonModule,
-    // Nebular layout pieces
-    NbLayoutModule,
-    NbSidebarModule,
-    NbMenuModule,
-    NbContextMenuModule,
-    NbActionsModule,
-    NbButtonModule,
-    NbIconModule,
-    NbUserModule,
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    MatSidenavModule,
+    MatToolbarModule,
+    MatIconModule,
+    MatButtonModule,
+    MatMenuModule,
+    MatDividerModule,
+    MatTooltipModule,
   ],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
 })
-export class ShellComponent implements OnInit, OnDestroy {
+export class ShellComponent {
   private readonly auth = inject(AuthService);
-  private readonly menuService = inject(NbMenuService);
-  private readonly sidebarService = inject(NbSidebarService);
-  private menuSub?: Subscription;
+  private readonly breakpoints = inject(BreakpointObserver);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
+
+  /** Pages that take over the whole window (the OHIF viewer) — hide the sidebar there. */
+  readonly fullscreen = signal(isFullscreenUrl(this.router.url));
+
+  @ViewChild('sidenav') sidenav!: MatSidenav;
 
   readonly username = computed<string>(() => this.auth.currentUser()?.username ?? 'User');
+  readonly userInitial = computed<string>(() => (this.auth.currentUser()?.username?.[0] ?? 'U').toUpperCase());
   readonly userRoles = computed<string[]>(() => this.auth.currentUser()?.roles ?? []);
+  readonly canUseSlicer = this.auth.canUseSlicer;
 
-  /** Toggles the sidebar between expanded (wide) and compacted (narrow icon-only) modes */
-  toggleSidebar(): void {
-    this.sidebarService.toggle(true, 'main-sidebar');
-  }
+  /** true = full 250px sidebar, false = 80px icon-only rail (cdk-admin drawer). */
+  readonly sidenavOpen = signal(!this.breakpoints.isMatched(COMPACT_QUERY));
 
-  /** Context-menu items on the user avatar */
-  readonly userMenu: NbMenuItem[] = [
-    { title: 'Change Password', icon: 'lock-outline', link: '/change-password' },
-    { title: 'Sign Out',        icon: 'log-out-outline' },
-  ];
-
-  /** Sidebar nav items — reactive so they update when auth state changes */
-  readonly items = computed<NbMenuItem[]>(() => {
+  /** Main role shown under the avatar. */
+  readonly primaryRole = computed<string>(() => {
     const roles = this.userRoles();
-    return [
-      { title: 'Worklist',   icon: 'list-outline',      link: '/worklist', home: true },
-      ...(roles.includes('ADMIN') || roles.includes('ML_ENGINEER')
-        ? [{ title: 'AI Models', icon: 'hard-drive-outline', link: '/models' }]
-        : []),
-      ...(roles.includes('ADMIN') || roles.includes('TECHNICIAN')
-        ? [{ title: 'Upload',    icon: 'upload-outline',    link: '/upload' }]
-        : []),
-      ...(roles.includes('ADMIN')
-        ? [
-            { title: 'User Admin', icon: 'people-outline',    link: '/admin' },
-            { title: 'Audit Log',  icon: 'clipboard-outline', link: '/audit' },
-          ]
-        : []),
-    ];
+    const order = ['ADMIN', 'RADIOLOGIST', 'ML_ENGINEER', 'TECHNICIAN', 'CLINICIAN'];
+    return order.find(r => roles.includes(r)) ?? roles[0] ?? '';
   });
 
-  ngOnInit(): void {
-    this.menuSub = this.menuService.onItemClick()
-      .pipe(filter(({ tag }) => tag === 'user-context-menu'))
-      .subscribe(({ item }) => {
-        if (item.title === 'Sign Out') {
-          this.auth.logout();
-        }
-      });
+  constructor() {
+    // Collapse to the icon rail automatically on small screens.
+    this.breakpoints
+      .observe(COMPACT_QUERY)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(state => this.sidenavOpen.set(!state.matches));
+
+    this.router.events
+      .pipe(
+        filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(e => this.fullscreen.set(isFullscreenUrl(e.urlAfterRedirects)));
   }
 
-  ngOnDestroy(): void {
-    this.menuSub?.unsubscribe();
+  toggleSidenav(): void {
+    this.sidenavOpen.update(v => !v);
   }
+
+  roleLabel(role: string): string {
+    return role.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+  }
+
+  logout(): void {
+    this.auth.logout();
+  }
+
+  readonly navItems = computed<NavItem[]>(() => {
+    const roles = this.userRoles();
+    const items: NavItem[] = [];
+    if (roles.includes('ADMIN')) {
+      items.push({ label: 'Dashboard', icon: 'dashboard', route: '/dashboard', section: 'Overview' });
+    }
+    items.push({ label: 'Worklist',    icon: 'list',          route: '/worklist',
+                 section: roles.includes('ADMIN') ? undefined : 'Clinical' });
+    // Clinical workflow items (all authenticated users)
+    items.push(
+      { label: 'Report Templates', icon: 'description',    route: '/report-templates', section: 'Clinical' },
+      { label: 'FHIR Orders',      icon: 'medication',     route: '/fhir-orders' },
+      { label: 'Research Export',  icon: 'science',        route: '/research-exports' },
+      { label: 'Notifications',    icon: 'notifications',  route: '/notifications' },
+    );
+    if (roles.includes('ADMIN') || roles.includes('ML_ENGINEER')) {
+      items.push({ label: 'AI Models',    icon: 'memory',      route: '/models',       section: 'AI' });
+      items.push({ label: 'AI Analytics', icon: 'analytics',   route: '/ai-analytics' });
+    }
+    if (roles.includes('ADMIN') || roles.includes('TECHNICIAN')) {
+      items.push({ label: 'Upload',       icon: 'cloud_upload', route: '/upload' });
+    }
+    if (roles.includes('ADMIN')) {
+      items.push(
+        { label: 'User Admin',  icon: 'people',       route: '/admin',        section: 'Administration' },
+        { label: 'Departments', icon: 'business',     route: '/departments' },
+        { label: 'DICOM Nodes', icon: 'wifi',         route: '/dicom-nodes' },
+        { label: 'Audit Log',   icon: 'assignment',   route: '/audit' },
+      );
+    }
+    return items;
+  });
+}
+
+function isFullscreenUrl(url: string): boolean {
+  return url.startsWith('/viewer/');
 }

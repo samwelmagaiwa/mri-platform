@@ -1,270 +1,285 @@
-.upload-page {
+// Upload DICOM Images — cdk-admin template look (shared partial)
+// plus drop zone, progress, result tiles and the side info panel.
+@use '../../shared/styles/responsive-table';
+
+$blue: #327ebd;
+
+.table-holder { max-width: 1300px; }
+.table-container { padding-bottom: 20px; }
+
+.tg-icon { font-size: 18px; width: 18px; height: 18px; vertical-align: -3px; margin-right: 2px; }
+
+.formats {
   display: flex;
-  justify-content: center;
-  padding: 2rem 1rem;
-}
-
-.upload-card {
-  width: 100%;
-  max-width: 660px;
-
-  nb-card-header {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 1.1rem;
-    font-weight: 600;
-  }
-
-  .header-icon {
-    font-size: 1.3rem;
-  }
-}
-
-/* ── Mode tabs ──────────────────────────────────────────────────────────── */
-
-.mode-tabs {
-  display: flex;
-  gap: 0;
-  margin-bottom: 1.25rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.mode-tab {
-  flex: 1;
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  padding: 0.55rem 1rem;
-  font-size: 0.88rem;
-  font-weight: 600;
-  background: transparent;
-  border: none;
-  color: #8f9bb3;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  gap: 6px;
+  font-size: .8rem;
+  color: #5f6578;
 
-  nb-icon { font-size: 1rem; }
-
-  &:not(:last-child) {
-    border-right: 1px solid rgba(255, 255, 255, 0.1);
+  code {
+    padding: 1px 7px;
+    border-radius: 4px;
+    background: #e8eaf6;
+    color: #3949ab;
+    font-size: .76rem;
   }
-
-  &:hover:not(&--active) {
-    background: rgba(255, 255, 255, 0.04);
-    color: #c8d0e0;
-  }
-
-  &--active {
-    background: rgba(53, 140, 253, 0.15);
-    color: #358cfd;
-  }
+  .sep { opacity: .5; }
 }
 
-/* ── Drop zone ──────────────────────────────────────────────────────────── */
+// ── Layout ────────────────────────────────────────────────────────────────
+.upload-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(260px, 1fr);
+  gap: 20px;
+  align-items: start;
+
+  @media (max-width: 1100px) { grid-template-columns: minmax(0, 1fr); }
+}
+
+// ── Drop zone ─────────────────────────────────────────────────────────────
+.file-input { display: none; }
 
 .drop-zone {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  padding: 2.5rem 1.5rem;
-  border: 2px dashed rgba(255, 255, 255, 0.15);
-  border-radius: 10px;
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+  gap: 6px;
+  min-height: 250px;
+  padding: 28px 20px;
+  border: 2px dashed #9fb8d4;
+  border-radius: 6px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(50, 126, 189, .07), transparent 60%),
+    #f8fafd;
   text-align: center;
+  cursor: pointer;
+  transition: border-color .2s, background-color .2s, transform .2s, box-shadow .2s;
 
-  &:hover,
-  &--over {
-    border-color: #358cfd;
-    background: rgba(53, 140, 253, 0.06);
+  &:hover, &:focus-visible { border-color: $blue; box-shadow: 0 6px 18px rgba(50, 126, 189, .12); outline: none; }
+
+  &.over {
+    border-color: $blue;
+    border-style: solid;
+    background-color: rgba(50, 126, 189, .08);
+    transform: scale(1.01);
   }
 
-  &--has-file {
-    border-color: #00d68f;
-    background: rgba(0, 214, 143, 0.04);
+  &.has-file {
+    border-style: solid;
+    border-color: #66bb6a;
+    background: rgba(102, 187, 106, .06);
+    .dz-icon { background: #66bb6a; }
   }
-}
 
-.file-input {
-  display: none;
-}
+  &.busy { cursor: progress; opacity: .75; }
 
-.drop-icon {
-  font-size: 2.5rem;
-  color: #6b7a99;
-}
+  .dz-icon {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: $blue;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 8px;
+    box-shadow: 0 6px 14px rgba(50, 126, 189, .3);
+    transition: background .2s;
 
-.drop-text {
-  margin: 0;
-  font-size: 0.95rem;
-  color: #c8d0e0;
+    mat-icon { font-size: 36px; width: 36px; height: 36px; }
+  }
 
-  &.file-name {
+  .dz-title { font-size: 1.15rem; font-weight: 500; color: #263238; }
+  .dz-title.file-name { font-family: 'Cascadia Mono', Consolas, monospace; font-size: 1rem; word-break: break-all; }
+  .dz-sub   { font-size: .85rem; color: #607d8b; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+  .dz-sub strong { color: $blue; }
+
+  .count-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 10px;
+    border-radius: 12px;
+    background: #e8eaf6;
+    color: #3949ab;
     font-weight: 600;
-    word-break: break-all;
-    color: #00d68f;
+    mat-icon { font-size: 16px; width: 16px; height: 16px; }
   }
 }
 
-.drop-hint {
-  margin: 0;
-  font-size: 0.8rem;
-  color: #6b7a99;
+// ── Folder preview table ──────────────────────────────────────────────────
+.rtable.preview {
+  margin-top: 14px;
 
-  code {
-    font-family: monospace;
-    background: rgba(255, 255, 255, 0.07);
-    padding: 0 0.3rem;
-    border-radius: 3px;
-    font-size: 0.75rem;
+  .col-size { width: 110px; color: #5f6578; }
+  .fname {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Cascadia Mono', Consolas, monospace;
+    font-size: .8rem;
+    mat-icon { flex-shrink: 0; font-size: 17px; width: 17px; height: 17px; color: #7986cb; }
   }
+  .more-row td { color: #5f6578; font-style: italic; background: #fff; }
 }
 
-/* ── Folder meta badges ─────────────────────────────────────────────────── */
-
-.folder-meta {
+// ── Progress ──────────────────────────────────────────────────────────────
+.progress-box {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  margin-top: 0.25rem;
+  gap: 16px;
+  margin-top: 16px;
+  padding: 16px 18px;
+  border: 1px solid #d6e2ef;
+  border-radius: 6px;
+  background: #f5f9fd;
 
-  &__badge {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 3px 10px;
-    border-radius: 20px;
-    background: rgba(53, 140, 253, 0.15);
-    color: #358cfd;
-    font-size: 0.78rem;
-    font-weight: 600;
-
-    nb-icon { font-size: 0.85rem; }
-  }
-
-  &__size {
-    font-size: 0.78rem;
-    color: #6b7a99;
-  }
+  .progress-text { flex: 1; min-width: 0; }
+  .progress-row { display: flex; justify-content: space-between; margin-bottom: 8px; color: #37474f; }
+  .progress-row strong { color: $blue; font-size: 1.05rem; }
+  .progress-hint { display: block; margin-top: 6px; font-size: .78rem; color: #607d8b; }
 }
 
-/* ── File preview list ──────────────────────────────────────────────────── */
+// ── Result tiles (two-tone, dashboard style) ──────────────────────────────
+.result-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
 
-.file-preview {
-  margin-top: 1rem;
+  @media (max-width: 700px) { grid-template-columns: minmax(0, 1fr); }
+}
 
-  &__label {
-    font-size: 0.75rem;
-    font-weight: 700;
-    color: #6b7a99;
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-    margin: 0 0 0.5rem;
-  }
+.tile {
+  display: flex;
+  height: 70px;
+  overflow: hidden;
+  color: #fff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, .14);
+  animation: pop .35s ease both;
 
-  &__list {
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    border-radius: 8px;
-    overflow: hidden;
-  }
-
-  &__row {
+  .tile-icon {
+    flex: 0 0 38%;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.45rem 0.75rem;
-    font-size: 0.8rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-
-    &:last-child { border-bottom: none; }
+    justify-content: center;
+    mat-icon { font-size: 28px; width: 28px; height: 28px; }
   }
-
-  &__icon {
-    font-size: 0.9rem;
-    color: #358cfd;
-    flex-shrink: 0;
-  }
-
-  &__name {
+  .tile-body {
     flex: 1;
-    color: #c8d0e0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &__size {
-    color: #6b7a99;
-    white-space: nowrap;
-    font-size: 0.75rem;
-    flex-shrink: 0;
-  }
-
-  &__more {
-    padding: 0.45rem 0.75rem;
-    font-size: 0.78rem;
-    color: #6b7a99;
-    font-style: italic;
-    background: rgba(255, 255, 255, 0.02);
-  }
-}
-
-/* ── Progress ───────────────────────────────────────────────────────────── */
-
-.progress-section {
-  margin-top: 1.25rem;
-
-  .progress-label {
     display: flex;
-    justify-content: space-between;
-    font-size: 0.85rem;
-    color: #8f9bb3;
-    margin-bottom: 0.4rem;
-  }
-
-  .progress-pct {
-    font-weight: 700;
-    color: #358cfd;
-  }
-
-  .progress-hint {
-    font-size: 0.78rem;
-    color: #6b7a99;
-    margin: 0.4rem 0 0;
-    text-align: center;
-  }
-}
-
-/* ── Result ─────────────────────────────────────────────────────────────── */
-
-.result-section {
-  margin-top: 1.25rem;
-
-  nb-alert {
-    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 0.4rem;
-    margin-bottom: 0.5rem;
+    justify-content: center;
+    .v { font-family: Georgia, 'Times New Roman', serif; font-size: 1.7rem; line-height: 1.1; }
+    .l { font-size: .68rem; letter-spacing: .8px; border-top: 1px solid rgba(255, 255, 255, .8); padding-top: 2px; }
   }
+}
+@keyframes pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+// ── Banners ───────────────────────────────────────────────────────────────
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 4px;
+  border-left: 4px solid;
+  font-size: .88rem;
+  line-height: 1.45;
+
+  mat-icon { flex-shrink: 0; font-size: 20px; width: 20px; height: 20px; }
+
+  &.ok    { background: #e8f5e9; border-color: #66bb6a; color: #1b5e20; }
+  &.info  { background: #e3f2fd; border-color: #42a5f5; color: #0d47a1; }
+  &.warn  { background: #fff3e0; border-color: #ffa726; color: #e65100; }
+  &.error { background: #ffebee; border-color: #ef5350; color: #b71c1c; }
 }
 
 .error-list {
-  margin: 0.5rem 0 0;
-  padding-left: 1.25rem;
-  font-size: 0.82rem;
-  color: #ffaa00;
+  margin: 10px 0 0;
+  padding: 10px 14px 10px 32px;
+  background: #fafafa;
+  border: 1px solid #eee;
+  border-radius: 4px;
+  font-size: .8rem;
+  color: #c62828;
+  max-height: 180px;
+  overflow: auto;
 }
 
-/* ── Footer ─────────────────────────────────────────────────────────────── */
-
-.card-footer {
+// ── Actions ───────────────────────────────────────────────────────────────
+.upload-actions {
   display: flex;
-  gap: 0.75rem;
   justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+
+  .upload-btn { min-width: 150px; height: 42px; }
+  .upload-btn mat-spinner { display: inline-block; margin-right: 6px; }
+  .btn-green { background: #66bb6a; color: #fff; }
+}
+
+// ── Side panel ────────────────────────────────────────────────────────────
+.upload-side {
+  border: 1px solid #d6d9e3;
+  background: #fff;
+
+  h3 {
+    margin: 0;
+    padding: 12px 16px;
+    background: #e3e4ea;
+    color: #4a4f63;
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    border-bottom: 2px solid #c9cddb;
+  }
+
+  .steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    li {
+      display: flex;
+      gap: 12px;
+      padding: 14px 16px;
+      border-bottom: 1px solid #e3e5ec;
+      font-size: .86rem;
+      color: #455a64;
+      line-height: 1.45;
+
+      &:nth-child(even) { background: rgba(145, 151, 187, .12); }
+    }
+    .n {
+      flex-shrink: 0;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: $blue;
+      color: #fff;
+      font-weight: 700;
+      font-size: .8rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    strong { color: #263238; }
+  }
+
+  .side-note {
+    display: flex;
+    gap: 10px;
+    padding: 14px 16px;
+    font-size: .8rem;
+    color: #607d8b;
+    line-height: 1.45;
+
+    mat-icon { flex-shrink: 0; font-size: 18px; width: 18px; height: 18px; color: #90a4ae; }
+  }
 }

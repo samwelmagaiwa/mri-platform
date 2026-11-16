@@ -1,193 +1,136 @@
-<div class="audit-container">
-  <nb-card class="audit-card" [nbSpinner]="loading()" nbSpinnerStatus="primary" nbSpinnerMessage="Fetching audit logs...">
+<div class="table-holder mat-elevation-z4">
 
-    <!-- ── Header ─────────────────────────────────────────── -->
-    <nb-card-header class="audit-header">
-      <div class="header-info">
-        <div class="title-with-icon">
-          <nb-icon icon="shield-outline" status="primary"></nb-icon>
-          <h2>System Audit Trail</h2>
-        </div>
-        <div class="header-tags">
-          <span class="compliance-pill">
-            <nb-icon icon="checkmark-shield-2-outline"></nb-icon>
-            Tanzania PDPA 2022 Compliant
-          </span>
-          <span class="record-count">
-            <strong>{{ totalElements() }}</strong> events recorded
-          </span>
-        </div>
+  <!-- ══ Blue toolbar header ══════════════════════════════════════════════════ -->
+  <mat-toolbar class="table-header">
+    <mat-icon class="header-icon">shield</mat-icon>
+    <h1 class="header-title">System Audit Trail</h1>
+    <span class="header-count">{{ totalElements() | number }} events</span>
+    <span class="compliance" matTooltip="Append-only log of security-relevant events">
+      <mat-icon>verified_user</mat-icon><span class="btn-label">Tanzania PDPA 2022</span>
+    </span>
+    <span class="spacer"></span>
+    <button mat-icon-button (click)="refresh()" matTooltip="Refresh" aria-label="Refresh audit log">
+      <mat-icon>refresh</mat-icon>
+    </button>
+    <button mat-stroked-button class="header-btn" (click)="showFilters.set(!showFilters())">
+      <mat-icon>filter_list</mat-icon>
+      <span class="btn-label">Filters{{ activeFilterCount() ? ' (' + activeFilterCount() + ')' : '' }}</span>
+    </button>
+  </mat-toolbar>
+
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar>
+  }
+
+  <!-- ══ Filter panel ════════════════════════════════════════════════════════ -->
+  @if (showFilters()) {
+    <form class="form-panel" [formGroup]="filters" (ngSubmit)="search()">
+      <div class="form-grid filter-grid">
+        <mat-form-field appearance="outline">
+          <mat-label>User ID</mat-label>
+          <mat-icon matPrefix>person</mat-icon>
+          <input matInput formControlName="userId" placeholder="UUID" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Action</mat-label>
+          <mat-icon matPrefix>timeline</mat-icon>
+          <input matInput formControlName="action" placeholder="e.g. LOGIN" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Resource type</mat-label>
+          <mat-icon matPrefix>category</mat-icon>
+          <input matInput formControlName="resourceType" placeholder="e.g. STUDY" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>From</mat-label>
+          <input matInput formControlName="dateFrom" type="date" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>To</mat-label>
+          <input matInput formControlName="dateTo" type="date" />
+        </mat-form-field>
       </div>
-    </nb-card-header>
+      <div class="form-actions">
+        <button mat-button type="button" (click)="reset()">
+          <mat-icon>filter_alt_off</mat-icon> Reset
+        </button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="loading()">
+          <mat-icon>search</mat-icon> Apply filters
+        </button>
+      </div>
+    </form>
+  }
 
-    <!-- ── Filter Bar ──────────────────────────────────────── -->
-    <div class="audit-filters-bar">
-      <form [formGroup]="filters" (ngSubmit)="search()" class="filter-form">
-        <div class="filter-inputs">
-          <nb-form-field class="filter-field">
-            <nb-icon nbPrefix icon="person-outline"></nb-icon>
-            <input
-              nbInput
-              fullWidth
-              fieldSize="small"
-              formControlName="userId"
-              type="text"
-              placeholder="User ID (UUID)"
-            />
-          </nb-form-field>
-
-          <nb-form-field class="filter-field">
-            <nb-icon nbPrefix icon="activity-outline"></nb-icon>
-            <input
-              nbInput
-              fullWidth
-              fieldSize="small"
-              formControlName="action"
-              type="text"
-              placeholder="Action (e.g. LOGIN)"
-            />
-          </nb-form-field>
-
-          <nb-form-field class="filter-field">
-            <nb-icon nbPrefix icon="cube-outline"></nb-icon>
-            <input
-              nbInput
-              fullWidth
-              fieldSize="small"
-              formControlName="resourceType"
-              type="text"
-              placeholder="Resource Type"
-            />
-          </nb-form-field>
-
-          <nb-form-field class="filter-field date-field">
-            <nb-icon nbPrefix icon="calendar-outline"></nb-icon>
-            <input
-              nbInput
-              fullWidth
-              fieldSize="small"
-              formControlName="dateFrom"
-              type="date"
-              title="From date"
-            />
-          </nb-form-field>
-
-          <nb-form-field class="filter-field date-field">
-            <nb-icon nbPrefix icon="calendar-outline"></nb-icon>
-            <input
-              nbInput
-              fullWidth
-              fieldSize="small"
-              formControlName="dateTo"
-              type="date"
-              title="To date"
-            />
-          </nb-form-field>
-        </div>
-
-        <div class="filter-actions">
-          <button nbButton status="primary" size="small" type="submit" [disabled]="loading()">
-            <nb-icon icon="search-outline"></nb-icon>
-            Filter
-          </button>
-          <button nbButton status="basic" ghost size="small" type="button" (click)="reset()">
-            Reset
-          </button>
-        </div>
-      </form>
-    </div>
-
-    <!-- ── Table Body ──────────────────────────────────────── -->
-    <nb-card-body class="audit-body">
-      @if (!loading() && entries().length === 0) {
-        <div class="table-empty">
-          <nb-icon icon="file-text-outline" class="empty-icon"></nb-icon>
-          <p class="empty-title">No audit records found</p>
-          <p class="empty-desc">No events matched the selected filter criteria.</p>
-        </div>
-      } @else {
-        <div class="table-responsive">
-          <table class="mri-table">
-            <thead>
-              <tr>
-                <th>Timestamp (UTC)</th>
-                <th>Operator ID</th>
-                <th>Action</th>
-                <th>Resource Target</th>
-                <th>Outcome</th>
-                <th>Origin IP</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (e of entries(); track e.id) {
-                <tr class="table-row" [class.row-failed]="e.outcome === 'FAILURE'">
-                  <td class="mono-cell time-cell">
-                    {{ e.createdAt | date:'yyyy-MM-dd HH:mm:ss' : 'UTC' }}
-                  </td>
-                  <td class="mono-cell user-cell" [title]="e.userId || ''">
-                    @if (e.userId) {
-                      <span class="user-chip">{{ e.userId.substring(0, 8) }}…</span>
-                    } @else {
-                      <span class="text-muted">—</span>
-                    }
-                  </td>
-                  <td>
-                    <span class="action-tag" [class.action-auth]="e.action.includes('AUTH') || e.action.includes('LOGIN')">
-                      {{ e.action }}
-                    </span>
-                  </td>
-                  <td class="resource-cell">
-                    <span class="res-type">{{ e.resourceType ?? 'SYSTEM' }}</span>
-                    @if (e.resourceId) {
-                      <span class="res-id">/ {{ e.resourceId.substring(0, 8) }}…</span>
-                    }
-                  </td>
-                  <td>
-                    <span class="outcome-badge" [class.outcome-ok]="e.outcome === 'SUCCESS'" [class.outcome-fail]="e.outcome === 'FAILURE'">
-                      <span class="outcome-dot"></span>
-                      {{ e.outcome }}
-                    </span>
-                  </td>
-                  <td class="mono-cell ip-cell">{{ e.ipAddress ?? '—' }}</td>
-                </tr>
+  <!-- ══ Table ═══════════════════════════════════════════════════════════════ -->
+  <div class="table-container">
+    <table class="rtable" matSort matSortActive="createdAt" [matSortDirection]="sortDir()"
+           matSortDisableClear (matSortChange)="onSort($event)">
+      <thead>
+        <tr>
+          <th scope="col" mat-sort-header="createdAt" class="col-time">Timestamp (UTC)</th>
+          <th scope="col" class="col-user">Operator</th>
+          <th scope="col">Action</th>
+          <th scope="col">Resource</th>
+          <th scope="col" class="col-outcome">Outcome</th>
+          <th scope="col" class="col-ip">Origin IP</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (e of entries(); track e.id) {
+          <tr [class.row-failed]="outcomeClass(e.outcome) === 'pill-red'">
+            <td data-label="Timestamp" class="col-time mono">
+              <span class="ts">
+                <span class="date">{{ e.createdAt | date: 'yyyy-MM-dd' : 'UTC' }}</span>
+                <span class="time">{{ e.createdAt | date: 'HH:mm:ss' : 'UTC' }}</span>
+              </span>
+            </td>
+            <td data-label="Operator" class="col-user">
+              @if (e.userId) {
+                <span class="user-chip mono" [matTooltip]="e.userId">{{ e.userId.substring(0, 8) }}…</span>
+              } @else {
+                <span class="system-chip">SYSTEM</span>
               }
-            </tbody>
-          </table>
-        </div>
-      }
-    </nb-card-body>
+            </td>
+            <td data-label="Action">
+              <span class="action-tag" [class]="'action-tag ' + actionClass(e.action)">{{ e.action }}</span>
+            </td>
+            <td data-label="Resource">
+              <span class="res">
+                <span class="res-type">{{ e.resourceType ?? 'SYSTEM' }}</span>
+                @if (e.resourceId) {
+                  <span class="res-id mono" [matTooltip]="e.resourceId">{{ e.resourceId.length > 10 ? e.resourceId.substring(0, 8) + '…' : e.resourceId }}</span>
+                }
+              </span>
+            </td>
+            <td data-label="Outcome" class="col-outcome">
+              <span class="status-pill" [class]="'status-pill ' + outcomeClass(e.outcome)">
+                <span class="dot"></span>{{ e.outcome | titlecase }}
+              </span>
+            </td>
+            <td data-label="Origin IP" class="col-ip mono">{{ e.ipAddress ?? '—' }}</td>
+          </tr>
+        } @empty {
+          <tr class="empty-row">
+            <td colspan="6">
+              @if (loading()) {
+                Loading audit events…
+              } @else {
+                <mat-icon>manage_search</mat-icon>
+                <div>No audit records match the selected filters.</div>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
 
-    <!-- ── Pagination ──────────────────────────────────────── -->
-    @if (totalPages() > 1) {
-      <div class="audit-footer">
-        <div class="pagination-info">
-          Page <strong>{{ currentPage() + 1 }}</strong> of <strong>{{ totalPages() }}</strong>
-          ({{ totalElements() }} total records)
-        </div>
-        <div class="pagination-buttons">
-          <button
-            nbButton
-            size="small"
-            status="basic"
-            (click)="goToPage(currentPage() - 1)"
-            [disabled]="currentPage() === 0"
-          >
-            <nb-icon icon="arrow-back-outline"></nb-icon>
-            Prev
-          </button>
-          <button
-            nbButton
-            size="small"
-            status="basic"
-            (click)="goToPage(currentPage() + 1)"
-            [disabled]="currentPage() >= totalPages() - 1"
-          >
-            Next
-            <nb-icon icon="arrow-forward-outline"></nb-icon>
-          </button>
-        </div>
-      </div>
-    }
-
-  </nb-card>
+    <mat-paginator [length]="totalElements()"
+                   [pageIndex]="currentPage()"
+                   [pageSize]="pageSize()"
+                   [pageSizeOptions]="pageSizeOptions"
+                   showFirstLastButtons
+                   (page)="onPage($event)"
+                   aria-label="Select page of audit events">
+    </mat-paginator>
+  </div>
 </div>

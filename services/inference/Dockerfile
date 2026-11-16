@@ -18,6 +18,11 @@ RUN uv pip install --system --no-cache-dir \
   && uv pip install --system --no-cache-dir .
 
 # ── Stage 2: Runtime ──────────────────────────────────────────────────────────
+# The MONAI bundles (brain MRI, chest CT, abdominal CT — see the script) are
+# pre-downloaded to ./bundles/ on the host by running:
+#   python services/inference/scripts/download_bundle.py
+# Docker Desktop's build network cannot resolve GitHub/NGC, so we COPY the
+# pre-downloaded bundle from the host build context into the image.
 FROM python:3.11-slim AS runtime
 WORKDIR /app
 
@@ -27,9 +32,10 @@ USER mri
 
 COPY --from=deps /usr/local/lib/python3.11 /usr/local/lib/python3.11
 COPY --from=deps /usr/local/bin /usr/local/bin
+COPY --chown=mri:mri bundles ./bundles
 COPY app ./app
 
-# Model weights mounted at runtime (Git LFS — not baked into image)
+# Custom model weights mounted at runtime (Git LFS — not baked into image)
 VOLUME ["/app/weights"]
 
 EXPOSE 8000

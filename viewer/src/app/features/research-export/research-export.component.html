@@ -1,0 +1,73 @@
+<div class="re-page">
+  <mat-toolbar class="re-toolbar">
+    <mat-icon>science</mat-icon>
+    <h1>Research Data Export</h1>
+    <span class="spacer"></span>
+    @if (auth.isAdmin()) {
+      <mat-button-toggle-group [value]="viewMode()" (change)="onModeChange($event.value)">
+        <mat-button-toggle value="mine">My requests</mat-button-toggle>
+        <mat-button-toggle value="pending">Pending approval</mat-button-toggle>
+      </mat-button-toggle-group>
+    }
+    <button mat-icon-button (click)="load()" matTooltip="Refresh"><mat-icon>refresh</mat-icon></button>
+  </mat-toolbar>
+
+  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+  <mat-card class="re-form-card">
+    <mat-card-header>
+      <mat-card-title>New Export Request</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <form [formGroup]="form" class="re-form">
+        <mat-form-field appearance="outline">
+          <mat-label>Study title</mat-label>
+          <input matInput formControlName="title">
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Purpose / description</mat-label>
+          <textarea matInput formControlName="description" rows="3"></textarea>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Inclusion criteria (optional)</mat-label>
+          <textarea matInput formControlName="criteria" rows="2"
+                    placeholder="e.g. Adult patients, brain MRI, 2023-2024"></textarea>
+        </mat-form-field>
+      </form>
+    </mat-card-content>
+    <mat-card-actions align="end">
+      <button mat-flat-button color="primary" [disabled]="submitting()" (click)="submit()">
+        {{ submitting() ? 'Submitting…' : 'Submit request' }}
+      </button>
+    </mat-card-actions>
+  </mat-card>
+
+  <div class="re-list">
+    @for (r of requests(); track r.id) {
+      <mat-card class="re-request-card">
+        <mat-card-header>
+          <mat-card-title>{{ r.title }}</mat-card-title>
+          <mat-card-subtitle>Requested {{ formatDate(r.createdAt) }}</mat-card-subtitle>
+          <span class="re-status" [ngClass]="statusClass(r.status)">{{ r.status }}</span>
+        </mat-card-header>
+        <mat-card-content>
+          <p>{{ r.description }}</p>
+          @if (r.criteria) { <small class="re-criteria">Criteria: {{ r.criteria }}</small> }
+        </mat-card-content>
+        @if (auth.isAdmin() && r.status === 'PENDING') {
+          <mat-card-actions>
+            <button mat-flat-button color="primary" (click)="review(r.id, 'APPROVED')">
+              <mat-icon>check</mat-icon> Approve
+            </button>
+            <button mat-stroked-button color="warn" (click)="review(r.id, 'REJECTED')">
+              <mat-icon>close</mat-icon> Reject
+            </button>
+          </mat-card-actions>
+        }
+      </mat-card>
+    }
+    @empty {
+      @if (!loading()) { <p class="re-empty">No requests found.</p> }
+    }
+  </div>
+</div>

@@ -1,33 +1,36 @@
 {
   "/api": {
-    "target": "http://localhost:8080",
+    "target": "http://127.0.0.1:8080",
     "secure": false,
     "changeOrigin": true,
     "proxyTimeout": 600000,
-    "timeout": 600000
+    "timeout": 600000,
+    "headers": {
+      "connection": "close"
+    }
   },
   "/ohif": {
-    "target": "http://localhost",
+    "target": "http://127.0.0.1",
     "secure": false,
     "changeOrigin": true
   },
   "/app-config.js": {
-    "target": "http://localhost",
+    "target": "http://127.0.0.1",
     "secure": false,
     "changeOrigin": true
   },
   "/app.bundle": {
-    "target": "http://localhost",
+    "target": "http://127.0.0.1",
     "secure": false,
     "changeOrigin": true
   },
   "/init-service-worker.js": {
-    "target": "http://localhost",
+    "target": "http://127.0.0.1",
     "secure": false,
     "changeOrigin": true
   },
   "/manifest.json": {
-    "target": "http://localhost",
+    "target": "http://127.0.0.1",
     "secure": false,
     "changeOrigin": true
   }

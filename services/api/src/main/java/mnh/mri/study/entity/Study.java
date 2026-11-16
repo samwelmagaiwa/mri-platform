@@ -46,6 +46,19 @@ public class Study {
   @Column(nullable = false, length = 30)
   private StudyStatus status = StudyStatus.RECEIVED;
 
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false, length = 10)
+  private StudyPriority priority = StudyPriority.ROUTINE;
+
+  @Column(name = "department_id")
+  private UUID departmentId;
+
+  @Column(name = "deleted_at")
+  private Instant deletedAt;
+
+  @Column(name = "retain_until")
+  private java.time.LocalDate retainUntil;
+
   @Column(name = "series_count", nullable = false)
   private short seriesCount = 0;
 

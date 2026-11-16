@@ -1,0 +1,12 @@
+# The service loads PyTorch state dicts (models/*.pt) only. MONAI bundles also
+# ship a TorchScript copy (models/*.ts) of the same weights — ~630 MB that
+# would only bloat the image (pancreas DiNTS alone is 529 MB per copy).
+bundles/**/*.ts
+bundles/**/*.zip
+
+# Local/dev artefacts
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.venv
+weights

@@ -6,12 +6,14 @@ import java.util.UUID;
 import mnh.mri.audit.AuditService;
 import mnh.mri.auth.entity.User;
 import mnh.mri.auth.repository.UserRepository;
+import mnh.mri.notification.NotificationService;
 import mnh.mri.report.dto.AddendumRequest;
 import mnh.mri.report.dto.ReportDto;
 import mnh.mri.report.dto.ReportSaveRequest;
 import mnh.mri.report.entity.Addendum;
 import mnh.mri.report.entity.Report;
 import mnh.mri.report.entity.ReportStatus;
+import mnh.mri.report.pdf.PdfReportService;
 import mnh.mri.report.repository.AddendumRepository;
 import mnh.mri.report.repository.ReportRepository;
 import mnh.mri.study.entity.Study;
@@ -30,18 +32,21 @@ public class ReportService {
   private final StudyRepository studyRepo;
   private final UserRepository userRepo;
   private final AuditService auditService;
+  private final NotificationService notificationService;
 
   public ReportService(
       ReportRepository reportRepo,
       AddendumRepository addendumRepo,
       StudyRepository studyRepo,
       UserRepository userRepo,
-      AuditService auditService) {
+      AuditService auditService,
+      NotificationService notificationService) {
     this.reportRepo = reportRepo;
     this.addendumRepo = addendumRepo;
     this.studyRepo = studyRepo;
     this.userRepo = userRepo;
     this.auditService = auditService;
+    this.notificationService = notificationService;
   }
 
   @Transactional(readOnly = true)
@@ -127,6 +132,10 @@ public class ReportService {
     Report saved = reportRepo.save(report);
     auditService.log(
         "REPORT_SIGNED", "SUCCESS", authorId, "report", saved.getId().toString(), null, null);
+
+    // Notify assigned radiologist / requesters that report is ready
+    notificationService.notifyReportSigned(saved);
+
     return ReportDto.from(saved, addendumRepo.findByReportIdOrderByCreatedAtAsc(saved.getId()));
   }
 
@@ -160,5 +169,16 @@ public class ReportService {
         "ADDENDUM_ADDED", "SUCCESS", authorId, "report", report.getId().toString(), null, null);
     List<Addendum> allAddenda = addendumRepo.findByReportIdOrderByCreatedAtAsc(report.getId());
     return ReportDto.from(report, allAddenda);
+  }
+
+  @Transactional(readOnly = true)
+  public byte[] generatePdf(UUID studyId, PdfReportService pdfService) {
+    Report report = reportRepo.findByStudyId(studyId)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No report found"));
+    if (report.getStatus() != ReportStatus.SIGNED) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Report is not signed yet");
+    }
+    List<Addendum> addenda = addendumRepo.findByReportIdOrderByCreatedAtAsc(report.getId());
+    return pdfService.generate(report, addenda);
   }
 }
