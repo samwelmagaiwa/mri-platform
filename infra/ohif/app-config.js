@@ -171,6 +171,270 @@ window.config = {
 
   defaultDataSourceName: 'mri',
 
+  // ── Window / Level presets (#6) ─────────────────────────────────────────────
+  // Appear in the right-click context menu and the W/L action menu.
+  // JS toolbar buttons for the CT presets are added in mnh-ohif-custom.js.
+  windowLevelPresets: {
+    CT: [
+      { description: 'Soft Tissue', window: '400',  level: '40'   },
+      { description: 'Lung',        window: '1500', level: '-600' },
+      { description: 'Liver',       window: '150',  level: '30'   },
+      { description: 'Bone',        window: '2500', level: '480'  },
+      { description: 'Brain',       window: '80',   level: '40'   },
+      { description: 'Mediastinum', window: '350',  level: '25'   },
+      { description: 'Abdomen',     window: '350',  level: '40'   },
+      { description: 'Neck',        window: '300',  level: '60'   },
+    ],
+    MR: [
+      { description: 'Brain T1',   window: '800',  level: '400' },
+      { description: 'Brain T2',   window: '1200', level: '600' },
+      { description: 'Spine',      window: '500',  level: '250' },
+      { description: 'Liver',      window: '300',  level: '150' },
+      { description: 'Pelvis',     window: '400',  level: '200' },
+    ],
+  },
+
+  // ── Hanging Protocols (#7, #1 MPR auto-layout, #13 comparison) ──────────────
+  // Weight controls priority: higher = preferred match.
+  hangingProtocols: [
+
+    // CT MPR — 1×3: Axial + Coronal + Sagittal (volume viewports, weight < ct-dual so not default)
+    // Activate via Layout selector in toolbar.  Volume viewports unlock MIP/MinIP/AIP blend modes.
+    {
+      id: 'mnh-ct-mpr',
+      description: 'CT MPR: Axial, Coronal, Sagittal volume viewports',
+      name: 'CT MPR 3-Plane',
+      weight: 20,
+      numberOfPriorsReferenced: 0,
+      protocolMatchingRules: [
+        {
+          id: 'ModalitiesInStudy',
+          weight: 20,
+          attribute: 'ModalitiesInStudy',
+          constraint: { contains: 'CT' },
+          required: false,
+        },
+      ],
+      stages: [
+        {
+          id: 'default',
+          stageActivationConstraints: { minSeriesLoaded: 1 },
+          viewportStructure: {
+            layoutType: 'grid',
+            properties: { rows: 1, columns: 3 },
+          },
+          displaySets: [
+            {
+              id: 'ctSeries',
+              seriesMatchingRules: [
+                { attribute: 'Modality', constraint: { equals: 'CT' } },
+              ],
+            },
+          ],
+          viewports: [
+            {
+              viewportOptions: {
+                viewportType: 'volume',
+                toolGroupId: 'default',
+                orientation: 'axial',
+                initialImageOptions: { preset: 'middle' },
+                syncGroups: [
+                  { type: 'cameraSync', id: 'mprCameraSync', source: false, target: false },
+                ],
+              },
+              displaySets: [{ id: 'ctSeries', matchedDisplaySetsIndex: 0 }],
+            },
+            {
+              viewportOptions: {
+                viewportType: 'volume',
+                toolGroupId: 'default',
+                orientation: 'coronal',
+                initialImageOptions: { preset: 'middle' },
+                syncGroups: [
+                  { type: 'cameraSync', id: 'mprCameraSync', source: false, target: false },
+                ],
+              },
+              displaySets: [{ id: 'ctSeries', matchedDisplaySetsIndex: 0 }],
+            },
+            {
+              viewportOptions: {
+                viewportType: 'volume',
+                toolGroupId: 'default',
+                orientation: 'sagittal',
+                initialImageOptions: { preset: 'middle' },
+                syncGroups: [
+                  { type: 'cameraSync', id: 'mprCameraSync', source: false, target: false },
+                ],
+              },
+              displaySets: [{ id: 'ctSeries', matchedDisplaySetsIndex: 0 }],
+            },
+          ],
+        },
+      ],
+    },
+
+    // CT — 1×2: Axial main + Coronal reference with scroll sync (#8)
+    {
+      id: 'mnh-ct-dual',
+      description: 'CT axial + coronal with scroll synchronisation',
+      name: 'CT Dual Plane',
+      weight: 30,
+      numberOfPriorsReferenced: 0,
+      protocolMatchingRules: [
+        {
+          id: 'ModalitiesInStudy',
+          weight: 20,
+          attribute: 'ModalitiesInStudy',
+          constraint: { contains: 'CT' },
+          required: false,
+        },
+      ],
+      stages: [
+        {
+          id: 'default',
+          stageActivationConstraints: { minSeriesLoaded: 1 },
+          viewportStructure: {
+            layoutType: 'grid',
+            properties: { rows: 1, columns: 2 },
+          },
+          displaySets: [
+            {
+              id: 'ctSeries',
+              seriesMatchingRules: [
+                { attribute: 'Modality', constraint: { equals: 'CT' } },
+              ],
+            },
+          ],
+          viewports: [
+            {
+              viewportOptions: {
+                viewportType: 'stack',
+                toolGroupId: 'default',
+                orientation: 'axial',
+                initialImageOptions: { preset: 'middle' },
+                syncGroups: [
+                  { type: 'stackImageSync', id: 'ctScrollSync', source: true, target: true },
+                ],
+              },
+              displaySets: [{ id: 'ctSeries', matchedDisplaySetsIndex: 0 }],
+            },
+            {
+              viewportOptions: {
+                viewportType: 'stack',
+                toolGroupId: 'default',
+                orientation: 'coronal',
+                initialImageOptions: { preset: 'middle' },
+                syncGroups: [
+                  { type: 'stackImageSync', id: 'ctScrollSync', source: true, target: true },
+                ],
+              },
+              displaySets: [{ id: 'ctSeries', matchedDisplaySetsIndex: 0 }],
+            },
+          ],
+        },
+      ],
+    },
+
+    // MRI — 1×2: First two series side by side
+    {
+      id: 'mnh-mr-dual',
+      description: 'MRI two series side by side',
+      name: 'MR Dual Series',
+      weight: 25,
+      numberOfPriorsReferenced: 0,
+      protocolMatchingRules: [
+        {
+          id: 'ModalitiesInStudy',
+          weight: 20,
+          attribute: 'ModalitiesInStudy',
+          constraint: { contains: 'MR' },
+          required: false,
+        },
+      ],
+      stages: [
+        {
+          id: 'default',
+          stageActivationConstraints: { minSeriesLoaded: 1 },
+          viewportStructure: {
+            layoutType: 'grid',
+            properties: { rows: 1, columns: 2 },
+          },
+          displaySets: [
+            { id: 'mrSeries1', seriesMatchingRules: [] },
+            { id: 'mrSeries2', seriesMatchingRules: [], matchedDisplaySetsIndex: 1 },
+          ],
+          viewports: [
+            {
+              viewportOptions: {
+                viewportType: 'stack',
+                toolGroupId: 'default',
+                initialImageOptions: { preset: 'middle' },
+              },
+              displaySets: [{ id: 'mrSeries1', matchedDisplaySetsIndex: 0 }],
+            },
+            {
+              viewportOptions: {
+                viewportType: 'stack',
+                toolGroupId: 'default',
+                initialImageOptions: { preset: 'middle' },
+              },
+              displaySets: [{ id: 'mrSeries2', matchedDisplaySetsIndex: 1 }],
+            },
+          ],
+        },
+      ],
+    },
+
+    // Comparison — 1×2: Current + Prior study (#13)
+    {
+      id: 'mnh-comparison',
+      description: 'Current study vs prior study side by side',
+      name: 'Comparison',
+      weight: 15,
+      numberOfPriorsReferenced: 1,
+      protocolMatchingRules: [],
+      stages: [
+        {
+          id: 'default',
+          stageActivationConstraints: {},
+          viewportStructure: {
+            layoutType: 'grid',
+            properties: { rows: 1, columns: 2 },
+          },
+          displaySets: [
+            { id: 'currentSeries', seriesMatchingRules: [] },
+            { id: 'priorSeries',   seriesMatchingRules: [], studyMatchingRules: [{ attribute: 'TimepointType', constraint: { doesNotEqual: 'current' } }] },
+          ],
+          viewports: [
+            {
+              viewportOptions: {
+                viewportType: 'stack',
+                toolGroupId: 'default',
+                initialImageOptions: { preset: 'middle' },
+                syncGroups: [
+                  { type: 'stackImageSync', id: 'comparisonSync', source: true, target: true },
+                ],
+              },
+              displaySets: [{ id: 'currentSeries', matchedDisplaySetsIndex: 0 }],
+            },
+            {
+              viewportOptions: {
+                viewportType: 'stack',
+                toolGroupId: 'default',
+                initialImageOptions: { preset: 'middle' },
+                syncGroups: [
+                  { type: 'stackImageSync', id: 'comparisonSync', source: true, target: true },
+                ],
+              },
+              displaySets: [{ id: 'priorSeries', matchedDisplaySetsIndex: 0 }],
+            },
+          ],
+        },
+      ],
+    },
+
+  ],
+
   // ── Hotkeys (radiologist workflow) ─────────────────────────────────────────
   hotkeys: [
     // Window/level presets — standard radiology shortcuts

@@ -277,6 +277,55 @@
     }, 120);
   }
 
+  /* ── Settings / header dropdown: restore normal row layout ── */
+  /* Both the measurement tools menu and the settings gear menu are
+     div[role="menu"][data-radix-menu-content] — CSS alone can't tell them apart.
+     Distinguish by item count: settings has ≤ 3 items; measurement tools has ≥ 5. */
+  function fixSettingsDropdown() {
+    var menus = document.querySelectorAll('div[role="menu"][data-radix-menu-content]');
+    menus.forEach(function (menu) {
+      var items = Array.from(menu.querySelectorAll('[role="menuitem"]'));
+      if (items.length === 0 || items.length > 3) return; // measurement tools – leave alone
+
+      /* Inline !important overrides any stylesheet rule */
+      function sp(el, prop, val) { el.style.setProperty(prop, val, 'important'); }
+
+      sp(menu, 'display', 'block');
+      sp(menu, 'flex-direction', 'column');
+      sp(menu, 'width', 'auto');
+      sp(menu, 'min-width', '180px');
+      sp(menu, 'max-width', '280px');
+      sp(menu, 'padding', '4px 0');
+      sp(menu, 'overflow', 'visible');
+
+      items.forEach(function (item) {
+        sp(item, 'display', 'flex');
+        sp(item, 'flex-direction', 'row');
+        sp(item, 'align-items', 'center');
+        sp(item, 'width', 'auto');
+        sp(item, 'min-width', '160px');
+        sp(item, 'max-width', 'none');
+        sp(item, 'height', 'auto');
+        sp(item, 'min-height', '36px');
+        sp(item, 'padding', '8px 14px');
+        sp(item, 'gap', '10px');
+        sp(item, 'transform', 'none');
+        sp(item, 'flex-shrink', 'unset');
+
+        item.querySelectorAll('span, p').forEach(function (el) {
+          sp(el, 'white-space', 'nowrap');
+          sp(el, 'overflow', 'visible');
+          sp(el, 'text-overflow', 'unset');
+          sp(el, 'max-width', 'none');
+          sp(el, 'font-size', '13px');
+          sp(el, 'font-weight', '400');
+          sp(el, 'display', 'inline');
+          sp(el, 'line-height', '1.4');
+        });
+      });
+    });
+  }
+
   /* ── MNH About Modal Customizer ── */
   function getMnhAboutHtml() {
     return [
@@ -343,21 +392,7 @@
 
   function patchAboutModal() {
     try {
-      // 1. Rename any settings menu item that says "About" or "About OHIF Viewer"
-      var menuItems = document.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]');
-      for (var m = 0; m < menuItems.length; m++) {
-        var rawText = (menuItems[m].textContent || '').trim().toLowerCase();
-        if (rawText === 'about' || rawText === 'about ohif viewer') {
-          var innerSpan = menuItems[m].querySelector('span, p, div');
-          if (innerSpan) {
-            innerSpan.textContent = 'About MNH Platform';
-          } else {
-            menuItems[m].textContent = 'About MNH Platform';
-          }
-        }
-      }
-
-      // 2. Look for the About modal
+      // Look for the About modal dialog
       var ghLink = document.querySelector('a[href*="github.com/OHIF"], a[href*="github.com/ohif"]');
       var allHeaders = document.querySelectorAll('h1, h2, h3, h4, div, span, p');
       var targetHeader = null;
@@ -443,15 +478,223 @@
     }
   }
 
+  /* ── W/L Preset toolbar buttons (#6) + Magnifier + Calibration (#9, #10) ── */
+  var _extraToolsInjected = false;
+
+  var WL_PRESETS = [
+    { label: 'Soft Tis', w: 400,  l: 40,    title: 'Soft Tissue  W:400 L:40' },
+    { label: 'Lung',     w: 1500, l: -600,  title: 'Lung  W:1500 L:-600' },
+    { label: 'Liver',    w: 150,  l: 30,    title: 'Liver  W:150 L:30' },
+    { label: 'Bone',     w: 2500, l: 480,   title: 'Bone  W:2500 L:480' },
+    { label: 'Brain',    w: 80,   l: 40,    title: 'Brain  W:80 L:40' },
+    { label: 'Abdomen',  w: 350,  l: 40,    title: 'Abdomen  W:350 L:40' },
+  ];
+
+  // Magnify and Calibration are already in OHIF's native "More Tools" panel — no need to duplicate
+
+  function runCmd(name, opts) {
+    try {
+      var cm = window.commandsManager || (window.ohifApp && window.ohifApp.commandsManager);
+      if (cm) { cm.runCommand(name, opts || {}); return true; }
+    } catch (e) {}
+    return false;
+  }
+
+  function makeSmallBtn(label, title, onClick) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.title = title;
+    btn.setAttribute('data-mnh-extra', label);
+    btn.style.cssText = [
+      'display:inline-flex', 'flex-direction:column', 'align-items:center',
+      'justify-content:center', 'gap:1px', 'padding:2px 5px', 'margin:0 1px',
+      'background:transparent', 'border:1px solid transparent', 'border-radius:5px',
+      'cursor:pointer', 'color:#94a3b8', 'min-width:44px', 'height:44px',
+      'font-family:inherit', 'font-size:9px', 'font-weight:600', 'line-height:1.15',
+      'white-space:normal', 'word-break:break-word', 'text-align:center',
+      'transition:background 0.12s,border-color 0.12s,color 0.12s',
+      'vertical-align:top',
+    ].join(';');
+    btn.textContent = label;
+    btn.addEventListener('mouseenter', function () {
+      btn.style.background = 'rgba(96,165,250,0.12)';
+      btn.style.color = '#60a5fa';
+      btn.style.borderColor = 'rgba(96,165,250,0.3)';
+    });
+    btn.addEventListener('mouseleave', function () {
+      if (!btn.dataset.active) {
+        btn.style.background = 'transparent';
+        btn.style.color = '#94a3b8';
+        btn.style.borderColor = 'transparent';
+      }
+    });
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      onClick();
+    });
+    return btn;
+  }
+
+  function injectExtraTools() {
+    if (_extraToolsInjected) return;
+    if (document.getElementById('mnh-wl-bar')) { _extraToolsInjected = true; return; }
+
+    /* Floating W/L preset bar — fixed position just below the OHIF header.
+       Fully independent of OHIF's React DOM structure. */
+    var bar = document.createElement('div');
+    bar.id = 'mnh-wl-bar';
+    bar.style.cssText = [
+      'position:fixed', 'top:112px', 'right:8px', 'z-index:9000',
+      'display:flex', 'flex-direction:row', 'align-items:center', 'gap:2px',
+      'background:rgba(15,23,42,0.92)', 'backdrop-filter:blur(4px)',
+      'border:1px solid rgba(255,255,255,0.1)', 'border-radius:8px',
+      'padding:3px 6px', 'box-shadow:0 2px 8px rgba(0,0,0,0.5)',
+    ].join(';');
+
+    var wlLabel = document.createElement('span');
+    wlLabel.textContent = 'W/L';
+    wlLabel.style.cssText = 'font-size:9px;font-weight:700;color:#64748b;padding:0 4px 0 2px;';
+    bar.appendChild(wlLabel);
+
+    WL_PRESETS.forEach(function (p) {
+      var btn = makeSmallBtn(p.label, p.title, function () {
+        runCmd('setWindowLevel', { windowWidth: p.w, windowCenter: p.l });
+      });
+      bar.appendChild(btn);
+    });
+
+    document.body.appendChild(bar);
+    _extraToolsInjected = true;
+    console.log('[MNH] ✓ W/L preset bar injected');
+  }
+
+  /* ── MNH About Overlay (opens directly when gear is clicked) ── */
+  function openMnhAboutOverlay() {
+    var existing = document.getElementById('mnh-about-overlay');
+    if (existing) { existing.remove(); return; }
+
+    var overlay = document.createElement('div');
+    overlay.id = 'mnh-about-overlay';
+    overlay.style.cssText = [
+      'position:fixed', 'top:0', 'left:0', 'width:100%', 'height:100%',
+      'z-index:999999', 'display:flex', 'align-items:center', 'justify-content:center',
+      'background:rgba(0,0,0,0.65)', 'backdrop-filter:blur(3px)',
+    ].join(';');
+
+    var modal = document.createElement('div');
+    modal.style.cssText = [
+      'background:#0f172a', 'border:1px solid #1e293b', 'border-radius:12px',
+      'min-width:460px', 'max-width:540px', 'width:90vw',
+      'box-shadow:0 25px 60px rgba(0,0,0,0.9)', 'position:relative', 'overflow:hidden',
+    ].join(';');
+
+    var header = document.createElement('div');
+    header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:16px 20px 0;';
+
+    var title = document.createElement('span');
+    title.textContent = 'About MNH 3D PACS Platform';
+    title.style.cssText = 'font-size:16px;font-weight:600;color:#f1f5f9;font-family:inherit;';
+
+    var closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.innerHTML = '&#x2715;';
+    closeBtn.style.cssText = [
+      'background:rgba(255,255,255,0.08)', 'border:1px solid rgba(255,255,255,0.12)',
+      'border-radius:6px', 'color:#94a3b8', 'cursor:pointer',
+      'font-size:14px', 'width:28px', 'height:28px',
+      'display:flex', 'align-items:center', 'justify-content:center',
+      'transition:background 0.12s,color 0.12s',
+    ].join(';');
+    closeBtn.addEventListener('mouseenter', function () {
+      closeBtn.style.background = 'rgba(248,113,113,0.18)';
+      closeBtn.style.color = '#f87171';
+    });
+    closeBtn.addEventListener('mouseleave', function () {
+      closeBtn.style.background = 'rgba(255,255,255,0.08)';
+      closeBtn.style.color = '#94a3b8';
+    });
+    closeBtn.addEventListener('click', function () { overlay.remove(); });
+
+    header.appendChild(title);
+    header.appendChild(closeBtn);
+
+    var body = document.createElement('div');
+    body.innerHTML = getMnhAboutHtml();
+
+    modal.appendChild(header);
+    modal.appendChild(body);
+    overlay.appendChild(modal);
+
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) overlay.remove();
+    });
+    document.addEventListener('keydown', function escHandler(e) {
+      if (e.key === 'Escape') { overlay.remove(); document.removeEventListener('keydown', escHandler); }
+    });
+
+    document.body.appendChild(overlay);
+  }
+
+  /* ── Wire gear/settings button to open About overlay directly ── */
+  var _gearPatched = false;
+  function patchGearButton() {
+    if (_gearPatched) return;
+
+    /* OHIF v3 settings button selectors — try in order */
+    var gearBtn =
+      document.querySelector('[data-cy="settings"]') ||
+      document.querySelector('[aria-label*="settings" i][aria-haspopup]') ||
+      document.querySelector('[aria-label*="preferences" i][aria-haspopup]');
+
+    /* Fallback: rightmost aria-haspopup button in the top 80px of the page */
+    if (!gearBtn) {
+      var candidates = document.querySelectorAll('button[aria-haspopup], button[aria-haspopup="menu"]');
+      var best = null, bestX = -1;
+      for (var i = 0; i < candidates.length; i++) {
+        var r = candidates[i].getBoundingClientRect();
+        if (r.top < 80 && r.left > bestX) { bestX = r.left; best = candidates[i]; }
+      }
+      gearBtn = best;
+    }
+
+    if (!gearBtn) return;
+    if (gearBtn.getAttribute('data-mnh-gear') === '1') { _gearPatched = true; return; }
+    gearBtn.setAttribute('data-mnh-gear', '1');
+    _gearPatched = true;
+
+    /* Capture phase — fires before Radix's own listener, suppresses the dropdown */
+    gearBtn.addEventListener('click', function (e) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      openMnhAboutOverlay();
+    }, true);
+
+    console.log('[MNH] ✓ gear button wired to About overlay');
+  }
+
   /* ── boot ── */
   function boot() {
     waitForToolbar(inject);
     patchAboutModal();
-    var modalObs = new MutationObserver(function() {
+    fixSettingsDropdown();
+    patchGearButton();
+    injectExtraTools();
+
+    var bodyObs = new MutationObserver(function () {
       patchAboutModal();
+      fixSettingsDropdown();
+      patchGearButton();
+      injectExtraTools();
     });
-    modalObs.observe(document.body, { childList: true, subtree: true, attributes: true });
-    setInterval(patchAboutModal, 300);
+    bodyObs.observe(document.body, { childList: true, subtree: true });
+
+    /* Poll for newly opened menus — catches menus that appear after the observer fires */
+    setInterval(function () {
+      patchAboutModal();
+      fixSettingsDropdown();
+      patchGearButton();
+      injectExtraTools();
+    }, 300);
   }
 
   if (document.readyState === 'loading') {
