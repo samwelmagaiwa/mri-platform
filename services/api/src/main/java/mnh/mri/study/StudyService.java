@@ -363,7 +363,13 @@ public class StudyService {
       }
 
       if (modality != null && !modality.isBlank()) {
-        predicates.add(cb.equal(cb.upper(root.get("modality")), modality.toUpperCase()));
+        List<String> codes = Arrays.stream(modality.split(","))
+            .map(String::trim).map(String::toUpperCase).filter(s -> !s.isEmpty()).toList();
+        if (codes.size() == 1) {
+          predicates.add(cb.equal(cb.upper(root.get("modality")), codes.get(0)));
+        } else {
+          predicates.add(cb.upper(root.get("modality")).in(codes));
+        }
       }
 
       if (q != null && !q.isBlank()) {

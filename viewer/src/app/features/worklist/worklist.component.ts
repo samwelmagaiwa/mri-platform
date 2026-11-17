@@ -37,9 +37,11 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { StudyService } from '../../core/services/study.service';
-import { StudySummary, StudyPriority, StudyWorklist } from '../../core/models/study.model';
+import { StudySummary, StudyPriority, StudyWorklist, ModalityCount } from '../../core/models/study.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { AuthService } from '../../core/auth/auth.service';
+import { ReportOutputService } from '../../core/services/report-output.service';
+import { WorklistEventsService } from '../../core/services/worklist-events.service';
 
 @Component({
   selector: 'app-worklist',
@@ -76,11 +78,19 @@ export class WorklistComponent implements OnInit, OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly destroy$ = new Subject<void>();
   private autoRefreshSub?: Subscription;
-  private sseSource?: EventSource;
+  private readonly worklistEvents = inject(WorklistEventsService);
 
   readonly isAdmin = this.authService.isAdmin;
+  readonly canDownloadDicom = this.authService.canDownloadDicom;
+  private readonly reportOutput = inject(ReportOutputService);
   readonly deletingStudyId = signal<string | null>(null);
   readonly studyToDelete = signal<StudySummary | null>(null);
+
+  // ── Modality navigation ──────────────────────────────────────────────────
+  readonly showModalityNav       = signal(false);
+  readonly selectedModalityGroup = signal<string>('ALL');
+  readonly modalityCounts        = signal<ModalityCount[]>([]);
+  private modalityCountSub?: Subscription;
 
   // ── Filters ──────────────────────────────────────────────────────────────
   readonly patientFilter    = new FormControl('');
@@ -173,35 +183,32 @@ export class WorklistComponent implements OnInit, OnDestroy {
       .subscribe(() => { this.currentPage.set(0); this.load(); });
 
     this.load();
+    this.loadModalityCounts();
     this.connectSse();
+
+    this.modalityCountSub = interval(30000)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(() => this.loadModalityCounts());
   }
 
   ngOnDestroy(): void {
     this.stopAutoRefresh();
-    this.sseSource?.close();
+    this.modalityCountSub?.unsubscribe();
     this.destroy$.next();
     this.destroy$.complete();
   }
 
+  /** Live updates (new studies, priority/status changes); reconnects on its own. */
   private connectSse(): void {
-    try {
-      this.sseSource = new EventSource('/api/v1/worklist/events');
-      this.sseSource.addEventListener('worklist-updated', () => {
+    this.worklistEvents.events()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((event) => {
+        if (event.type !== 'worklist-updated') return;
         this.load(true);
-        const p = this.priorityFilter();
-        if (!p) {
-          // Flash a brief banner for STAT arrivals
+        if (!this.priorityFilter()) {
           this.snackBar.open('Worklist updated', undefined, { duration: 1500 });
         }
       });
-      this.sseSource.onerror = () => {
-        // Reconnect after 15 s on error
-        this.sseSource?.close();
-        setTimeout(() => this.connectSse(), 15_000);
-      };
-    } catch {
-      // SSE not available (e.g. in tests)
-    }
   }
 
   load(silent = false): void {
@@ -313,17 +320,17 @@ export class WorklistComponent implements OnInit, OnDestroy {
 
   downloadPdf(study: StudySummary, event: Event): void {
     event.stopPropagation();
-    this.studyService.downloadReportPdf(study.id).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `report-${study.id}.pdf`;
-        a.click();
-        URL.revokeObjectURL(url);
-      },
-      error: () => this.snackBar.open('Report PDF not available', 'Dismiss', { duration: 3000 }),
-    });
+    this.reportOutput.downloadPdf(study.id);
+  }
+
+  printPdf(study: StudySummary, event: Event): void {
+    event.stopPropagation();
+    this.reportOutput.printPdf(study.id);
+  }
+
+  downloadDicom(study: StudySummary, format: 'ARCHIVE' | 'DICOMDIR', event: Event): void {
+    event.stopPropagation();
+    this.reportOutput.downloadStudy(study.id, format);
   }
 
   priorityClass(priority: string): string {
@@ -394,5 +401,19 @@ export class WorklistComponent implements OnInit, OnDestroy {
   sortIcon(field: string): string {
     if (this.sortField() !== field) return 'unfold_more';
     return this.sortOrder() === 'asc' ? 'arrow_upward' : 'arrow_downward';
+  }
+
+  loadModalityCounts(): void {
+    this.studyService.getModalityCounts()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({ next: (counts) => this.modalityCounts.set(counts) });
+  }
+
+  selectModality(m: ModalityCount): void {
+    this.selectedModalityGroup.set(m.group);
+    const codes = m.dicomCodes?.join(',') ?? '';
+    this.modalityFilter.setValue(codes, { emitEvent: false });
+    this.currentPage.set(0);
+    this.load();
   }
 }

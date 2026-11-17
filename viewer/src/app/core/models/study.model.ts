@@ -26,6 +26,14 @@ export interface StudySummary {
   receivedAt: string;
 }
 
+export interface ModalityCount {
+  group: string;
+  label: string;
+  icon: string;
+  dicomCodes: string[] | null;
+  count: number;
+}
+
 export interface ShareLink {
   id: string;
   studyId: string;
@@ -55,6 +63,7 @@ export interface FhirOrder {
   clinicalNotes: string | null;
   status: string;
   studyId: string | null;
+  matchedStudyId: string | null;
   matchedAt: string | null;
   receivedAt: string;
 }
@@ -68,13 +77,29 @@ export interface Department {
 export interface ResearchExportRequest {
   id: string;
   requesterId: string | null;
-  studyIds: string[];
+  requesterName: string | null;
+  title: string;
   purpose: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPORTED';
+  criteria: string | null;
+  studyCount: number;
+  status: ResearchExportStatus;
   reviewedBy: string | null;
   reviewedAt: string | null;
-  exportPath: string | null;
+  reviewComment: string | null;
+  errorMessage: string | null;
+  exportedAt: string | null;
+  instanceCount: number | null;
+  fileSizeBytes: number | null;
   createdAt: string;
+}
+
+export type ResearchExportStatus =
+  'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPORTING' | 'EXPORTED' | 'FAILED';
+
+/** One-time download link (60 s) returned by the API for large files. */
+export interface DownloadTicket {
+  url: string;
+  expiresAt: string;
 }
 
 export interface SeriesInfo {
