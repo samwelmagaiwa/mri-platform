@@ -30,6 +30,11 @@
     <button mat-icon-button (click)="load()" matTooltip="Refresh" aria-label="Refresh worklist">
       <mat-icon>refresh</mat-icon>
     </button>
+    <button mat-icon-button (click)="showModalityNav.set(!showModalityNav())"
+            [class.active-nav-btn]="showModalityNav()"
+            matTooltip="Modality navigation" aria-label="Toggle modality navigation">
+      <mat-icon>category</mat-icon>
+    </button>
     <button mat-stroked-button class="header-btn" (click)="showFilters.set(!showFilters())">
       <mat-icon>{{ showFilters() ? 'filter_list_off' : 'filter_list' }}</mat-icon>
       <span class="btn-label">{{ showFilters() ? 'Hide filters' : 'Filters' }}</span>
@@ -80,6 +85,24 @@
   }
 
   <div class="table-container">
+    <div class="wl-body" [class.wl-body--split]="showModalityNav()">
+
+    @if (showModalityNav()) {
+      <aside class="wl-modality-nav">
+        @for (m of modalityCounts(); track m.group) {
+          <button class="wl-mnav-item" [class.wl-mnav-item--active]="selectedModalityGroup() === m.group"
+                  (click)="selectModality(m)">
+            <mat-icon class="wl-mnav-icon">{{ m.icon }}</mat-icon>
+            <span class="wl-mnav-label">{{ m.label }}</span>
+            @if (m.count > 0) {
+              <span class="wl-mnav-badge">{{ m.count }}</span>
+            }
+          </button>
+        }
+      </aside>
+    }
+
+    <div class="wl-table-col">
 
     <!-- ══ Status + priority chips + quick search ═══════════════════════ -->
     <div class="table-tools">
@@ -187,7 +210,18 @@
                     </button>
                     @if (s.status === 'REPORTED') {
                       <button mat-menu-item (click)="downloadPdf(s, $event)">
-                        <mat-icon class="mi mi--pdf">picture_as_pdf</mat-icon><span>Download PDF</span>
+                        <mat-icon class="mi mi--pdf">picture_as_pdf</mat-icon><span>Download report PDF</span>
+                      </button>
+                      <button mat-menu-item (click)="printPdf(s, $event)">
+                        <mat-icon class="mi mi--pdf">print</mat-icon><span>Print report</span>
+                      </button>
+                    }
+                    @if (canDownloadDicom()) {
+                      <button mat-menu-item (click)="downloadDicom(s, 'ARCHIVE', $event)">
+                        <mat-icon class="mi">download</mat-icon><span>Download images (DICOM ZIP)</span>
+                      </button>
+                      <button mat-menu-item (click)="downloadDicom(s, 'DICOMDIR', $event)">
+                        <mat-icon class="mi">album</mat-icon><span>Export for CD/USB (DICOMDIR)</span>
                       </button>
                     }
                     <button mat-menu-item (click)="openDetails(s)">
@@ -254,7 +288,8 @@
           <mat-icon>last_page</mat-icon>
         </button>
       </div>
-    </div>
+    </div><!-- /wl-table-col -->
+    </div><!-- /wl-body -->
   </div>
 </div>
 

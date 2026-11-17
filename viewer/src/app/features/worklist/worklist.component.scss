@@ -9,12 +9,6 @@ $header-blue: #327ebd;
 $ink:         #263238;
 $muted:       #78849e;
 
-:host {
-  display: block;
-  max-width: 1500px;
-  margin: 0 auto;
-}
-
 // ── Summary tiles ──────────────────────────────────────────────────────────
 .wl-tiles {
   display: grid;
@@ -277,4 +271,90 @@ $muted:       #78849e;
 .priority-toggle {
   .toggle-stat .mdc-button__label { color: #b71c1c; font-weight: 700; }
   .toggle-urgent .mdc-button__label { color: #e65100; font-weight: 600; }
+}
+
+// ── Modality navigation sidebar ────────────────────────────────────────────
+.wl-body {
+  display: block;
+  &--split {
+    display: flex;
+    align-items: flex-start;
+  }
+}
+
+.wl-table-col {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.wl-modality-nav {
+  flex: 0 0 190px;
+  min-width: 170px;
+  border-right: 1px solid #e0e4f0;
+  padding: 6px 0;
+  background: #fafbfd;
+  align-self: stretch;
+}
+
+.wl-mnav-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  padding: 7px 14px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: #546e7a;
+  font-size: 13px;
+  font-family: inherit;
+  transition: background 150ms ease, color 150ms ease;
+  border-radius: 0;
+
+  &:hover {
+    background: #e8ecf5;
+    color: #1a237e;
+  }
+
+  &--active {
+    background: #e8eaf6;
+    color: #3f51b5;
+    font-weight: 600;
+    border-left: 3px solid #3f51b5;
+    padding-left: 11px;
+  }
+}
+
+.wl-mnav-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.wl-mnav-label {
+  flex: 1 1 auto;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wl-mnav-badge {
+  flex-shrink: 0;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: #3f51b5;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.active-nav-btn {
+  color: #3f51b5;
 }

@@ -129,6 +129,14 @@ app:
   # Public address of the web app — printed in the report QR code (/verify/report/…)
   base-url: ${APP_BASE_URL:http://localhost:4200}
 
+# ── HIS (Hospital Information System) integration ────────────────────────────
+his:
+  # stub → StubHisOrderSource (dev default); jeeva → JeevaHisOrderSource (production)
+  source: ${HIS_SOURCE:stub}
+  sync:
+    interval-ms: ${HIS_SYNC_INTERVAL_MS:60000}
+    initial-delay-ms: ${HIS_SYNC_INITIAL_DELAY_MS:10000}
+
 # ── Research exports (de-identified ZIPs written by ResearchExportWorker) ───────
 research:
   export-dir: ${RESEARCH_EXPORT_DIR:/var/lib/mri/research-exports}

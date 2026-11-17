@@ -1,5 +1,6 @@
 package mnh.mri.study.repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -19,7 +20,21 @@ public interface StudyRepository
 
   Optional<Study> findByAccessionNumber(String accessionNumber);
 
+  Optional<Study> findFirstByStudyInstanceUid(String studyInstanceUid);
+
   /** All registered Orthanc study IDs — used to diff against Orthanc during reconciliation. */
   @Query("select s.orthancId from Study s")
   Set<String> findAllOrthancIds();
+
+  /** Counts of today's pending studies (not REPORTED/CANCELLED) grouped by modality code. */
+  @Query(value = """
+      SELECT s.modality, COUNT(*) AS cnt
+      FROM studies s
+      WHERE s.deleted_at IS NULL
+        AND s.status NOT IN ('REPORTED', 'CANCELLED')
+        AND s.received_at >= CURRENT_DATE
+        AND s.received_at <  CURRENT_DATE + INTERVAL '1 day'
+      GROUP BY s.modality
+      """, nativeQuery = true)
+  List<Object[]> countPendingByModality();
 }

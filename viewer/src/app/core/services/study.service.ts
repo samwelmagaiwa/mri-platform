@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
-  Department, FhirOrder, ResearchExportRequest, ReportTemplate,
+  Department, DownloadTicket, FhirOrder, ModalityCount, ResearchExportRequest, ReportTemplate,
   ShareLink, StudyDetail, StudyPriority, StudySummary, StudyWorklist
 } from '../models/study.model';
 
@@ -48,6 +48,10 @@ export class StudyService {
     return this.http.post<StudySummary>(`${this.base}/${id}/soft-delete`, null);
   }
 
+  getModalityCounts(): Observable<ModalityCount[]> {
+    return this.http.get<ModalityCount[]>('/api/v1/worklist/modality-counts');
+  }
+
   restore(id: string): Observable<StudySummary> {
     return this.http.post<StudySummary>(`${this.base}/${id}/restore`, null);
   }
@@ -75,8 +79,18 @@ export class StudyService {
   }
 
   // ── PDF download ─────────────────────────────────────────────────────────────
-  downloadReportPdf(studyId: string): Observable<Blob> {
-    return this.http.get(`/api/v1/studies/${studyId}/report/pdf`, { responseType: 'blob' });
+  /** Signed report PDF. `inline` = opened for printing (audited as REPORT_PDF_PRINTED). */
+  downloadReportPdf(studyId: string, inline = false): Observable<Blob> {
+    return this.http.get(`/api/v1/studies/${studyId}/report/pdf`, {
+      responseType: 'blob',
+      params: inline ? { inline: true } : {},
+    });
+  }
+
+  // ── DICOM download ───────────────────────────────────────────────────────────
+  /** One-time (60 s) link that streams the study's original images as a ZIP. */
+  studyDownloadTicket(studyId: string, format: 'ARCHIVE' | 'DICOMDIR'): Observable<DownloadTicket> {
+    return this.http.post<DownloadTicket>(`${this.base}/${studyId}/download-ticket`, null, { params: { format } });
   }
 }
 
@@ -139,15 +153,26 @@ export class ResearchExportService {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/v1/research-exports';
 
-  mine(): Observable<ResearchExportRequest[]> { return this.http.get<ResearchExportRequest[]>(`${this.base}/mine`); }
-  pending(): Observable<ResearchExportRequest[]> { return this.http.get<ResearchExportRequest[]>(`${this.base}/pending`); }
+  listMine(): Observable<ResearchExportRequest[]> { return this.http.get<ResearchExportRequest[]>(`${this.base}/mine`); }
+  listPending(): Observable<ResearchExportRequest[]> { return this.http.get<ResearchExportRequest[]>(`${this.base}/pending`); }
+  /** Admin: every request, newest first. */
+  listAll(): Observable<ResearchExportRequest[]> { return this.http.get<ResearchExportRequest[]>(this.base); }
 
-  submit(req: { studyIds: string[]; purpose: string }): Observable<ResearchExportRequest> {
+  /** `studies`: accession numbers, Study Instance UIDs or platform study ids. */
+  submit(req: { title: string; purpose: string; criteria: string; studies: string[] }): Observable<ResearchExportRequest> {
     return this.http.post<ResearchExportRequest>(this.base, req);
   }
 
-  review(id: string, approve: boolean): Observable<ResearchExportRequest> {
-    return this.http.patch<ResearchExportRequest>(`${this.base}/${id}/review`, null, { params: { approve } });
+  review(id: string, approve: boolean, comment: string): Observable<ResearchExportRequest> {
+    return this.http.patch<ResearchExportRequest>(`${this.base}/${id}/review`, { approve, comment });
+  }
+
+  retry(id: string): Observable<ResearchExportRequest> {
+    return this.http.post<ResearchExportRequest>(`${this.base}/${id}/retry`, null);
+  }
+
+  downloadTicket(id: string): Observable<DownloadTicket> {
+    return this.http.post<DownloadTicket>(`${this.base}/${id}/download-ticket`, null);
   }
 }
 
