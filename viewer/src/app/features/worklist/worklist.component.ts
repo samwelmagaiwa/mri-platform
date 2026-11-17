@@ -7,7 +7,7 @@ import {
   computed,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   debounceTime,
@@ -37,7 +37,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { StudyService } from '../../core/services/study.service';
-import { StudySummary, StudyPriority, StudyWorklist, ModalityCount } from '../../core/models/study.model';
+import { StudySummary, StudyPriority, StudyWorklist } from '../../core/models/study.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { AuthService } from '../../core/auth/auth.service';
 import { ReportOutputService } from '../../core/services/report-output.service';
@@ -79,18 +79,13 @@ export class WorklistComponent implements OnInit, OnDestroy {
   private readonly destroy$ = new Subject<void>();
   private autoRefreshSub?: Subscription;
   private readonly worklistEvents = inject(WorklistEventsService);
+  private readonly activatedRoute = inject(ActivatedRoute);
 
   readonly isAdmin = this.authService.isAdmin;
   readonly canDownloadDicom = this.authService.canDownloadDicom;
   private readonly reportOutput = inject(ReportOutputService);
   readonly deletingStudyId = signal<string | null>(null);
   readonly studyToDelete = signal<StudySummary | null>(null);
-
-  // ── Modality navigation ──────────────────────────────────────────────────
-  readonly showModalityNav       = signal(false);
-  readonly selectedModalityGroup = signal<string>('ALL');
-  readonly modalityCounts        = signal<ModalityCount[]>([]);
-  private modalityCountSub?: Subscription;
 
   // ── Filters ──────────────────────────────────────────────────────────────
   readonly patientFilter    = new FormControl('');
@@ -182,18 +177,21 @@ export class WorklistComponent implements OnInit, OnDestroy {
       .pipe(debounceTime(350), distinctUntilChanged(), takeUntil(this.destroy$))
       .subscribe(() => { this.currentPage.set(0); this.load(); });
 
-    this.load();
-    this.loadModalityCounts();
     this.connectSse();
 
-    this.modalityCountSub = interval(30000)
+    // Drive modality filter from shell nav query params
+    this.activatedRoute.queryParams
       .pipe(takeUntil(this.destroy$))
-      .subscribe(() => this.loadModalityCounts());
+      .subscribe(params => {
+        const modality = params['modality'] ?? '';
+        this.modalityFilter.setValue(modality, { emitEvent: false });
+        this.currentPage.set(0);
+        this.load();
+      });
   }
 
   ngOnDestroy(): void {
     this.stopAutoRefresh();
-    this.modalityCountSub?.unsubscribe();
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -403,17 +401,4 @@ export class WorklistComponent implements OnInit, OnDestroy {
     return this.sortOrder() === 'asc' ? 'arrow_upward' : 'arrow_downward';
   }
 
-  loadModalityCounts(): void {
-    this.studyService.getModalityCounts()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({ next: (counts) => this.modalityCounts.set(counts) });
-  }
-
-  selectModality(m: ModalityCount): void {
-    this.selectedModalityGroup.set(m.group);
-    const codes = m.dicomCodes?.join(',') ?? '';
-    this.modalityFilter.setValue(codes, { emitEvent: false });
-    this.currentPage.set(0);
-    this.load();
-  }
 }

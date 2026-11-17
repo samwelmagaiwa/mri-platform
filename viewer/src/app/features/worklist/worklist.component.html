@@ -30,11 +30,6 @@
     <button mat-icon-button (click)="load()" matTooltip="Refresh" aria-label="Refresh worklist">
       <mat-icon>refresh</mat-icon>
     </button>
-    <button mat-icon-button (click)="showModalityNav.set(!showModalityNav())"
-            [class.active-nav-btn]="showModalityNav()"
-            matTooltip="Modality navigation" aria-label="Toggle modality navigation">
-      <mat-icon>category</mat-icon>
-    </button>
     <button mat-stroked-button class="header-btn" (click)="showFilters.set(!showFilters())">
       <mat-icon>{{ showFilters() ? 'filter_list_off' : 'filter_list' }}</mat-icon>
       <span class="btn-label">{{ showFilters() ? 'Hide filters' : 'Filters' }}</span>
@@ -85,24 +80,6 @@
   }
 
   <div class="table-container">
-    <div class="wl-body" [class.wl-body--split]="showModalityNav()">
-
-    @if (showModalityNav()) {
-      <aside class="wl-modality-nav">
-        @for (m of modalityCounts(); track m.group) {
-          <button class="wl-mnav-item" [class.wl-mnav-item--active]="selectedModalityGroup() === m.group"
-                  (click)="selectModality(m)">
-            <mat-icon class="wl-mnav-icon">{{ m.icon }}</mat-icon>
-            <span class="wl-mnav-label">{{ m.label }}</span>
-            @if (m.count > 0) {
-              <span class="wl-mnav-badge">{{ m.count }}</span>
-            }
-          </button>
-        }
-      </aside>
-    }
-
-    <div class="wl-table-col">
 
     <!-- ══ Status + priority chips + quick search ═══════════════════════ -->
     <div class="table-tools">
@@ -288,8 +265,6 @@
           <mat-icon>last_page</mat-icon>
         </button>
       </div>
-    </div><!-- /wl-table-col -->
-    </div><!-- /wl-body -->
   </div>
 </div>
 
