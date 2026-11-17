@@ -46,7 +46,7 @@
           <!-- Expandable Worklist entry with modality sub-menu -->
           <div class="nav-item nav-item--worklist" [class.nav-item--on-worklist]="isOnWorklist()"
                (click)="navigateWorklist()"
-               [matTooltip]="sidenavOpen() ? '' : item.label"
+               [matTooltip]="sidenavOpen() ? '' : 'Worklist — click to expand'"
                matTooltipPosition="right"
                role="button" tabindex="0">
             <mat-icon class="nav-icon">{{ item.icon }}</mat-icon>

@@ -119,6 +119,12 @@ export class ShellComponent {
   }
 
   navigateWorklist(): void {
+    if (!this.sidenavOpen()) {
+      // Rail mode: expand the sidebar so the sub-menu becomes visible
+      this.sidenavOpen.set(true);
+      this.worklistExpanded.set(true);
+      return;
+    }
     this.currentModality.set('ALL');
     this.router.navigate(['/worklist']);
   }
