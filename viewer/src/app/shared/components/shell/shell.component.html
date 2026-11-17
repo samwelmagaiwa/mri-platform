@@ -44,7 +44,7 @@
 
         @if (item.route === '/worklist') {
           <!-- Expandable Worklist entry with modality sub-menu -->
-          <div class="nav-item" [class.active]="isOnWorklist()"
+          <div class="nav-item nav-item--worklist" [class.nav-item--on-worklist]="isOnWorklist()"
                (click)="navigateWorklist()"
                [matTooltip]="sidenavOpen() ? '' : item.label"
                matTooltipPosition="right"

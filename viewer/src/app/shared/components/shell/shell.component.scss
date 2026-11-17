@@ -213,6 +213,13 @@ $rail-width:     80px;
   }
 }
 
+// Worklist parent — subtle highlight when active, never the full white card
+.nav-item--on-worklist {
+  background: rgba(255, 255, 255, .1);
+  color: #fff;
+  .nav-icon { color: #fff; }
+}
+
 // Worklist expand chevron
 .nav-expand-icon {
   font-size: 18px;
