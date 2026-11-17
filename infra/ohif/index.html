@@ -719,7 +719,8 @@ function harvestThenInject(splitBtnWrapper){
   /* Fallback: inject without icon clones if dropdown never opens */
   var fallbackTimer=setTimeout(function(){
     menuObs.disconnect();
-    console.warn('[MNH] dropdown never opened – injecting with built-in icons');
+    /* Expected on OHIF builds whose split button has no dropdown: not an error */
+    console.debug('[MNH] dropdown never opened – injecting with built-in icons');
     injectIntoToolbar(splitBtnWrapper,null);
   },4000);
 
@@ -1172,10 +1173,11 @@ function injectSecondRowGroups(row){
   if(foundBtns.length<3){
     _secondRowRetries++;
     if(_secondRowRetries<=8){
-      console.warn('[MNH] second row: found',foundBtns.length,'buttons, retry',_secondRowRetries);
+      console.debug('[MNH] second row: found',foundBtns.length,'buttons, retry',_secondRowRetries);
       setTimeout(function(){injectSecondRowGroups(row);},1200);
     } else {
-      console.warn('[MNH] second row not found after retries — giving up');
+      /* Normal since tools moved into the vertical lists (20cf98e): nothing to regroup */
+      console.debug('[MNH] second row not found after retries — giving up');
     }
     return;
   }

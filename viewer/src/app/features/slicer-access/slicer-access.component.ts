@@ -33,7 +33,13 @@ export class SlicerAccessComponent implements OnInit {
   private readonly clipboard = inject(Clipboard);
   private readonly snackBar = inject(MatSnackBar);
 
+  /** Generic endpoint used by the slicer:// protocol handler (passes token as query param). */
   readonly endpoint = this.tokens.dicomWebEndpoint;
+
+  /** Full token-in-path URL for Slicer's DICOMweb Browser (no header support there). */
+  browserUrl(secret: string): string {
+    return `${window.location.origin}/api/v1/dicomweb-token/${secret}`;
+  }
   readonly lifetimes = [7, 30, 90];
 
   readonly list = signal<DicomWebToken[]>([]);

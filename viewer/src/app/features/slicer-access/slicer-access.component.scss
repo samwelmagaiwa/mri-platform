@@ -17,6 +17,9 @@
   .sa-label { font-size: .78rem; color: #5f6578; white-space: nowrap; }
 }
 
+.sa-field--muted { opacity: .7; }
+.sa-hint { font-size: .75rem; color: #8a8fa6; font-weight: 400; }
+
 .sa-value {
   flex: 1 1 auto;
   min-width: 0;
@@ -40,12 +43,37 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
     font-weight: 500;
     color: #6d4c00;
   }
   .sa-secret { background: #fff; font-weight: 500; }
   .sa-note { margin: 10px 0; font-size: .8rem; color: #6d4c00; }
+}
+
+.sa-field-group {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: rgba(255,255,255,.65);
+  border: 1px solid rgba(255,183,77,.4);
+
+  &--secondary {
+    background: rgba(255,255,255,.35);
+    border-style: dashed;
+  }
+}
+
+.sa-field-label-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+
+  .sa-field-icon { font-size: 16px; height: 16px; width: 16px; color: #9e7700; }
+  .sa-field-heading { font-size: .82rem; font-weight: 600; color: #5a3e00; }
+  .sa-field-sub { font-size: .76rem; color: #7a6020; flex-basis: 100%; margin-left: 22px; }
 }
 
 .sa-grid {
