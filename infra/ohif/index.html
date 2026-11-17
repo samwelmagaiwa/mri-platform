@@ -13,116 +13,132 @@
   display: block !important;
 }
 
-/* --- Measurement Tools Dropdown: horizontal row layout --- */
+/* --- All Dropdown Menus: Clean Vertical List Layout (NOT Tabular) --- */
+div[role="menu"],
 div[role="menu"][data-radix-menu-content],
-div[role="menu"][data-radix-popper-content-wrapper] div[role="menu"] {
-  display: flex !important;
-  flex-direction: row !important;
-  flex-wrap: wrap !important;
-  align-items: flex-start !important;
-  justify-content: flex-start !important;
-  gap: 4px !important;
-  padding: 8px !important;
-  min-width: unset !important;
-  width: auto !important;
-  max-width: 98vw !important;
-  overflow-x: visible !important;
-  background: #0b1120 !important;
-  border: 1px solid #1e3a5f !important;
-  border-radius: 8px !important;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.5) !important;
-}
-
-/* Each menu item: icon on top, label below */
-div[role="menu"] div[role="menuitem"],
-div[role="menu"] [role="menuitem"] {
+div[role="menu"][data-radix-popper-content-wrapper] div[role="menu"],
+div[data-radix-popper-content-wrapper] div[role="menu"] {
   display: flex !important;
   flex-direction: column !important;
-  align-items: center !important;
+  flex-wrap: nowrap !important;
+  align-items: stretch !important;
   justify-content: flex-start !important;
-  width: 72px !important;
-  min-width: 72px !important;
-  max-width: 72px !important;
-  height: 68px !important;
-  min-height: 68px !important;
-  padding: 6px 4px 4px !important;
-  gap: 4px !important;
-  text-align: center !important;
-  background: transparent !important;
-  border-radius: 6px !important;
-  cursor: pointer !important;
-  transition: background 0.15s ease !important;
+  min-width: 200px !important;
+  max-width: 290px !important;
+  width: max-content !important;
+  max-height: 80vh !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  gap: 2px !important;
+  padding: 6px !important;
+  background-color: #0b1120 !important;
+  border: 1px solid #1e3a5f !important;
+  border-radius: 8px !important;
+  box-shadow: 0 16px 36px -4px rgba(0, 0, 0, 0.95), 0 6px 16px -2px rgba(0, 0, 0, 0.8) !important;
+  z-index: 99999 !important;
 }
 
-div[role="menu"] div[role="menuitem"]:hover,
-div[role="menu"] [role="menuitem"]:hover {
-  background: rgba(96, 165, 250, 0.15) !important;
+/* Custom scrollbar for long dropdown lists */
+div[role="menu"]::-webkit-scrollbar {
+  width: 5px;
+}
+div[role="menu"]::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.6);
+  border-radius: 3px;
+}
+div[role="menu"]::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 3px;
+}
+div[role="menu"]::-webkit-scrollbar-thumb:hover {
+  background: #475569;
 }
 
-/* Icons inside menu items */
-div[role="menu"] div[role="menuitem"] svg,
-div[role="menu"] [role="menuitem"] svg {
-  width: 26px !important;
-  height: 26px !important;
-  min-width: 26px !important;
-  min-height: 26px !important;
-  color: #60a5fa !important;
-  flex-shrink: 0 !important;
-}
-
-div[role="menu"] div[role="menuitem"] img,
-div[role="menu"] [role="menuitem"] img {
-  width: 26px !important;
-  height: 26px !important;
-}
-
-/* Labels inside menu items */
-div[role="menu"] div[role="menuitem"] span,
-div[role="menu"] [role="menuitem"] span,
-div[role="menu"] div[role="menuitem"] p,
-div[role="menu"] [role="menuitem"] p {
-  font-size: 10px !important;
-  font-weight: 600 !important;
-  color: #cbd5e1 !important;
-  white-space: normal !important;
-  word-break: break-word !important;
-  max-width: 68px !important;
-  line-height: 1.2 !important;
-  text-align: center !important;
-  overflow: visible !important;
-  text-overflow: unset !important;
-}
-
-/* Active / selected tool highlight */
-div[role="menu"] div[role="menuitem"][data-highlighted],
-div[role="menu"] [role="menuitem"][data-highlighted],
-div[role="menu"] div[role="menuitem"][data-state="checked"],
-div[role="menu"] [role="menuitem"][data-state="checked"] {
-  background: rgba(96, 165, 250, 0.25) !important;
-  border: 1px solid rgba(96, 165, 250, 0.5) !important;
-}
-
-/* Separators / dividers — hide in horizontal mode */
-div[role="menu"] [role="separator"],
-div[role="menu"] hr {
-  display: none !important;
-}
-
-/* Sub-menu triggers that are inline — treat same as menuitem */
+/* Each item in the dropdown list: row with icon on left, label on right */
+div[role="menu"] [role="menuitem"],
+div[role="menu"] div[role="menuitem"],
 div[role="menu"] [role="menuitemradio"],
 div[role="menu"] [role="menuitemcheckbox"] {
   display: flex !important;
-  flex-direction: column !important;
+  flex-direction: row !important;
   align-items: center !important;
   justify-content: flex-start !important;
-  width: 72px !important;
-  min-width: 72px !important;
-  height: 68px !important;
-  padding: 6px 4px 4px !important;
-  gap: 4px !important;
-  text-align: center !important;
+  width: 100% !important;
+  min-width: 100% !important;
+  max-width: 100% !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 6px 10px !important;
+  gap: 10px !important;
+  text-align: left !important;
   background: transparent !important;
   border-radius: 6px !important;
+  border: 1px solid transparent !important;
+  cursor: pointer !important;
+  color: #cbd5e1 !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+  transition: background 0.15s ease, color 0.15s ease !important;
+}
+
+/* Hover state */
+div[role="menu"] [role="menuitem"]:hover,
+div[role="menu"] div[role="menuitem"]:hover,
+div[role="menu"] [role="menuitem"][data-highlighted],
+div[role="menu"] div[role="menuitem"][data-highlighted] {
+  background: rgba(56, 189, 248, 0.15) !important;
+  border-color: rgba(56, 189, 248, 0.3) !important;
+  color: #ffffff !important;
+}
+
+/* Active / checked state */
+div[role="menu"] [role="menuitem"][data-state="checked"],
+div[role="menu"] div[role="menuitem"][data-state="checked"] {
+  background: rgba(56, 189, 248, 0.25) !important;
+  border-color: rgba(56, 189, 248, 0.5) !important;
+  color: #38bdf8 !important;
+}
+
+/* Icons inside menu items: sized cleanly on the left */
+div[role="menu"] [role="menuitem"] svg,
+div[role="menu"] div[role="menuitem"] svg,
+div[role="menu"] [role="menuitem"] img,
+div[role="menu"] div[role="menuitem"] img {
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+  min-height: 18px !important;
+  color: #60a5fa !important;
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+}
+
+/* Text label inside menu items */
+div[role="menu"] [role="menuitem"] span,
+div[role="menu"] div[role="menuitem"] span,
+div[role="menu"] [role="menuitem"] p,
+div[role="menu"] div[role="menuitem"] p {
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.3 !important;
+  color: inherit !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  max-width: 220px !important;
+  text-align: left !important;
+}
+
+/* Separators / dividers */
+div[role="menu"] [role="separator"],
+div[role="menu"] hr {
+  display: block !important;
+  height: 1px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  margin: 4px 0 !important;
+  border: none !important;
 }
 
 /* --- MNH About Modal Styling --- */
@@ -138,6 +154,48 @@ a[href*="github.com/ohif"] {
 .mnh-about-content a:hover {
   text-decoration: underline !important;
 }
+
+/* Fix undo/redo split-button: prevent dropdown chevron from overlapping.
+   Confirmed data-cy: "undo-btn", "redo-btn"; chevron renders as "undefined-btn". */
+[data-cy="undo-btn"],
+[data-cy="redo-btn"] {
+  flex-shrink: 0 !important;
+  min-width: 28px !important;
+  position: relative !important;
+  overflow: visible !important;
+}
+/* Force ALL undefined-btn (split-button chevrons) to be static-positioned so they
+   don't float over the adjacent icon */
+[data-cy="undefined-btn"] {
+  position: static !important;
+  flex-shrink: 0 !important;
+  min-width: 14px !important;
+}
+/* Gap between undo and redo */
+[data-cy="undo-btn"] + [data-cy="redo-btn"] {
+  margin-left: 2px !important;
+}
+
+/* W/L trigger icon (22px); preset item icons keep their own 18px width */
+#mnh-wl-trigger svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+#mnh-wl-dropdown svg {
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+/* Action bar (MIP/MinIP/AIP/Export) icons */
+#mnh-action-bar svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
 </style><script>
 (function(){
 'use strict';
@@ -212,21 +270,7 @@ function getMnhAboutHtml() {
 
 function patchAboutModal() {
   try {
-    // 1. Rename any settings menu item that says "About" or "About OHIF Viewer"
-    var menuItems = document.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]');
-    for (var m = 0; m < menuItems.length; m++) {
-      var rawText = (menuItems[m].textContent || '').trim().toLowerCase();
-      if (rawText === 'about' || rawText === 'about ohif viewer') {
-        var innerSpan = menuItems[m].querySelector('span, p, div');
-        if (innerSpan) {
-          innerSpan.textContent = 'About MNH Platform';
-        } else {
-          menuItems[m].textContent = 'About MNH Platform';
-        }
-      }
-    }
-
-    // 2. Look for the About modal
+    // Look for the About modal dialog
     var ghLink = document.querySelector('a[href*="github.com/OHIF"], a[href*="github.com/ohif"]');
     var allHeaders = document.querySelectorAll('h1, h2, h3, h4, div, span, p');
     var targetHeader = null;
@@ -313,17 +357,64 @@ function patchAboutModal() {
 }
 
 /* ── Tool definitions (icons as inline SVG paths from OHIF icon set) ── */
+/* TOOLS is kept for icon harvesting from OHIF's native dropdown */
 var TOOLS=[
-  {label:'Length',      toolName:'Length',         icon:'M4 20L20 4M7 4h13v13'},
-  {label:'Bidirectional',toolName:'Bidirectional', icon:'M12 4v16M4 12h16'},
-  {label:'Annotation',  toolName:'ArrowAnnotate',  icon:'M12 20V4M4 12l8-8 8 8'},
-  {label:'Ellipse',     toolName:'EllipticalROI',  icon:'M12 5C8.1 5 5 8.1 5 12s3.1 7 7 7 7-3.1 7-7-3.1-7-7-7z'},
-  {label:'Rectangle',   toolName:'RectangleROI',   icon:'M4 4h16v16H4z'},
-  {label:'Circle',      toolName:'CircleROI',      icon:'M12 2a10 10 0 100 20A10 10 0 0012 2z'},
-  {label:'Freehand ROI',toolName:'PlanarFreehandROI',icon:'M4 20c4-8 8-12 16-16'},
-  {label:'Spline ROI',  toolName:'SplineROI',      icon:'M4 20Q8 4 12 12Q16 20 20 4'},
-  {label:'Livewire',    toolName:'LivewireContour', icon:'M4 12h4l3-8 4 16 3-8h6'},
+  {label:'Length',      toolName:'Length',            icon:'M4 20L20 4M7 4h13v13'},
+  {label:'Bidirectional',toolName:'Bidirectional',    icon:'M12 4v16M4 12h16'},
+  {label:'Annotation',  toolName:'ArrowAnnotate',     icon:'M12 20V4M4 12l8-8 8 8'},
+  {label:'Ellipse',     toolName:'EllipticalROI',     icon:'M12 5C8.1 5 5 8.1 5 12s3.1 7 7 7 7-3.1 7-7-3.1-7-7-7z'},
+  {label:'Rectangle',   toolName:'RectangleROI',      icon:'M4 4h16v16H4z'},
+  {label:'Circle',      toolName:'CircleROI',         icon:'M12 2a10 10 0 100 20A10 10 0 0012 2z'},
+  {label:'Freehand ROI',toolName:'PlanarFreehandROI', icon:'M4 20c4-8 8-12 16-16'},
+  {label:'Spline ROI',  toolName:'SplineROI',         icon:'M4 20Q8 4 12 12Q16 20 20 4'},
+  {label:'Livewire',    toolName:'LivewireContour',   icon:'M4 12h4l3-8 4 16 3-8h6'},
+  {label:'Magnify',     toolName:'Magnify',           icon:'M15.5 15.5L20 20M10 17a7 7 0 100-14 7 7 0 000 14zM10 7v6M7 10h6'},
+  {label:'Calibrate',   toolName:'Calibration',       icon:'M9 3v18M6 6H3M6 12H3M6 18H3M18 6h3M18 12h3M18 18h3M9 12h6'},
 ];
+
+/* Grouped toolbar: each entry maps to a dropdown of tools from TOOLS above */
+var TOOL_GROUPS=[
+  {
+    id:'measure', label:'Measure',
+    icon:'<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="18" height="10" rx="2"/><line x1="6" y1="10" x2="6" y2="12"/><line x1="9" y1="10" x2="9" y2="13.5"/><line x1="12" y1="10" x2="12" y2="12"/><line x1="15" y1="10" x2="15" y2="13.5"/></svg>',
+    toolLabels:['Length','Bidirectional','Annotation','Magnify','Calibrate']
+  },
+  {
+    id:'roi', label:'ROI',
+    icon:'<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2" y="2" width="11" height="11" rx="1.5"/><ellipse cx="15" cy="15" rx="5" ry="4"/></svg>',
+    toolLabels:['Ellipse','Rectangle','Circle','Freehand ROI','Spline ROI','Livewire']
+  },
+];
+
+/* ── List-row item for dropdown panels ── */
+function makeListItem(toolDef,orig,onClickFn){
+  var item=document.createElement('button');
+  item.type='button';
+  item.title=toolDef.label;
+  item.setAttribute('data-mnh-tool',toolDef.label);
+  item.style.cssText='display:flex;flex-direction:row;align-items:center;gap:10px;padding:7px 12px;background:transparent;border:none;border-radius:6px;cursor:pointer;color:#94a3b8;width:100%;font-family:inherit;font-size:11px;font-weight:500;text-align:left;box-sizing:border-box;white-space:nowrap;';
+  /* Icon */
+  var iconEl=null;
+  if(orig){var os=orig.querySelector('svg');if(os){iconEl=os.cloneNode(true);iconEl.removeAttribute('class');}}
+  if(!iconEl)iconEl=makeSVG(toolDef.icon);
+  iconEl.style.cssText='width:18px;height:18px;display:block;flex-shrink:0;';
+  item.appendChild(iconEl);
+  /* Label */
+  var lbl=document.createElement('span');
+  lbl.textContent=toolDef.label;
+  lbl.style.cssText='pointer-events:none;';
+  item.appendChild(lbl);
+  item.addEventListener('mouseenter',function(){if(!item.dataset.active){item.style.background='rgba(96,165,250,0.12)';item.style.color='#60a5fa';}});
+  item.addEventListener('mouseleave',function(){if(!item.dataset.active){item.style.background='transparent';item.style.color='#94a3b8';}});
+  item.addEventListener('click',function(e){
+    e.stopPropagation();
+    qsa('[data-mnh-tool]').forEach(function(b){delete b.dataset.active;b.style.background='transparent';b.style.color='#94a3b8';});
+    item.dataset.active='1';item.style.background='rgba(96,165,250,0.18)';item.style.color='#60a5fa';
+    activateTool(toolDef.toolName,toolDef.label,orig);
+    if(onClickFn)onClickFn();
+  });
+  return item;
+}
 
 function makeSVG(d){
   var svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -413,27 +504,187 @@ function fireClick(el){
   el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));
 }
 
+/* ── Build a grouped toolbar dropdown ── */
+function makeGroupDropdown(groupDef,itemMap){
+  var BTN_STYLE='display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:3px 7px;background:transparent;border:1px solid transparent;border-radius:5px;cursor:pointer;color:#94a3b8;min-width:44px;height:46px;font-family:inherit;font-size:9px;font-weight:700;line-height:1;flex-shrink:0;';
+  var ITEM_STYLE='display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:7px 8px;background:transparent;border:1px solid transparent;border-radius:7px;cursor:pointer;color:#94a3b8;min-width:56px;font-family:inherit;font-size:9px;font-weight:600;line-height:1.2;text-align:center;';
+
+  var wrap=document.createElement('div');
+  wrap.id='mnh-grp-'+groupDef.id;
+  wrap.setAttribute('data-mnh-group',groupDef.id);
+  wrap.style.cssText='position:relative;display:inline-flex;align-items:center;height:100%;flex-shrink:0;';
+
+  var trigger=document.createElement('button');
+  trigger.type='button';
+  trigger.title=groupDef.label+' tools';
+  trigger.setAttribute('data-mnh-grp-trigger',groupDef.id);
+  trigger.style.cssText=BTN_STYLE;
+  trigger.innerHTML=groupDef.icon+'<span style="pointer-events:none;font-size:9px;">'+groupDef.label+' <span style="font-size:8px;">▾</span></span>';
+
+  /* Floating panel — vertical list, body-appended to escape overflow:hidden */
+  var panel=document.createElement('div');
+  panel.id='mnh-grp-panel-'+groupDef.id;
+  panel.style.cssText='display:none;position:fixed;z-index:99999;background:#0f172a;border:1px solid rgba(96,165,250,0.25);border-radius:10px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,0.6);flex-direction:column;min-width:200px;backdrop-filter:blur(6px);';
+  document.body.appendChild(panel);
+
+  /* Section header */
+  var hdr=document.createElement('div');
+  hdr.style.cssText='font-size:9px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.08em;padding:4px 12px 6px;border-bottom:1px solid rgba(255,255,255,0.08);margin-bottom:4px;';
+  hdr.textContent=groupDef.label+' Tools';
+  panel.appendChild(hdr);
+
+  /* List items */
+  groupDef.toolLabels.forEach(function(lbl){
+    var toolDef=null;
+    for(var i=0;i<TOOLS.length;i++){if(TOOLS[i].label===lbl){toolDef=TOOLS[i];break;}}
+    if(!toolDef)return;
+    var orig=itemMap?itemMap[lbl]:null;
+    var item=makeListItem(toolDef,orig,function(){
+      qsa('[data-mnh-grp-trigger]').forEach(function(t){
+        t.style.background='transparent';t.style.color='#94a3b8';t.style.borderColor='transparent';t.removeAttribute('data-active');
+      });
+      trigger.style.background='rgba(96,165,250,0.22)';trigger.style.color='#60a5fa';trigger.style.borderColor='rgba(96,165,250,0.5)';trigger.setAttribute('data-active','1');
+      closePanel();
+    });
+    panel.appendChild(item);
+  });
+
+  function openPanel(){
+    var r=trigger.getBoundingClientRect();
+    panel.style.top=(r.bottom+4)+'px';
+    panel.style.left=r.left+'px';
+    panel.style.display='flex';
+    if(!trigger.getAttribute('data-active')){trigger.style.background='rgba(96,165,250,0.12)';trigger.style.color='#60a5fa';trigger.style.borderColor='rgba(96,165,250,0.3)';}
+  }
+  function closePanel(){
+    panel.style.display='none';
+    if(!trigger.getAttribute('data-active')){trigger.style.background='transparent';trigger.style.color='#94a3b8';trigger.style.borderColor='transparent';}
+  }
+  trigger.addEventListener('click',function(e){e.stopPropagation();panel.style.display==='flex'?closePanel():openPanel();});
+  trigger.addEventListener('mouseenter',function(){if(panel.style.display!=='flex'&&!trigger.getAttribute('data-active')){trigger.style.background='rgba(96,165,250,0.08)';trigger.style.color='#cbd5e1';}});
+  trigger.addEventListener('mouseleave',function(){if(panel.style.display!=='flex'&&!trigger.getAttribute('data-active')){trigger.style.background='transparent';trigger.style.color='#94a3b8';trigger.style.borderColor='transparent';}});
+  document.addEventListener('click',function(e){if(!wrap.contains(e.target)&&!panel.contains(e.target))closePanel();});
+
+  wrap.appendChild(trigger);
+  return wrap;
+}
+
 /* ── Core: inject buttons into toolbar ── */
 function injectIntoToolbar(splitBtnWrapper,itemMap){
   if(injected)return;
   var row=splitBtnWrapper.parentElement;
   if(!row){console.warn('[MNH] no parent row');return;}
+  /* Collapse all flex-grow on children of a flex container and set justify-content:flex-start */
+  function collapseSpacers(el){
+    Array.from(el.children).forEach(function(c){
+      var cs=window.getComputedStyle(c);
+      var fg=parseFloat(cs.flexGrow)||0;
+      if(fg>0||cs.marginLeft==='auto'){
+        /* Kill flex-grow AND auto-margin regardless of content */
+        c.style.setProperty('flex-grow','0','important');
+        c.style.setProperty('margin-left','0','important');
+        /* Pure spacers (no interactive elements) get fully collapsed */
+        if(!c.querySelector('button,a,[role="button"]')){
+          c.style.setProperty('flex','0 0 0px','important');
+          c.style.setProperty('width','0','important');
+          c.style.setProperty('overflow','hidden','important');
+        }
+      }
+    });
+    el.style.setProperty('justify-content','flex-start','important');
+  }
+  /* Walk UP from row through ancestor flex containers (up to 8 levels) */
+  var ancestor=row;
+  for(var lvl=0;lvl<8&&ancestor&&ancestor!==document.body;lvl++){
+    var cs=window.getComputedStyle(ancestor);
+    if(cs.display==='flex'||cs.display==='inline-flex') collapseSpacers(ancestor);
+    ancestor=ancestor.parentElement;
+  }
+  /* Fix right-nav alignment (undo/redo/Patient float right via ml-auto).
+     The undo button lives in a SIBLING of row, not inside row.
+     Strategy: find the common ancestor of row + undo, then collapse
+     the right-nav container and any spacers at that level. */
+  function fixRightNav(){
+    var undoEl=qs('[data-cy="undo-btn"]');
+    if(!undoEl)return;
+    /* 1. Find the common ancestor of row and undoEl */
+    var ca=row;
+    while(ca&&ca!==document.body){
+      if(ca.contains(undoEl))break;
+      ca=ca.parentElement;
+    }
+    if(!ca||ca===document.body)return;
+    /* 2. Find the direct child of ca that contains undoEl (the right-nav section) */
+    var undoSection=undoEl;
+    while(undoSection&&undoSection.parentElement!==ca){
+      undoSection=undoSection.parentElement;
+    }
+    if(!undoSection||undoSection===ca)return;
+    /* 3. Kill margin-left and flex-grow on the right-nav section */
+    undoSection.style.setProperty('margin-left','0','important');
+    undoSection.style.setProperty('flex-grow','0','important');
+    undoSection.style.setProperty('flex-shrink','0','important');
+    /* 4. Walk up from undoEl inside the right-nav, clearing margin-left */
+    var el=undoEl.parentElement;
+    while(el&&el!==undoSection){
+      el.style.setProperty('margin-left','0','important');
+      el=el.parentElement;
+    }
+    /* 5. Collapse any pure flex-grow spacers before undoSection in ca */
+    var sib=undoSection.previousElementSibling;
+    while(sib){
+      if(!sib.querySelector('button,a,[role="button"]'))
+        sib.style.setProperty('flex','0 0 0px','important');
+      sib.style.setProperty('flex-grow','0','important');
+      sib.style.setProperty('margin-left','0','important');
+      sib=sib.previousElementSibling;
+    }
+    /* 6. Force the common ancestor to pack left */
+    ca.style.setProperty('justify-content','flex-start','important');
+  }
+  fixRightNav();
 
-  var container=document.createElement('div');
-  container.id='mnh-inline-tools';
-  container.style.cssText='display:inline-flex;flex-direction:row;align-items:center;flex-wrap:nowrap;gap:0;padding:0 2px;margin:0;height:100%;';
-
-  TOOLS.forEach(function(tool){
-    var originalItem=itemMap?itemMap[tool.label]:null;
-    container.appendChild(makeBtn(tool,originalItem));
+  /* Inject grouped dropdowns: Measure, ROI */
+  var insertRef=splitBtnWrapper.nextSibling;
+  TOOL_GROUPS.forEach(function(group){
+    var wrap=makeGroupDropdown(group,itemMap);
+    if(insertRef)row.insertBefore(wrap,insertRef);
+    else row.appendChild(wrap);
+    insertRef=wrap.nextSibling;
   });
-
-  var ref=splitBtnWrapper.nextSibling;
-  if(ref)row.insertBefore(container,ref);
-  else row.appendChild(container);
   splitBtnWrapper.style.display='none';
   injected=true;
-  console.log('[MNH] ✓ Measurement tools injected into toolbar row');
+  console.log('[MNH] ✓ Grouped tool dropdowns injected (Measure, ROI)');
+  /* Re-apply on any structural change (React re-renders can reset inline styles) */
+  var alignTimer=null;
+  function scheduleAlign(){
+    clearTimeout(alignTimer);
+    alignTimer=setTimeout(function(){
+      var el=row;
+      for(var i=0;i<8&&el&&el!==document.body;i++){
+        var cs=window.getComputedStyle(el);
+        if(cs.display==='flex'||cs.display==='inline-flex') collapseSpacers(el);
+        el=el.parentElement;
+      }
+      fixRightNav();
+    },100);
+  }
+  var rowAlignObs=new MutationObserver(scheduleAlign);
+  rowAlignObs.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class']});
+  /* Re-apply every 2 s for the first 30 s to survive React re-renders */
+  var alignCount=0;
+  var alignInterval=setInterval(function(){
+    fixRightNav();
+    if(++alignCount>=15)clearInterval(alignInterval);
+  },2000);
+  /* Inject W/L presets, Projection dropdown, Export button, Help, then second-row groups */
+  setTimeout(function(){
+    injectWLBar(row);
+    injectProjectionGroup(row);
+    injectExportBtn(row);
+    injectHelpBtn(row);
+    injectSecondRowGroups(row);
+  }, 600);
 }
 
 /* ── Strategy 1: open dropdown, harvest icons, then inject ── */
@@ -502,6 +753,1044 @@ function initAboutModalObserver(){
   modalObs.observe(document.body, { childList: true, subtree: true, attributes: true });
   // Also poll periodically as safety backup
   setInterval(patchAboutModal, 300);
+}
+
+/* ── Projection dropdown items ── */
+var PROJ_ITEMS=[
+  {label:'Normal', id:'blend-composite',
+   icon:'<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="16" height="16" rx="2"/><line x1="7" y1="7" x2="15" y2="15"/><line x1="15" y1="7" x2="7" y2="15"/></svg>',
+   desc:'Standard composite (no projection)', action:function(){runBlend(0,'blend-composite');}},
+  {label:'MIP',    id:'blend-mip',
+   icon:'<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="16" height="2" rx="1"/><rect x="3" y="8" width="16" height="2" rx="1" opacity=".7"/><rect x="3" y="12" width="16" height="2" rx="1" opacity=".4"/><rect x="3" y="16" width="16" height="2" rx="1" opacity=".2"/><polyline points="17 2 20 4 17 6"/></svg>',
+   desc:'Maximum intensity projection', action:function(){runBlend(1,'blend-mip');}},
+  {label:'MinIP',  id:'blend-minip',
+   icon:'<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="16" height="2" rx="1" opacity=".2"/><rect x="3" y="8" width="16" height="2" rx="1" opacity=".4"/><rect x="3" y="12" width="16" height="2" rx="1" opacity=".7"/><rect x="3" y="16" width="16" height="2" rx="1"/><polyline points="17 16 20 18 17 20"/></svg>',
+   desc:'Minimum intensity projection', action:function(){runBlend(2,'blend-minip');}},
+  {label:'AIP',    id:'blend-aip',
+   icon:'<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="16" height="2" rx="1" opacity=".5"/><rect x="3" y="8" width="16" height="2" rx="1" opacity=".5"/><rect x="3" y="12" width="16" height="2" rx="1" opacity=".5"/><rect x="3" y="16" width="16" height="2" rx="1" opacity=".5"/><line x1="11" y1="1" x2="11" y2="21"/></svg>',
+   desc:'Average intensity projection', action:function(){runBlend(3,'blend-aip');}},
+];
+
+function runBlend(mode,activeId){
+  /* Clear all blend active states in the projection panel */
+  ['blend-composite','blend-mip','blend-minip','blend-aip'].forEach(function(id){
+    var b=document.getElementById('mnh-proj-'+id);
+    if(b){b.style.background='transparent';b.style.color='#94a3b8';b.style.borderColor='transparent';b.removeAttribute('data-active');}
+  });
+  /* Mark active */
+  var active=document.getElementById('mnh-proj-'+activeId);
+  if(active){active.style.background='rgba(96,165,250,0.22)';active.style.color='#60a5fa';active.style.borderColor='rgba(96,165,250,0.5)';active.setAttribute('data-active','1');}
+  /* 1. OHIF commandsManager */
+  try{
+    var cm=window.commandsManager;
+    if(cm){
+      var cmdMap={0:'setViewportBlendModeToComposite',1:'setViewportBlendModeToMIP',2:'setViewportBlendModeToMinIP',3:'setViewportBlendModeToAverageIntensity'};
+      cm.runCommand(cmdMap[mode]);
+      return;
+    }
+  }catch(e){}
+  /* 2. Direct Cornerstone3D viewport API */
+  try{
+    var svc=(window.ohifApp&&window.ohifApp.servicesManager&&window.ohifApp.servicesManager.services)||{};
+    var cs3d=svc.cornerstoneViewportService||svc.CornerstoneViewportService;
+    var grid=svc.viewportGridService||svc.ViewportGridService;
+    if(cs3d&&grid){
+      var state=grid.getState();
+      var aid=state&&(state.activeViewportId!==undefined?state.activeViewportId:state.activeViewportIndex);
+      var vp=cs3d.getCornerstoneViewport&&cs3d.getCornerstoneViewport(aid);
+      if(vp&&vp.setBlendMode){vp.setBlendMode(mode);vp.render();}
+    }
+  }catch(e2){console.warn('[MNH] blend fallback failed',e2);}
+}
+
+function runExport(){
+  var exportBtn=document.getElementById('mnh-export-btn');
+  function flash(ok){
+    if(!exportBtn)return;
+    exportBtn.style.color=ok?'#4ade80':'#f87171';
+    setTimeout(function(){exportBtn.style.color='#94a3b8';},1200);
+  }
+
+  /* 1. OHIF commandsManager — try several known command names */
+  var cmdNames=['downloadViewportScreenshot','captureViewport','downloadSingleViewport'];
+  var cm=window.commandsManager||(window.ohifApp&&window.ohifApp.commandsManager);
+  if(cm){
+    for(var ci=0;ci<cmdNames.length;ci++){
+      try{cm.runCommand(cmdNames[ci]);flash(true);return;}catch(e){}
+    }
+  }
+
+  /* 2. Cornerstone3D rendering engine — render-then-capture
+     WebGL canvases need a fresh render because preserveDrawingBuffer defaults to false */
+  try{
+    var svc=(window.ohifApp&&window.ohifApp.servicesManager&&window.ohifApp.servicesManager.services)||{};
+    var gridSvc=svc.viewportGridService||svc.ViewportGridService;
+    var cs3dSvc=svc.cornerstoneViewportService||svc.CornerstoneViewportService;
+    if(gridSvc&&cs3dSvc){
+      var state=gridSvc.getState();
+      var aid=state&&(state.activeViewportId!==undefined?state.activeViewportId:state.activeViewportIndex);
+      var vp=cs3dSvc.getCornerstoneViewport&&cs3dSvc.getCornerstoneViewport(aid);
+      if(vp){
+        /* Trigger a render so the WebGL buffer is populated */
+        if(vp.render)vp.render();
+        var canvas=vp.canvas||(vp.getCanvas&&vp.getCanvas());
+        setTimeout(function(){
+          try{
+            var url=canvas.toDataURL('image/png');
+            if(url&&url.length>100){
+              var link=document.createElement('a');
+              link.download='mnh-'+Date.now()+'.png';
+              link.href=url;link.click();
+              flash(true);return;
+            }
+          }catch(e3){}
+          doCanvasFallback();
+        },80);
+        return;
+      }
+    }
+  }catch(e2){console.warn('[MNH] cs3d export failed',e2);}
+
+  /* 3. Largest canvas fallback */
+  doCanvasFallback();
+
+  function doCanvasFallback(){
+    try{
+      var all=document.querySelectorAll('canvas');
+      var best=null,bestArea=0;
+      all.forEach(function(c){var a=c.width*c.height;if(a>bestArea){bestArea=a;best=c;}});
+      if(best&&bestArea>10000){
+        var link=document.createElement('a');
+        link.download='mnh-'+Date.now()+'.png';
+        link.href=best.toDataURL('image/png');
+        link.click();
+        flash(true);
+      }else{
+        flash(false);
+        console.warn('[MNH] Export: no canvas found');
+      }
+    }catch(e4){flash(false);console.warn('[MNH] export canvas fallback failed',e4);}
+  }
+}
+
+/* Projection group: Layers icon dropdown with Normal/MIP/MinIP/AIP */
+function injectProjectionGroup(row){
+  if(document.getElementById('mnh-grp-projection'))return;
+  var BTN_STYLE='display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:3px 7px;background:transparent;border:1px solid transparent;border-radius:5px;cursor:pointer;color:#94a3b8;min-width:44px;height:46px;font-family:inherit;font-size:9px;font-weight:700;line-height:1;flex-shrink:0;';
+
+  var wrap=document.createElement('div');
+  wrap.id='mnh-grp-projection';
+  wrap.style.cssText='position:relative;display:inline-flex;align-items:center;height:100%;flex-shrink:0;border-left:1px solid rgba(255,255,255,0.1);padding-left:6px;margin-left:4px;';
+
+  var LAYERS_ICON='<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 2 20 7 11 12 2 7"/><polyline points="2 12 11 17 20 12"/></svg>';
+
+  var trigger=document.createElement('button');
+  trigger.id='mnh-proj-trigger';
+  trigger.type='button';
+  trigger.title='Intensity projection mode';
+  trigger.style.cssText=BTN_STYLE;
+  trigger.innerHTML=LAYERS_ICON+'<span id="mnh-proj-label" style="pointer-events:none;font-size:9px;">Blend <span style="font-size:8px;">▾</span></span>';
+
+  /* Floating panel — vertical list */
+  var panel=document.createElement('div');
+  panel.id='mnh-proj-panel';
+  panel.style.cssText='display:none;position:fixed;z-index:99999;background:#0f172a;border:1px solid rgba(96,165,250,0.25);border-radius:10px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,0.6);flex-direction:column;min-width:200px;backdrop-filter:blur(6px);';
+  document.body.appendChild(panel);
+
+  /* Section header */
+  var phdr=document.createElement('div');
+  phdr.style.cssText='font-size:9px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.08em;padding:4px 12px 6px;border-bottom:1px solid rgba(255,255,255,0.08);margin-bottom:4px;';
+  phdr.textContent='Intensity Projection';
+  panel.appendChild(phdr);
+
+  PROJ_ITEMS.forEach(function(pitem,idx){
+    var row=document.createElement('button');
+    row.id='mnh-proj-'+pitem.id;
+    row.type='button';
+    row.title=pitem.desc;
+    row.style.cssText='display:flex;flex-direction:row;align-items:center;gap:10px;padding:7px 12px;background:transparent;border:none;border-radius:6px;cursor:pointer;color:#94a3b8;width:100%;font-family:inherit;font-size:11px;font-weight:500;text-align:left;box-sizing:border-box;white-space:nowrap;';
+    var iconWrap=document.createElement('span');
+    iconWrap.style.cssText='width:18px;height:18px;display:flex;align-items:center;justify-content:center;flex-shrink:0;';
+    iconWrap.innerHTML=pitem.icon;
+    var iconSvg=iconWrap.querySelector('svg');
+    if(iconSvg)iconSvg.style.cssText='width:18px;height:18px;';
+    row.appendChild(iconWrap);
+    var ltext=document.createElement('span');
+    ltext.textContent=pitem.label;
+    ltext.style.cssText='pointer-events:none;flex:1;';
+    row.appendChild(ltext);
+    var desc=document.createElement('span');
+    desc.textContent=pitem.desc.replace(/^(Standard|Maximum|Minimum|Average) /,'');
+    desc.style.cssText='pointer-events:none;font-size:9px;color:#475569;';
+    row.appendChild(desc);
+    row.addEventListener('mouseenter',function(){if(!row.getAttribute('data-active')){row.style.background='rgba(96,165,250,0.12)';row.style.color='#60a5fa';}});
+    row.addEventListener('mouseleave',function(){if(!row.getAttribute('data-active')){row.style.background='transparent';row.style.color='#94a3b8';}});
+    row.addEventListener('click',function(e){
+      e.stopPropagation();
+      PROJ_ITEMS.forEach(function(it){
+        var b=document.getElementById('mnh-proj-'+it.id);
+        if(b){b.style.background='transparent';b.style.color='#94a3b8';b.removeAttribute('data-active');}
+      });
+      row.style.background='rgba(96,165,250,0.18)';row.style.color='#60a5fa';row.setAttribute('data-active','1');
+      var lbl=document.getElementById('mnh-proj-label');
+      if(lbl)lbl.innerHTML=pitem.label+' <span style="font-size:8px;">▾</span>';
+      trigger.style.background='rgba(96,165,250,0.22)';trigger.style.color='#60a5fa';trigger.style.borderColor='rgba(96,165,250,0.5)';trigger.setAttribute('data-active','1');
+      pitem.action();closeProj();
+    });
+    panel.appendChild(row);
+    if(idx===0){row.style.background='rgba(96,165,250,0.18)';row.style.color='#60a5fa';row.setAttribute('data-active','1');}
+  });
+
+  function openProj(){var r=trigger.getBoundingClientRect();panel.style.top=(r.bottom+4)+'px';panel.style.left=r.left+'px';panel.style.display='flex';if(!trigger.getAttribute('data-active')){trigger.style.background='rgba(96,165,250,0.12)';trigger.style.color='#60a5fa';trigger.style.borderColor='rgba(96,165,250,0.3)';}}
+  function closeProj(){panel.style.display='none';if(!trigger.getAttribute('data-active')){trigger.style.background='transparent';trigger.style.color='#94a3b8';trigger.style.borderColor='transparent';}}
+  trigger.addEventListener('click',function(e){e.stopPropagation();panel.style.display==='flex'?closeProj():openProj();});
+  trigger.addEventListener('mouseenter',function(){if(panel.style.display!=='flex'&&!trigger.getAttribute('data-active')){trigger.style.background='rgba(96,165,250,0.08)';trigger.style.color='#cbd5e1';}});
+  trigger.addEventListener('mouseleave',function(){if(panel.style.display!=='flex'&&!trigger.getAttribute('data-active')){trigger.style.background='transparent';trigger.style.color='#94a3b8';trigger.style.borderColor='transparent';}});
+  document.addEventListener('click',function(e){if(!wrap.contains(e.target)&&!panel.contains(e.target))closeProj();});
+
+  wrap.appendChild(trigger);
+  row.appendChild(wrap);
+  console.log('[MNH] ✓ Projection dropdown injected');
+}
+
+/* ── Help modal ─────────────────────────────────────────────────────────── */
+var HELP_TOOLS=[
+  /* ── W/L Presets ── */
+  {group:'Window / Level Presets',color:'#38bdf8',
+   items:[
+    {name:'Soft Tissue',icon:'M11 3a8 8 0 100 16A8 8 0 0011 3z',
+     desc:'W:400 L:40. Standard preset for soft tissue organs (muscles, fat, subcutaneous tissue). Use when evaluating neck, abdomen, or pelvis without contrast.',
+     steps:['Click W/L button in toolbar','Select Soft Tissue from the list','Adjust further via mouse drag (left-click + drag on viewport) if needed']},
+    {name:'Lung',icon:'M10 4V10C10 13 8 15.5 5.5 15C4 14.5 3 12.5 3.5 10.5C4.5 8 6.5 5.5 10 4Z M12 4V10C12 13 14 15.5 16.5 15C18 14.5 19 12.5 18.5 10.5C17.5 8 15.5 5.5 12 4Z M10 4L12 4',
+     desc:'W:1500 L:−600. High-contrast window for lung parenchyma. Reveals interstitial disease, nodules, pneumothorax, and air-space opacities against the dark air background.',
+     steps:['Click W/L → Lung','Scroll through axial slices to survey lung fields','Switch to Bone window to compare density of any calcified lesion']},
+    {name:'Liver',icon:'M3 10C3 6.5 5.5 4 8.5 4C11 4 12 5.5 14.5 4C18 2.5 20 6 19 10C18 14.5 15 18 11 18C6.5 18 3 14.5 3 10Z',
+     desc:'W:150 L:30. Narrow window that maximises contrast between liver parenchyma and focal lesions. Used in portal-venous or delayed CT phases.',
+     steps:['Apply Liver preset','Look for focal hypo- or hyperdense lesions','If lesion is isoattenuating, try Soft Tissue preset for broader context']},
+    {name:'Bone',icon:'M6.5 11h9M5.5 8.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM5.5 18.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM16.5 8.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM16.5 18.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z',
+     desc:'W:2500 L:480. Very wide window for cortical bone, trabecular detail, and fracture lines. Essential for trauma, orthopaedic implant review, and bony metastases.',
+     steps:['Click W/L → Bone','Inspect cortex for discontinuity (fracture)','Use MPR (axial/coronal/sagittal) with Bone preset for complete fracture characterisation']},
+    {name:'Brain',icon:'M11 4C11 4 8.5 3.5 6.5 5C4.5 6.5 3.5 8.5 3.5 10.5C3.5 13 5 15.5 7 16.5C8.5 17.5 11 17.5 11 17.5 M11 4C11 4 13.5 3.5 15.5 5C17.5 6.5 18.5 8.5 18.5 10.5C18.5 13 17 15.5 15 16.5C13.5 17.5 11 17.5 11 17.5 M11 4L11 17.5',
+     desc:'W:80 L:40. Narrow window for grey/white matter differentiation. Critical for detecting acute infarction, haemorrhage, oedema, and subtle cortical pathology.',
+     steps:['Apply Brain preset immediately on CT head','Look for asymmetry in grey-white matter attenuation','Switch to Bone window to check calvarium and skull base']},
+    {name:'Abdomen',icon:'M11 4a8 7 0 100 14A8 7 0 0011 4z M7.5 10C8 8.5 9.5 7.5 11 7.5C12.5 7.5 14 8.5 14.5 10 M8 13C8.5 14.5 9.5 15.5 11 15.5C12.5 15.5 13.5 14.5 14 13',
+     desc:'W:350 L:40. Balanced abdominal window for bowel, solid organs, and mesenteric fat. Good general-purpose preset when soft-tissue preset is too narrow.',
+     steps:['Use Abdomen preset for initial survey of abdominal CT','Switch to Liver or Soft Tissue window for organ-specific assessment','Use alongside Lung window to also check lung bases in abdomen CT']},
+  ]},
+
+  /* ── Measure ── */
+  {group:'Measurement Tools',color:'#a78bfa',
+   items:[
+    {name:'Length',icon:'M4 20L20 4 M7 4h13v13',
+     desc:'Draws a straight line between two points and displays the distance in millimetres. The measurement is calibrated to the DICOM pixel spacing stored in the image header.',
+     steps:['Select Length from Measure dropdown','Click the start point on the image','Click the end point — distance appears immediately','To reposition, hover the annotation and drag either endpoint']},
+    {name:'Bidirectional',icon:'M12 4v16 M4 12h16',
+     desc:'Places two perpendicular lines to measure the longest diameter and the perpendicular short-axis diameter of a lesion. Mimics the RECIST 1.1 bi-dimensional measurement technique.',
+     steps:['Select Bidirectional','Click once to start the long axis','Click to end the long axis — the tool auto-draws the short axis','Drag the short-axis line to the correct perpendicular position','Both values (mm) display on the annotation']},
+    {name:'Annotation (Arrow)',icon:'M12 20V4 M4 12l8-8 8 8',
+     desc:'Places an arrow pointing to a region of interest with an editable text label. Used to mark and document findings for radiological reports.',
+     steps:['Select Annotation','Click the target structure','A text cursor appears — type your finding description','Press Enter or click elsewhere to confirm','Double-click the label later to edit the text']},
+    {name:'Magnify',icon:'M15.5 15.5L20 20 M10 17a7 7 0 100-14 7 7 0 000 14z M10 7v6 M7 10h6',
+     desc:'Activates a magnifying glass that enlarges the region under the cursor, letting you inspect fine detail without changing the global zoom level.',
+     steps:['Select Magnify from Measure dropdown','Hover over the area of interest — a magnified inset follows the cursor','Left-click + drag to pan inside the magnified region','Press Escape or select another tool to exit Magnify mode']},
+    {name:'Calibration',icon:'M9 3v18 M6 6H3 M6 12H3 M6 18H3 M18 6h3 M18 12h3 M18 18h3 M9 12h6',
+     desc:'Lets you manually set a known distance on the image to correct pixel-spacing calibration when DICOM metadata is absent or incorrect (e.g., plain film scans).',
+     steps:['Select Calibration from Measure dropdown','Draw a line across a known anatomical or external reference','A dialog prompts you to enter the real-world distance (mm)','Confirm — all subsequent Length measurements use the new calibration factor']},
+  ]},
+
+  /* ── ROI ── */
+  {group:'Region of Interest (ROI) Tools',color:'#34d399',
+   items:[
+    {name:'Ellipse ROI',icon:'M12 5C8.1 5 5 8.1 5 12s3.1 7 7 7 7-3.1 7-7-3.1-7-7-7z',
+     desc:'Draws an elliptical region and computes statistics: mean HU, standard deviation, min/max, area (cm²), and pixel count. Used for quantitative tissue characterisation.',
+     steps:['Select Ellipse from ROI dropdown','Click-drag from one edge of the lesion to the opposite — the ellipse is fitted','Release to confirm; statistics appear on the annotation','Drag the ellipse handles to resize, or drag the body to reposition']},
+    {name:'Rectangle ROI',icon:'M4 4h16v16H4z',
+     desc:'Draws a rectangular region and displays the same HU statistics as Ellipse. Useful for quick background ROI measurements or structures with rectilinear boundaries.',
+     steps:['Select Rectangle from ROI dropdown','Click-drag corner to corner over the area','Release — HU statistics display on the rectangle','Resize by dragging corner handles']},
+    {name:'Circle ROI',icon:'M12 2a10 10 0 100 20A10 10 0 0012 2z',
+     desc:'Fixed-radius circular ROI. Clicking places the circle centred on the click point; the radius can then be adjusted. Provides the same statistics as Ellipse and Rectangle.',
+     steps:['Select Circle','Click to place the centre','Drag the boundary to set the radius','Release — statistics appear inside the circle']},
+    {name:'Freehand ROI',icon:'M4 20c4-8 8-12 16-16',
+     desc:'Allows you to draw any free-form closed polygon by clicking a series of vertices. Ideal for irregular lesion boundaries where ellipse or rectangle are inadequate.',
+     steps:['Select Freehand ROI','Click to place each vertex around the lesion boundary','To close the polygon, click back on the first vertex (a snap indicator appears)','HU statistics are computed inside the closed region']},
+    {name:'Spline ROI',icon:'M4 20Q8 4 12 12Q16 20 20 4',
+     desc:'Like Freehand but uses smooth cubic-spline interpolation between vertices, producing a smooth curve ideal for rounded or organic lesion contours.',
+     steps:['Select Spline ROI','Click to place control points around the lesion','The boundary curves smoothly between each control point','Close by clicking the first point — drag any control point to refine the shape']},
+    {name:'Livewire Contour',icon:'M4 12h4l3-8 4 16 3-8h6',
+     desc:'Semi-automatic segmentation tool. It finds the highest-contrast path between click points, snapping to organ or lesion edges. Greatly speeds up outlining compared to freehand.',
+     steps:['Select Livewire','Click on the lesion boundary to anchor the first point','Move the cursor — a green live-wire path snaps to the nearest edge','Click again to lock each path segment','Close by clicking the starting point — the tool auto-computes ROI statistics']},
+  ]},
+
+  /* ── Intensity Projection ── */
+  {group:'Intensity Projection (Blend Modes)',color:'#fb923c',
+   items:[
+    {name:'Normal (Composite)',icon:'M4 4h14v14H4z M18 4v14',
+     desc:'Standard slice-by-slice rendering — each pixel is taken from a single image plane. No projection is applied. This is the default mode for all viewport types.',
+     steps:['Blend mode is Normal by default','To reset after using MIP/MinIP/AIP, click Blend → Normal','Stack and volume viewports behave identically in Normal mode']},
+    {name:'MIP — Maximum Intensity Projection',icon:'M12 4v16 M4 8l8-4 8 4 M4 16l8 4 8-4',
+     desc:'Projects the maximum (brightest) voxel along a ray through a slab of slices onto the 2-D screen. Highlights hyperdense structures: contrast-filled vessels, calcifications, bones.',
+     steps:['Switch to MPR layout (Layout button → CT MPR 3-Plane) for best results','Click Blend → MIP','Rotate the volume or scroll to see vessels in 3-D context','Most useful after IV contrast for CT angiography']},
+    {name:'MinIP — Minimum Intensity Projection',icon:'M12 4v16 M4 12h16',
+     desc:'Projects the minimum (darkest) voxel through the slab. Makes air-filled structures — airways, bowel, emphysematous lung — appear as dark continuous paths against brighter tissue.',
+     steps:['Apply MinIP in an MPR volume viewport','Scroll through airway to trace bronchial tree','Increase slab thickness (via OHIF slab slider if visible) to see longer segments at once','Useful for virtual bronchoscopy planning']},
+    {name:'AIP — Average Intensity Projection',icon:'M4 12h16 M4 8h16 M4 16h16',
+     desc:'Averages all voxels along each ray through the slab. Produces a smooth, noise-reduced image similar to a thicker-slice reconstruction, good for a general structural overview.',
+     steps:['Use AIP when MIP shows too many overlapping vessels','Apply in coronal or sagittal MPR viewport','Good for reviewing parenchymal density trends across a region']},
+  ]},
+
+  /* ── Export ── */
+  {group:'Export / Screenshot',color:'#f472b6',
+   items:[
+    {name:'Export Viewport',icon:'M3 15v3a2 2 0 002 2h12a2 2 0 002-2v-3 M7 10l4 4 4-4 M11 3v11',
+     desc:'Captures the active viewport as a PNG image and triggers a browser download. Uses a three-tier strategy: OHIF built-in command → Cornerstone3D WebGL canvas re-render → largest canvas fallback.',
+     steps:['Ensure the desired viewport is the active one (click on it first)','Click Export in the toolbar','A PNG file named after the study is downloaded to your Downloads folder','If the image appears blank, re-click Export — the WebGL buffer is refreshed on the second attempt']},
+  ]},
+
+  /* ── Native OHIF Tools ── */
+  {group:'Native OHIF Viewer Tools',color:'#94a3b8',
+   items:[
+    {name:'Zoom',icon:'M15.5 15.5L20 20 M10 17a7 7 0 100-14 7 7 0 000 14z M10 7v6 M7 10h6',
+     desc:'Zooms the viewport in or out. Scroll-wheel zooms around the cursor; click-drag moves the zoom anchor.',
+     steps:['Select Zoom tool (magnifying glass icon)','Scroll up to zoom in, scroll down to zoom out','Right-click drag to zoom without changing the viewport centre']},
+    {name:'Pan',icon:'M12 2v4 M12 18v4 M4.93 4.93l2.83 2.83 M16.24 16.24l2.83 2.83 M2 12h4 M18 12h4',
+     desc:'Pans (translates) the image within the viewport by click-dragging. Useful after zooming in to navigate to a specific region.',
+     steps:['Select Pan (hand/crosshair icon)','Left-click and drag to move the image','Double-click to reset pan to centre']},
+    {name:'Layout',icon:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
+     desc:'Opens the hanging-protocol / layout picker. Choose from: single viewport, dual stack, CT MPR 3-plane (axial + coronal + sagittal volume viewports), and other presets.',
+     steps:['Click the grid icon in the toolbar','Select a layout: 1×1, 1×2, or CT MPR 3-Plane','For MPR, volumes are loaded automatically — wait for rendering to complete','Use Blend modes and W/L presets after switching to MPR for best results']},
+    {name:'Crosshairs (MPR Sync)',icon:'M12 2v20 M2 12h20',
+     desc:'In MPR layout, crosshairs synchronise the three viewport planes — clicking a point in one plane centres all three planes on the same anatomical location.',
+     steps:['Switch to CT MPR 3-Plane layout','Activate Crosshairs tool','Click any point in axial, coronal, or sagittal viewport','All three viewports jump to the same 3-D coordinates']},
+    {name:'Stack Scroll',icon:'M4 8h16 M4 12h16 M4 16h16',
+     desc:'Scrolls through image slices one by one using the mouse wheel or arrow keys. The stack scrolls synchronously across viewports that share a syncGroup.',
+     steps:['Ensure Stack Scroll tool is active (default on page load)','Use mouse wheel to scroll through slices','Hold Shift + scroll for faster multi-slice jumps on some versions']},
+    {name:'Rotate',icon:'M4.93 4.93A10 10 0 0021 12M4.93 4.93L2 8M4.93 4.93L8 2',
+     desc:'Rotates the image within the viewport. Left-click drag rotates around the viewport centre. Useful for reorienting oblique or tilted acquisitions.',
+     steps:['Select Rotate','Left-click and drag horizontally to rotate','Double-click to reset rotation']},
+    {name:'Invert',icon:'M12 2a10 10 0 100 20A10 10 0 0012 2z M12 2v20',
+     desc:'Toggles contrast inversion (black ↔ white). Equivalent to reversing the LUT. Can help reveal subtle findings by flipping the density scale.',
+     steps:['Click Invert once to invert — bright structures appear dark','Click Invert again to restore normal orientation']},
+    {name:'Cine',icon:'M5 4l14 8-14 8V4z',
+     desc:'Plays through image slices automatically as a cine loop, like a video. Useful for dynamic studies and cardiac CT to review motion.',
+     steps:['Select Cine','A playback control bar appears below the viewport','Set the frame rate (frames per second)','Press Play — slices cycle continuously','Press Pause or Escape to stop']},
+    {name:'3D Volume Rendering',icon:'M12 2l9 5v10l-9 5-9-5V7z',
+     desc:'Renders the DICOM volume as a 3-D surface/volume visualisation using Cornerstone3D VTK rendering. Requires a volume viewport (available in MPR layout or via the 3D button).',
+     steps:['Load a CT study and switch to a volume viewport (MPR layout)','Click the 3D cube icon','Rotate by left-click drag; zoom by scroll; pan by right-click drag','Use the transfer-function/preset picker (if visible) to change opacity and colour mapping']},
+    {name:'Brush (Segmentation)',icon:'M3 17l4-4 10-10 3 3-10 10-4 4z',
+     desc:'Paints voxels into a segmentation labelmap on the active viewport. Part of the OHIF segmentation panel (right sidebar). Requires a segmentation to be created first.',
+     steps:['Open the Segmentation panel from the right sidebar icon','Click Add Segment to create a new segment','Select Brush tool — a circle cursor appears','Left-click drag to paint; right-click drag to erase','Adjust brush size using the [ and ] keys or the size slider']},
+    {name:'Window Level Region',icon:'M4 4h14v14H4z',
+     desc:'Click-drag a rectangle on the image to auto-fit the Window Width and Level to the minimum and maximum Hounsfield values within that region.',
+     steps:['Select Window Level Region','Drag a box over the structure of interest','Release — W and L are updated to the range of HU values inside the box','Fine-tune by switching to a standard W/L preset if the auto-fit is too narrow or too wide']},
+    {name:'Reset View',icon:'M3 12a9 9 0 1018 0A9 9 0 003 12z M12 8v4l3 3',
+     desc:'Resets the viewport pan, zoom, and rotation back to the default fitting position for the loaded image series.',
+     steps:['Click Reset View','The image is re-fitted to fill the viewport at its original orientation','Useful after accidentally panning/zooming too far off-centre']},
+    {name:'Rotate Right',icon:'M17 3a9 9 0 11-9 15.9M17 3v5h-5',
+     desc:'Rotates the displayed image 90° clockwise within the viewport. Repeated clicks rotate further. Does not affect DICOM data.',
+     steps:['Click Rotate Right to rotate 90° clockwise','Click multiple times for 180° or 270°','Use Reset View to restore the original orientation']},
+    {name:'Flip Horizontal',icon:'M12 2v20M5 7l-3 5 3 5M19 7l3 5-3 5',
+     desc:'Mirrors the image left-to-right within the viewport. Useful for comparing left/right anatomy or correcting laterality presentation.',
+     steps:['Click Flip Horizontal to mirror the image','Click again to un-flip','Combine with Rotate Right for any 90° orientation']},
+    {name:'Image Slice Sync',icon:'M4 6h16M4 12h16M4 18h16',
+     desc:'Synchronises slice scrolling across multiple viewports so that all viewports advance through their stacks together when you scroll one.',
+     steps:['Open a multi-viewport layout (e.g., dual stack)','Activate Image Slice Sync','Scroll in any viewport — all synced viewports advance together','Deactivate to scroll viewports independently']},
+    {name:'Reference Lines',icon:'M12 2v20M2 12h20',
+     desc:'Draws localiser reference lines on each viewport showing the position of adjacent viewports. Helps correlate anatomy between axial, coronal, and sagittal planes.',
+     steps:['Activate Reference Lines (requires MPR or multi-viewport layout)','Each viewport shows the slice position of the other viewports as coloured lines','Scroll in one viewport — the reference lines update in real time on the others']},
+    {name:'Image Overlay',icon:'M4 4h16v16H4z M4 4l16 16',
+     desc:'Toggles the DICOM overlay annotations (patient demographics, study info, pixel spacing, institution name) displayed in the viewport corners.',
+     steps:['Click Image Overlay to toggle corner text on/off','Useful when capturing screenshots without patient data','Re-click to restore overlay text']},
+    {name:'Probe',icon:'M12 2v4M12 18v2M4.93 4.93l2.83 2.83M14.24 14.24l2.83 2.83',
+     desc:'Displays the Hounsfield Unit (HU) value and pixel coordinates at the cursor position in real time, without placing a persistent annotation.',
+     steps:['Select Probe','Hover over any pixel in the viewport','The HU value and (x, y) coordinates appear near the cursor or in the status bar','No annotation is left on the image — it is a live read-only tool']},
+    {name:'Angle',icon:'M4 20L12 4l8 16M7 14h10',
+     desc:'Measures the angle between two line segments sharing a common vertex. Used to quantify joint angles, spinal Cobb angles (simple), or anatomical axis deviations.',
+     steps:['Select Angle','Click the first ray endpoint','Click the vertex (apex of the angle)','Click the second ray endpoint — the angle in degrees is displayed']},
+    {name:'Cobb Angle',icon:'M4 18L10 4M14 4l6 14M6 12h12',
+     desc:'Measures the Cobb angle — the standard method for quantifying scoliosis severity. Draws two lines on the most tilted vertebral end-plates and calculates the angle between their perpendiculars.',
+     steps:['Select Cobb Angle','Click-drag the first line along the superior end-plate of the uppermost tilted vertebra','Click-drag the second line along the inferior end-plate of the lowermost tilted vertebra','The Cobb angle (degrees) is displayed — >10° is considered scoliosis']},
+    {name:'DICOM Tag Browser',icon:'M4 6h16M4 10h16M4 14h8',
+     desc:'Opens an inline panel showing all DICOM metadata tags (group, element, VR, value) for the currently displayed image. Essential for verifying acquisition parameters, pixel spacing, and study metadata.',
+     steps:['Click DICOM Tag Browser','A panel opens listing every tag in the current image','Use the search box to filter by tag name or number (e.g., "0028,0030" for Pixel Spacing)','Close the panel when finished']},
+    {name:'Ultrasound Directional',icon:'M12 4v16M6 8l6-4 6 4M6 16l6 4 6-4',
+     desc:'Ultrasound-specific orientation marker that shows the probe direction (superior/inferior, left/right) relative to the displayed image. Only meaningful for US modality.',
+     steps:['Available on ultrasound (US) studies only','Displays directional indicator on the viewport','Helps confirm probe orientation matches the displayed anatomy']},
+    {name:'Segment Label Display',icon:'M4 8h16M4 12h10M4 16h13',
+     desc:'Toggles the display of segment labels and colour-coded overlays created by the AI segmentation module (MONAI brain tumour model) or manual segmentation.',
+     steps:['Run AI analysis or create manual segments via the Segmentation panel','Toggle Segment Label Display to show/hide the coloured overlay and labels','Useful for capturing clean screenshots without segmentation overlay']},
+  ]},
+];
+
+/* ── Second-row tool groups ──────────────────────────────────────────────
+   OHIF v3 renders two toolbar rows:
+   Row 1 = primary (our custom buttons live here)
+   Row 2 = secondary toolbox (React-rendered, separate sibling div)
+   We find Row 2 by scanning for known button labels, build proxy dropdowns
+   in Row 1 that forward clicks to the original buttons, then hide Row 2.
+   ─────────────────────────────────────────────────────────────────────── */
+var SECONDARY_GROUPS=[
+  {id:'s-view',label:'View',
+   icon:'<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="4"/><path d="M2 11s3.6-7 9-7 9 7 9 7-3.6 7-9 7-9-7-9-7z"/></svg>',
+   toolLabels:['Reset View','Rotate Right','Flip Horizontal','Invert','Image Overlay']},
+  {id:'s-nav',label:'Navigate',
+   icon:'<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="9"/><polygon points="11,5 13.5,9.5 11,8.5 8.5,9.5"/><polygon points="11,17 8.5,12.5 11,13.5 13.5,12.5"/><polygon points="5,11 9.5,8.5 8.5,11 9.5,13.5"/><polygon points="17,11 12.5,13.5 13.5,11 12.5,8.5"/></svg>',
+   toolLabels:['Stack Scroll','Image Slice Sync','Reference Lines','Cine']},
+  {id:'s-analyze',label:'Analyze',
+   icon:'<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20L12 4l8 16"/><line x1="7" y1="14" x2="17" y2="14"/><circle cx="17" cy="17" r="3"/><line x1="19.5" y1="19.5" x2="22" y2="22"/></svg>',
+   toolLabels:['Probe','Angle','Cobb Angle','Zoom-in','Magnify Probe']},
+  {id:'s-tools',label:'Tools',
+   icon:'<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="13" y="3" width="6" height="6" rx="1"/><rect x="3" y="13" width="6" height="6" rx="1"/><rect x="13" y="13" width="6" height="6" rx="1"/></svg>',
+   toolLabels:['DICOM Tag Browser','Window Level Region','Segment Label Display','Ultrasound Directional']},
+];
+
+function getBtnLabel(btn){
+  /* Priority: title attr > aria-label > leaf-span text > normalized textContent */
+  var t=btn.getAttribute('title')||btn.getAttribute('aria-label')||'';
+  if(t.length>1&&t.length<50)return t.trim();
+  /* Collect all leaf text nodes (spans/divs with no child elements) */
+  var leaves=[];
+  btn.querySelectorAll('span,div,p').forEach(function(s){
+    if(!s.querySelector('*')){var v=s.textContent.trim();if(v.length>0)leaves.push(v);}
+  });
+  if(leaves.length){var j=leaves.join(' ').replace(/\s+/g,' ').trim();if(j.length>1&&j.length<50)return j;}
+  return btn.textContent.replace(/\s+/g,' ').trim();
+}
+
+var _secondRowRetries=0;
+function injectSecondRowGroups(row){
+  if(document.getElementById('mnh-grp-s-view'))return;
+
+  /* ── 1. Find second-row buttons by normalised label ── */
+  var PROBE_LABELS=['Reset View','Rotate Right','Flip Horizontal','Stack Scroll','Invert','Probe','Cine','Angle','Cobb Angle','Reference Lines','Image Overlay'];
+  var foundBtns=[];
+  Array.from(document.querySelectorAll('button')).forEach(function(b){
+    if(row.contains(b))return; /* skip our own row */
+    var lbl=getBtnLabel(b);
+    if(PROBE_LABELS.indexOf(lbl)>=0)foundBtns.push(b);
+  });
+
+  if(foundBtns.length<3){
+    _secondRowRetries++;
+    if(_secondRowRetries<=8){
+      console.warn('[MNH] second row: found',foundBtns.length,'buttons, retry',_secondRowRetries);
+      setTimeout(function(){injectSecondRowGroups(row);},1200);
+    } else {
+      console.warn('[MNH] second row not found after retries — giving up');
+    }
+    return;
+  }
+
+  /* ── 2. Find smallest common container that doesn't include row ── */
+  var secondRow=null;
+  var el=foundBtns[0].parentElement;
+  while(el&&el!==document.body){
+    if(!el.contains(row)&&!row.contains(el)){
+      var allIn=foundBtns.every(function(b){return el.contains(b);});
+      if(allIn){secondRow=el;break;}
+    }
+    el=el.parentElement;
+  }
+  if(!secondRow){console.warn('[MNH] LCA for second row not found');return;}
+
+  /* ── 3. Build full label→button map from second row ── */
+  var origBtnMap={};
+  Array.from(secondRow.querySelectorAll('button')).forEach(function(btn){
+    var lbl=getBtnLabel(btn);
+    if(lbl){
+      origBtnMap[lbl]=btn;
+      /* Also store without spaces for fuzzy match (e.g. "Calibratio n" edge case) */
+      origBtnMap[lbl.replace(/\s+/g,'')]=btn;
+    }
+  });
+  console.log('[MNH] second-row btn map ('+Object.keys(origBtnMap).length+' keys):',Object.keys(origBtnMap));
+
+  /* ── 4. Create proxy list-item factory ── */
+  function makeProxyItem(toolLabel){
+    var origBtn=origBtnMap[toolLabel]||origBtnMap[toolLabel.replace(/\s+/g,'')];
+    /* Pull the original button's icon if possible */
+    var iconEl=origBtn?origBtn.querySelector('svg'):null;
+    var iconSvg=iconEl?iconEl.outerHTML:'<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/></svg>';
+
+    var item=document.createElement('button');
+    item.type='button';
+    item.setAttribute('data-mnh-tool',toolLabel);
+    item.style.cssText='display:flex;flex-direction:row;align-items:center;gap:10px;padding:7px 12px;background:transparent;border:none;border-radius:6px;cursor:pointer;color:#94a3b8;width:100%;font-family:inherit;font-size:11px;font-weight:500;text-align:left;box-sizing:border-box;white-space:nowrap;';
+
+    var iconWrap=document.createElement('span');
+    iconWrap.style.cssText='display:flex;align-items:center;justify-content:center;width:18px;height:18px;flex-shrink:0;pointer-events:none;';
+    var tmpDiv=document.createElement('div');tmpDiv.innerHTML=iconSvg;
+    var clonedSvg=tmpDiv.querySelector('svg');
+    if(clonedSvg){clonedSvg.setAttribute('width','18');clonedSvg.setAttribute('height','18');clonedSvg.style.pointerEvents='none';}
+    iconWrap.appendChild(clonedSvg||document.createTextNode(''));
+
+    var lbl=document.createElement('span');
+    lbl.style.cssText='pointer-events:none;';
+    lbl.textContent=toolLabel;
+
+    item.appendChild(iconWrap);item.appendChild(lbl);
+
+    item.addEventListener('mouseenter',function(){item.style.background='rgba(96,165,250,0.15)';item.style.color='#60a5fa';});
+    item.addEventListener('mouseleave',function(){
+      if(item.dataset.active!=='1'){item.style.background='transparent';item.style.color='#94a3b8';}
+    });
+    item.addEventListener('click',function(e){
+      e.stopPropagation();
+      /* Deactivate all MNH tools */
+      document.querySelectorAll('[data-mnh-tool]').forEach(function(el){
+        el.style.background='transparent';el.style.color='#94a3b8';delete el.dataset.active;
+      });
+      item.style.background='rgba(96,165,250,0.2)';item.style.color='#60a5fa';item.dataset.active='1';
+      /* Forward click to original OHIF button */
+      if(origBtn){origBtn.click();}
+      else{console.warn('[MNH] no original btn for',toolLabel);}
+    });
+    return item;
+  }
+
+  /* ── 5. Build proxy groups and inject into Row 1 ── */
+  SECONDARY_GROUPS.forEach(function(grpDef){
+    var wrap=document.createElement('div');
+    wrap.id='mnh-grp-'+grpDef.id;
+    wrap.style.cssText='display:inline-flex;align-items:center;position:relative;height:100%;flex-shrink:0;';
+
+    var trigger=document.createElement('button');
+    trigger.type='button';
+    trigger.setAttribute('data-mnh-grp-trigger',grpDef.id);
+    trigger.style.cssText='display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:3px 6px;background:transparent;border:1px solid transparent;border-radius:5px;cursor:pointer;color:#94a3b8;min-width:40px;height:46px;font-family:inherit;font-size:9px;font-weight:700;line-height:1;white-space:nowrap;flex-shrink:0;';
+    trigger.innerHTML=grpDef.icon+'<span style="pointer-events:none;font-size:9px;display:flex;align-items:center;gap:2px;">'+grpDef.label+'<svg width="8" height="8" viewBox="0 0 8 8" fill="currentColor" style="flex-shrink:0;pointer-events:none;"><path d="M1 2.5l3 3 3-3"/></svg></span>';
+
+    var panel=document.createElement('div');
+    panel.id='mnh-grp-panel-'+grpDef.id;
+    panel.style.cssText='display:none;position:fixed;z-index:99999;background:#0f172a;border:1px solid rgba(96,165,250,0.25);border-radius:10px;padding:6px 4px;box-shadow:0 12px 32px rgba(0,0,0,0.6);flex-direction:column;min-width:200px;backdrop-filter:blur(6px);';
+
+    var secHdr=document.createElement('div');
+    secHdr.style.cssText='padding:4px 12px 6px;font-size:9px;font-weight:700;color:#475569;letter-spacing:0.08em;text-transform:uppercase;';
+    secHdr.textContent=grpDef.label.toUpperCase()+' TOOLS';
+    panel.appendChild(secHdr);
+
+    grpDef.toolLabels.forEach(function(label){
+      /* Only add if the original button exists in the second row */
+      var item=makeProxyItem(label);
+      item.addEventListener('click',function(){closePanel();});
+      panel.appendChild(item);
+    });
+    document.body.appendChild(panel);
+
+    function openPanel(){
+      document.querySelectorAll('[id^="mnh-grp-panel-"]').forEach(function(p){if(p!==panel)p.style.display='none';});
+      document.getElementById('mnh-wl-dropdown')&&(document.getElementById('mnh-wl-dropdown').style.display='none');
+      document.getElementById('mnh-proj-panel')&&(document.getElementById('mnh-proj-panel').style.display='none');
+      var r=trigger.getBoundingClientRect();
+      panel.style.top=(r.bottom+4)+'px';
+      panel.style.left=r.left+'px';
+      panel.style.display='flex';
+      trigger.style.background='rgba(96,165,250,0.15)';trigger.style.color='#60a5fa';trigger.style.borderColor='rgba(96,165,250,0.4)';
+    }
+    function closePanel(){
+      panel.style.display='none';
+      if(!trigger.dataset.active){trigger.style.background='transparent';trigger.style.color='#94a3b8';trigger.style.borderColor='transparent';}
+    }
+    trigger.addEventListener('click',function(e){e.stopPropagation();panel.style.display==='flex'?closePanel():openPanel();});
+    trigger.addEventListener('mouseenter',function(){if(panel.style.display!=='flex'){trigger.style.background='rgba(96,165,250,0.08)';trigger.style.color='#cbd5e1';}});
+    trigger.addEventListener('mouseleave',function(){if(panel.style.display!=='flex'&&!trigger.dataset.active){trigger.style.background='transparent';trigger.style.color='#94a3b8';trigger.style.borderColor='transparent';}});
+    document.addEventListener('click',function(e){if(!wrap.contains(e.target)&&!panel.contains(e.target))closePanel();});
+
+    wrap.appendChild(trigger);
+    row.appendChild(wrap);
+  });
+
+  /* ── 5. Hide the original second row ── */
+  secondRow.style.setProperty('display','none','important');
+  console.log('[MNH] ✓ Secondary row groups injected (View, Navigate, Analyze, Tools), second row hidden');
+}
+
+/* ── Swahili translations ─────────────────────────────────────────────── */
+var HELP_TOOLS_SW=[
+  {group:'Mipangilio ya Dirisha/Kiwango',color:'#38bdf8',
+   items:[
+    {name:'Tishu Laini',icon:'M11 3a8 8 0 100 16A8 8 0 0011 3z',
+     desc:'W:400 L:40. Mipangilio ya kawaida kwa viungo vya tishu laini (misuli, mafuta, tishu chini ya ngozi). Tumia wakati wa kutathmini shingo, tumbo, au nyonga bila dawa ya kontrasiti ya mshipa.',
+     steps:['Bonyeza kitufe cha W/L kwenye upau wa zana','Chagua Tishu Laini kutoka kwenye orodha','Rekebisha zaidi kwa kuburuta kipanya kwenye eneo la kuona ikiwa inahitajika']},
+    {name:'Mapafu',icon:'M10 4V10C10 13 8 15.5 5.5 15C4 14.5 3 12.5 3.5 10.5C4.5 8 6.5 5.5 10 4Z M12 4V10C12 13 14 15.5 16.5 15C18 14.5 19 12.5 18.5 10.5C17.5 8 15.5 5.5 12 4Z M10 4L12 4',
+     desc:'W:1500 L:−600. Dirisha lenye utofauti mkubwa kwa parenchyma ya mapafu. Linaonyesha ugonjwa wa tishu za kati, nodi, pneumothorax, na opacity za hewa dhidi ya asili nyeusi ya hewa.',
+     steps:['Bonyeza W/L → Mapafu','Pitia sehemu za axial ili kuchunguza maeneo ya mapafu','Badilisha hadi dirisha la Mfupa kulinganisha msongamano wa kidonda chochote chenye kalsiamu']},
+    {name:'Ini',icon:'M3 10C3 6.5 5.5 4 8.5 4C11 4 12 5.5 14.5 4C18 2.5 20 6 19 10C18 14.5 15 18 11 18C6.5 18 3 14.5 3 10Z',
+     desc:'W:150 L:30. Dirisha nyembamba linaloongeza utofauti kati ya parenchyma ya ini na vidonda. Hutumika katika awamu za portal-venous au zilizochelewa za CT.',
+     steps:['Tumia mipangilio ya Ini','Tafuta vidonda vya hypo- au hyperdense','Ikiwa kidonda ni isoattenuating, jaribu mipangilio ya Tishu Laini kwa muktadha mpana zaidi']},
+    {name:'Mfupa',icon:'M6.5 11h9M5.5 8.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM5.5 18.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM16.5 8.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM16.5 18.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z',
+     desc:'W:2500 L:480. Dirisha pana sana kwa mfupa wa gamba, maelezo ya trabecula, na mistari ya mivunjiko. Muhimu kwa majeraha, uhakiki wa implant ya mifupa, na metastasi za mfupa.',
+     steps:['Bonyeza W/L → Mfupa','Angalia gamba kwa mivunjiko (kuvunjika)','Tumia MPR (axial/coronal/sagittal) na mipangilio ya Mfupa kwa tabia kamili ya mivunjiko']},
+    {name:'Ubongo',icon:'M11 4C11 4 8.5 3.5 6.5 5C4.5 6.5 3.5 8.5 3.5 10.5C3.5 13 5 15.5 7 16.5C8.5 17.5 11 17.5 11 17.5 M11 4C11 4 13.5 3.5 15.5 5C17.5 6.5 18.5 8.5 18.5 10.5C18.5 13 17 15.5 15 16.5C13.5 17.5 11 17.5 11 17.5 M11 4L11 17.5',
+     desc:'W:80 L:40. Dirisha nyembamba kwa kutofautisha suala jeusi/jeupe. Muhimu kwa kugundua infarction ya papo hapo, damu, edema, na ugonjwa wa gamba la ubongo.',
+     steps:['Tumia mipangilio ya Ubongo mara moja kwenye CT ya kichwa','Tafuta kutokuwa na usawa katika attenuation ya suala jeusi-jeupe','Badilisha hadi dirisha la Mfupa kuangalia calvarium na msingi wa fuvu']},
+    {name:'Tumbo',icon:'M11 4a8 7 0 100 14A8 7 0 0011 4z M7.5 10C8 8.5 9.5 7.5 11 7.5C12.5 7.5 14 8.5 14.5 10 M8 13C8.5 14.5 9.5 15.5 11 15.5C12.5 15.5 13.5 14.5 14 13',
+     desc:'W:350 L:40. Dirisha la tumbo lenye usawa kwa matumbo, viungo vikali, na mafuta ya mesenteric. Mipangilio nzuri ya jumla wakati mipangilio ya tishu laini ni nyembamba sana.',
+     steps:['Tumia mipangilio ya Tumbo kwa uchunguzi wa kwanza wa CT ya tumbo','Badilisha hadi Ini au Tishu Laini kwa tathmini mahususi ya kiungo','Tumia pamoja na dirisha la Mapafu kuangalia msingi wa mapafu katika CT ya tumbo']},
+  ]},
+  {group:'Zana za Kupima',color:'#a78bfa',
+   items:[
+    {name:'Urefu',icon:'M4 20L20 4 M7 4h13v13',
+     desc:'Inachora mstari mzito kati ya pointi mbili na kuonyesha umbali kwa milimita. Kipimo kimewekwa kulingana na nafasi ya pikseli ya DICOM iliyohifadhiwa kwenye kichwa cha picha.',
+     steps:['Chagua Urefu kutoka kwenye menyu ya Kipimo','Bonyeza pointi ya kuanza kwenye picha','Bonyeza pointi ya mwisho — umbali unaonekana mara moja','Ili kusogeza, weka kipanya juu ya maelezo na uburute mwisho wowote']},
+    {name:'Vipimo Viwili',icon:'M12 4v16 M4 12h16',
+     desc:'Inaweka mistari miwili inayopingana kupima kipenyo kirefu zaidi na kipenyo cha fupi cha kipande. Inaliga mbinu ya RECIST 1.1 ya kupima kwa pande mbili kwa utafiti wa vidonda.',
+     steps:['Chagua Vipimo Viwili','Bonyeza mara moja kuanza mhimili mrefu','Bonyeza kumaliza mhimili mrefu — zana inachora mhimili mfupi kiotomatiki','Buruta mstari wa mhimili mfupi hadi nafasi sahihi ya kupingana','Thamani zote mbili (mm) zinaonyeshwa kwenye maelezo']},
+    {name:'Maelezo (Mshale)',icon:'M12 20V4 M4 12l8-8 8 8',
+     desc:'Inaweka mshale unaoelekeza kwenye eneo la kuvutia na lebo ya maandishi inayoweza kuhaririwa. Hutumika kuweka alama na kuandika matokeo kwa ripoti za radiolojia.',
+     steps:['Chagua Maelezo','Bonyeza muundo wa lengo','Kisanduku cha maandishi kinaonekana — andika maelezo yako ya ugunduzi','Bonyeza Enter au bonyeza mahali pengine kuthibitisha','Bonyeza mara mbili lebo baadaye kuhariri maandishi']},
+    {name:'Kuongeza (Glasi)',icon:'M15.5 15.5L20 20 M10 17a7 7 0 100-14 7 7 0 000 14z M10 7v6 M7 10h6',
+     desc:'Inawasha kioo cha kukuza kinachopanua eneo lililo chini ya kishale, kukuruhusu kukagua maelezo madogo bila kubadilisha kiwango cha kuongeza cha kawaida.',
+     steps:['Chagua Kuongeza kutoka kwenye menyu ya Kipimo','Weka kipanya juu ya eneo la kuvutia — kuongeza kunafuata kishale','Bonyeza kushoto + buruta kusogeza ndani ya eneo lililokuwa','Bonyeza Escape au chagua zana nyingine kutoka hali ya Kuongeza']},
+    {name:'Urekebishaji',icon:'M9 3v18 M6 6H3 M6 12H3 M6 18H3 M18 6h3 M18 12h3 M18 18h3 M9 12h6',
+     desc:'Inakuruhusu kuweka umbali unaojulikana kwenye picha ili kurekebisha urekebishaji wa nafasi ya pikseli wakati metadata ya DICOM haipo au si sahihi (k.m., skana za filamu ya kawaida).',
+     steps:['Chagua Urekebishaji kutoka kwenye menyu ya Kipimo','Chora mstari kwenye kumbukumbu inayojulikana ya anatomia au ya nje','Sanduku la mazungumzo linakuomba kuingiza umbali wa ulimwengu wa kweli (mm)','Thibitisha — vipimo vyote vya Urefu vinavyofuata vitatumia sababu mpya ya urekebishaji']},
+  ]},
+  {group:'Maeneo ya Kuvutia (ROI)',color:'#34d399',
+   items:[
+    {name:'Eneo la Duaradufu',icon:'M12 5C8.1 5 5 8.1 5 12s3.1 7 7 7 7-3.1 7-7-3.1-7-7-7z',
+     desc:'Inachora eneo la duaradufu na kukokotoa takwimu: wastani wa HU, kupotoka kwa kawaida, kiwango cha chini/juu, eneo (cm²), na idadi ya pikseli. Hutumika kwa tabia ya quantitative ya tishu.',
+     steps:['Chagua Duaradufu kutoka menyu ya ROI','Buruta-bonyeza kutoka ukingo mmoja wa kidonda hadi upande unaopingana — duaradufu imewekwa','Acha kuthibitisha; takwimu zinaonekana kwenye maelezo','Buruta vishikilio vya duaradufu kubadilisha ukubwa, au buruta mwili kusogeza']},
+    {name:'Eneo la Mstatili',icon:'M4 4h16v16H4z',
+     desc:'Inachora eneo la mstatili na kuonyesha takwimu sawa za HU kama Duaradufu. Muhimu kwa vipimo vya ROI vya haraka vya msingi au miundo yenye mipaka ya mstari.',
+     steps:['Chagua Mstatili kutoka menyu ya ROI','Buruta-bonyeza kona hadi kona kwenye eneo','Acha — takwimu za HU zinaonyeshwa kwenye mstatili','Badilisha ukubwa kwa kuburuta vishikilio vya kona']},
+    {name:'Eneo la Duara',icon:'M12 2a10 10 0 100 20A10 10 0 0012 2z',
+     desc:'ROI ya mviringo wa radi iliyowekwa. Kubonyeza kunaweka duara katikati ya pointi ya kubonyeza; radi inaweza kurekebbishwa. Inatoa takwimu sawa na Duaradufu na Mstatili.',
+     steps:['Chagua Duara','Bonyeza kuweka katikati','Buruta mpaka kuweka radi','Acha — takwimu zinaonekana ndani ya duara']},
+    {name:'Eneo la Mkono Huru',icon:'M4 20c4-8 8-12 16-16',
+     desc:'Inakuruhusu kuchora polygon yoyote iliyofungwa kwa uhuru kwa kubonyeza mfululizo wa vertices. Bora kwa mipaka isiyo ya kawaida ya kidonda ambapo duaradufu au mstatili si ya kutosha.',
+     steps:['Chagua Eneo la Mkono Huru','Bonyeza kuweka kila vertex karibu na mpaka wa kidonda','Kufunga polygon, bonyeza nyuma kwenye vertex ya kwanza (kiashiria cha kunata kinaonekana)','Takwimu za HU zinakokotolewa ndani ya eneo lililofungwa']},
+    {name:'Eneo la Spline',icon:'M4 20Q8 4 12 12Q16 20 20 4',
+     desc:'Kama Mkono Huru lakini hutumia interpolation laini ya cubic-spline kati ya vertices, ikitoa mkondo laini bora kwa contours za duara au za kikaboni za kidonda.',
+     steps:['Chagua Eneo la Spline','Bonyeza kuweka pointi za kudhibiti karibu na kidonda','Mpaka unapinda kwa ulaini kati ya kila pointi ya kudhibiti','Funga kwa kubonyeza pointi ya kwanza — buruta pointi yoyote ya kudhibiti kuboresha umbo']},
+    {name:'Mstari wa Livewire',icon:'M4 12h4l3-8 4 16 3-8h6',
+     desc:'Zana ya nusu-otomatiki ya kugawanya. Inapata njia ya utofauti mkubwa zaidi kati ya pointi za kubonyeza, ikishikamana na kingo za kiungo au kidonda. Inaharakisha sana uchawaji.',
+     steps:['Chagua Livewire','Bonyeza kwenye mpaka wa kidonda kuanzisha pointi ya kwanza','Sogeza kishale — njia ya waya wa kijani inashikamana na ukingo wa karibu','Bonyeza tena kufunga kila sehemu ya njia','Funga kwa kubonyeza pointi ya kuanza — zana inakokotoa takwimu za ROI kiotomatiki']},
+  ]},
+  {group:'Upitishaji wa Nguvu (Hali za Kuchanganya)',color:'#fb923c',
+   items:[
+    {name:'Kawaida (Mchanganyiko)',icon:'M4 4h14v14H4z M18 4v14',
+     desc:'Utoleaji wa kawaida wa sehemu kwa sehemu — kila pikseli inachukuliwa kutoka ndege moja ya picha. Hakuna upitishaji uliotumika. Hii ndiyo hali ya chaguo-msingi kwa aina zote za viewport.',
+     steps:['Hali ya Kuchanganya ni Kawaida kwa chaguo-msingi','Ili kuweka upya baada ya kutumia MIP/MinIP/AIP, bonyeza Mchanganyiko → Kawaida','Viewports za stack na kiasi zinafanya kazi sawa katika hali ya Kawaida']},
+    {name:'MIP — Upitishaji wa Nguvu Kubwa',icon:'M12 4v16 M4 8l8-4 8 4 M4 16l8 4 8-4',
+     desc:'Inapitisha voxel ya juu zaidi (angavu) kando ya mwanga kupitia slab ya sehemu kwenye skrini ya 2-D. Inaonyesha miundo ya hyperdense: mishipa yenye kontrasiti, calcifications, mifupa.',
+     steps:['Badilisha hadi mpangilio wa MPR (kitufe cha Mpangilio → CT MPR 3-Ndege) kwa matokeo bora','Bonyeza Mchanganyiko → MIP','Zungusha kiasi au tembeza ili kuona mishipa katika muktadha wa 3-D','Muhimu zaidi baada ya kontrasiti ya IV kwa CT angiography']},
+    {name:'MinIP — Upitishaji wa Nguvu Ndogo',icon:'M12 4v16 M4 12h16',
+     desc:'Inapitisha voxel ya chini zaidi (nyeusi) kupitia slab. Inafanya miundo iliyojaa hewa — njia za hewa, matumbo, mapafu ya emphysematous — ionekane kama njia nyeusi dhidi ya tishu angavu.',
+     steps:['Tumia MinIP katika viewport ya kiasi cha MPR','Tembeza kupitia njia ya hewa ili kufuatilia mti wa bronchial','Ongeza unene wa slab (kupitia kipambele cha OHIF ikiwa kinaonekana) kuona sehemu ndefu zaidi mara moja','Muhimu kwa kupanga bronchoscopy ya kawaida']},
+    {name:'AIP — Wastani wa Nguvu',icon:'M4 12h16 M4 8h16 M4 16h16',
+     desc:'Inahoma voxels zote kando ya kila mwanga kupitia slab. Inatoa picha laini, yenye kupunguzwa kwa kelele, inayofanana na ujenzi upya wa sehemu nene zaidi, nzuri kwa muhtasari wa jumla wa muundo.',
+     steps:['Tumia AIP wakati MIP inaonyesha mishipa mingi inayopindana','Tumia katika viewport ya coronal au sagittal ya MPR','Nzuri kwa kukagua mwelekeo wa msongamano wa parenchymal katika eneo']},
+  ]},
+  {group:'Usafirishaji / Picha ya Skrini',color:'#f472b6',
+   items:[
+    {name:'Sasafirisha Viewport',icon:'M3 15v3a2 2 0 002 2h12a2 2 0 002-2v-3 M7 10l4 4 4-4 M11 3v11',
+     desc:'Inachukua viewport inayotumika kama picha ya PNG na kuanzisha upakiuzi wa kivinjari. Inatumia mkakati wa ngazi tatu: amri iliyojengwa ndani ya OHIF → uchoraji upya wa canvas ya WebGL ya Cornerstone3D → chaguo mbadala cha canvas kubwa zaidi.',
+     steps:['Hakikisha viewport unayotaka ni hai (bonyeza kwake kwanza)','Bonyeza Sasafirisha kwenye upau wa zana','Faili ya PNG inayopewa jina la utafiti inapakuliwa hadi folda yako ya Upakiuzi','Ikiwa picha inaonekana wazi, bonyeza tena Sasafirisha — buffer ya WebGL inasasishwa kwa jaribio la pili']},
+  ]},
+  {group:'Zana Asilia za Mtazamaji wa OHIF',color:'#94a3b8',
+   items:[
+    {name:'Kuongeza',icon:'M15.5 15.5L20 20 M10 17a7 7 0 100-14 7 7 0 000 14z M10 7v6 M7 10h6',
+     desc:'Inaongeza au kupunguza viewport. Gurudumu la kubonyeza linaongeza karibu na kishale; buruta-bonyeza inasogeza nanga ya kuongeza.',
+     steps:['Chagua zana ya Kuongeza (ikoni ya glasi ya kukuza)','Sogeza juu kuongeza, sogeza chini kupunguza','Buruta-bonyeza kulia kuongeza bila kubadilisha katikati ya viewport']},
+    {name:'Sogeza',icon:'M12 2v4 M12 18v4 M4.93 4.93l2.83 2.83 M16.24 16.24l2.83 2.83 M2 12h4 M18 12h4',
+     desc:'Inasogeza (kutafsiri) picha ndani ya viewport kwa kuburuta-bonyeza. Muhimu baada ya kuongeza ili kwenda kwenye eneo maalum.',
+     steps:['Chagua Sogeza (ikoni ya mkono/msalaba)','Bonyeza kushoto na uburute kusogeza picha','Bonyeza mara mbili kuweka upya kusogeza katikati']},
+    {name:'Mpangilio',icon:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
+     desc:'Inafungua kichaguo cha itifaki ya kuning\'inia / mpangilio. Chagua kutoka: viewport moja, stack mbili, CT MPR 3-ndege (viewports za kiasi za axial + coronal + sagittal), na miongozo mingine.',
+     steps:['Bonyeza ikoni ya gridi kwenye upau wa zana','Chagua mpangilio: 1×1, 1×2, au CT MPR 3-Ndege','Kwa MPR, kiasi kinapakiwa kiotomatiki — subiri uchoraji kukamilika','Tumia hali za Mchanganyiko na mipangilio ya W/L baada ya kubadilisha hadi MPR']},
+    {name:'Mistari ya Msalaba (Usawazishaji wa MPR)',icon:'M12 2v20 M2 12h20',
+     desc:'Katika mpangilio wa MPR, mistari ya msalaba inasawazisha ndege tatu za viewport — kubonyeza pointi katika ndege moja huwezesha ndege zote tatu kwenye eneo sawa la anatomia.',
+     steps:['Badilisha hadi mpangilio wa CT MPR 3-Ndege','Washa zana ya Mistari ya Msalaba','Bonyeza pointi yoyote katika viewport ya axial, coronal, au sagittal','Viewports zote tatu zinakimbia kwenye kuratibu sawa za 3-D']},
+    {name:'Kupindukia Muundo',icon:'M4 8h16 M4 12h16 M4 16h16',
+     desc:'Inapitia sehemu za picha moja kwa moja kwa kutumia gurudumu la kipanya au funguo za mshale. Muundo unapitia kwa usawazishi kote kwenye viewports zinazoshiriki syncGroup.',
+     steps:['Hakikisha zana ya Kupindukia Muundo iko hai (chaguo-msingi kwenye upakiuzi wa ukurasa)','Tumia gurudumu la kipanya kupita sehemu','Shikilia Shift + sogeza kwa kuruka haraka kwa sehemu nyingi']},
+    {name:'Zungusha',icon:'M4.93 4.93A10 10 0 0021 12M4.93 4.93L2 8M4.93 4.93L8 2',
+     desc:'Inazungushia picha ndani ya viewport. Buruta-bonyeza kushoto inazungushia karibu na katikati ya viewport. Muhimu kwa kuwezesha upya upatikanaji wa oblique au ulioinama.',
+     steps:['Chagua Zungusha','Bonyeza kushoto na uburute kwa usawa kuzungushia','Bonyeza mara mbili kuweka upya kuzungushia']},
+    {name:'Pindua',icon:'M12 2a10 10 0 100 20A10 10 0 0012 2z M12 2v20',
+     desc:'Inabadilisha upinzani (nyeusi na nyeupe). Sawa na kubadilisha LUT. Inaweza kusaidia kufunua matokeo ya hila kwa kupindua kiwango cha msongamano.',
+     steps:['Bonyeza Pindua mara moja kupindua — miundo angavu inaonekana nyeusi','Bonyeza Pindua tena kurudisha mwelekeo wa kawaida']},
+    {name:'Sinema',icon:'M5 4l14 8-14 8V4z',
+     desc:'Inacheza kupitia sehemu za picha kiotomatiki kama kitanzi cha sinema. Muhimu kwa masomo ya nguvu na CT ya moyo kukagua mwendo.',
+     steps:['Chagua Sinema','Upau wa udhibiti wa kucheza unaonekana chini ya viewport','Weka kiwango cha fremu (fremu kwa sekunde)','Bonyeza Cheza — sehemu zinazunguka mfululizo','Bonyeza Simama au Escape kuacha']},
+    {name:'Utoleaji wa Kiasi cha 3-D',icon:'M12 2l9 5v10l-9 5-9-5V7z',
+     desc:'Inawakilisha kiasi cha DICOM kama udhihirisho wa uso/kiasi cha 3-D ukitumia uchoraji wa VTK wa Cornerstone3D. Inahitaji viewport ya kiasi (inapatikana katika mpangilio wa MPR).',
+     steps:['Pakia utafiti wa CT na ubadilishe hadi viewport ya kiasi (mpangilio wa MPR)','Bonyeza ikoni ya mchemraba wa 3D','Zungushia kwa buruta-bonyeza kushoto; ongeza kwa sogeza; sogeza kwa buruta-bonyeza kulia','Tumia kichaguo cha kazi ya uhamisho/miongozo kubadilisha ramani ya opacity na rangi']},
+    {name:'Brashi (Ugawanyaji)',icon:'M3 17l4-4 10-10 3 3-10 10-4 4z',
+     desc:'Inachorea voxels kwenye labelmap ya ugawanyaji kwenye viewport inayotumika. Sehemu ya jopo la ugawanyaji la OHIF (upau wa pembeni wa kulia). Inahitaji ugawanyaji kuundwa kwanza.',
+     steps:['Fungua jopo la Ugawanyaji kutoka ikoni ya upau wa pembeni wa kulia','Bonyeza Ongeza Sehemu kuunda sehemu mpya','Chagua zana ya Brashi — kishale cha mviringo kinaonekana','Buruta-bonyeza kushoto kupaka rangi; buruta-bonyeza kulia kufuta','Rekebisha ukubwa wa brashi ukitumia funguo [ na ] au kipambele cha ukubwa']},
+    {name:'Eneo la Kiwango cha Dirisha',icon:'M4 4h14v14H4z',
+     desc:'Buruta-bonyeza mstatili kwenye picha kuweka kiotomatiki Upana na Kiwango cha Dirisha kwa thamani za chini na juu za Hounsfield ndani ya eneo hilo.',
+     steps:['Chagua Eneo la Kiwango cha Dirisha','Buruta sanduku juu ya muundo wa kuvutia','Acha — W na L zinasasishwa hadi anuwai ya thamani za HU ndani ya sanduku','Finyoa kwa kubadilisha hadi mipangilio ya kawaida ya W/L ikiwa kufaa kiotomatiki ni nyembamba au pana sana']},
+    {name:'Weka Upya Mtazamo',icon:'M3 12a9 9 0 1018 0A9 9 0 003 12z M12 8v4l3 3',
+     desc:'Inaweka upya kusogeza, kuongeza, na kuzungushia kwa viewport hadi nafasi ya chaguo-msingi ya kulingana kwa mfululizo wa picha uliopakiwa.',
+     steps:['Bonyeza Weka Upya Mtazamo','Picha inarekebishwa tena kujaza viewport katika mwelekeo wake wa asili','Muhimu baada ya kusogea au kuongeza mbali sana kutoka katikati']},
+    {name:'Zungusha Kulia',icon:'M17 3a9 9 0 11-9 15.9M17 3v5h-5',
+     desc:'Inazungushia picha iliyoonyeshwa kwa 90° saa moja ndani ya viewport. Mibonyezo inayorudiwa inazungushia zaidi. Haiathiri data ya DICOM.',
+     steps:['Bonyeza Zungusha Kulia kuzungushia kwa 90° saa moja','Bonyeza mara nyingi kwa 180° au 270°','Tumia Weka Upya Mtazamo kurudisha mwelekeo wa asili']},
+    {name:'Pindua Usawa',icon:'M12 2v20M5 7l-3 5 3 5M19 7l3 5-3 5',
+     desc:'Inarudisha picha kushoto-kulia ndani ya viewport. Muhimu kwa kulinganisha anatomy ya kushoto/kulia au kurekebisha uwasilishaji wa upande.',
+     steps:['Bonyeza Pindua Usawa kuakisi picha','Bonyeza tena kubatilisha upinduzi','Changanisha na Zungusha Kulia kwa mwelekeo wowote wa 90°']},
+    {name:'Usawazishaji wa Sehemu za Picha',icon:'M4 6h16M4 12h16M4 18h16',
+     desc:'Inasawazisha kupitia sehemu kwenye viewports nyingi ili viewports zote zipitie kupitia muundo wao pamoja unapozungushia moja.',
+     steps:['Fungua mpangilio wa viewport nyingi (k.m., stack mbili)','Washa Usawazishaji wa Sehemu za Picha','Sogeza kwenye viewport yoyote — viewports zote zilizosawazishwa zinapita pamoja','Zima kuzungushia viewports kwa uhuru']},
+    {name:'Mistari ya Marejeleo',icon:'M12 2v20 M2 12h20',
+     desc:'Inachora mistari ya localizer kwenye kila viewport inayoonyesha nafasi ya viewports jirani. Inasaidia kuunganisha anatomy kati ya ndege za axial, coronal, na sagittal.',
+     steps:['Washa Mistari ya Marejeleo (inahitaji mpangilio wa MPR au wa viewport nyingi)','Kila viewport inaonyesha nafasi ya sehemu ya viewports nyingine kama mistari ya rangi','Pita kwenye viewport moja — mistari ya marejeleo inasasishwa wakati halisi kwenye nyingine']},
+    {name:'Kinasa cha Picha',icon:'M4 4h16v16H4z M4 4l16 16',
+     desc:'Inabadilisha maelezo ya kijijini cha DICOM (demographics za mgonjwa, maelezo ya utafiti, nafasi ya pikseli, jina la taasisi) zilizonyeshwa kwenye pembe za viewport.',
+     steps:['Bonyeza Kinasa cha Picha kubadilisha maandishi ya kona kuwasha/kuzima','Muhimu wakati wa kunasa picha za skrini bila data ya mgonjwa','Bonyeza tena kurudisha maandishi ya kinasa']},
+    {name:'Tafuta (Probe)',icon:'M12 2v4M12 18v2M4.93 4.93l2.83 2.83M14.24 14.24l2.83 2.83',
+     desc:'Inaonyesha thamani ya Hounsfield Unit (HU) na kuratibu za pikseli kwenye nafasi ya kishale wakati halisi, bila kuweka maelezo ya kudumu.',
+     steps:['Chagua Tafuta','Weka kishale juu ya pikseli yoyote kwenye viewport','Thamani ya HU na kuratibu za (x, y) zinaonekana karibu na kishale au kwenye upau wa hali','Hakuna maelezo yanayoachwa kwenye picha — ni zana ya kusoma tu wakati halisi']},
+    {name:'Pembe',icon:'M4 20L12 4l8 16M7 14h10',
+     desc:'Inapima pembe kati ya sehemu mbili za mstari zinazoshiriki vertex ya pamoja. Hutumika kupima pembe za viungo, pembe za mgongo za Cobb (rahisi), au kupotoka kwa mhimili wa anatomia.',
+     steps:['Chagua Pembe','Bonyeza mwisho wa kwanza wa mwanga','Bonyeza vertex (kilele cha pembe)','Bonyeza mwisho wa pili wa mwanga — pembe kwa digrii inaonyeshwa']},
+    {name:'Pembe ya Cobb',icon:'M4 18L10 4M14 4l6 14M6 12h12',
+     desc:'Inapima pembe ya Cobb — mbinu ya kawaida ya kupima ukali wa scoliosis. Inachora mistari miwili kwenye sahani za mwisho za vertebra zilizoinamia zaidi na kukokotoa pembe kati ya perpendiculars zao.',
+     steps:['Chagua Pembe ya Cobb','Buruta-bonyeza mstari wa kwanza kando ya sahani ya juu ya vertebra iliyo juu zaidi iliyoinamia','Buruta-bonyeza mstari wa pili kando ya sahani ya chini ya vertebra iliyo chini zaidi iliyoinamia','Pembe ya Cobb (digrii) inaonyeshwa — zaidi ya 10° inachukuliwa kuwa scoliosis']},
+    {name:'Kivinjari cha Lebo za DICOM',icon:'M4 6h16M4 10h16M4 14h8',
+     desc:'Inafungua jopo la ndani linaloonyesha lebo zote za metadata za DICOM (kundi, kipengele, VR, thamani) kwa picha inayonyeshwa kwa sasa. Muhimu kwa kuthibitisha vigezo vya upatikanaji na metadata ya utafiti.',
+     steps:['Bonyeza Kivinjari cha Lebo za DICOM','Jopo linafungua likiorodhesha kila lebo katika picha ya sasa','Tumia sanduku la utafutaji kuchuja kwa jina la lebo au nambari (k.m., "0028,0030" kwa Nafasi ya Pikseli)','Funga jopo unapomaliza']},
+    {name:'Mwelekeo wa Ultrasound',icon:'M12 4v16M6 8l6-4 6 4M6 16l6 4 6-4',
+     desc:'Alama ya mwelekeo mahususi ya ultrasound inayoonyesha mwelekeo wa uchunguzi (juu/chini, kushoto/kulia) kulingana na picha iliyonyeshwa. Ina maana tu kwa modality ya ultrasound (US).',
+     steps:['Inapatikana tu kwa masomo ya ultrasound (US)','Inaonyesha kiashiria cha mwelekeo kwenye viewport','Inasaidia kuthibitisha mwelekeo wa uchunguzi unalingana na anatomy iliyonyeshwa']},
+    {name:'Onyesho la Lebo za Sehemu',icon:'M4 8h16M4 12h10M4 16h13',
+     desc:'Inabadilisha onyesho la lebo za sehemu na muundo wa rangi uliounda na moduli ya ugawanyaji ya AI (modeli ya MONAI ya uvimbe wa ubongo) au ugawanyaji wa mkono.',
+     steps:['Fanya uchambuzi wa AI au uunde sehemu za mkono kupitia jopo la Ugawanyaji','Badilisha Onyesho la Lebo za Sehemu kuonyesha/kuficha muundo wa rangi na lebo','Muhimu kwa kunasa picha safi za skrini bila muundo wa ugawanyaji']},
+  ]},
+];
+
+var _helpLang='en';
+
+function setHelpLang(lang){
+  _helpLang=lang;
+  /* update toggle button styles */
+  var enBtn=document.getElementById('mnh-lang-en');
+  var swBtn=document.getElementById('mnh-lang-sw');
+  if(enBtn&&swBtn){
+    var active='background:#1e40af;color:#f1f5f9;border-color:#3b82f6;';
+    var idle='background:transparent;color:#64748b;border-color:rgba(255,255,255,0.1);';
+    enBtn.style.cssText=enBtn.style.cssText.replace(/background:[^;]+;color:[^;]+;border-color:[^;]+;/,'');
+    swBtn.style.cssText=swBtn.style.cssText.replace(/background:[^;]+;color:[^;]+;border-color:[^;]+;/,'');
+    if(lang==='en'){enBtn.style.background='#1e40af';enBtn.style.color='#f1f5f9';enBtn.style.borderColor='#3b82f6';swBtn.style.background='transparent';swBtn.style.color='#64748b';swBtn.style.borderColor='rgba(255,255,255,0.1)';}
+    else{swBtn.style.background='#1e40af';swBtn.style.color='#f1f5f9';swBtn.style.borderColor='#3b82f6';enBtn.style.background='transparent';enBtn.style.color='#64748b';enBtn.style.borderColor='rgba(255,255,255,0.1)';}
+  }
+  /* rebuild tabs & content */
+  var tabNav=document.getElementById('mnh-help-tabs');
+  if(tabNav){
+    var data=lang==='sw'?HELP_TOOLS_SW:HELP_TOOLS;
+    tabNav.innerHTML='';
+    data.forEach(function(grp,i){
+      var tab=document.createElement('button');
+      tab.type='button';tab.dataset.tabIdx=i;
+      tab.style.cssText='padding:7px 14px 9px;background:transparent;border:none;border-bottom:2px solid transparent;cursor:pointer;font-family:inherit;font-size:11px;font-weight:600;color:#64748b;white-space:nowrap;transition:color 0.15s;margin-bottom:-1px;border-radius:6px 6px 0 0;';
+      var words=grp.group.split(' ');tab.textContent=words[0]+' '+(words[1]||'');
+      tab.addEventListener('click',function(){setHelpTab(i);});
+      tabNav.appendChild(tab);
+    });
+  }
+  setHelpTab(0);
+}
+
+function injectHelpBtn(row){
+  if(document.getElementById('mnh-help-btn'))return;
+  initHelpModal();
+  var sep=document.createElement('div');
+  sep.style.cssText='display:inline-flex;align-items:center;border-left:1px solid rgba(255,255,255,0.1);padding-left:6px;margin-left:4px;height:100%;flex-shrink:0;';
+  var btn=document.createElement('button');
+  btn.id='mnh-help-btn';
+  btn.type='button';
+  btn.title='Viewer Help & Toolkit';
+  btn.style.cssText='display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:3px 7px;background:transparent;border:1px solid transparent;border-radius:5px;cursor:pointer;color:#94a3b8;min-width:36px;height:46px;font-family:inherit;font-size:9px;font-weight:700;line-height:1;flex-shrink:0;';
+  btn.innerHTML='<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="9"/><path d="M8.5 8.5a3 3 0 015 2.2c0 1.8-2 2.3-2 3.8"/><circle cx="11" cy="17" r="0.5" fill="currentColor"/></svg><span style="pointer-events:none;font-size:9px;">Help</span>';
+  btn.addEventListener('mouseenter',function(){btn.style.background='rgba(96,165,250,0.08)';btn.style.color='#cbd5e1';});
+  btn.addEventListener('mouseleave',function(){btn.style.background='transparent';btn.style.color='#94a3b8';btn.style.borderColor='transparent';});
+  btn.addEventListener('click',function(e){e.stopPropagation();openHelpModal();});
+  sep.appendChild(btn);
+  row.appendChild(sep);
+}
+
+function initHelpModal(){
+  if(document.getElementById('mnh-help-overlay'))return;
+
+  /* Overlay backdrop */
+  var overlay=document.createElement('div');
+  overlay.id='mnh-help-overlay';
+  overlay.style.cssText='display:none;position:fixed;inset:0;z-index:999990;background:rgba(2,8,23,0.82);backdrop-filter:blur(4px);align-items:center;justify-content:center;';
+
+  /* Modal card */
+  var modal=document.createElement('div');
+  modal.id='mnh-help-modal';
+  modal.style.cssText='position:relative;width:min(900px,96vw);max-height:88vh;background:#0f172a;border:1px solid rgba(96,165,250,0.22);border-radius:16px;box-shadow:0 24px 64px rgba(0,0,0,0.7);display:flex;flex-direction:column;overflow:hidden;font-family:inherit;';
+
+  /* Header */
+  var hdr=document.createElement('div');
+  hdr.style.cssText='display:flex;align-items:center;gap:14px;padding:20px 24px 16px;border-bottom:1px solid rgba(255,255,255,0.08);flex-shrink:0;';
+  var hdrIcon=document.createElement('div');
+  hdrIcon.style.cssText='width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#1e40af 0%,#0ea5e9 100%);display:flex;align-items:center;justify-content:center;flex-shrink:0;';
+  hdrIcon.innerHTML='<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="9"/><path d="M8.5 8.5a3 3 0 015 2.2c0 1.8-2 2.3-2 3.8"/><circle cx="11" cy="17" r="0.5" fill="white"/></svg>';
+  var hdrText=document.createElement('div');
+  hdrText.style.cssText='flex:1;min-width:0;';
+  hdrText.innerHTML='<div style="font-size:17px;font-weight:700;color:#f1f5f9;letter-spacing:-0.01em;">MNH 3D PACS — Viewer Toolkit</div><div style="font-size:11px;color:#64748b;margin-top:2px;">Complete reference for all tools and features in this viewer</div>';
+  var closeBtn=document.createElement('button');
+  closeBtn.type='button';
+  closeBtn.style.cssText='width:32px;height:32px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.1);cursor:pointer;color:#64748b;display:flex;align-items:center;justify-content:center;flex-shrink:0;';
+  closeBtn.innerHTML='<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>';
+  closeBtn.addEventListener('mouseenter',function(){closeBtn.style.background='rgba(248,113,113,0.15)';closeBtn.style.borderColor='rgba(248,113,113,0.4)';closeBtn.style.color='#f87171';});
+  closeBtn.addEventListener('mouseleave',function(){closeBtn.style.background='transparent';closeBtn.style.borderColor='rgba(255,255,255,0.1)';closeBtn.style.color='#64748b';});
+  closeBtn.addEventListener('click',closeHelpModal);
+  /* Language toggle */
+  var langWrap=document.createElement('div');
+  langWrap.style.cssText='display:flex;align-items:center;gap:4px;border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:3px;flex-shrink:0;margin-right:8px;';
+  function makeLangBtn(id,label){
+    var b=document.createElement('button');
+    b.type='button';b.id='mnh-lang-'+id;
+    b.style.cssText='padding:4px 10px;border-radius:5px;border:1px solid transparent;cursor:pointer;font-family:inherit;font-size:11px;font-weight:700;letter-spacing:0.03em;transition:all 0.15s;';
+    b.textContent=label;
+    b.addEventListener('click',function(){setHelpLang(id);});
+    return b;
+  }
+  langWrap.appendChild(makeLangBtn('en','EN'));
+  langWrap.appendChild(makeLangBtn('sw','SW'));
+  hdr.appendChild(hdrIcon);hdr.appendChild(hdrText);hdr.appendChild(langWrap);hdr.appendChild(closeBtn);
+
+  /* Tab nav */
+  var tabNav=document.createElement('div');
+  tabNav.id='mnh-help-tabs';
+  tabNav.style.cssText='display:flex;gap:4px;padding:12px 24px 0;border-bottom:1px solid rgba(255,255,255,0.07);flex-shrink:0;overflow-x:auto;scrollbar-width:none;';
+  HELP_TOOLS.forEach(function(grp,i){
+    var tab=document.createElement('button');
+    tab.type='button';
+    tab.dataset.tabIdx=i;
+    tab.style.cssText='padding:7px 14px 9px;background:transparent;border:none;border-bottom:2px solid transparent;cursor:pointer;font-family:inherit;font-size:11px;font-weight:600;color:#64748b;white-space:nowrap;transition:color 0.15s;margin-bottom:-1px;border-radius:6px 6px 0 0;';
+    tab.textContent=grp.group.split(' ')[0]+' '+(grp.group.split(' ')[1]||'');
+    tab.addEventListener('click',function(){setHelpTab(i);});
+    tabNav.appendChild(tab);
+  });
+
+  /* Body scroll area */
+  var body=document.createElement('div');
+  body.id='mnh-help-body';
+  body.style.cssText='flex:1;overflow-y:auto;padding:20px 24px 24px;scrollbar-width:thin;scrollbar-color:#1e293b #0f172a;';
+
+  modal.appendChild(hdr);modal.appendChild(tabNav);modal.appendChild(body);
+  overlay.appendChild(modal);
+  document.body.appendChild(overlay);
+
+  overlay.addEventListener('click',function(e){if(e.target===overlay)closeHelpModal();});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&overlay.style.display==='flex')closeHelpModal();});
+
+  setHelpTab(0);
+}
+
+var _helpActiveTab=0;
+function setHelpTab(idx){
+  _helpActiveTab=idx;
+  var data=_helpLang==='sw'?HELP_TOOLS_SW:HELP_TOOLS;
+  var grp=data[idx];
+  /* Update tab styles */
+  var tabs=document.querySelectorAll('#mnh-help-tabs button');
+  tabs.forEach(function(t,i){
+    if(i===idx){t.style.color=grp.color;t.style.borderBottomColor=grp.color;}
+    else{t.style.color='#64748b';t.style.borderBottomColor='transparent';}
+  });
+  /* Render content */
+  var body=document.getElementById('mnh-help-body');
+  if(!body)return;
+  body.innerHTML='';
+  var grid=document.createElement('div');
+  grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;';
+  grp.items.forEach(function(tool){
+    var card=document.createElement('div');
+    card.style.cssText='background:#1e293b;border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;transition:border-color 0.15s;';
+    card.addEventListener('mouseenter',function(){card.style.borderColor='rgba('+hexToRgb(grp.color)+',0.35)';});
+    card.addEventListener('mouseleave',function(){card.style.borderColor='rgba(255,255,255,0.07)';});
+    /* Tool header */
+    var th=document.createElement('div');
+    th.style.cssText='display:flex;align-items:center;gap:10px;';
+    var iconBox=document.createElement('div');
+    iconBox.style.cssText='width:34px;height:34px;border-radius:8px;background:rgba('+hexToRgb(grp.color)+',0.12);border:1px solid rgba('+hexToRgb(grp.color)+',0.25);display:flex;align-items:center;justify-content:center;flex-shrink:0;';
+    iconBox.innerHTML='<svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="'+grp.color+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+tool.icon+'"/></svg>';
+    var nameEl=document.createElement('div');
+    nameEl.style.cssText='font-size:13px;font-weight:700;color:#f1f5f9;line-height:1.3;';
+    nameEl.textContent=tool.name;
+    th.appendChild(iconBox);th.appendChild(nameEl);
+    /* Description */
+    var descEl=document.createElement('p');
+    descEl.style.cssText='font-size:11.5px;color:#94a3b8;line-height:1.6;margin:0;';
+    descEl.textContent=tool.desc;
+    /* Steps */
+    var stepsWrap=document.createElement('div');
+    stepsWrap.style.cssText='background:#0f172a;border-radius:8px;padding:10px 12px;';
+    var stepsHdr=document.createElement('div');
+    stepsHdr.style.cssText='font-size:9px;font-weight:700;color:'+grp.color+';letter-spacing:0.1em;text-transform:uppercase;margin-bottom:8px;';
+    stepsHdr.textContent='HOW TO USE';
+    var ol=document.createElement('ol');
+    ol.style.cssText='margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;';
+    tool.steps.forEach(function(s){
+      var li=document.createElement('li');
+      li.style.cssText='font-size:11px;color:#cbd5e1;line-height:1.5;';
+      li.textContent=s;
+      ol.appendChild(li);
+    });
+    stepsWrap.appendChild(stepsHdr);stepsWrap.appendChild(ol);
+    card.appendChild(th);card.appendChild(descEl);card.appendChild(stepsWrap);
+    grid.appendChild(card);
+  });
+  body.appendChild(grid);
+}
+
+function hexToRgb(hex){
+  var r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+  return r+','+g+','+b;
+}
+
+function openHelpModal(){
+  var o=document.getElementById('mnh-help-overlay');
+  if(o){o.style.display='flex';setHelpLang(_helpLang);}
+}
+function closeHelpModal(){
+  var o=document.getElementById('mnh-help-overlay');
+  if(o)o.style.display='none';
+}
+
+/* Standalone Export button */
+function injectExportBtn(row){
+  if(document.getElementById('mnh-export-btn'))return;
+  var sep=document.createElement('div');
+  sep.style.cssText='display:inline-flex;align-items:center;border-left:1px solid rgba(255,255,255,0.1);padding-left:6px;margin-left:4px;height:100%;flex-shrink:0;';
+  var btn=document.createElement('button');
+  btn.id='mnh-export-btn';
+  btn.type='button';
+  btn.title='Download viewport as PNG';
+  btn.style.cssText='display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:3px 7px;background:transparent;border:1px solid transparent;border-radius:5px;cursor:pointer;color:#94a3b8;min-width:44px;height:46px;font-family:inherit;font-size:9px;font-weight:700;line-height:1;flex-shrink:0;';
+  btn.innerHTML='<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15v3a2 2 0 002 2h12a2 2 0 002-2v-3"/><polyline points="7 10 11 14 15 10"/><line x1="11" y1="3" x2="11" y2="14"/></svg><span style="pointer-events:none;font-size:9px;">Export</span>';
+  btn.addEventListener('mouseenter',function(){btn.style.background='rgba(96,165,250,0.08)';btn.style.color='#cbd5e1';});
+  btn.addEventListener('mouseleave',function(){btn.style.background='transparent';btn.style.color='#94a3b8';btn.style.borderColor='transparent';});
+  btn.addEventListener('click',function(e){e.stopPropagation();runExport();});
+  sep.appendChild(btn);
+  row.appendChild(sep);
+  console.log('[MNH] ✓ Export button injected');
+}
+
+/* ── W/L Preset floating bar ── */
+var WL_BAR_PRESETS=[
+  {label:'Soft Tissue',w:400, l:40,  title:'Soft Tissue W:400 L:40',  color:'#f97316',
+   icon:'<svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="5.5" r="2.5"/><path d="M7 9C7 8.4 8.8 8 11 8C13.2 8 15 8.4 15 9L14 17H12L11 14.5L10 17H8Z"/></svg>'},
+  {label:'Lung',       w:1500,l:-600,title:'Lung W:1500 L:-600',       color:'#22d3ee',
+   icon:'<svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4V10C10 13 8 15.5 5.5 15C4 14.5 3 12.5 3.5 10.5C4.5 8 6.5 5.5 10 4Z"/><path d="M12 4V10C12 13 14 15.5 16.5 15C18 14.5 19 12.5 18.5 10.5C17.5 8 15.5 5.5 12 4Z"/><line x1="10" y1="4" x2="12" y2="4"/></svg>'},
+  {label:'Liver',      w:150, l:30,  title:'Liver W:150 L:30',         color:'#a78bfa',
+   icon:'<svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 10C3 6.5 5.5 4 8.5 4C11 4 12 5.5 14.5 4C18 2.5 20 6 19 10C18 14.5 15 18 11 18C6.5 18 3 14.5 3 10Z"/></svg>'},
+  {label:'Bone',       w:2500,l:480, title:'Bone W:2500 L:480',        color:'#94a3b8',
+   icon:'<svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6.5" y1="11" x2="15.5" y2="11" stroke-width="2.5"/><circle cx="5.5" cy="8.5" r="2.5"/><circle cx="5.5" cy="13.5" r="2.5"/><circle cx="16.5" cy="8.5" r="2.5"/><circle cx="16.5" cy="13.5" r="2.5"/></svg>'},
+  {label:'Brain',      w:80,  l:40,  title:'Brain W:80 L:40',          color:'#60a5fa',
+   icon:'<svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4C11 4 8.5 3.5 6.5 5C4.5 6.5 3.5 8.5 3.5 10.5C3.5 13 5 15.5 7 16.5C8.5 17.5 11 17.5 11 17.5"/><path d="M11 4C11 4 13.5 3.5 15.5 5C17.5 6.5 18.5 8.5 18.5 10.5C18.5 13 17 15.5 15 16.5C13.5 17.5 11 17.5 11 17.5"/><line x1="11" y1="4" x2="11" y2="17.5"/><path d="M8 9C8.5 8.5 8.5 11 8 11.5"/><path d="M14 9C13.5 8.5 13.5 11 14 11.5"/></svg>'},
+  {label:'Abdomen',    w:350, l:40,  title:'Abdomen W:350 L:40',       color:'#34d399',
+   icon:'<svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="11" cy="11" rx="8" ry="7"/><path d="M7.5 10C8 8.5 9.5 7.5 11 7.5C12.5 7.5 14 8.5 14.5 10"/><path d="M8 13C8.5 14.5 9.5 15.5 11 15.5C12.5 15.5 13.5 14.5 14 13"/></svg>'},
+];
+
+function hexToRgba(hex,a){
+  var r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+  return 'rgba('+r+','+g+','+b+','+a+')';
+}
+function runWLCmd(w,l){
+  try{
+    var cm=window.commandsManager||window.__ohif__commandsManager;
+    if(cm){cm.runCommand('setWindowLevel',{windowWidth:w,windowCenter:l});return;}
+  }catch(e){}
+  /* Fallback: dispatch custom event OHIF listens to */
+  window.dispatchEvent(new CustomEvent('ohif:command',{detail:{commandName:'setWindowLevel',commandOptions:{windowWidth:w,windowCenter:l}}}));
+}
+
+function injectWLBar(firstRow){
+  if(document.getElementById('mnh-wl-bar'))return;
+  /* Single dropdown trigger button */
+  var wrap=document.createElement('div');
+  wrap.id='mnh-wl-bar';
+  wrap.style.cssText='display:inline-flex;align-items:center;position:relative;height:100%;flex-shrink:0;border-right:1px solid rgba(255,255,255,0.15);padding-right:6px;margin-right:4px;';
+  var trigger=document.createElement('button');
+  trigger.id='mnh-wl-trigger';
+  trigger.type='button';
+  trigger.title='Window / Level presets';
+  trigger.style.cssText='display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:3px 7px;background:transparent;border:1px solid transparent;border-radius:5px;cursor:pointer;color:#94a3b8;min-width:36px;height:46px;font-family:inherit;font-size:9px;font-weight:700;line-height:1;';
+  trigger.innerHTML='<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="16" height="16" rx="2"/><line x1="11" y1="7" x2="11" y2="15"/><line x1="7" y1="11" x2="15" y2="11"/></svg><span style="pointer-events:none;font-size:9px;font-weight:700;">W/L</span>';
+  /* Floating dropdown panel — appended to body so it escapes overflow:hidden containers */
+  var panel=document.createElement('div');
+  panel.id='mnh-wl-dropdown';
+  panel.style.cssText='display:none;position:fixed;z-index:99999;background:#0f172a;border:1px solid rgba(96,165,250,0.25);border-radius:10px;padding:6px 4px;box-shadow:0 12px 32px rgba(0,0,0,0.6);flex-direction:column;min-width:220px;backdrop-filter:blur(6px);';
+  var wlHeader=document.createElement('div');
+  wlHeader.style.cssText='padding:4px 12px 6px;font-size:9px;font-weight:700;color:#475569;letter-spacing:0.08em;text-transform:uppercase;';
+  wlHeader.textContent='W/L PRESETS';
+  panel.appendChild(wlHeader);
+  WL_BAR_PRESETS.forEach(function(p){
+    var item=document.createElement('button');
+    item.type='button';
+    item.title=p.title;
+    item.style.cssText='display:flex;flex-direction:row;align-items:center;gap:10px;padding:6px 10px;background:transparent;border:none;border-radius:7px;cursor:pointer;width:100%;font-family:inherit;text-align:left;box-sizing:border-box;transition:background 0.15s;';
+    /* Colored icon box */
+    var iconBox=document.createElement('span');
+    iconBox.style.cssText='display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;flex-shrink:0;pointer-events:none;background:'+hexToRgba(p.color,0.14)+';border:1px solid '+hexToRgba(p.color,0.35)+';color:'+p.color+';transition:background 0.15s,border-color 0.15s;';
+    iconBox.innerHTML=p.icon;
+    /* Two-line text column */
+    var textCol=document.createElement('span');
+    textCol.style.cssText='display:flex;flex-direction:column;gap:1px;pointer-events:none;min-width:0;';
+    var nameSpan=document.createElement('span');
+    nameSpan.style.cssText='font-size:11px;font-weight:600;color:#e2e8f0;line-height:1.2;white-space:nowrap;';
+    nameSpan.textContent=p.label;
+    var valSpan=document.createElement('span');
+    valSpan.style.cssText='font-size:9px;font-weight:500;color:'+p.color+';line-height:1.2;opacity:0.85;white-space:nowrap;';
+    valSpan.textContent='W:'+p.w+' L:'+p.l;
+    textCol.appendChild(nameSpan);
+    textCol.appendChild(valSpan);
+    item.appendChild(iconBox);
+    item.appendChild(textCol);
+    item.addEventListener('mouseenter',function(){
+      item.style.background='rgba(255,255,255,0.06)';
+      iconBox.style.background=hexToRgba(p.color,0.25);
+      iconBox.style.borderColor=hexToRgba(p.color,0.6);
+    });
+    item.addEventListener('mouseleave',function(){
+      item.style.background='transparent';
+      iconBox.style.background=hexToRgba(p.color,0.14);
+      iconBox.style.borderColor=hexToRgba(p.color,0.35);
+    });
+    item.addEventListener('click',function(){runWLCmd(p.w,p.l);closePanel();});
+    panel.appendChild(item);
+  });
+  document.body.appendChild(panel);
+  function openPanel(){
+    var r=trigger.getBoundingClientRect();
+    panel.style.top=(r.bottom+4)+'px';
+    panel.style.left=r.left+'px';
+    panel.style.display='flex';
+    trigger.style.background='rgba(96,165,250,0.15)';
+    trigger.style.color='#60a5fa';
+    trigger.style.borderColor='rgba(96,165,250,0.4)';
+  }
+  function closePanel(){
+    panel.style.display='none';
+    trigger.style.background='transparent';
+    trigger.style.color='#94a3b8';
+    trigger.style.borderColor='transparent';
+  }
+  trigger.addEventListener('click',function(e){
+    e.stopPropagation();
+    panel.style.display==='flex'?closePanel():openPanel();
+  });
+  trigger.addEventListener('mouseenter',function(){if(panel.style.display!=='flex'){trigger.style.background='rgba(96,165,250,0.08)';trigger.style.color='#cbd5e1';}});
+  trigger.addEventListener('mouseleave',function(){if(panel.style.display!=='flex'){trigger.style.background='transparent';trigger.style.color='#94a3b8';trigger.style.borderColor='transparent';}});
+  document.addEventListener('click',function(e){
+    if(!wrap.contains(e.target)&&!panel.contains(e.target))closePanel();
+  });
+  wrap.appendChild(trigger);
+  if(firstRow){
+    firstRow.insertBefore(wrap,firstRow.firstChild);
+    console.log('[MNH] ✓ W/L dropdown injected');
+  } else {
+    wrap.style.cssText='position:fixed;top:8px;left:60px;z-index:9000;display:inline-flex;';
+    document.body.appendChild(wrap);
+  }
 }
 
 if(document.readyState==='loading'){

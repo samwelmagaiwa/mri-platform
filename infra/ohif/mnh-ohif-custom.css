@@ -67,91 +67,134 @@ img[src*="ohif-logo"],
   margin: 0 auto 6px !important;
 }
 
-/* ── 2. Measurement Tools Dropdown Menu: Horizontal Row Layout ──────────── */
-/* The Radix dropdown popover container for measurement tools */
-div[role="menu"][data-radix-menu-content] {
+/* ── 2. All Dropdown Menus: Clean Vertical List Layout (NOT Tabular) ───── */
+div[role="menu"],
+div[role="menu"][data-radix-menu-content],
+div[role="menu"][data-radix-popper-content-wrapper] div[role="menu"],
+div[data-radix-popper-content-wrapper] div[role="menu"] {
   display: flex !important;
-  flex-direction: row !important;
+  flex-direction: column !important;
   flex-wrap: nowrap !important;
-  align-items: center !important;
+  align-items: stretch !important;
   justify-content: flex-start !important;
-  gap: 4px !important;
-  padding: 6px 10px !important;
+  min-width: 200px !important;
+  max-width: 290px !important;
+  width: max-content !important;
+  max-height: 80vh !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  gap: 2px !important;
+  padding: 6px !important;
   background-color: #0b1120 !important;
-  border: 1px solid #1e293b !important;
+  border: 1px solid #1e3a5f !important;
   border-radius: 8px !important;
   box-shadow: 0 16px 36px -4px rgba(0, 0, 0, 0.95), 0 6px 16px -2px rgba(0, 0, 0, 0.8) !important;
   z-index: 99999 !important;
-  min-width: unset !important;
-  width: auto !important;
-  max-width: calc(100vw - 40px) !important;
-  overflow-x: auto !important;
-  overflow-y: hidden !important;
 }
 
-/* Each item in the dropdown: vertical card/tile with icon on top and labeled name below */
-div[role="menuitem"] {
+/* Custom scrollbar for long dropdown lists */
+div[role="menu"]::-webkit-scrollbar {
+  width: 5px;
+}
+div[role="menu"]::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.6);
+  border-radius: 3px;
+}
+div[role="menu"]::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 3px;
+}
+div[role="menu"]::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* Each item in the dropdown list: row with icon on left, label on right */
+div[role="menu"] [role="menuitem"],
+div[role="menu"] div[role="menuitem"],
+div[role="menu"] [role="menuitemradio"],
+div[role="menu"] [role="menuitemcheckbox"] {
   display: flex !important;
-  flex-direction: column !important;
+  flex-direction: row !important;
   align-items: center !important;
-  justify-content: center !important;
-  min-width: 70px !important;
-  width: 70px !important;
-  height: 62px !important;
-  padding: 6px 4px 4px !important;
+  justify-content: flex-start !important;
+  width: 100% !important;
+  min-width: 100% !important;
+  max-width: 100% !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 6px 10px !important;
+  gap: 10px !important;
+  text-align: left !important;
+  background: transparent !important;
   border-radius: 6px !important;
   border: 1px solid transparent !important;
   cursor: pointer !important;
-  gap: 4px !important;
-  text-align: center !important;
-  transition: all 0.15s ease !important;
-  background: rgba(15, 23, 42, 0.6) !important;
-  flex-shrink: 0 !important;
-  user-select: none !important;
+  color: #cbd5e1 !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+  transition: background 0.15s ease, color 0.15s ease !important;
 }
 
-div[role="menuitem"]:hover,
-div[role="menuitem"][data-highlighted] {
-  background-color: #1e3a8a !important;
-  border-color: #3b82f6 !important;
+/* Hover state */
+div[role="menu"] [role="menuitem"]:hover,
+div[role="menu"] div[role="menuitem"]:hover,
+div[role="menu"] [role="menuitem"][data-highlighted],
+div[role="menu"] div[role="menuitem"][data-highlighted] {
+  background: rgba(56, 189, 248, 0.15) !important;
+  border-color: rgba(56, 189, 248, 0.3) !important;
   color: #ffffff !important;
-  transform: translateY(-1px) !important;
 }
 
-/* Tool icon inside dropdown item: prominent and clearly visible */
-div[role="menuitem"] svg {
-  width: 24px !important;
-  height: 24px !important;
-  min-width: 24px !important;
-  min-height: 24px !important;
-  flex-shrink: 0 !important;
+/* Active / checked state */
+div[role="menu"] [role="menuitem"][data-state="checked"],
+div[role="menu"] div[role="menuitem"][data-state="checked"] {
+  background: rgba(56, 189, 248, 0.25) !important;
+  border-color: rgba(56, 189, 248, 0.5) !important;
+  color: #38bdf8 !important;
+}
+
+/* Icons inside menu items: sized cleanly on the left */
+div[role="menu"] [role="menuitem"] svg,
+div[role="menu"] div[role="menuitem"] svg,
+div[role="menu"] [role="menuitem"] img,
+div[role="menu"] div[role="menuitem"] img {
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+  min-height: 18px !important;
   color: #60a5fa !important;
-  margin: 0 auto !important;
+  flex-shrink: 0 !important;
+  margin: 0 !important;
 }
 
-div[role="menuitem"]:hover svg,
-div[role="menuitem"][data-highlighted] svg {
-  color: #ffffff !important;
-}
-
-/* Tool label text below the icon: clearly visible labeled name */
-div[role="menuitem"] span,
-div[role="menuitem"] {
-  font-size: 10px !important;
-  font-weight: 600 !important;
-  line-height: 1.15 !important;
-  color: #e2e8f0 !important;
+/* Text label inside menu items */
+div[role="menu"] [role="menuitem"] span,
+div[role="menu"] div[role="menuitem"] span,
+div[role="menu"] [role="menuitem"] p,
+div[role="menu"] div[role="menuitem"] p {
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.3 !important;
+  color: inherit !important;
   white-space: nowrap !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
-  max-width: 66px !important;
-  margin: 0 !important;
-  display: block !important;
+  max-width: 220px !important;
+  text-align: left !important;
 }
 
-div[role="menuitem"]:hover span {
-  color: #ffffff !important;
+/* Separators / dividers */
+div[role="menu"] [role="separator"],
+div[role="menu"] hr {
+  display: block !important;
+  height: 1px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  margin: 4px 0 !important;
+  border: none !important;
 }
+
 
 /* ── 3. MNH About Modal ─────────────────────────────────────────────────── */
 a[href*="github.com/OHIF"],
