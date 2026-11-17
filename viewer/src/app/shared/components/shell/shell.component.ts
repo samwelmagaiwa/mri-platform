@@ -2,8 +2,10 @@ import { Component, DestroyRef, inject, computed, signal, ViewChild } from '@ang
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { NavigationEnd, Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
-import { filter } from 'rxjs';
+import { filter, interval } from 'rxjs';
 import { CommonModule } from '@angular/common';
+import { StudyService } from '../../../core/services/study.service';
+import { ModalityCount } from '../../../core/models/study.model';
 import { MatSidenavModule, MatSidenav } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatIconModule } from '@angular/material/icon';
@@ -48,9 +50,15 @@ export class ShellComponent {
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly studyService = inject(StudyService);
 
   /** Pages that take over the whole window (the OHIF viewer) — hide the sidebar there. */
   readonly fullscreen = signal(isFullscreenUrl(this.router.url));
+
+  readonly isOnWorklist = signal(this.router.url.startsWith('/worklist'));
+  readonly worklistExpanded = signal(false);
+  readonly modalityCounts = signal<ModalityCount[]>([]);
+  readonly currentModality = signal('ALL');
 
   @ViewChild('sidenav') sidenav!: MatSidenav;
 
@@ -81,7 +89,48 @@ export class ShellComponent {
         filter((e): e is NavigationEnd => e instanceof NavigationEnd),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(e => this.fullscreen.set(isFullscreenUrl(e.urlAfterRedirects)));
+      .subscribe(e => {
+        this.fullscreen.set(isFullscreenUrl(e.urlAfterRedirects));
+        const onWorklist = e.urlAfterRedirects.startsWith('/worklist');
+        this.isOnWorklist.set(onWorklist);
+        if (onWorklist) {
+          this.worklistExpanded.set(true);
+          this.loadModalityCounts();
+        }
+      });
+
+    if (this.router.url.startsWith('/worklist')) {
+      this.worklistExpanded.set(true);
+      this.loadModalityCounts();
+    }
+
+    interval(30000).pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => { if (this.worklistExpanded()) this.loadModalityCounts(); });
+  }
+
+  private loadModalityCounts(): void {
+    this.studyService.getModalityCounts()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: (counts) => this.modalityCounts.set(counts) });
+  }
+
+  toggleWorklistExpand(): void {
+    this.worklistExpanded.update(v => !v);
+  }
+
+  navigateWorklist(): void {
+    this.currentModality.set('ALL');
+    this.router.navigate(['/worklist']);
+  }
+
+  selectModality(m: ModalityCount): void {
+    this.currentModality.set(m.group);
+    const codes = m.dicomCodes?.join(',') ?? '';
+    if (codes) {
+      this.router.navigate(['/worklist'], { queryParams: { modality: codes } });
+    } else {
+      this.router.navigate(['/worklist']);
+    }
   }
 
   toggleSidenav(): void {
@@ -109,7 +158,6 @@ export class ShellComponent {
       { label: 'Report Templates', icon: 'description',    route: '/report-templates', section: 'Clinical' },
       { label: 'FHIR Orders',      icon: 'medication',     route: '/fhir-orders' },
       { label: 'Research Export',  icon: 'science',        route: '/research-exports' },
-      { label: 'Notifications',    icon: 'notifications',  route: '/notifications' },
     );
     if (roles.includes('ADMIN') || roles.includes('ML_ENGINEER')) {
       items.push({ label: 'AI Models',    icon: 'memory',      route: '/models',       section: 'AI' });

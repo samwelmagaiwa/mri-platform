@@ -1,10 +1,11 @@
 // ── Shell — sidebar modelled on the cdk-admin template ──────────────────────
-// Indigo (Material indigo-400) sidebar, raised brand bar, centred profile,
-// white nav items; collapses to an 80px icon-only rail like the template's drawer.
+// MNH-blue sidebar, raised brand bar, centred hospital crest, white nav items;
+// collapses to an 80px icon-only rail like the template's drawer.
 
-$side-bg:        #5c6bc0;   // indigo 400 — template sidenav colour
-$side-bg-dark:   #3f51b5;   // indigo 500 — template brand toolbar
-$side-bg-bottom: #4f5db3;
+// MNH blue: the royal navy of the hospital crest's ribbon (averaged from mnh-logo.png).
+$side-bg:        #2b307d;   // MNH blue — sidebar
+$side-bg-dark:   #1f2363;   // darker MNH blue — raised brand bar, active-item text
+$side-bg-bottom: #232869;   // gentle fade towards the footer
 $side-text:      rgba(255, 255, 255, .82);
 $side-muted:     rgba(255, 255, 255, .55);
 $full-width:     250px;
@@ -82,65 +83,55 @@ $rail-width:     80px;
 }
 
 // Profile block (template: centred round user image)
-.sidenav-profile {
+// Hospital crest on a white medallion: the crest's navy and red would disappear
+// straight on the indigo sidebar.
+.sidenav-logo {
   display: flex;
   flex-direction: column;
   align-items: center;
   flex-shrink: 0;
-  padding: 22px 12px 18px;
+  padding: 20px 12px 16px;
   border-bottom: 1px solid rgba(255, 255, 255, .14);
+  text-align: center;
 
-  .profile-avatar {
-    position: relative;
-    width: 76px;
-    height: 76px;
+  .logo-medallion {
+    width: 104px;
+    height: 104px;
+    padding: 12px;
     border-radius: 50%;
     background: #fff;
-    color: $side-bg-dark;
-    font-size: 30px;
-    font-weight: 600;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 0 0 4px rgba(255, 255, 255, .22), 0 4px 10px rgba(0, 0, 0, .2);
-    transition: width .25s, height .25s, font-size .25s;
+    box-shadow: 0 0 0 4px rgba(255, 255, 255, .22), 0 6px 14px rgba(0, 0, 0, .22);
+    transition: width .25s, height .25s, padding .25s;
+
+    img { width: 100%; height: 100%; object-fit: contain; display: block; }
   }
 
-  .online-dot {
-    position: absolute;
-    right: 3px;
-    bottom: 3px;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: #66bb6a;
-    border: 2px solid #fff;
-  }
-
-  .profile-name {
+  .logo-name {
     margin-top: 12px;
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 600;
+    line-height: 1.25;
     color: #fff;
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
-  .profile-role {
-    margin-top: 4px;
+
+  .logo-motto {
+    margin-top: 6px;
     padding: 2px 10px;
     border-radius: 10px;
-    background: rgba(255, 255, 255, .18);
-    color: #fff;
-    font-size: 11px;
-    letter-spacing: .4px;
+    background: rgba(255, 255, 255, .16);
+    color: rgba(255, 255, 255, .92);
+    font-size: 10.5px;
+    letter-spacing: .8px;
+    text-transform: uppercase;
   }
 
   .collapsed & {
-    padding: 16px 0 14px;
-    .profile-avatar { width: 46px; height: 46px; font-size: 18px; }
-    .online-dot { width: 11px; height: 11px; right: 0; bottom: 0; }
+    padding: 14px 0 12px;
+    .logo-medallion { width: 50px; height: 50px; padding: 6px; }
   }
 }
 
@@ -220,6 +211,82 @@ $rail-width:     80px;
     .nav-icon { font-size: 22px; width: 22px; height: 22px; }
     &:hover .nav-icon { transform: none; }
   }
+}
+
+// Worklist expand chevron
+.nav-expand-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  margin-left: auto;
+  color: rgba(255, 255, 255, .5);
+  flex-shrink: 0;
+  border-radius: 4px;
+  transition: color .15s;
+  &:hover { color: #fff; }
+}
+
+// Modality sub-menu
+.nav-sub { padding: 2px 0 4px; }
+
+.nav-sub-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 10px;
+  height: 38px;
+  padding: 0 20px 0 46px;
+  border: none;
+  background: rgba(0, 0, 0, .12);
+  color: rgba(255, 255, 255, .7);
+  font-size: 13px;
+  font-family: inherit;
+  font-weight: 400;
+  cursor: pointer;
+  text-align: left;
+  transition: background .15s, color .15s;
+
+  &:hover {
+    background: rgba(255, 255, 255, .1);
+    color: #fff;
+  }
+
+  &.active {
+    background: rgba(255, 255, 255, .15);
+    color: #fff;
+    font-weight: 600;
+    border-left: 3px solid rgba(255, 255, 255, .6);
+    padding-left: 43px;
+  }
+}
+
+.nav-sub-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.nav-sub-label {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nav-sub-badge {
+  flex-shrink: 0;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .9);
+  color: $side-bg-dark;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 // Footer
