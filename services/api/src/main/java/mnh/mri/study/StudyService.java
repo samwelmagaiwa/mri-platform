@@ -15,7 +15,10 @@ import mnh.mri.clinician.repository.ClinicianPatientAccessRepository;
 import mnh.mri.fhir.FhirPatientDto;
 import mnh.mri.fhir.FhirService;
 import mnh.mri.report.repository.ReportRepository;
+import mnh.mri.series.entity.Series;
 import mnh.mri.series.repository.SeriesRepository;
+import java.util.Optional;
+import mnh.mri.config.PhiMasker;
 import mnh.mri.study.dto.StudyCreateDto;
 import mnh.mri.study.dto.StudyDetailDto;
 import mnh.mri.study.dto.StudySummaryDto;
@@ -51,6 +54,7 @@ public class StudyService {
   private final OrthancClient orthancClient;
   private final WorklistSseController worklistSse;
   private final NotificationService notificationService;
+  private final Optional<PhiMasker> phiMasker;
 
   @Value("${fhir.cache-ttl-minutes:60}")
   private long fhirCacheTtlMinutes;
@@ -66,7 +70,8 @@ public class StudyService {
       ReportRepository reportRepo,
       OrthancClient orthancClient,
       WorklistSseController worklistSse,
-      NotificationService notificationService) {
+      NotificationService notificationService,
+      Optional<PhiMasker> phiMasker) {
     this.studyRepo = studyRepo;
     this.seriesRepo = seriesRepo;
     this.clinicianAccessRepo = clinicianAccessRepo;
@@ -78,6 +83,7 @@ public class StudyService {
     this.orthancClient = orthancClient;
     this.worklistSse = worklistSse;
     this.notificationService = notificationService;
+    this.phiMasker = phiMasker;
   }
 
   @Transactional(readOnly = true)
@@ -102,7 +108,7 @@ public class StudyService {
 
     final List<String> patientIdFilter = allowedPatientIds;
     return studyRepo.findAll(buildSpec(status, modality, q, priority, departmentId, patientIdFilter), pageable)
-        .map(StudySummaryDto::from);
+        .map(s -> mask(StudySummaryDto.from(s)));
   }
 
   @Transactional
@@ -111,7 +117,7 @@ public class StudyService {
         .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
             org.springframework.http.HttpStatus.NOT_FOUND, "Study not found"));
     study.setPriority(priority);
-    StudySummaryDto dto = StudySummaryDto.from(studyRepo.save(study));
+    StudySummaryDto dto = mask(StudySummaryDto.from(studyRepo.save(study)));
     worklistSse.broadcast(new WorklistSseController.WorklistEvent("worklist-updated", dto));
     return dto;
   }
@@ -122,7 +128,7 @@ public class StudyService {
         .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
             org.springframework.http.HttpStatus.NOT_FOUND, "Study not found"));
     study.setDeletedAt(java.time.Instant.now());
-    return StudySummaryDto.from(studyRepo.save(study));
+    return mask(StudySummaryDto.from(studyRepo.save(study)));
   }
 
   @Transactional
@@ -131,7 +137,7 @@ public class StudyService {
         .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
             org.springframework.http.HttpStatus.NOT_FOUND, "Study not found"));
     study.setDeletedAt(null);
-    return StudySummaryDto.from(studyRepo.save(study));
+    return mask(StudySummaryDto.from(studyRepo.save(study)));
   }
 
   @Transactional
@@ -165,7 +171,51 @@ public class StudyService {
       }
     }
 
-    return StudyDetailDto.from(study, seriesRepo.findByStudyIdOrderBySeriesNumberAsc(id), fhirPatient);
+    var series = seriesRepo.findByStudyIdOrderBySeriesNumberAsc(id);
+    if (series.isEmpty() && study.getOrthancId() != null) {
+      // Self-healing: studies registered before series were recorded (or while Orthanc was down)
+      syncSeries(study);
+      series = seriesRepo.findByStudyIdOrderBySeriesNumberAsc(id);
+    }
+    return mask(StudyDetailDto.from(study, series, fhirPatient));
+  }
+
+  /**
+   * Makes the study's series rows match Orthanc: adds new series, updates descriptions and
+   * image counts, removes series no longer in the PACS. Keeps existing rows when Orthanc
+   * cannot be reached.
+   */
+  void syncSeries(Study study) {
+    var remote = orthancClient.fetchSeries(study.getOrthancId());
+    if (remote.isEmpty()) {
+      return;
+    }
+    var existing = new java.util.HashMap<String, Series>();
+    for (Series s : seriesRepo.findByStudyId(study.getId())) {
+      existing.put(s.getOrthancId(), s);
+    }
+    var seen = new java.util.HashSet<String>();
+    for (OrthancClient.OrthancSeriesInfo r : remote) {
+      if (r.orthancId() == null) continue;
+      seen.add(r.orthancId());
+      Series s = existing.get(r.orthancId());
+      if (s == null) {
+        s = new Series();
+        s.setStudy(study);
+        s.setOrthancId(r.orthancId());
+      }
+      s.setSeriesNumber(r.seriesNumber() == null ? null
+          : (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, r.seriesNumber())));
+      s.setDescription(r.description() == null ? null
+          : r.description().substring(0, Math.min(r.description().length(), 255)));
+      s.setModality(r.modality() == null ? null
+          : r.modality().substring(0, Math.min(r.modality().length(), 20)));
+      s.setImageCount((short) Math.min(Short.MAX_VALUE, r.instanceCount()));
+      seriesRepo.save(s);
+    }
+    existing.values().stream()
+        .filter(s -> !seen.contains(s.getOrthancId()))
+        .forEach(seriesRepo::delete);
   }
 
   /** True once the study's DICOM identity (StudyInstanceUID) has been read from Orthanc. */
@@ -205,14 +255,14 @@ public class StudyService {
     study.setImageCount(imageCount);
     study.setStatus(initialStatus != null ? initialStatus : StudyStatus.RECEIVED);
     Study saved = studyRepo.save(study);
-    StudySummaryDto dto = StudySummaryDto.from(saved);
+    StudySummaryDto result = StudySummaryDto.from(saved);
     // Broadcast SSE event so connected worklist clients refresh
-    worklistSse.broadcast(new WorklistSseController.WorklistEvent("worklist-updated", dto));
+    worklistSse.broadcast(new WorklistSseController.WorklistEvent("worklist-updated", result));
     // Notify users if STAT
     if (saved.getPriority() == StudyPriority.STAT) {
       notificationService.notifyStatArrived(saved);
     }
-    return dto;
+    return result;
   }
 
   @Transactional
@@ -241,6 +291,7 @@ public class StudyService {
       study.setStatus(StudyStatus.RECEIVED);
     }
     studyRepo.save(study);
+    syncSeries(study);
     log.info("Enrichment complete for study id={} orthancId={} patient='{}' instances={}",
         study.getId(), orthancId, study.getPatientName(), study.getImageCount());
   }
@@ -342,5 +393,13 @@ public class StudyService {
 
       return predicates.isEmpty() ? cb.conjunction() : cb.and(predicates.toArray(Predicate[]::new));
     };
+  }
+
+  private StudySummaryDto mask(StudySummaryDto dto) {
+    return phiMasker.map(m -> dto.masked(m)).orElse(dto);
+  }
+
+  private StudyDetailDto mask(StudyDetailDto dto) {
+    return phiMasker.map(m -> dto.masked(m)).orElse(dto);
   }
 }

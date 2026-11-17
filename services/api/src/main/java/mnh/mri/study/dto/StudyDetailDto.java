@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import mnh.mri.config.PhiMasker;
 import mnh.mri.fhir.FhirPatientDto;
 import mnh.mri.series.entity.Series;
 import mnh.mri.study.entity.Study;
@@ -66,5 +67,21 @@ public record StudyDetailDto(
         s.getReceivedAt(),
         s.getUpdatedAt(),
         seriesList.stream().map(SeriesDto::from).toList());
+  }
+
+  public StudyDetailDto masked(PhiMasker masker) {
+    FhirPatientDto maskedFhir = fhirPatient == null ? null
+        : new FhirPatientDto(
+            masker.maskMrn(fhirPatient.id()),
+            masker.maskName(fhirPatient.name()),
+            fhirPatient.birthDate(),
+            fhirPatient.gender());
+    return new StudyDetailDto(
+        id, orthancId, studyInstanceUid,
+        masker.maskMrn(patientId),
+        masker.maskName(patientName),
+        studyDate, description, accessionNumber, modality, status,
+        seriesCount, imageCount, fhirAvailable, maskedFhir,
+        receivedAt, updatedAt, series);
   }
 }

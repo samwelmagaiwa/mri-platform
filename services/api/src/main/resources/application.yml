@@ -2,6 +2,12 @@ spring:
   application:
     name: mri-platform-api
 
+  # Streamed downloads (study ZIPs, research datasets) can run for many minutes;
+  # Tomcat's default 30 s async timeout would cut them off.
+  mvc:
+    async:
+      request-timeout: 2h
+
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/mri_platform}
     username: ${SPRING_DATASOURCE_USERNAME:mri_app}
@@ -120,7 +126,12 @@ fhir:
 
 # ── App base URL (used in emails and QR codes) ────────────────────────────────
 app:
+  # Public address of the web app — printed in the report QR code (/verify/report/…)
   base-url: ${APP_BASE_URL:http://localhost:4200}
+
+# ── Research exports (de-identified ZIPs written by ResearchExportWorker) ───────
+research:
+  export-dir: ${RESEARCH_EXPORT_DIR:/var/lib/mri/research-exports}
 
 # ── Hospital identity (used in PDF letterhead) ────────────────────────────────
 hospital:
@@ -177,6 +188,12 @@ spring:
 logging:
   level:
     mnh.mri: DEBUG
+# Replace real patient names and MRNs with consistent fake values so no PHI
+# appears in browser dev-tools, screenshots, or logs during development.
+# Set to false only when testing with a fully de-identified dataset.
+app:
+  dev:
+    anonymize-phi: true
 
 ---
 # ── Test profile overrides ───────────────────────────────────────────────────
