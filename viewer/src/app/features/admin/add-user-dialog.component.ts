@@ -105,7 +105,7 @@ export class AddUserDialogComponent {
   private readonly snackBar = inject(MatSnackBar);
 
   readonly saving = signal(false);
-  readonly availableRoles = ['ADMIN', 'RADIOLOGIST', 'TECHNICIAN', 'REFERRING_CLINICIAN'];
+  readonly availableRoles = ['ADMIN', 'RADIOLOGIST', 'TECHNICIAN', 'ML_ENGINEER', 'CLINICIAN'];
 
   readonly form = this.fb.nonNullable.group({
     username: ['', [Validators.required, Validators.maxLength(50)]],

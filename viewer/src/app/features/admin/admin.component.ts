@@ -18,8 +18,64 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { UserService } from '../../core/services/user.service';
 import { UserSummary } from '../../core/models/user.model';
 import { AddUserDialogComponent } from './add-user-dialog.component';
+import { EditRolesDialogComponent } from './edit-roles-dialog.component';
 import { SyncResultDialogComponent, SyncResultDialogData } from './sync-result-dialog.component';
 import { PacsImportDialogComponent } from './pacs-import-dialog.component';
+
+/** Role-to-module permission matrix shown in the admin dashboard. */
+interface PermRow {
+  section?: string;
+  label: string;
+  icon: string;
+  admin: boolean; radiologist: boolean; technician: boolean; ml: boolean; clinician: boolean;
+}
+
+const PERM_MATRIX: PermRow[] = [
+  // Overview
+  { section: 'Overview', label: 'Statistics / Dashboard', icon: 'insights',
+    admin: true,  radiologist: false, technician: false, ml: false, clinician: false },
+  { label: 'Platform Monitoring', icon: 'monitor_heart',
+    admin: true,  radiologist: false, technician: false, ml: false, clinician: false },
+  // Clinical
+  { section: 'Clinical', label: 'Worklist', icon: 'list',
+    admin: true,  radiologist: true,  technician: true,  ml: true,  clinician: true  },
+  { label: 'Study Details & DICOM Viewer', icon: 'medical_information',
+    admin: true,  radiologist: true,  technician: true,  ml: false, clinician: true  },
+  { label: 'Report Editor', icon: 'edit_note',
+    admin: true,  radiologist: true,  technician: false, ml: false, clinician: false },
+  { label: 'Critical Results', icon: 'priority_high',
+    admin: true,  radiologist: true,  technician: false, ml: false, clinician: false },
+  { label: 'Scanner Worklist', icon: 'event_note',
+    admin: true,  radiologist: true,  technician: true,  ml: false, clinician: false },
+  { label: 'FHIR Orders', icon: 'medication',
+    admin: true,  radiologist: true,  technician: true,  ml: false, clinician: false },
+  { label: 'Report Templates', icon: 'description',
+    admin: true,  radiologist: true,  technician: false, ml: false, clinician: false },
+  { label: 'Upload Studies', icon: 'cloud_upload',
+    admin: true,  radiologist: false, technician: true,  ml: false, clinician: false },
+  { label: 'Disc Burn (CD/DVD)', icon: 'album',
+    admin: true,  radiologist: true,  technician: true,  ml: false, clinician: false },
+  // AI & Research
+  { section: 'AI & Research', label: 'AI Findings Review', icon: 'biotech',
+    admin: true,  radiologist: true,  technician: false, ml: true,  clinician: true  },
+  { label: 'AI Model Management', icon: 'memory',
+    admin: true,  radiologist: true,  technician: false, ml: true,  clinician: false },
+  { label: 'AI Analytics', icon: 'analytics',
+    admin: true,  radiologist: false, technician: false, ml: true,  clinician: false },
+  { label: 'Research Export', icon: 'science',
+    admin: true,  radiologist: true,  technician: false, ml: true,  clinician: false },
+  { label: '3D Slicer Access', icon: 'view_in_ar',
+    admin: true,  radiologist: true,  technician: false, ml: true,  clinician: false },
+  // Administration
+  { section: 'Administration', label: 'User Management', icon: 'people',
+    admin: true,  radiologist: false, technician: false, ml: false, clinician: false },
+  { label: 'Departments', icon: 'business',
+    admin: true,  radiologist: false, technician: false, ml: false, clinician: false },
+  { label: 'DICOM Nodes', icon: 'wifi',
+    admin: true,  radiologist: false, technician: false, ml: false, clinician: false },
+  { label: 'Audit Log', icon: 'assignment',
+    admin: true,  radiologist: false, technician: false, ml: false, clinician: false },
+];
 
 interface SyncResult {
   registered: number;
@@ -69,6 +125,8 @@ export class AdminComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
+
+  readonly permMatrix = PERM_MATRIX;
 
   readonly users = signal<UserSummary[]>([]);
   readonly loading = signal(false);
@@ -205,6 +263,15 @@ export class AdminComponent implements OnInit {
         if (user) {
           this.users.update((list) => [...list, user]);
           this.clampUserPage();
+        }
+      });
+  }
+
+  openEditRolesDialog(user: UserSummary): void {
+    this.dialog.open(EditRolesDialogComponent, { width: '480px', data: { user } })
+      .afterClosed().subscribe((updated: UserSummary | undefined) => {
+        if (updated) {
+          this.users.update((list) => list.map((u) => (u.id === updated.id ? updated : u)));
         }
       });
   }
