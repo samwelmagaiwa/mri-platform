@@ -292,6 +292,21 @@ services:
       - devtools
     restart: unless-stopped
 
+  # Probe HTTP/TLS endpoints and DICOM scanner TCP ports for reachability + cert expiry
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.25.0
+    container_name: mri_blackbox_exporter
+    command:
+      - --config.file=/etc/blackbox_exporter/blackbox.yml
+    volumes:
+      - ./infra/monitoring/blackbox/blackbox.yml:/etc/blackbox_exporter/blackbox.yml:ro
+      # Mount the TLS certs so the exporter can verify the platform's self-signed cert
+      - ./infra/nginx/certs:/etc/blackbox_exporter/certs:ro
+    networks:
+      - internal
+      - devtools    # needs to reach nginx on port 443 (or loopback for dev)
+    restart: unless-stopped
+
   # Host disk/CPU/memory (Linux production hosts): docker compose --profile linux-host up -d
   node-exporter:
     image: prom/node-exporter:v1.8.2

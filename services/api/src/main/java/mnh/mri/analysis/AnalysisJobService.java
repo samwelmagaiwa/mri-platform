@@ -27,6 +27,8 @@ import mnh.mri.model.entity.ModelVersion;
 import mnh.mri.study.entity.Study;
 import mnh.mri.study.entity.StudyStatus;
 import mnh.mri.study.repository.StudyRepository;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -52,6 +54,7 @@ public class AnalysisJobService {
   private final AiModelService aiModelService;
   private final Duration jobTimeout;
   private final TransactionOperations tx;
+  private final MeterRegistry meterRegistry;
 
   /** Consecutive poll cycles in which a job's result could not be processed. */
   private final Map<UUID, Integer> saveFailures = new ConcurrentHashMap<>();
@@ -66,6 +69,7 @@ public class AnalysisJobService {
       ObjectMapper objectMapper,
       AiModelService aiModelService,
       TransactionOperations tx,
+      MeterRegistry meterRegistry,
       @Value("${inference.job-timeout-minutes:360}") long jobTimeoutMinutes) {
     this.aiModelService = aiModelService;
     this.tx = tx;
@@ -75,6 +79,7 @@ public class AnalysisJobService {
     this.modelVersionService = modelVersionService;
     this.inferenceClient = inferenceClient;
     this.objectMapper = objectMapper;
+    this.meterRegistry = meterRegistry;
     this.jobTimeout = Duration.ofMinutes(jobTimeoutMinutes);
   }
 
@@ -315,6 +320,11 @@ public class AnalysisJobService {
     }
 
     job.setAttemptCount((short) (job.getAttemptCount() + 1));
+    Timer inferTimer = Timer.builder("mri_analysis_inference_seconds")
+        .description("Time to submit an analysis job to the MONAI inference service")
+        .publishPercentileHistogram()
+        .register(meterRegistry);
+    Timer.Sample sample = Timer.start(meterRegistry);
     try {
       InferRequest req = new InferRequest(
           job.getStudy().getOrthancId(),
@@ -324,10 +334,12 @@ public class AnalysisJobService {
           models);
 
       InferJobResult result = inferenceClient.submitJob(req);
+      sample.stop(inferTimer);
       job.setInferenceJobId(result.jobId());
       job.setStatus(AnalysisJobStatus.QUEUED);
     } catch (InferenceUnavailableException ex) {
       // T3-11: inference outage — mark as retryable if attempts remain, otherwise fail
+      sample.stop(inferTimer);
       log.warn("Inference unavailable for job {}: {}", job.getId(), ex.getMessage());
       if (job.getAttemptCount() >= MAX_ATTEMPTS) {
         job.setStatus(AnalysisJobStatus.FAILED);

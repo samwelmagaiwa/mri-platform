@@ -37,3 +37,35 @@ scrape_configs:
   - job_name: postgres
     static_configs:
       - targets: ["postgres-exporter:9187"]
+
+  # HTTPS probe: TLS cert validity + HTTP reachability (self-signed cert in dev)
+  - job_name: blackbox-https
+    metrics_path: /probe
+    params:
+      module: [https_selfsigned]
+    static_configs:
+      - targets:
+          - https://nginx:443/api/v1/health
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  # DICOM scanner TCP probe (port 4242 — Orthanc / scanner DICOM AE)
+  - job_name: blackbox-dicom
+    metrics_path: /probe
+    params:
+      module: [tcp_connect]
+    static_configs:
+      - targets:
+          - orthanc:4242
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
