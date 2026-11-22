@@ -66,6 +66,7 @@ server:
   error:
     include-message: never       # Never expose internal error details to clients
     include-binding-errors: never
+    include-stacktrace: never    # Defense-in-depth: never leak stack traces to callers
   tomcat:
     # ── Large DICOM upload reliability ──────────────────────────────────────────
     # Prevent Tomcat from dropping the socket mid-stream when the proxy (Vite dev

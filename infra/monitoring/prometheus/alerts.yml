@@ -58,6 +58,66 @@ groups:
         annotations:
           summary: "AI analyses queued for 30 minutes with none running"
 
+  - name: clinical-workflow
+    rules:
+      - alert: StatUrgentStudiesPending
+        expr: mri_studies_stat_urgent_pending > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value }} STAT/URGENT study(ies) not yet reported"
+          description: "High-priority studies have been waiting more than 10 minutes for a report. Check the worklist."
+
+      - alert: ReportTATBreached
+        expr: mri_report_turnaround_avg_seconds > 86400
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "30-day average report turnaround exceeds 24 hours"
+          description: "Current average is {{ $value | humanizeDuration }}. Review radiologist capacity and pending study backlog."
+
+      - alert: LoginFailureSpike
+        expr: mri_login_failures_last_hour > 10
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value }} failed login attempts in the last hour"
+          description: "Elevated login failures may indicate a brute-force attempt. Check the audit log."
+
+      - alert: BurnJobFailed
+        expr: mri_burn_jobs_failed_today > 0
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value }} CD/DVD burn job(s) failed today"
+          description: "Patient disc burning failed. Check the burn agent logs and verify the disc drive is loaded and working."
+
+  - name: tls
+    rules:
+      - alert: TlsCertExpiringSoon
+        expr: (probe_ssl_earliest_cert_expiry{job="blackbox-https"} - time()) / 86400 < 30
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "TLS certificate for {{ $labels.instance }} expires in {{ $value | printf \"%.0f\" }} days"
+          description: "Renew the certificate before it expires to avoid HTTPS errors for users."
+
+      - alert: TlsCertExpiryCritical
+        expr: (probe_ssl_earliest_cert_expiry{job="blackbox-https"} - time()) / 86400 < 7
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "TLS certificate for {{ $labels.instance }} expires in {{ $value | printf \"%.0f\" }} days — URGENT"
+          description: "Certificate is about to expire. The site will show HTTPS errors to users when it does."
+
+      - alert: DicomScannerUnreachable
+        expr: probe_success{job="blackbox-dicom"} == 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "DICOM scanner {{ $labels.instance }} not responding to C-ECHO"
+          description: "The scanner may be off, the network route is broken, or the DICOM AET changed."
+
   - name: host
     rules:
       - alert: DiskSpaceLow
