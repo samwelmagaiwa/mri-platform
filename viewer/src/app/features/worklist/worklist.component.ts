@@ -6,6 +6,7 @@ import {
   signal,
   computed,
 } from '@angular/core';
+import { trigger, transition, style, animate } from '@angular/animations';
 import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -42,10 +43,22 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
 import { AuthService } from '../../core/auth/auth.service';
 import { ReportOutputService } from '../../core/services/report-output.service';
 import { WorklistEventsService } from '../../core/services/worklist-events.service';
+import { BurnDiscDialogComponent, BurnDiscData } from '../disc-burn/burn-disc-dialog.component';
 
 @Component({
   selector: 'app-worklist',
   standalone: true,
+  animations: [
+    trigger('filterSlide', [
+      transition(':enter', [
+        style({ opacity: 0, transform: 'translateY(-8px)' }),
+        animate('180ms ease-out', style({ opacity: 1, transform: 'translateY(0)' })),
+      ]),
+      transition(':leave', [
+        animate('140ms ease-in', style({ opacity: 0, transform: 'translateY(-8px)' })),
+      ]),
+    ]),
+  ],
   imports: [
     CommonModule,
     ReactiveFormsModule,
@@ -80,6 +93,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
   private autoRefreshSub?: Subscription;
   private readonly worklistEvents = inject(WorklistEventsService);
   private readonly activatedRoute = inject(ActivatedRoute);
+  private readonly dialog = inject(MatDialog);
 
   readonly isAdmin = this.authService.isAdmin;
   readonly canDownloadDicom = this.authService.canDownloadDicom;
@@ -88,6 +102,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
   readonly studyToDelete = signal<StudySummary | null>(null);
 
   // ── Filters ──────────────────────────────────────────────────────────────
+  readonly globalFilter     = new FormControl('');
   readonly patientFilter    = new FormControl('');
   readonly mrnFilter        = new FormControl('');
   readonly startDateFilter  = new FormControl('');
@@ -136,6 +151,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
     { value: '',                label: 'All Statuses' },
     { value: 'RECEIVED',        label: 'Received' },
     { value: 'ASSIGNED',        label: 'Assigned' },
+    { value: 'IN_PROGRESS',     label: 'Scanning' },
     { value: 'IN_REVIEW',       label: 'In Review' },
     { value: 'ANALYSIS_PENDING',label: 'AI Pending' },
     { value: 'PENDING_REVIEW',  label: 'Pending Review' },
@@ -166,6 +182,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     merge(
+      this.globalFilter.valueChanges,
       this.patientFilter.valueChanges,
       this.mrnFilter.valueChanges,
       this.descriptionFilter.valueChanges,
@@ -214,6 +231,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
     this.error.set(null);
 
     const queryParts = [
+      this.globalFilter.value?.trim(),
       this.patientFilter.value?.trim(),
       this.mrnFilter.value?.trim(),
       this.descriptionFilter.value?.trim(),
@@ -227,7 +245,12 @@ export class WorklistComponent implements OnInit, OnDestroy {
     const sort     = `${this.sortField()},${this.sortOrder()}`;
 
     this.studyService
-      .getWorklist({ q, status, modality, priority, page: this.currentPage(), size: this.pageSize, sort })
+      .getWorklist({
+          q, status, modality, priority,
+          fromDate: this.startDateFilter.value || undefined,
+          toDate: this.endDateFilter.value || undefined,
+          page: this.currentPage(), size: this.pageSize, sort,
+        })
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (data) => {
@@ -246,7 +269,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
   }
 
   private checkAutoRefresh(data: StudyWorklist): void {
-    const hasPending = (data.content ?? []).some(s => s.status === 'PROCESSING' || !s.studyInstanceUid);
+    const hasPending = (data.content ?? []).some(s => s.status === 'PROCESSING' || s.status === 'IN_PROGRESS' || !s.studyInstanceUid);
     if (hasPending) {
       if (!this.autoRefreshSub) {
         this.autoRefreshSub = interval(5000)
@@ -329,6 +352,15 @@ export class WorklistComponent implements OnInit, OnDestroy {
   downloadDicom(study: StudySummary, format: 'ARCHIVE' | 'DICOMDIR', event: Event): void {
     event.stopPropagation();
     this.reportOutput.downloadStudy(study.id, format);
+  }
+
+  /** "Burn to CD/DVD": burns the study to a patient CD/DVD on the server's drive (dialog follows the job). */
+  burnDisc(study: StudySummary): void {
+    const label = [study.patientName?.replace(/\^/g, ' '), study.patientId].filter(Boolean).join(' · ');
+    this.dialog.open<BurnDiscDialogComponent, BurnDiscData>(BurnDiscDialogComponent, {
+      width: '600px', maxWidth: '95vw', autoFocus: false,
+      data: { studyId: study.id, patientLabel: label || undefined },
+    });
   }
 
   priorityClass(priority: string): string {

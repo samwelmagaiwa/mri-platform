@@ -39,6 +39,7 @@ RUN printf '%s\n' \
     '    index index.html;' \
     '    location = /index.html { add_header Cache-Control "no-cache" always; }' \
     '    location ~* "-[A-Z0-9]{8}\.(js|css)$" { add_header Cache-Control "public, max-age=31536000, immutable" always; }' \
+    '    location /assets/ { try_files $uri =404; }' \
     '    location / { try_files $uri $uri/ /index.html; }' \
     '    location /health { return 200 "ok"; add_header Content-Type text/plain; }' \
     '}' \

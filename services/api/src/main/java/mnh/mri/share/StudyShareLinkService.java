@@ -55,8 +55,8 @@ public class StudyShareLinkService {
     userRepo.findById(requestingUserId).ifPresent(link::setCreatedBy);
     shareRepo.save(link);
 
-    auditService.log("SHARE_LINK_CREATED", requestingUserId,
-        "studyId=" + studyId + " linkId=" + link.getId(), null);
+    auditService.log("SHARE_LINK_CREATED", "SUCCESS", requestingUserId,
+        "STUDY", studyId.toString(), null, null);
 
     return new ShareLinkDto(link.getId(), studyId, token, link.getExpiresAt(), null);
   }
@@ -75,8 +75,8 @@ public class StudyShareLinkService {
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Share link not found"));
     link.setRevokedAt(Instant.now());
     shareRepo.save(link);
-    auditService.log("SHARE_LINK_REVOKED", requestingUserId,
-        "linkId=" + linkId + " studyId=" + link.getStudy().getId(), null);
+    auditService.log("SHARE_LINK_REVOKED", "SUCCESS", requestingUserId,
+        "STUDY", link.getStudy().getId().toString(), null, null);
   }
 
   @Transactional(readOnly = true)

@@ -29,6 +29,7 @@ import mnh.mri.study.entity.StudyStatus;
 import mnh.mri.study.repository.StudyRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.support.TransactionOperations;
 
 class AnalysisJobServiceTest {
 
@@ -45,11 +46,20 @@ class AnalysisJobServiceTest {
     inferenceClient = mock(InferenceClient.class);
     aiModelService = mock(AiModelService.class);
     service = new AnalysisJobService(jobRepo, mock(SuggestedRegionRepository.class), studyRepo,
-        mock(ModelVersionService.class), inferenceClient, new ObjectMapper(), aiModelService, 360);
+        mock(ModelVersionService.class), inferenceClient, new ObjectMapper(), aiModelService,
+        TransactionOperations.withoutTransaction(), 360);
     when(jobRepo.findByStatusInAndAttemptCountLessThan(anyList(), anyShort())).thenReturn(List.of());
     when(jobRepo.findByStatusInAndAttemptCountGreaterThanEqual(anyList(), anyShort()))
         .thenReturn(List.of());
     when(jobRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+  }
+
+  /** The poller lists pending jobs, then re-reads each one in its own transaction. */
+  private void pending(AnalysisJob... jobs) {
+    when(jobRepo.findByStatusIn(anyList())).thenReturn(List.of(jobs));
+    for (AnalysisJob j : jobs) {
+      when(jobRepo.findById(j.getId())).thenReturn(Optional.of(j));
+    }
   }
 
   private static AnalysisJob runningJob(String inferenceId, Instant requestedAt) {
@@ -73,7 +83,7 @@ class AnalysisJobServiceTest {
   @Test
   void jobForgottenByRestartedInferenceIsMarkedForResubmission() {
     AnalysisJob job = runningJob("inf-1", Instant.now());
-    when(jobRepo.findByStatusIn(anyList())).thenReturn(List.of(job));
+    pending(job);
     when(inferenceClient.pollJob("inf-1")).thenReturn(Optional.empty());
 
     service.pollPendingJobs();
@@ -85,7 +95,7 @@ class AnalysisJobServiceTest {
   @Test
   void pollResultWithoutStatusIsTreatedAsLost() {
     AnalysisJob job = runningJob("inf-1", Instant.now());
-    when(jobRepo.findByStatusIn(anyList())).thenReturn(List.of(job));
+    pending(job);
     when(inferenceClient.pollJob("inf-1")).thenReturn(Optional.of(
         new InferJobResult(null, null, null, null, null, null, null, null, null)));
 
@@ -95,15 +105,44 @@ class AnalysisJobServiceTest {
   }
 
   @Test
-  void jobRunningPastTimeoutIsFailedAndStudyReleased() {
+  void jobStillRunningPastTimeoutIsFailedAndStudyReleased() {
     AnalysisJob job = runningJob("inf-1", Instant.now().minus(Duration.ofHours(7)));
-    when(jobRepo.findByStatusIn(anyList())).thenReturn(List.of(job));
+    pending(job);
+    when(inferenceClient.pollJob("inf-1")).thenReturn(Optional.of(
+        new InferJobResult("inf-1", "RUNNING", null, null, null, null, null, null, null)));
 
     service.pollPendingJobs();
 
     assertThat(job.getStatus()).isEqualTo(AnalysisJobStatus.FAILED);
     assertThat(job.getStudy().getStatus()).isEqualTo(StudyStatus.IN_REVIEW);
-    verify(inferenceClient, never()).pollJob(any());
+  }
+
+  @Test
+  void finishedResultIsAcceptedEvenAfterTheDeadline() {
+    AnalysisJob job = runningJob("inf-1", Instant.now().minus(Duration.ofHours(7)));
+    pending(job);
+    when(inferenceClient.pollJob("inf-1")).thenReturn(Optional.of(
+        new InferJobResult("inf-1", "DONE", null, null, null, null, null, List.of(), null)));
+
+    service.pollPendingJobs();
+
+    assertThat(job.getStatus()).isEqualTo(AnalysisJobStatus.DONE);
+    assertThat(job.getStudy().getStatus()).isEqualTo(StudyStatus.PENDING_REVIEW);
+  }
+
+  @Test
+  void resultThatKeepsFailingToSaveFailsVisiblyAfterThreeCycles() {
+    AnalysisJob job = runningJob("inf-1", Instant.now());
+    pending(job);
+    when(inferenceClient.pollJob("inf-1")).thenThrow(new IllegalStateException("column is jsonb"));
+
+    service.pollPendingJobs();
+    service.pollPendingJobs();
+    assertThat(job.getStatus()).isEqualTo(AnalysisJobStatus.RUNNING);
+
+    service.pollPendingJobs();
+    assertThat(job.getStatus()).isEqualTo(AnalysisJobStatus.FAILED);
+    assertThat(job.getErrorMessage()).contains("could not be saved").contains("jsonb");
   }
 
   @Test
@@ -130,7 +169,7 @@ class AnalysisJobServiceTest {
     AnalysisJob job = runningJob(null, Instant.now());
     job.setStatus(AnalysisJobStatus.FAILED_RETRYABLE);
     job.setRequestedModelList(List.of("lung-nodule-detection", "abdominal-organ-volumetry"));
-    when(jobRepo.findByStatusIn(anyList())).thenReturn(List.of());
+    pending();
     when(jobRepo.findByStatusInAndAttemptCountLessThan(anyList(), anyShort())).thenReturn(List.of(job));
     when(aiModelService.stillEnabled(job.getRequestedModelList()))
         .thenReturn(List.of("lung-nodule-detection"));
@@ -150,7 +189,7 @@ class AnalysisJobServiceTest {
     AnalysisJob job = runningJob(null, Instant.now());
     job.setStatus(AnalysisJobStatus.FAILED_RETRYABLE);
     job.setRequestedModelList(List.of("abdominal-organ-volumetry"));
-    when(jobRepo.findByStatusIn(anyList())).thenReturn(List.of());
+    pending();
     when(jobRepo.findByStatusInAndAttemptCountLessThan(anyList(), anyShort())).thenReturn(List.of(job));
     when(aiModelService.stillEnabled(any())).thenReturn(List.of());
 
@@ -165,7 +204,7 @@ class AnalysisJobServiceTest {
   void unexpectedErrorOnOneJobDoesNotStopTheOthers() {
     AnalysisJob broken = runningJob("inf-broken", Instant.now());
     AnalysisJob fine = runningJob("inf-ok", Instant.now());
-    when(jobRepo.findByStatusIn(anyList())).thenReturn(List.of(broken, fine));
+    pending(broken, fine);
     when(inferenceClient.pollJob("inf-broken")).thenThrow(new IllegalArgumentException("boom"));
     when(inferenceClient.pollJob("inf-ok")).thenReturn(Optional.of(
         new InferJobResult("inf-ok", "RUNNING", null, null, null, null, null, null, null)));

@@ -165,22 +165,14 @@
         allow="cross-origin-isolated"
         (load)="onIframeLoad()">
       </iframe>
-      @if (ohifLoading()) {
-        <div class="ohif-loading-overlay">
-          <div class="ohif-loading-card">
-            <div class="ohif-spinner-ring"></div>
-            <div class="ohif-loading-title">Loading DICOM Viewer</div>
-            <div class="ohif-loading-sub">{{ ohifLoadingText() }}</div>
-            <div class="ohif-loading-hint">Large CT / MRI volumes may take 10–30 seconds</div>
-          </div>
+      @if (loaderVisible()) {
+        <div class="ohif-loading-overlay" [class.ohif-loading-overlay--leaving]="!ohifLoading()">
+          <app-scan-loader [message]="ohifLoadingText()" [done]="!ohifLoading()" />
         </div>
       }
     } @else {
       <div class="ohif-loading-overlay">
-        <div class="ohif-loading-card">
-          <div class="ohif-spinner-ring"></div>
-          <div class="ohif-loading-title">Connecting to DICOM server…</div>
-        </div>
+        <app-scan-loader message="Connecting to DICOM server…" />
       </div>
     }
   </div>

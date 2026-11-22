@@ -1,17 +1,111 @@
-:host { display: block; max-width: 900px; margin: 0 auto; }
-.re-toolbar { gap: 10px; background: #fff; color: #5c6bc0; margin-bottom: 16px;
-  h1 { font-size: 1.1rem; font-weight: 600; } .spacer { flex: 1; } }
-.re-form-card { margin-bottom: 20px; }
-.re-form { display: grid; gap: 10px; }
-.re-list { display: grid; gap: 14px; }
-.re-request-card mat-card-header { align-items: flex-start; }
-.re-status {
-  margin-left: auto; align-self: flex-start; padding: 2px 10px;
-  border-radius: 10px; font-size: .75rem; font-weight: 700;
-  &--pending  { background: #fff3e0; color: #e65100; }
-  &--approved { background: #e8f5e9; color: #2e7d32; }
-  &--rejected { background: #fce4ec; color: #880e4f; }
-  &--exported { background: #e8eaf6; color: #3f51b5; }
+@use '../../shared/styles/responsive-table';
+
+.re-toggle {
+  background: transparent;
+  border: 1px solid rgba(255,255,255,.5);
+  border-radius: 4px;
+  overflow: hidden;
+
+  ::ng-deep .mat-button-toggle {
+    background: rgba(255,255,255,.12);
+    color: rgba(255,255,255,.85);
+    border-left: 1px solid rgba(255,255,255,.3);
+    font-size: .85rem;
+    &:first-child { border-left: none; }
+  }
+  ::ng-deep .mat-button-toggle-checked {
+    background: rgba(255,255,255,.95) !important;
+    color: #327ebd !important;
+    font-weight: 600;
+  }
+  ::ng-deep .mat-button-toggle-button { padding: 0 16px; }
 }
-.re-criteria { color: #78909c; }
-.re-empty { color: #90a4ae; text-align: center; padding: 32px; }
+
+.re-hint {
+  margin: 0 0 12px;
+  font-size: .85rem;
+  color: #546e7a;
+  line-height: 1.45;
+}
+
+.re-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  @media (max-width: 700px) { grid-template-columns: minmax(0, 1fr) !important; }
+  .span-all { grid-column: 1 / -1; }
+}
+
+.re-warn {
+  display: flex; align-items: center; gap: 6px;
+  margin: 0 0 8px; color: #e65100; font-size: .85rem;
+}
+
+// Status colours for the shared .status-pill
+.status-pill {
+  &.pill-green  { color: #2e7d32; background: #e8f5e9; }
+  &.pill-blue   { color: #1565c0; background: #e3f2fd; }
+  &.pill-orange { color: #e65100; background: #fff3e0; }
+  &.pill-red    { color: #c62828; background: #ffebee; }
+  &.pill-grey   { color: #546e7a; background: #eceff1; }
+  .dot.pulse { animation: re-pulse 1.2s ease-in-out infinite; }
+}
+
+@keyframes re-pulse { 50% { opacity: .25; } }
+
+.re-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr));
+  gap: 16px;
+}
+
+.re-card {
+  border: 1px solid #dde3ee;
+  border-radius: 6px;
+  padding: 16px 18px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  &__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  &__title { font-weight: 600; color: #263238; font-size: .95rem; flex: 1; }
+  &__desc  { margin: 0; font-size: .88rem; color: #546e7a; }
+  &__criteria {
+    display: flex; align-items: center; gap: 6px;
+    margin: 0; font-size: .8rem; color: #78909c;
+    mat-icon { font-size: 16px; width: 16px; height: 16px; }
+  }
+  &__foot {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 8px; margin-top: 4px;
+  }
+  &__date { font-size: .78rem; color: #90a4ae; }
+
+  &__meta {
+    display: flex; flex-wrap: wrap; gap: 4px 18px;
+    margin: 0; font-size: .8rem;
+    div { display: flex; gap: 6px; }
+    dt { color: #90a4ae; }
+    dd { margin: 0; color: #37474f; }
+  }
+  &__note, &__error {
+    display: flex; align-items: flex-start; gap: 6px;
+    margin: 0; font-size: .82rem; overflow-wrap: anywhere;
+    mat-icon { font-size: 16px; width: 16px; height: 16px; flex: none; margin-top: 1px; }
+  }
+  &__note  { color: #546e7a; }
+  &__error { color: #c62828; }
+  &__progress { border-radius: 2px; }
+}
+
+.re-empty-row {
+  grid-column: 1 / -1;
+  display: flex; flex-direction: column; align-items: center;
+  padding: 48px 16px; color: #90a4ae;
+  mat-icon { font-size: 40px; width: 40px; height: 40px; opacity: .45; margin-bottom: 8px; }
+  p { margin: 0; }
+}

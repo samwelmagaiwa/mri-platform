@@ -59,6 +59,30 @@ services:
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:4201,http://localhost:4202,http://localhost:4203}
       SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE: 2GB
       SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: 2GB
+      # Public web address: printed in the QR code on report PDFs (/verify/report/…)
+      APP_BASE_URL: ${APP_BASE_URL:-https://localhost}
+      # Email (report notifications, critical results). Empty MAIL_HOST = no email:
+      # critical results then record "NOT notified" and ask the radiologist to phone.
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      CRITICAL_ESCALATION_EMAILS: ${CRITICAL_ESCALATION_EMAILS:-}
+      # stub = demo orders (never published to scanners); set to the real connector in production
+      HIS_SOURCE: ${HIS_SOURCE:-stub}
+      RESEARCH_EXPORT_DIR: /var/lib/mri/research-exports
+      # Patient disc burning: none | agent (Windows burn station, scripts/burn-agent) |
+      # xorriso (drive on this Linux host: add docker-compose.burner.yml) |
+      # simulated (dev/test only, writes no disc). See docs/runbook.md "Patient disc burner".
+      BURNER_MODE: ${BURNER_MODE:-none}
+      BURNER_DRIVES: ${BURNER_DRIVES:-}
+      BURN_AGENT_KEY: ${BURN_AGENT_KEY:-}
+      BURNER_WORK_DIR: /var/lib/mri/burn
+      BURNER_VIEWER_DIR: ${BURNER_VIEWER_DIR:-}
+      BURNER_SIM_FAIL_STAGE: ${BURNER_SIM_FAIL_STAGE:-}
+    volumes:
+      - research_exports:/var/lib/mri/research-exports
+      - burn_staging:/var/lib/mri/burn
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"   # dev tools only (Swagger UI, curl) — IPv4 loopback: avoids Docker Desktop IPv6 resets on "localhost" and keeps it off the LAN
     depends_on:
@@ -89,12 +113,24 @@ services:
       ORTHANC_USERNAME: ${ORTHANC_USERNAME:-orthanc}
       ORTHANC_PASSWORD: ${ORTHANC_PASSWORD:?ORTHANC_PASSWORD must be set in .env}
       ORTHANC_WEBHOOK_SECRET: ${ORTHANC_WEBHOOK_SECRET:?ORTHANC_WEBHOOK_SECRET must be set in .env}
+      # DICOM index in PostgreSQL (see "PostgreSQL" in orthanc.json)
+      POSTGRESQL_PLUGIN_ENABLED: "true"
+      # Modality Worklist server (see "Worklists" in orthanc.json)
+      WORKLISTS_PLUGIN_ENABLED: "true"
+      ORTHANC_DB_NAME: ${ORTHANC_DB_NAME:-orthanc}
+      ORTHANC_DB_USER: ${ORTHANC_DB_USER:-orthanc_index}
+      ORTHANC_DB_PASSWORD: ${ORTHANC_DB_PASSWORD:?ORTHANC_DB_PASSWORD must be set in .env}
     volumes:
       - ./infra/orthanc/orthanc.json:/etc/orthanc/orthanc.json:ro
       - ./infra/orthanc/lua:/etc/orthanc/lua:ro
-      - orthanc_data:/var/lib/orthanc/db
+      # DICOM files only — the index is in PostgreSQL. (The pre-PostgreSQL volume
+      # "orthanc_data" is kept as a backup after migration; see docs/runbook.md.)
+      - orthanc_storage:/var/lib/orthanc/db
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
-      - "${ORTHANC_DICOM_PORT:-4242}:4242"   # DICOM C-STORE from scanner (internal network only in production)
+      - "127.0.0.1:${ORTHANC_DICOM_PORT:-4242}:4242"   # DICOM C-STORE: loopback-only; in production route scanner traffic through a firewall rule or VPN, never expose to 0.0.0.0
       - "127.0.0.1:${ORTHANC_HTTP_PORT:-8042}:8042"     # Orthanc web UI — dev only, IPv4 loopback (http://localhost:8042/ui/app/)
     networks:
       - internal
@@ -153,6 +189,10 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-mri_platform}
       POSTGRES_USER: ${POSTGRES_USER:-mri_app}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      # Used by infra/postgres/init/02_orthanc_index_db.sh on first start
+      ORTHANC_DB_NAME: ${ORTHANC_DB_NAME:-orthanc}
+      ORTHANC_DB_USER: ${ORTHANC_DB_USER:-orthanc_index}
+      ORTHANC_DB_PASSWORD: ${ORTHANC_DB_PASSWORD:?ORTHANC_DB_PASSWORD must be set in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -168,6 +208,102 @@ services:
       timeout: 5s
       retries: 5
 
+
+  # ── Monitoring: Prometheus (metrics + alert rules), Alertmanager, Grafana ────
+  # Grafana: inside the app (Monitoring page, served by nginx at /grafana/, admins only).
+  # Prometheus http://localhost:9090 and Alertmanager http://localhost:9093 on this PC only.
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: mri_prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=90d
+    volumes:
+      - ./infra/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    networks:
+      - internal
+      - devtools
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: mri_alertmanager
+    entrypoint: ["/bin/sh", "/etc/alertmanager/start.sh"]
+    environment:
+      # Alerts are emailed only when both are set; otherwise they show in the UIs.
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
+      ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM:-}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+    volumes:
+      - ./infra/monitoring/alertmanager/start.sh:/etc/alertmanager/start.sh:ro
+      - alertmanager_data:/alertmanager
+    ports:
+      - "127.0.0.1:9093:9093"
+    networks:
+      - internal
+      - devtools    # outbound SMTP
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    container_name: mri_grafana
+    environment:
+      # Local break-glass account (docker exec only; the UI is reached through nginx).
+      GF_SECURITY_ADMIN_USER: grafana-admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/platform-operations.json
+      # Served by nginx at /grafana/ on the platform's own address and shown inside the app
+      # (Monitoring page). nginx lets only signed-in platform administrators through and
+      # passes their username in X-WEBAUTH-USER, so they are signed in automatically.
+      GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s/grafana/"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_SECURITY_ALLOW_EMBEDDING: "true"
+      GF_AUTH_PROXY_ENABLED: "true"
+      GF_AUTH_PROXY_HEADER_NAME: X-WEBAUTH-USER
+      GF_AUTH_PROXY_HEADER_PROPERTY: username
+      GF_AUTH_PROXY_AUTO_SIGN_UP: "true"
+      GF_AUTH_PROXY_ENABLE_LOGIN_TOKEN: "false"
+      GF_USERS_AUTO_ASSIGN_ORG_ROLE: Viewer   # dashboards are provisioned from the repo
+      GF_AUTH_DISABLE_SIGNOUT_MENU: "true"    # sign out of the platform instead
+      GF_USERS_DEFAULT_THEME: light           # matches the app around the embedded dashboard
+    volumes:
+      - ./infra/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    # No published port: the auth-proxy header must only ever come from nginx.
+    expose:
+      - "3000"
+    depends_on:
+      - prometheus
+    networks:
+      - internal
+      - devtools
+    restart: unless-stopped
+
+  # Host disk/CPU/memory (Linux production hosts): docker compose --profile linux-host up -d
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: mri_node_exporter
+    profiles: ["linux-host"]
+    command: ["--path.rootfs=/host"]
+    volumes:
+      - /:/host:ro,rslave
+    networks:
+      - internal
+    restart: unless-stopped
+
 networks:
   public:
     driver: bridge
@@ -180,5 +316,17 @@ networks:
 volumes:
   postgres_data:
     driver: local
-  orthanc_data:
+  research_exports:   # de-identified research ZIPs (derived data — re-creatable from the PACS)
+    driver: local
+  burn_staging:       # disc layouts while burning (temporary; emptied after each job)
+    driver: local
+  orthanc_data:        # pre-PostgreSQL Orthanc storage + SQLite index (migration backup)
+    driver: local
+  orthanc_storage:     # Orthanc DICOM files (index in PostgreSQL)
+    driver: local
+  prometheus_data:
+    driver: local
+  alertmanager_data:
+    driver: local
+  grafana_data:
     driver: local

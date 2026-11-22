@@ -7,7 +7,9 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UuidGenerator;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "suggested_regions")
@@ -31,6 +33,8 @@ public class SuggestedRegion {
   @Column(nullable = false, precision = 5, scale = 4)
   private BigDecimal confidence;
 
+  /** JSON text; the JSON type code makes Hibernate bind it as jsonb (a plain varchar is rejected). */
+  @JdbcTypeCode(SqlTypes.JSON)
   @Column(nullable = false, columnDefinition = "jsonb")
   private String geometry;
 
@@ -44,6 +48,7 @@ public class SuggestedRegion {
   @Column(name = "reviewed_at")
   private Instant reviewedAt;
 
+  @JdbcTypeCode(SqlTypes.JSON)
   @Column(name = "edited_geometry", columnDefinition = "jsonb")
   private String editedGeometry;
 

@@ -2,6 +2,8 @@ package mnh.mri.study;
 
 import jakarta.persistence.criteria.Predicate;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -31,6 +33,7 @@ import mnh.mri.study.repository.StudyRepository;
 import mnh.mri.webhook.OrthancClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
@@ -89,7 +92,7 @@ public class StudyService {
   @Transactional(readOnly = true)
   public Page<StudySummaryDto> getWorklist(
       String status, String modality, String q, String priority, UUID departmentId,
-      String patientId,
+      String patientId, String fromDate, String toDate,
       UUID requestingUserId, boolean clinicianOnly,
       Pageable pageable) {
 
@@ -107,8 +110,76 @@ public class StudyService {
     }
 
     final List<String> patientIdFilter = allowedPatientIds;
-    return studyRepo.findAll(buildSpec(status, modality, q, priority, departmentId, patientIdFilter), pageable)
+    final Instant from = parseDate(fromDate, false);
+    final Instant to   = parseDate(toDate,   true);
+
+    // When PHI masking is active, real names are pseudonymised in responses but
+    // the DB still holds the real values.  A q-based DB search would always miss.
+    // Instead: load all records matching the other predicates, mask them, and
+    // filter by q in-memory so the user can search by what they actually see.
+    if (q != null && !q.isBlank() && phiMasker.isPresent()) {
+      String lq = q.trim().toLowerCase();
+      List<StudySummaryDto> allMasked = studyRepo
+          .findAll(buildSpec(status, modality, null, priority, departmentId, patientIdFilter, from, to))
+          .stream()
+          .map(s -> mask(StudySummaryDto.from(s)))
+          .filter(s -> maskedMatches(s, lq))
+          .toList();
+
+      int offset = (int) pageable.getOffset();
+      int end    = Math.min(offset + pageable.getPageSize(), allMasked.size());
+      List<StudySummaryDto> slice = offset >= allMasked.size() ? List.of() : allMasked.subList(offset, end);
+      return new PageImpl<>(slice, pageable, allMasked.size());
+    }
+
+    return studyRepo.findAll(buildSpec(status, modality, q, priority, departmentId, patientIdFilter, from, to), pageable)
         .map(s -> mask(StudySummaryDto.from(s)));
+  }
+
+  private static Instant parseDate(String date, boolean endOfDay) {
+    if (date == null || date.isBlank()) return null;
+    try {
+      LocalDate d = LocalDate.parse(date);
+      return endOfDay ? d.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant()
+                      : d.atStartOfDay(ZoneOffset.UTC).toInstant();
+    } catch (Exception e) {
+      return null;
+    }
+  }
+
+  private boolean maskedMatches(StudySummaryDto s, String lq) {
+    return strContains(s.patientName(), lq)
+        || strContains(s.patientId(), lq)
+        || strContains(s.description(), lq)
+        || strContains(s.modality(), lq);
+  }
+
+  private static boolean strContains(String field, String lq) {
+    return field != null && field.toLowerCase().contains(lq);
+  }
+
+  @Transactional
+  public StudySummaryDto markScanStarted(String accessionNumber, String modality) {
+    Study study = studyRepo.findByAccessionNumber(accessionNumber)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+            "Study not found for accession: " + accessionNumber));
+
+    if (!modality.equalsIgnoreCase(study.getModality())) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT,
+          "Modality mismatch: study is " + study.getModality() + ", scanner sent " + modality);
+    }
+
+    if (study.getStatus() != StudyStatus.RECEIVED && study.getStatus() != StudyStatus.ASSIGNED) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT,
+          "Cannot mark IN_PROGRESS: current status is " + study.getStatus());
+    }
+
+    study.setStatus(StudyStatus.IN_PROGRESS);
+    StudySummaryDto dto = mask(StudySummaryDto.from(studyRepo.save(study)));
+    worklistSse.broadcast(new WorklistSseController.WorklistEvent("worklist-updated", dto));
+    log.info("Study {} ({}) flipped to IN_PROGRESS by scanner modality {}",
+        study.getId(), accessionNumber, modality);
+    return dto;
   }
 
   @Transactional
@@ -185,7 +256,7 @@ public class StudyService {
    * image counts, removes series no longer in the PACS. Keeps existing rows when Orthanc
    * cannot be reached.
    */
-  void syncSeries(Study study) {
+  public void syncSeries(Study study) {
     var remote = orthancClient.fetchSeries(study.getOrthancId());
     if (remote.isEmpty()) {
       return;
@@ -347,7 +418,7 @@ public class StudyService {
 
   private Specification<Study> buildSpec(
       String status, String modality, String q, String priority, UUID departmentId,
-      List<String> patientIdFilter) {
+      List<String> patientIdFilter, Instant from, Instant to) {
     return (root, query, cb) -> {
       List<Predicate> predicates = new ArrayList<>();
 
@@ -378,7 +449,9 @@ public class StudyService {
             cb.or(
                 cb.like(cb.lower(root.get("patientName")), pattern),
                 cb.like(cb.lower(root.get("patientId")), pattern),
-                cb.like(cb.lower(root.get("accessionNumber")), pattern)));
+                cb.like(cb.lower(root.get("accessionNumber")), pattern),
+                cb.like(cb.lower(root.get("modality")), pattern),
+                cb.like(cb.lower(root.get("description")), pattern)));
       }
 
       if (priority != null && !priority.isBlank()) {
@@ -395,6 +468,13 @@ public class StudyService {
 
       if (patientIdFilter != null) {
         predicates.add(root.get("patientId").in(patientIdFilter));
+      }
+
+      if (from != null) {
+        predicates.add(cb.greaterThanOrEqualTo(root.get("receivedAt"), from));
+      }
+      if (to != null) {
+        predicates.add(cb.lessThan(root.get("receivedAt"), to));
       }
 
       return predicates.isEmpty() ? cb.conjunction() : cb.and(predicates.toArray(Predicate[]::new));

@@ -36,7 +36,7 @@ const SAMPLE_SIZE = 500;
 const REFRESH_MS = 60_000;
 
 const STATUSES: StudyStatus[] = [
-  'PROCESSING', 'RECEIVED', 'ASSIGNED', 'IN_REVIEW',
+  'PROCESSING', 'RECEIVED', 'ASSIGNED', 'IN_PROGRESS', 'IN_REVIEW',
   'ANALYSIS_PENDING', 'PENDING_REVIEW', 'REPORTED', 'FAILED',
 ];
 
@@ -45,6 +45,7 @@ const STATUS_META: Record<StudyStatus, { label: string; color: string }> = {
   PROCESSING:       { label: 'Retrieving',     color: '#ff9800' },
   RECEIVED:         { label: 'Received',       color: '#42a5f5' },
   ASSIGNED:         { label: 'Assigned',       color: '#ffa726' },
+  IN_PROGRESS:      { label: 'Scanning',       color: '#ff6f00' },
   IN_REVIEW:        { label: 'In Review',      color: '#5c6bc0' },
   ANALYSIS_PENDING: { label: 'AI Pending',     color: '#ab47bc' },
   PENDING_REVIEW:   { label: 'Pending Review', color: '#26a69a' },

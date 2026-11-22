@@ -1,32 +1,53 @@
-<!-- ══ Summary tiles (same look as Study details / dashboard) ════════════════ -->
+<!-- Summary tiles -->
 <section class="wl-tiles">
   <div class="wl-tile wl-tile--indigo">
-    <mat-icon>inbox</mat-icon>
-    <div><span class="wl-tile__value">{{ totalElements() }}</span><span class="wl-tile__label">Studies</span></div>
+    <span class="tile-icon-wrap"><mat-icon>desktop_windows</mat-icon></span>
+    <div class="tile-body">
+      <strong>{{ totalElements() }}</strong>
+      <span>Studies</span>
+    </div>
   </div>
   <div class="wl-tile wl-tile--blue">
-    <mat-icon>rate_review</mat-icon>
-    <div><span class="wl-tile__value">{{ statInReview() }}</span><span class="wl-tile__label">In review</span></div>
+    <span class="tile-icon-wrap"><mat-icon>rate_review</mat-icon></span>
+    <div class="tile-body">
+      <strong>{{ statInReview() }}</strong>
+      <span>In Review</span>
+    </div>
   </div>
   <div class="wl-tile wl-tile--teal">
-    <mat-icon>smart_toy</mat-icon>
-    <div><span class="wl-tile__value">{{ statAIPending() }}</span><span class="wl-tile__label">AI pending</span></div>
+    <span class="tile-icon-wrap"><mat-icon>smart_toy</mat-icon></span>
+    <div class="tile-body">
+      <strong>{{ statAIPending() }}</strong>
+      <span>AI Pending</span>
+    </div>
   </div>
   <div class="wl-tile wl-tile--green">
-    <mat-icon>task_alt</mat-icon>
-    <div><span class="wl-tile__value">{{ statReported() }}</span><span class="wl-tile__label">Reported</span></div>
+    <span class="tile-icon-wrap"><mat-icon>task_alt</mat-icon></span>
+    <div class="tile-body">
+      <strong>{{ statReported() }}</strong>
+      <span>Reported</span>
+    </div>
   </div>
 </section>
 
-<!-- ══ Study list (cdk-admin responsive table) ══════════════════════════════ -->
-<div class="table-holder mat-elevation-z4">
+<!-- Study list controls card -->
+<div class="table-holder table-holder--head mat-elevation-z4">
 
   <mat-toolbar class="table-header">
     <mat-icon class="header-icon">format_list_bulleted</mat-icon>
     <h1 class="header-title">Study Worklist</h1>
-    <span class="header-count">{{ totalElements() }} {{ totalElements() === 1 ? 'study' : 'studies' }}</span>
     <span class="facility">Muhimbili National Hospital – Mloganzila</span>
     <span class="spacer"></span>
+    <div class="toolbar-search">
+      <mat-icon>search</mat-icon>
+      <input type="search" placeholder="Search name, MRN…"
+             [formControl]="globalFilter" aria-label="Search studies" />
+      @if (globalFilter.value) {
+        <button type="button" class="clear-btn" (click)="globalFilter.setValue('')" aria-label="Clear search">
+          <mat-icon>close</mat-icon>
+        </button>
+      }
+    </div>
     <button mat-icon-button (click)="load()" matTooltip="Refresh" aria-label="Refresh worklist">
       <mat-icon>refresh</mat-icon>
     </button>
@@ -39,49 +60,51 @@
 
   @if (loading()) { <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar> }
 
-  <!-- ══ Filter panel ═════════════════════════════════════════════════════ -->
-  @if (showFilters()) {
-    <div class="form-panel">
-      <div class="form-panel-title"><mat-icon>tune</mat-icon> Filter studies</div>
-      <div class="wl-filter-grid">
-        <mat-form-field appearance="outline">
-          <mat-label>Patient name</mat-label>
-          <mat-icon matPrefix>person</mat-icon>
-          <input matInput [formControl]="patientFilter" placeholder="Name…">
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>MRN / Patient ID</mat-label>
-          <mat-icon matPrefix>badge</mat-icon>
-          <input matInput [formControl]="mrnFilter">
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>From date</mat-label>
-          <input matInput type="date" [formControl]="startDateFilter">
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>To date</mat-label>
-          <input matInput type="date" [formControl]="endDateFilter">
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Modality</mat-label>
-          <mat-select [formControl]="modalityFilter">
-            @for (opt of modalityOptions; track opt.value) {
-              <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
+  <!-- ══ Filter panel — zero-height anchor so panel floats over content ══ -->
+  <div class="filter-anchor">
+    @if (showFilters()) {
+      <div class="filter-popup" @filterSlide>
+        <div class="form-panel-title"><mat-icon>tune</mat-icon> Filter studies</div>
+        <div class="wl-filter-grid">
+          <mat-form-field appearance="outline">
+            <mat-label>Patient name</mat-label>
+            <mat-icon matPrefix>person</mat-icon>
+            <input matInput [formControl]="patientFilter" placeholder="Name…">
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>MRN / Patient ID</mat-label>
+            <mat-icon matPrefix>badge</mat-icon>
+            <input matInput [formControl]="mrnFilter">
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>From date</mat-label>
+            <input matInput type="date" [formControl]="startDateFilter">
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>To date</mat-label>
+            <input matInput type="date" [formControl]="endDateFilter">
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Modality</mat-label>
+            <mat-select [formControl]="modalityFilter">
+              @for (opt of modalityOptions; track opt.value) {
+                <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="form-actions">
+          <button mat-stroked-button type="button" (click)="resetFilters()">
+            <mat-icon>filter_list_off</mat-icon> Reset filters
+          </button>
+        </div>
       </div>
-      <div class="form-actions">
-        <button mat-stroked-button type="button" (click)="resetFilters()">
-          <mat-icon>filter_list_off</mat-icon> Reset filters
-        </button>
-      </div>
-    </div>
-  }
+    }
+  </div>
 
   <div class="table-container">
 
-    <!-- ══ Status + priority chips + quick search ═══════════════════════ -->
+    <!-- ══ Status tabs left · Priority right ════════════════════════════ -->
     <div class="table-tools">
       <mat-button-toggle-group class="status-toggle" [value]="statusFilter()"
                                (change)="onStatusChange($event.value)" aria-label="Filter by status">
@@ -89,7 +112,6 @@
           <mat-button-toggle [value]="opt.value">{{ opt.value === '' ? 'All' : opt.label }}</mat-button-toggle>
         }
       </mat-button-toggle-group>
-
       <mat-button-toggle-group class="priority-toggle" [value]="priorityFilter()"
                                (change)="onPriorityChange($event.value)" aria-label="Filter by priority">
         @for (opt of priorityOptions; track opt.value) {
@@ -99,18 +121,14 @@
           </mat-button-toggle>
         }
       </mat-button-toggle-group>
-
-      <div class="search-box">
-        <mat-icon>search</mat-icon>
-        <input type="search" placeholder="Search patient name" [formControl]="patientFilter"
-               aria-label="Search patient name" />
-        @if (patientFilter.value) {
-          <button type="button" class="clear-btn" (click)="patientFilter.setValue('')" aria-label="Clear search">
-            <mat-icon>close</mat-icon>
-          </button>
-        }
-      </div>
     </div>
+
+  </div><!-- /table-container (head) -->
+</div><!-- /table-holder--head -->
+
+<!-- ══ Scrollable table body ══════════════════════════════════════════════════ -->
+<div class="table-holder table-holder--body mat-elevation-z4">
+  <div class="table-container">
 
     @if (error()) {
       <div class="wl-error">
@@ -178,7 +196,7 @@
                           matTooltip="More actions" aria-label="More actions">
                     <mat-icon>more_vert</mat-icon>
                   </button>
-                  <mat-menu #rowMenu="matMenu" xPosition="before" class="wl-menu">
+                  <mat-menu #rowMenu="matMenu" xPosition="before" [yPosition]="i >= studies().length - 3 ? 'above' : 'below'" class="wl-menu">
                     <button mat-menu-item (click)="openViewer(s)">
                       <mat-icon class="mi mi--view">visibility</mat-icon><span>Open viewer</span>
                     </button>
@@ -198,7 +216,10 @@
                         <mat-icon class="mi">download</mat-icon><span>Download images (DICOM ZIP)</span>
                       </button>
                       <button mat-menu-item (click)="downloadDicom(s, 'DICOMDIR', $event)">
-                        <mat-icon class="mi">album</mat-icon><span>Export for CD/USB (DICOMDIR)</span>
+                        <mat-icon class="mi">download_for_offline</mat-icon><span>Download for USB/CD (ZIP)</span>
+                      </button>
+                      <button mat-menu-item (click)="burnDisc(s)">
+                        <mat-icon class="mi">album</mat-icon><span>Burn to CD/DVD</span>
                       </button>
                     }
                     <button mat-menu-item (click)="openDetails(s)">
@@ -265,8 +286,9 @@
           <mat-icon>last_page</mat-icon>
         </button>
       </div>
-  </div>
-</div>
+    </div><!-- /wl-pager -->
+  </div><!-- /table-container -->
+</div><!-- /table-holder--body -->
 
 <!-- ══ Delete confirm dialog ════════════════════════════════════════════════ -->
 @if (studyToDelete()) {

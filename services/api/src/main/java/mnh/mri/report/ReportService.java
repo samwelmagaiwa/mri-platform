@@ -49,13 +49,11 @@ public class ReportService {
     this.notificationService = notificationService;
   }
 
+  /** The study's report, or empty when nothing has been written yet (the normal case for new studies). */
   @Transactional(readOnly = true)
-  public ReportDto getReport(UUID studyId) {
-    Report report =
-        reportRepo
-            .findByStudyId(studyId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No report found"));
-    return ReportDto.from(report, addendumRepo.findByReportIdOrderByCreatedAtAsc(report.getId()));
+  public java.util.Optional<ReportDto> findReport(UUID studyId) {
+    return reportRepo.findByStudyId(studyId)
+        .map(r -> ReportDto.from(r, addendumRepo.findByReportIdOrderByCreatedAtAsc(r.getId())));
   }
 
   @Transactional
@@ -171,14 +169,45 @@ public class ReportService {
     return ReportDto.from(report, allAddenda);
   }
 
+  /** Report status of a study, or empty when no report has been written. */
   @Transactional(readOnly = true)
-  public byte[] generatePdf(UUID studyId, PdfReportService pdfService) {
+  public java.util.Optional<ReportStatus> reportStatus(UUID studyId) {
+    return reportRepo.findByStudyId(studyId).map(Report::getStatus);
+  }
+
+  /** A signed report rendered as PDF, with its id for the caller's audit record. */
+  public record SignedReportPdf(UUID reportId, byte[] pdf) {}
+
+  /**
+   * The signed report (with addenda) as PDF, or empty while the report is missing or a draft.
+   * Runs in its own transaction so it works off the request thread (disc burning); not
+   * audited here, because only the caller knows where the PDF goes.
+   */
+  @Transactional(readOnly = true)
+  public java.util.Optional<SignedReportPdf> signedReportPdf(UUID studyId, PdfReportService pdfService) {
+    return reportRepo.findByStudyId(studyId)
+        .filter(r -> r.getStatus() == ReportStatus.SIGNED)
+        .map(r -> new SignedReportPdf(r.getId(),
+            pdfService.generate(r, addendumRepo.findByReportIdOrderByCreatedAtAsc(r.getId()))));
+  }
+
+  /**
+   * Renders the signed report as PDF and records who downloaded or printed it.
+   *
+   * @param forPrint {@code true} when opened in the browser for printing
+   */
+  @Transactional(readOnly = true)
+  public byte[] generatePdf(
+      UUID studyId, PdfReportService pdfService, UUID userId, boolean forPrint, String ip, String userAgent) {
     Report report = reportRepo.findByStudyId(studyId)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No report found"));
     if (report.getStatus() != ReportStatus.SIGNED) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Report is not signed yet");
     }
     List<Addendum> addenda = addendumRepo.findByReportIdOrderByCreatedAtAsc(report.getId());
-    return pdfService.generate(report, addenda);
+    byte[] pdf = pdfService.generate(report, addenda);
+    auditService.log(forPrint ? "REPORT_PDF_PRINTED" : "REPORT_PDF_DOWNLOADED", "SUCCESS",
+        userId, "report", report.getId().toString(), ip, userAgent);
+    return pdf;
   }
 }

@@ -6,6 +6,7 @@ import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/sl
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatDialogRef } from '@angular/material/dialog';
 import { AnalysisService } from '../../core/services/analysis.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { AiModelSwitch } from '../../core/ai/ai-functions';
@@ -24,8 +25,13 @@ import { AiModelSwitch } from '../../core/ai/ai-functions';
             MatTooltipModule],
   templateUrl: './ai-model-switches.component.html',
   styleUrl: './ai-model-switches.component.scss',
+  host: { '[class.in-dialog]': 'inDialog' },
 })
 export class AiModelSwitchesComponent implements OnInit {
+  /** Present when opened as a pop-up from the AI Model Registry ("AI models on / off"). */
+  private readonly dialogRef = inject(MatDialogRef<AiModelSwitchesComponent>, { optional: true });
+  readonly inDialog = this.dialogRef !== null;
+
   private readonly service = inject(AnalysisService);
   private readonly auth = inject(AuthService);
   private readonly snackBar = inject(MatSnackBar);
@@ -39,6 +45,10 @@ export class AiModelSwitchesComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+  }
+
+  close(): void {
+    this.dialogRef?.close();
   }
 
   load(): void {

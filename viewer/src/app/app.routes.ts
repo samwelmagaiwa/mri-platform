@@ -9,6 +9,18 @@ export const routes: Routes = [
       import('./features/login/login.component').then((m) => m.LoginComponent),
   },
   {
+    // Public: the clinician opens this from the emailed link (no login; the token is the authorisation)
+    path: 'critical-result/acknowledge',
+    loadComponent: () =>
+      import('./features/critical-results/acknowledge-critical.component').then((m) => m.AcknowledgeCriticalComponent),
+  },
+  {
+    // Public: opened by scanning the QR code on a printed report (no login)
+    path: 'verify/report/:reportId',
+    loadComponent: () =>
+      import('./features/verify-report/verify-report.component').then((m) => m.VerifyReportComponent),
+  },
+  {
     path: 'change-password',
     loadComponent: () =>
       import('./features/change-password/change-password.component').then(
@@ -26,6 +38,12 @@ export const routes: Routes = [
         path: 'dashboard',
         loadComponent: () =>
           import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
+        canActivate: [roleGuard('ADMIN')],
+      },
+      {
+        path: 'monitoring',
+        loadComponent: () =>
+          import('./features/monitoring/monitoring.component').then((m) => m.MonitoringComponent),
         canActivate: [roleGuard('ADMIN')],
       },
       {
@@ -59,6 +77,16 @@ export const routes: Routes = [
         path: 'admin',
         loadComponent: () =>
           import('./features/admin/admin.component').then((m) => m.AdminComponent),
+      },
+      {
+        path: 'scanner-worklist',
+        loadComponent: () =>
+          import('./features/scanner-worklist/scanner-worklist.component').then((m) => m.ScannerWorklistComponent),
+      },
+      {
+        path: 'critical-results',
+        loadComponent: () =>
+          import('./features/critical-results/critical-results.component').then((m) => m.CriticalResultsComponent),
       },
       {
         path: 'dicom-nodes',

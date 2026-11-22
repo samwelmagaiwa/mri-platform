@@ -1,7 +1,5 @@
 package mnh.mri.dicomnode;
 
-import java.util.List;
-
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -10,23 +8,22 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
+import jakarta.validation.constraints.NotBlank;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import mnh.mri.dicomnode.dto.DicomNodeDto;
 import mnh.mri.dicomnode.dto.EchoResultDto;
+import mnh.mri.dicomnode.dto.RemoteStudyDto;
+import mnh.mri.dicomnode.dto.RemoteStudyQuery;
+import mnh.mri.dicomnode.dto.RetrieveJobDto;
 import mnh.mri.dicomnode.dto.SaveDicomNodeRequest;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.*;
 
-@Tag(name = "DICOM Nodes", description = "Manage DICOM AE Titles (scanners, remote PACS, printers)")
+@Tag(name = "DICOM Nodes", description = "Scanners, remote PACS, workstations and printers (DICOM AE titles)")
 @SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/v1/dicom-nodes")
@@ -38,7 +35,8 @@ public class DicomNodeController {
     this.service = service;
   }
 
-  @Operation(summary = "List all configured DICOM nodes")
+  @Operation(summary = "List all configured DICOM nodes",
+      description = "Each node with its role and the DICOM services it may use on our PACS.")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "Node list",
           content = @Content(schema = @Schema(implementation = DicomNodeDto.class))),
@@ -63,45 +61,36 @@ public class DicomNodeController {
     return dto != null ? ResponseEntity.ok(dto) : ResponseEntity.notFound().build();
   }
 
-  @Operation(summary = "Create a new DICOM node")
+  @Operation(summary = "Register a DICOM node",
+      description = "Permissions default from the node type (least privilege: a scanner may send "
+          + "images and read its worklist, but not search or pull the archive); allow* fields override. Audited.")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "Created"),
       @ApiResponse(responseCode = "400", description = "Validation error"),
       @ApiResponse(responseCode = "403", description = "Admin only"),
+      @ApiResponse(responseCode = "502", description = "The PACS rejected the node (reason in the message)"),
   })
   @PostMapping
   @PreAuthorize("hasRole('ADMIN')")
-  public ResponseEntity<DicomNodeDto> create(@Valid @RequestBody SaveDicomNodeRequest req) {
-    try {
-      return ResponseEntity.ok(service.save(req));
-    } catch (RuntimeException e) {
-      return ResponseEntity.internalServerError().build();
-    }
+  public DicomNodeDto create(@Valid @RequestBody SaveDicomNodeRequest req) {
+    return service.save(null, req, currentUserId());
   }
 
-  @Operation(summary = "Update an existing DICOM node")
+  @Operation(summary = "Update (or rename) a DICOM node",
+      description = "On rename the new entry is saved before the old one is removed. Audited.")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "Updated"),
       @ApiResponse(responseCode = "400", description = "Validation error"),
       @ApiResponse(responseCode = "403", description = "Admin only"),
+      @ApiResponse(responseCode = "502", description = "The PACS rejected the node (reason in the message)"),
   })
   @PutMapping("/{name}")
   @PreAuthorize("hasRole('ADMIN')")
-  public ResponseEntity<DicomNodeDto> update(
-      @PathVariable String name,
-      @Valid @RequestBody SaveDicomNodeRequest req) {
-    try {
-      // Allow renaming: delete old entry if name changed, create new one
-      if (!name.equals(req.name())) {
-        service.delete(name);
-      }
-      return ResponseEntity.ok(service.save(req));
-    } catch (RuntimeException e) {
-      return ResponseEntity.internalServerError().build();
-    }
+  public DicomNodeDto update(@PathVariable String name, @Valid @RequestBody SaveDicomNodeRequest req) {
+    return service.save(name, req, currentUserId());
   }
 
-  @Operation(summary = "Delete a DICOM node")
+  @Operation(summary = "Delete a DICOM node", description = "Audited.")
   @ApiResponses({
       @ApiResponse(responseCode = "204", description = "Deleted"),
       @ApiResponse(responseCode = "403", description = "Admin only"),
@@ -109,12 +98,8 @@ public class DicomNodeController {
   @DeleteMapping("/{name}")
   @PreAuthorize("hasRole('ADMIN')")
   public ResponseEntity<Void> delete(@PathVariable String name) {
-    try {
-      service.delete(name);
-      return ResponseEntity.noContent().build();
-    } catch (RuntimeException e) {
-      return ResponseEntity.internalServerError().build();
-    }
+    service.delete(name, currentUserId());
+    return ResponseEntity.noContent().build();
   }
 
   @Operation(summary = "Send C-ECHO to test connectivity with a DICOM node")
@@ -127,5 +112,62 @@ public class DicomNodeController {
   @PreAuthorize("hasRole('ADMIN')")
   public EchoResultDto echo(@PathVariable String name) {
     return service.echo(name);
+  }
+
+  @Operation(summary = "Search a remote PACS for studies (C-FIND)",
+      description = "Only for REMOTE_PACS and WORKSTATION nodes. At least one criterion is required; "
+          + "at most 200 results. Each result says whether we already hold the study. Audited.")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Matching studies"),
+      @ApiResponse(responseCode = "400", description = "No criteria, invalid criteria, or wrong node type"),
+      @ApiResponse(responseCode = "404", description = "Node not found"),
+      @ApiResponse(responseCode = "502", description = "The remote PACS refused or did not answer"),
+  })
+  @PostMapping("/{name}/query")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN')")
+  public List<RemoteStudyDto> query(@PathVariable String name, @Valid @RequestBody RemoteStudyQuery query) {
+    return service.queryRemote(name, query, currentUserId());
+  }
+
+  public record RetrieveRequest(@NotBlank String studyInstanceUid) {}
+
+  @Operation(summary = "Retrieve a study from a remote PACS (C-MOVE)",
+      description = "Asks the remote node to send the study to us; it then arrives through normal "
+          + "ingestion and appears on the worklist. Returns a job to follow. Audited.")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Retrieval started"),
+      @ApiResponse(responseCode = "400", description = "Invalid UID or wrong node type"),
+      @ApiResponse(responseCode = "502", description = "The retrieval could not start"),
+  })
+  @PostMapping("/{name}/retrieve")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN')")
+  public RetrieveJobDto retrieve(@PathVariable String name, @Valid @RequestBody RetrieveRequest req) {
+    return service.retrieve(name, req.studyInstanceUid(), currentUserId());
+  }
+
+  @Operation(summary = "Progress of a retrieval job")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Job state (Pending, Running, Success, Failure…)"),
+      @ApiResponse(responseCode = "404", description = "Job not found"),
+  })
+  @GetMapping("/jobs/{jobId}")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN')")
+  public RetrieveJobDto job(@PathVariable String jobId) {
+    return service.jobStatus(jobId);
+  }
+
+  @Operation(summary = "Default permissions per node type",
+      description = "Used by the admin screen to show what each type may do before saving.")
+  @ApiResponses({ @ApiResponse(responseCode = "200", description = "Defaults by node type") })
+  @GetMapping("/type-defaults")
+  @PreAuthorize("hasRole('ADMIN')")
+  public Map<DicomNodeType, DicomNodePermissions> typeDefaults() {
+    Map<DicomNodeType, DicomNodePermissions> m = new java.util.EnumMap<>(DicomNodeType.class);
+    for (DicomNodeType t : DicomNodeType.values()) m.put(t, t.defaults());
+    return m;
+  }
+
+  private UUID currentUserId() {
+    return (UUID) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
   }
 }

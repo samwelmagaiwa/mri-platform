@@ -12,6 +12,11 @@
     <button mat-icon-button (click)="refresh()" matTooltip="Refresh" aria-label="Refresh audit log">
       <mat-icon>refresh</mat-icon>
     </button>
+    <button mat-stroked-button class="header-btn" (click)="exportCsv()" [disabled]="exporting()"
+            matTooltip="Download the entries matching the current filters as CSV">
+      <mat-icon>download</mat-icon>
+      <span class="btn-label">{{ exporting() ? 'Exporting…' : 'Export CSV' }}</span>
+    </button>
     <button mat-stroked-button class="header-btn" (click)="showFilters.set(!showFilters())">
       <mat-icon>filter_list</mat-icon>
       <span class="btn-label">Filters{{ activeFilterCount() ? ' (' + activeFilterCount() + ')' : '' }}</span>

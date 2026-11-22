@@ -14,6 +14,8 @@ public interface SeriesRepository extends JpaRepository<Series, UUID> {
 
   List<Series> findByStudyIdOrderBySeriesNumberAsc(UUID studyId);
 
+  List<Series> findByStudyId(UUID studyId);
+
   @Modifying
   @Query("DELETE FROM Series s WHERE s.study.id = :studyId")
   int deleteByStudyId(@Param("studyId") UUID studyId);

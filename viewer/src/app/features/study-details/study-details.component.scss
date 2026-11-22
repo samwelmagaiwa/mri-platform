@@ -12,8 +12,6 @@ $muted:       #78849e;
 $line:        #e3e6f0;
 
 .sd-root {
-  max-width: 1500px;
-  margin: 0 auto;
   padding: 20px 24px 32px;
   @media (max-width: 700px) { padding: 12px; }
 }
@@ -348,3 +346,24 @@ $line:        #e3e6f0;
 .sd-btn-outline { color: $indigo !important; border-color: rgba(63, 81, 181, .55) !important; }
 
 .sd-table-wrap { padding: 14px 16px 16px; }
+
+// ── Critical results strip ───────────────────────────────────────────────────
+.sd-critical { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.sd-crit {
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 6px;
+  background: #eceff1; color: #455a64; border-left: 4px solid #b0bec5;
+  &.open { background: #fff3e0; color: #bf360c; border-left-color: #fb8c00; }
+  &.overdue { background: #ffebee; color: #b71c1c; border-left-color: #e53935; }
+  mat-icon { flex-shrink: 0; }
+}
+.sd-crit__body { flex: 1; min-width: 0; }
+.sd-crit__meta { font-size: .8rem; opacity: .85; margin-top: 2px; .due { font-weight: 700; } }
+
+// ── Corrections history ─────────────────────────────────────────────────────
+.sd-corrections {
+  list-style: none; margin: 0; padding: 8px 16px 14px;
+  li { padding: 8px 0; border-top: 1px solid #eceff1; &:first-child { border-top: 0; } }
+  li.failed { color: #b71c1c; }
+}
+.sd-fail { display: block; font-size: .8rem; }
+.sd-corr-meta { color: #78909c; font-size: .78rem; margin-top: 2px; }

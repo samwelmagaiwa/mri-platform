@@ -18,6 +18,8 @@ export class StudyService {
     priority?: string;
     departmentId?: string;
     patientId?: string;
+    fromDate?: string;
+    toDate?: string;
     page?: number;
     size?: number;
     sort?: string;
@@ -29,6 +31,8 @@ export class StudyService {
     if (params.priority) httpParams = httpParams.set('priority', params.priority);
     if (params.departmentId) httpParams = httpParams.set('departmentId', params.departmentId);
     if (params.patientId) httpParams = httpParams.set('patientId', params.patientId);
+    if (params.fromDate) httpParams = httpParams.set('fromDate', params.fromDate);
+    if (params.toDate) httpParams = httpParams.set('toDate', params.toDate);
     if (params.page != null) httpParams = httpParams.set('page', params.page);
     if (params.size != null) httpParams = httpParams.set('size', params.size);
     if (params.sort) httpParams = httpParams.set('sort', params.sort);

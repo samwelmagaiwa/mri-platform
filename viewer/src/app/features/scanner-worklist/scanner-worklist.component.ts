@@ -1,0 +1,128 @@
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { interval } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
+import { BookExamDialogComponent } from './book-exam-dialog.component';
+import { WorklistEntry, displayName } from './scanner-worklist.models';
+
+/**
+ * Examinations booked for the scanners (DICOM Modality Worklist). Scanners read this list,
+ * so patient details are never retyped at the console; an entry closes by itself when the
+ * matching study arrives.
+ */
+@Component({
+  selector: 'app-scanner-worklist',
+  standalone: true,
+  imports: [DatePipe, RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, MatToolbarModule, MatTooltipModule],
+  templateUrl: './scanner-worklist.component.html',
+  styleUrl: './scanner-worklist.component.scss',
+})
+export class ScannerWorklistComponent implements OnInit {
+  private readonly http = inject(HttpClient);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly day = signal(new Date().toISOString().slice(0, 10));
+  readonly entries = signal<WorklistEntry[]>([]);
+  readonly loading = signal(false);
+  readonly syncing = signal(false);
+  readonly canBook = computed(() => {
+    const roles = this.auth.currentUser()?.roles ?? [];
+    return roles.includes('ADMIN') || roles.includes('TECHNICIAN');
+  });
+  readonly counts = computed(() => {
+    const list = this.entries();
+    return {
+      waiting: list.filter(e => e.status === 'SCHEDULED' || e.status === 'PUBLISHED').length,
+      done: list.filter(e => e.status === 'COMPLETED').length,
+      problems: list.filter(e => e.lastError && (e.status === 'SCHEDULED' || e.status === 'PUBLISHED')).length,
+    };
+  });
+  readonly displayName = displayName;
+
+  ngOnInit(): void {
+    this.load();
+    // Entries change on their own (published, completed by arriving studies): refresh.
+    interval(30000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load(true));
+  }
+
+  load(quiet = false): void {
+    if (!quiet) this.loading.set(true);
+    this.http.get<WorklistEntry[]>('/api/v1/scanner-worklist', { params: { day: this.day() } }).subscribe({
+      next: list => { this.entries.set(list); this.loading.set(false); },
+      error: err => {
+        this.loading.set(false);
+        if (!quiet) this.snackBar.open(err.error?.error ?? 'Could not load the scanner worklist', 'Dismiss', { panelClass: 'snack-error' });
+      },
+    });
+  }
+
+  setDay(value: string): void {
+    if (!value) return;
+    this.day.set(value);
+    this.load();
+  }
+
+  shiftDay(days: number): void {
+    const d = new Date(this.day() + 'T12:00:00');
+    d.setDate(d.getDate() + days);
+    this.setDay(d.toISOString().slice(0, 10));
+  }
+
+  book(): void {
+    this.dialog.open(BookExamDialogComponent, { width: '640px', maxWidth: '100vw' })
+      .afterClosed().subscribe(created => { if (created) this.load(true); });
+  }
+
+  syncNow(): void {
+    this.syncing.set(true);
+    this.http.post<{ published: number; completed: number; failed: number }>('/api/v1/scanner-worklist/sync', {})
+      .subscribe({
+        next: r => {
+          this.syncing.set(false);
+          this.snackBar.open(`Synchronised: ${r.published} published, ${r.completed} completed`
+            + (r.failed ? `, ${r.failed} failed` : ''), 'OK', { duration: 4000 });
+          this.load(true);
+        },
+        error: err => {
+          this.syncing.set(false);
+          this.snackBar.open(err.error?.error ?? 'Synchronisation failed', 'Dismiss', { panelClass: 'snack-error' });
+        },
+      });
+  }
+
+  cancel(e: WorklistEntry): void {
+    const reason = window.prompt(`Cancel ${displayName(e.patientName)} (${e.accessionNumber})?\nReason (required, kept in the record):`);
+    if (reason === null) return;
+    if (reason.trim().length < 3) {
+      this.snackBar.open('A reason is required to cancel', 'Dismiss', { panelClass: 'snack-error' });
+      return;
+    }
+    this.http.post<WorklistEntry>(`/api/v1/scanner-worklist/${e.id}/cancel`, { reason: reason.trim() }).subscribe({
+      next: updated => this.entries.update(list => list.map(x => (x.id === updated.id ? updated : x))),
+      error: err => this.snackBar.open(err.error?.error ?? 'Could not cancel', 'Dismiss', { panelClass: 'snack-error' }),
+    });
+  }
+
+  statusLabel(e: WorklistEntry): string {
+    switch (e.status) {
+      case 'SCHEDULED': return e.lastError ? 'Not on scanners' : 'Being published';
+      case 'PUBLISHED': return 'On scanners';
+      case 'COMPLETED': return 'Images received';
+      case 'CANCELLED': return 'Cancelled';
+      case 'EXPIRED': return 'Expired';
+    }
+  }
+}

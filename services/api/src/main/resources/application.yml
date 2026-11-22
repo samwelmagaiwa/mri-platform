@@ -106,6 +106,29 @@ orthanc:
     initial-delay-ms: 60000
     interval-ms: ${ORTHANC_RECONCILE_INTERVAL_MS:300000}
 
+# ── Modality Worklist (scanner pulls scheduled patients) ─────────────────────
+mwl:
+  enabled: ${MWL_ENABLED:true}
+  time-zone: ${MWL_TIME_ZONE:Africa/Dar_es_Salaam}
+  sync-interval-ms: ${MWL_SYNC_INTERVAL_MS:30000}
+  publish-ahead-days: 7        # entries further in the future are published later
+  expire-after-hours: 36       # open entries older than this are withdrawn
+  his-default-time: "08:00"    # HIS orders carry a date only
+
+# ── Critical results (closed-loop communication) ────────────────────────────
+critical:
+  ack-minutes:                 # how fast the clinician must acknowledge
+    critical: ${CRITICAL_ACK_MINUTES:60}
+    urgent: ${URGENT_ACK_MINUTES:360}
+    unexpected: ${UNEXPECTED_ACK_MINUTES:4320}
+  escalate-every-minutes:      # repeat escalation until acknowledged
+    critical: 15
+    urgent: 60
+    unexpected: 720
+  # Comma-separated: duty radiologist / head of department / quality office
+  escalation-emails: ${CRITICAL_ESCALATION_EMAILS:}
+  link-valid-days: 7
+
 inference:
   base-url: ${INFERENCE_BASE_URL:http://inference:8000}
   # Jobs still QUEUED/RUNNING this long after being requested are failed (CPU CT can take >1 h,
@@ -141,6 +164,26 @@ his:
 research:
   export-dir: ${RESEARCH_EXPORT_DIR:/var/lib/mri/research-exports}
 
+# ── Patient disc burning (CD/DVD) ─────────────────────────────────────────────
+# none (default): burning unavailable, the UI says so and offers the DICOMDIR ZIP.
+# agent: burn station = Windows PC with the drive running scripts/burn-agent (IMAPI2).
+# xorriso: real drive on this Linux host.
+# simulated: development/tests only, writes NO disc; refused under the prod profile.
+# See docs/runbook.md "Patient disc burner".
+burner:
+  mode: ${BURNER_MODE:none}
+  drives: ${BURNER_DRIVES:}               # agent: station names (RADIOLOGY-PC1); xorriso: /dev/sr0
+  work-dir: ${BURNER_WORK_DIR:/var/lib/mri/burn}
+  viewer-dir: ${BURNER_VIEWER_DIR:}       # optional portable DICOM viewer copied onto each disc
+  command-timeout: 2h
+  disc-wait-timeout: ${BURNER_DISC_WAIT_TIMEOUT:30m}   # how long a job waits for a blank disc
+  agent:
+    key: ${BURN_AGENT_KEY:}               # shared secret of the burn stations, >= 32 characters
+  simulated:
+    write-mb-per-second: ${BURNER_SIM_WRITE_MBPS:16}
+    read-mb-per-second: ${BURNER_SIM_READ_MBPS:48}
+    fail-stage: ${BURNER_SIM_FAIL_STAGE:}  # write | verify: inject a failure to test the UI
+
 # ── Hospital identity (used in PDF letterhead) ────────────────────────────────
 hospital:
   name: ${HOSPITAL_NAME:Muhimbili National Hospital}
@@ -168,7 +211,13 @@ management:
     web:
       base-path: /api/v1
       exposure:
-        include: health
+        # prometheus: scraped by the monitoring stack on the internal network only
+        # (nginx blocks /api/v1/prometheus from outside)
+        include: health,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true   # API latency percentiles in Grafana
   endpoint:
     health:
       show-details: never
@@ -201,7 +250,7 @@ logging:
 # Set to false only when testing with a fully de-identified dataset.
 app:
   dev:
-    anonymize-phi: true
+    anonymize-phi: false
 
 ---
 # ── Test profile overrides ───────────────────────────────────────────────────

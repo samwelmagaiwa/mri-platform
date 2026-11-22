@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -14,8 +14,12 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { UserService } from '../../core/services/user.service';
 import { UserSummary } from '../../core/models/user.model';
+import { AddUserDialogComponent } from './add-user-dialog.component';
+import { SyncResultDialogComponent, SyncResultDialogData } from './sync-result-dialog.component';
+import { PacsImportDialogComponent } from './pacs-import-dialog.component';
 
 interface SyncResult {
   registered: number;
@@ -54,6 +58,7 @@ type UserSortKey = 'username' | 'email' | 'status' | 'createdAt';
     MatToolbarModule,
     MatSortModule,
     MatPaginatorModule,
+    MatDialogModule,
   ],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.scss',
@@ -63,14 +68,12 @@ export class AdminComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly fb = inject(FormBuilder);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
 
   readonly users = signal<UserSummary[]>([]);
   readonly loading = signal(false);
-  readonly showCreateForm = signal(false);
-  readonly creating = signal(false);
   readonly busyUserId = signal<string | null>(null);
   readonly syncing = signal(false);
-  readonly syncResult = signal<SyncResult | null>(null);
 
   // ── Users table state (client-side) ────────────────────────────────────────
   readonly userSearch = signal('');
@@ -131,24 +134,7 @@ export class AdminComponent implements OnInit {
     return this.sortedUsers().slice(start, start + this.userPageSize());
   });
 
-  // ── PACS Search ────────────────────────────────────────────────────────────
-  readonly searchQuery = signal('');
-  readonly searching = signal(false);
-  readonly searched = signal(false);
-  readonly searchResults = signal<OrthancStudyPreview[]>([]);
-  readonly selectedIds = signal<Set<string>>(new Set());
-  readonly importing = signal(false);
-
-  readonly newResultCount = computed(() => this.searchResults().filter((s) => !s.alreadyImported).length);
-
-  readonly availableRoles = ['ADMIN', 'RADIOLOGIST', 'TECHNICIAN', 'REFERRING_CLINICIAN'];
-
-  readonly createForm = this.fb.nonNullable.group({
-    username: ['', [Validators.required, Validators.maxLength(50)]],
-    email: ['', [Validators.required, Validators.email, Validators.maxLength(255)]],
-    password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(100)]],
-    roles: [['RADIOLOGIST'] as string[]],
-  });
+  // ── PACS ───────────────────────────────────────────────────────────────────
 
   ngOnInit(): void {
     this.loadUsers();
@@ -212,24 +198,15 @@ export class AdminComponent implements OnInit {
     }
   }
 
-  // ── User actions (unchanged behaviour) ─────────────────────────────────────
-  createUser(): void {
-    if (this.createForm.invalid) return;
-    this.creating.set(true);
-    const { username, email, password, roles } = this.createForm.getRawValue();
-    this.userService.createUser({ username, email, password, roles }).subscribe({
-      next: (user) => {
-        this.users.update((list) => [...list, user]);
-        this.creating.set(false);
-        this.showCreateForm.set(false);
-        this.createForm.reset({ roles: ['RADIOLOGIST'] });
-        this.snackBar.open(`User "${user.username}" created successfully`, 'OK', { panelClass: 'snack-success' });
-      },
-      error: (err) => {
-        this.snackBar.open(err.error?.error ?? 'Failed to create user', 'Dismiss', { panelClass: 'snack-error' });
-        this.creating.set(false);
-      },
-    });
+  // ── User actions ───────────────────────────────────────────────────────────
+  openCreateUserDialog(): void {
+    this.dialog.open(AddUserDialogComponent, { width: '480px' })
+      .afterClosed().subscribe((user: UserSummary | undefined) => {
+        if (user) {
+          this.users.update((list) => [...list, user]);
+          this.clampUserPage();
+        }
+      });
   }
 
   toggleActive(user: UserSummary): void {
@@ -251,111 +228,27 @@ export class AdminComponent implements OnInit {
     });
   }
 
-  toggleRole(role: string): void {
-    const current = this.createForm.value.roles ?? [];
-    const updated = current.includes(role)
-      ? current.filter((r) => r !== role)
-      : [...current, role];
-    this.createForm.patchValue({ roles: updated });
-  }
-
-  isRoleSelected(role: string): boolean {
-    return (this.createForm.value.roles ?? []).includes(role);
-  }
-
-  formatDicomDate(dicomDate: string): string {
-    if (!dicomDate || dicomDate.length !== 8) return dicomDate;
-    return `${dicomDate.substring(6, 8)}/${dicomDate.substring(4, 6)}/${dicomDate.substring(0, 4)}`;
-  }
-
-  // ── PACS import (unchanged behaviour) ──────────────────────────────────────
-  searchPacs(): void {
-    this.searching.set(true);
-    this.searchResults.set([]);
-    this.selectedIds.set(new Set());
-    const q = this.searchQuery();
-    this.http.get<OrthancStudyPreview[]>(`/api/v1/admin/pacs/search${q ? '?q=' + encodeURIComponent(q) : ''}`).subscribe({
-      next: (results) => {
-        this.searchResults.set(results);
-        this.searching.set(false);
-        this.searched.set(true);
-        if (results.length === 0) {
-          this.snackBar.open('No studies found matching that patient name.', 'OK');
-        }
-      },
-      error: () => {
-        this.searching.set(false);
-        this.snackBar.open('Could not reach Orthanc PACS.', 'Dismiss', { panelClass: 'snack-error' });
-      },
-    });
-  }
-
-  toggleSelect(orthancId: string): void {
-    this.selectedIds.update(set => {
-      const next = new Set(set);
-      next.has(orthancId) ? next.delete(orthancId) : next.add(orthancId);
-      return next;
-    });
-  }
-
-  toggleSelectAll(): void {
-    const importable = this.searchResults().filter(s => !s.alreadyImported).map(s => s.orthancId);
-    const allSelected = importable.every(id => this.selectedIds().has(id));
-    this.selectedIds.set(allSelected ? new Set() : new Set(importable));
-  }
-
-  isSelected(orthancId: string): boolean {
-    return this.selectedIds().has(orthancId);
-  }
-
-  get allNewSelected(): boolean {
-    const importable = this.searchResults().filter(s => !s.alreadyImported).map(s => s.orthancId);
-    return importable.length > 0 && importable.every(id => this.selectedIds().has(id));
-  }
-
-  importSelected(): void {
-    const ids = Array.from(this.selectedIds());
-    if (!ids.length) return;
-    this.importing.set(true);
-    this.syncResult.set(null);
-    this.http.post<SyncResult>('/api/v1/admin/pacs/sync/selected', { orthancIds: ids }).subscribe({
-      next: (result) => {
-        this.syncResult.set(result);
-        this.importing.set(false);
-        this.selectedIds.set(new Set());
-        // mark imported studies in the results list
-        this.searchResults.update(list =>
-          list.map(s => ids.includes(s.orthancId) ? { ...s, alreadyImported: true } : s)
-        );
-        this.snackBar.open(`${result.registered} study records imported from PACS`, 'OK', { panelClass: 'snack-success' });
-      },
-      error: () => {
-        this.importing.set(false);
-        this.snackBar.open('Import failed. Check API logs.', 'Dismiss', { panelClass: 'snack-error' });
-      },
-    });
+  openPacsImportDialog(): void {
+    this.dialog.open(PacsImportDialogComponent, { width: '900px', maxWidth: '95vw' });
   }
 
   syncFromPacs(): void {
     this.syncing.set(true);
-    this.syncResult.set(null);
     this.http.post<SyncResult>('/api/v1/admin/pacs/sync', null).subscribe({
       next: (result) => {
-        this.syncResult.set(result);
         this.syncing.set(false);
-        if (result.registered > 0) {
-          this.snackBar.open(`${result.registered} new study records imported from PACS`, 'OK', { panelClass: 'snack-success' });
-        } else if (result.failed > 0) {
-          this.snackBar.open(`${result.failed} studies could not be imported. See details below.`, 'Dismiss', { panelClass: 'snack-error' });
-        } else {
-          this.snackBar.open('All PACS studies are already in the database.', 'OK');
-        }
+        this.openSyncResultDialog(result, 'sync');
       },
       error: () => {
         this.syncing.set(false);
         this.snackBar.open('Could not reach Orthanc PACS. Is the service running?', 'Dismiss', { panelClass: 'snack-error' });
       },
     });
+  }
+
+  private openSyncResultDialog(result: SyncResult, source: 'sync' | 'import'): void {
+    const data: SyncResultDialogData = { ...result, source };
+    this.dialog.open(SyncResultDialogComponent, { width: '440px', data });
   }
 
   trackById(_: number, u: UserSummary): string {

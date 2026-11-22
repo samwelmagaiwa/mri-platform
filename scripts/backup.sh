@@ -26,26 +26,28 @@ mkdir -p "$BACKUP_PATH"
 
 echo "[$(date -u)] Starting backup to $BACKUP_PATH"
 
-# ── PostgreSQL ─────────────────────────────────────────────────────────────────
-echo "  Backing up PostgreSQL..."
-docker exec mri_postgres pg_dump \
-  -U "${POSTGRES_USER:-mri_app}" \
-  -d "${POSTGRES_DB:-mri_platform}" \
-  --no-password \
-  -F custom \
-  -f /tmp/mri_platform_db.dump
+# ── PostgreSQL: application database + Orthanc index ──────────────────────────
+# Both are needed for a restore: without the Orthanc index the image files on disk
+# are invisible to Orthanc (docs/runbook.md §7).
+dump_database() {
+  local db="$1" out="$2"
+  echo "  Backing up PostgreSQL database $db..."
+  docker exec mri_postgres pg_dump     -U "${POSTGRES_USER:-mri_app}"     -d "$db"     --no-password     -F custom     -f "/tmp/$out"
+  docker cp "mri_postgres:/tmp/$out" "$BACKUP_PATH/$out"
+  docker exec mri_postgres rm "/tmp/$out"
 
-docker cp mri_postgres:/tmp/mri_platform_db.dump "$BACKUP_PATH/postgres.dump"
-docker exec mri_postgres rm /tmp/mri_platform_db.dump
+  # Encrypt the dump (requires GPG key configured)
+  if command -v gpg &>/dev/null && [[ -n "${BACKUP_GPG_KEY_ID:-}" ]]; then
+    gpg --recipient "$BACKUP_GPG_KEY_ID" --encrypt "$BACKUP_PATH/$out"
+    rm "$BACKUP_PATH/$out"
+    echo "  Encrypted: $out.gpg"
+  else
+    echo "  WARNING: $out not encrypted (no GPG key configured)"
+  fi
+}
 
-# Encrypt the dump (requires GPG key configured)
-if command -v gpg &>/dev/null && [[ -n "${BACKUP_GPG_KEY_ID:-}" ]]; then
-  gpg --recipient "$BACKUP_GPG_KEY_ID" --encrypt "$BACKUP_PATH/postgres.dump"
-  rm "$BACKUP_PATH/postgres.dump"
-  echo "  PostgreSQL backup encrypted: postgres.dump.gpg"
-else
-  echo "  WARNING: PostgreSQL backup not encrypted (no GPG key configured)"
-fi
+dump_database "${POSTGRES_DB:-mri_platform}" postgres.dump
+dump_database "${ORTHANC_DB_NAME:-orthanc}" orthanc_index.dump
 
 # ── Orthanc DICOM storage ──────────────────────────────────────────────────────
 echo "  Backing up Orthanc storage..."

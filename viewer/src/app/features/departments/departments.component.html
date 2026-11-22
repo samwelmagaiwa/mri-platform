@@ -1,38 +1,56 @@
-<div class="dept-page">
-  <mat-toolbar class="dept-toolbar">
-    <mat-icon>business</mat-icon>
-    <h1>Departments</h1>
+<div class="table-holder">
+
+  <mat-toolbar class="table-header">
+    <mat-icon class="header-icon">business</mat-icon>
+    <h1 class="header-title">Departments</h1>
+    <span class="header-count">{{ departments().length }}</span>
     <span class="spacer"></span>
+    <button mat-stroked-button class="header-btn" (click)="openAddDialog()">
+      <mat-icon>add</mat-icon><span class="btn-label"> Add Department</span>
+    </button>
   </mat-toolbar>
 
-  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+  @if (loading()) { <mat-progress-bar class="loading-bar" mode="indeterminate"></mat-progress-bar> }
 
-  <mat-card class="dept-form-card">
-    <mat-card-content>
-      <form [formGroup]="form" class="dept-form" (ngSubmit)="create()">
-        <mat-form-field appearance="outline" class="dept-name-field">
-          <mat-label>Department name</mat-label>
-          <input matInput formControlName="name" placeholder="e.g. Radiology">
-        </mat-form-field>
-        <button mat-flat-button color="primary" type="submit" [disabled]="saving()">
-          <mat-icon>add</mat-icon> {{ saving() ? 'Creating…' : 'Add' }}
-        </button>
-      </form>
-    </mat-card-content>
-  </mat-card>
-
-  <div class="dept-list">
-    @for (d of departments(); track d.id) {
-      <div class="dept-row">
-        <mat-icon class="dept-icon">business</mat-icon>
-        <span class="dept-name">{{ d.name }}</span>
-        <button mat-icon-button color="warn" matTooltip="Delete" (click)="delete(d)">
-          <mat-icon>delete</mat-icon>
-        </button>
-      </div>
-    }
-    @empty {
-      <p class="dept-empty">No departments defined yet.</p>
-    }
+  <div class="table-container">
+    <table class="rtable">
+      <thead>
+        <tr>
+          <th class="col-num">#</th>
+          <th class="cell-left">Department</th>
+          <th>Code</th>
+          <th class="col-action">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (d of departments(); track d.id; let i = $index) {
+          <tr>
+            <td class="col-num" data-label="#">{{ i + 1 }}</td>
+            <td class="cell-left cell-strong" data-label="Department">
+              <span class="dept-name-cell">
+                <mat-icon class="dept-icon">business</mat-icon>{{ d.name }}
+              </span>
+            </td>
+            <td data-label="Code"><span class="mod-chip">{{ d.code }}</span></td>
+            <td data-label="Action" class="col-action">
+              <div class="actions">
+                <button mat-stroked-button color="warn" (click)="delete(d)">
+                  <mat-icon>delete</mat-icon> Delete
+                </button>
+              </div>
+            </td>
+          </tr>
+        }
+        @empty {
+          <tr class="empty-row">
+            <td colspan="4">
+              <mat-icon>business</mat-icon>
+              <p>No departments defined yet.</p>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
   </div>
+
 </div>

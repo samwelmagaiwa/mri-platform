@@ -15,4 +15,7 @@ public interface HisOrderRepository extends JpaRepository<HisOrder, UUID> {
     List<HisOrder> findByPatientIdAndScheduledDate(String patientId, LocalDate date);
 
     List<HisOrder> findByPatientId(String patientId);
+
+    /** Orders still to be performed from a date onward (imported into the scanner worklist). */
+    List<HisOrder> findByStatusAndScheduledDateGreaterThanEqual(HisOrderStatus status, LocalDate from);
 }

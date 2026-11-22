@@ -145,3 +145,12 @@
 
 .actions mat-spinner { display: inline-block; margin-right: 4px; }
 .empty-btn { margin-top: 12px; }
+
+.perm-line {
+  margin-top: 4px;
+  font-size: .72rem;
+  color: #607d8b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

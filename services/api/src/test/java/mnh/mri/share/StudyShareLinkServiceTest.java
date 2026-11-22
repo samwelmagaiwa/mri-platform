@@ -46,7 +46,7 @@ class StudyShareLinkServiceTest {
     assertThat(result.token()).isNotNull().isNotBlank();
     assertThat(result.expiresAt()).isAfter(Instant.now());
     verify(shareRepo).save(any());
-    verify(auditService).log(any(), any(), any(), any());
+    verify(auditService).log(any(), any(), any(), any(), any(), any(), any());
   }
 
   @Test
@@ -107,6 +107,6 @@ class StudyShareLinkServiceTest {
     service.revoke(linkId, userId);
 
     assertThat(link.getRevokedAt()).isNotNull();
-    verify(auditService).log(any(), any(), any(), any());
+    verify(auditService).log(any(), any(), any(), any(), any(), any(), any());
   }
 }

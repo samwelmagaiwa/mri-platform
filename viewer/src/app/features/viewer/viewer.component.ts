@@ -5,6 +5,7 @@ import {
   inject,
   signal,
   computed,
+  effect,
   NgZone,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -24,6 +25,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { StudyDetail } from '../../core/models/study.model';
 import { AnalysisJob, SuggestedRegion } from '../../core/models/analysis.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
+import { ScanLoaderComponent } from '../../shared/components/scan-loader/scan-loader.component';
 
 const POLL_INTERVAL_MS = 2_000;
 const IN_FLIGHT_STATUSES = new Set(['QUEUED', 'RUNNING']);
@@ -35,6 +37,7 @@ import { AiPlan, fallbackPlan } from '../../core/ai/ai-functions';
   imports: [
     CommonModule,
     StatusBadgeComponent,
+    ScanLoaderComponent,
     MatCardModule,
     MatButtonModule,
     MatIconModule,
@@ -103,6 +106,20 @@ export class ViewerComponent implements OnInit, OnDestroy {
   // ── OHIF loading state ────────────────────────────────────────────────────
   readonly ohifLoading = signal(true);
   readonly ohifLoadingText = signal('Connecting to DICOM server…');
+  /**
+   * The loader stays on screen a moment after loading ends so its percentage can
+   * be seen reaching 100 % before it fades out.
+   */
+  readonly loaderVisible = signal(true);
+  private loaderHideTimer?: ReturnType<typeof setTimeout>;
+  private readonly loaderSync = effect(() => {
+    clearTimeout(this.loaderHideTimer);
+    if (this.ohifLoading()) {
+      this.loaderVisible.set(true);
+    } else {
+      this.loaderHideTimer = setTimeout(() => this.loaderVisible.set(false), 450);
+    }
+  }, { allowSignalWrites: true });
   private ohifLoadTimer?: ReturnType<typeof setTimeout>;
   /** Listener ref kept so we can removeEventListener on destroy */
   private ohifMessageListener?: (e: MessageEvent) => void;
@@ -111,71 +128,6 @@ export class ViewerComponent implements OnInit, OnDestroy {
   readonly seriesUidMap = signal<Record<string, string>>({});
   readonly selectedSeriesUid = signal<string | null>(null);
 
-  // ── 3D & OHIF Toolbar State ──────────────────────────────────────────────
-  readonly activeTool = signal<string>('window-level');
-  readonly isMeasurementMenuOpen = signal(false);
-  readonly isMoreToolsMenuOpen = signal(false);
-  readonly is3dPresetMenuOpen = signal(false);
-  readonly layoutMode = signal<'1-up' | '2-up' | '4-up' | '3D-MPR'>('1-up');
-  readonly is3dRendering = signal(false);
-  readonly activePreset = signal<string>('Brain Soft Tissue');
-
-  // Interactive Viewport controls
-  readonly currentSlice = signal(18);
-  readonly totalSlices = signal(36);
-  readonly zoomLevel = signal(100);
-  readonly windowWidth = signal(350);
-  readonly windowLevel = signal(50);
-  readonly rotationDeg = signal(0);
-  readonly isInverted = signal(false);
-  readonly isFlippedH = signal(false);
-  readonly showSegmentationOverlay = signal(true);
-  readonly isCinePlaying = signal(false);
-  private cineIntervalId?: any;
-
-  // Tools list for Measurement Dropdown
-  readonly measurementTools = [
-    { id: 'length', name: 'Length', icon: 'ruler-outline', shortcut: 'L' },
-    { id: 'bidirectional', name: 'Bidirectional', icon: 'swap-outline', shortcut: 'B' },
-    { id: 'annotation', name: 'Annotation', icon: 'edit-2-outline', shortcut: 'A' },
-    { id: 'ellipse', name: 'Ellipse ROI', icon: 'radio-button-off-outline', shortcut: 'E' },
-    { id: 'rectangle', name: 'Rectangle ROI', icon: 'square-outline', shortcut: 'R' },
-    { id: 'circle', name: 'Circle ROI', icon: 'globe-outline', shortcut: 'C' },
-    { id: 'freehand', name: 'Freehand ROI', icon: 'brush-outline', shortcut: 'F' },
-    { id: 'spline', name: 'Spline ROI', icon: 'trending-up-outline', shortcut: 'S' },
-    { id: 'livewire', name: 'Livewire Tool', icon: 'flash-outline', shortcut: 'W' },
-  ];
-
-  // Tools list for More Tools (C-arrow) Dropdown
-  readonly moreTools = [
-    { id: 'reset-view', name: 'Reset View', icon: 'refresh-outline' },
-    { id: 'rotate-right', name: 'Rotate Right (90°)', icon: 'corner-down-right-outline' },
-    { id: 'flip-horizontal', name: 'Flip Horizontal', icon: 'flip-outline' },
-    { id: 'slice-sync', name: 'Image Slice Sync', icon: 'link-2-outline' },
-    { id: 'reference-lines', name: 'Reference Lines', icon: 'grid-outline' },
-    { id: 'image-overlay', name: 'Image Overlay (AI)', icon: 'layers-outline' },
-    { id: 'stack-scroll', name: 'Stack Scroll', icon: 'arrow-ios-downward-outline' },
-    { id: 'invert', name: 'Invert Color', icon: 'color-palette-outline' },
-    { id: 'probe', name: 'Probe (HU Value)', icon: 'radio-button-on-outline' },
-    { id: 'cine', name: 'Cine Loop Player', icon: 'play-circle-outline' },
-    { id: 'angle', name: 'Angle Measurement', icon: 'compass-outline' },
-    { id: 'cobb-angle', name: 'Cobb Angle', icon: 'pie-chart-outline' },
-    { id: 'zoom-in', name: 'Zoom-in Magnifier', icon: 'search-outline' },
-    { id: 'calibration', name: 'Calibration', icon: 'options-2-outline' },
-    { id: 'dicom-tags', name: 'DICOM Tag Browser', icon: 'file-text-outline' },
-    { id: '3d-mpr', name: '3D MPR Multi-Planar', icon: 'cube-outline' },
-    { id: '3d-volume', name: '3D Volume Rendering', icon: 'video-outline' },
-  ];
-
-  // 3D Volume Rendering Presets (Exact OHIF / Medical standards)
-  readonly presets3D = [
-    'Brain Soft Tissue',
-    'Brain Angio / Vessels',
-    'Bone & Cranium',
-    'MIP (Max Intensity Projection)',
-    'MinIP (Min Intensity)',
-    'VR Muscle & Soft Tissue',
-  ];
 
   readonly ohifUrl = computed<SafeResourceUrl | null>(() => {
     const s = this.study();
@@ -233,9 +185,9 @@ export class ViewerComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.pollSub?.unsubscribe();
-    this.stopCine();
     this.auth.clearViewerToken();
     clearTimeout(this.ohifLoadTimer);
+    clearTimeout(this.loaderHideTimer);
     if (this.ohifMessageListener) {
       window.removeEventListener('message', this.ohifMessageListener);
     }
@@ -350,157 +302,6 @@ export class ViewerComponent implements OnInit, OnDestroy {
     ).pipe(catchError(() => of([]))).subscribe(arr => {
       if (arr?.length) this.dicomMeta.set(arr[0]);
     });
-  }
-
-  // ── 3D & Toolbar Actions ─────────────────────────────────────────────────
-  toggleMeasurementMenu(): void {
-    this.isMeasurementMenuOpen.update(v => !v);
-    this.isMoreToolsMenuOpen.set(false);
-    this.is3dPresetMenuOpen.set(false);
-  }
-
-  toggleMoreToolsMenu(): void {
-    this.isMoreToolsMenuOpen.update(v => !v);
-    this.isMeasurementMenuOpen.set(false);
-    this.is3dPresetMenuOpen.set(false);
-  }
-
-  toggle3dPresetMenu(): void {
-    this.is3dPresetMenuOpen.update(v => !v);
-    this.isMeasurementMenuOpen.set(false);
-    this.isMoreToolsMenuOpen.set(false);
-  }
-
-  closeAllMenus(): void {
-    this.isMeasurementMenuOpen.set(false);
-    this.isMoreToolsMenuOpen.set(false);
-    this.is3dPresetMenuOpen.set(false);
-  }
-
-  selectTool(toolId: string): void {
-    this.activeTool.set(toolId);
-    this.closeAllMenus();
-
-    switch (toolId) {
-      case 'reset-view':
-        this.resetViewport();
-        break;
-      case 'rotate-right':
-        this.rotationDeg.update(deg => (deg + 90) % 360);
-        break;
-      case 'flip-horizontal':
-        this.isFlippedH.update(f => !f);
-        break;
-      case 'invert':
-        this.isInverted.update(inv => !inv);
-        break;
-      case 'image-overlay':
-        this.showSegmentationOverlay.update(show => !show);
-        this.snackBar.open(`Segmentation Overlay: ${this.showSegmentationOverlay() ? 'ON' : 'OFF'}`, 'OK');
-        break;
-      case 'cine':
-        this.toggleCine();
-        break;
-      case '3d-mpr':
-        this.setLayout('3D-MPR');
-        break;
-      case '3d-volume':
-        this.enable3dVolume();
-        break;
-      default:
-        break;
-    }
-  }
-
-  selectPreset(preset: string): void {
-    this.activePreset.set(preset);
-    this.is3dPresetMenuOpen.set(false);
-    this.is3dRendering.set(true);
-
-    if (preset.includes('Soft Tissue')) {
-      this.windowWidth.set(350);
-      this.windowLevel.set(50);
-    } else if (preset.includes('Bone')) {
-      this.windowWidth.set(1800);
-      this.windowLevel.set(400);
-    } else if (preset.includes('Angio')) {
-      this.windowWidth.set(600);
-      this.windowLevel.set(200);
-    }
-    this.snackBar.open(`Applied 3D Preset: ${preset}`, 'OK', { panelClass: 'snack-success' });
-  }
-
-  setLayout(layout: '1-up' | '2-up' | '4-up' | '3D-MPR'): void {
-    this.layoutMode.set(layout);
-    if (layout === '3D-MPR') {
-      this.is3dRendering.set(true);
-      this.snackBar.open('3D Multi-Planar Reconstruction (Axial, Sagittal, Coronal) Active', 'OK');
-    } else {
-      this.is3dRendering.set(false);
-    }
-  }
-
-  enable3dVolume(): void {
-    this.is3dRendering.set(true);
-    this.layoutMode.set('3D-MPR');
-    this.snackBar.open('3D Volume Rendering Engine Initialized', 'OK', { panelClass: 'snack-success' });
-  }
-
-  toggle3d(): void {
-    this.is3dRendering.update(v => !v);
-    if (this.is3dRendering()) {
-      this.layoutMode.set('3D-MPR');
-      this.snackBar.open('3D Rendering Mode Enabled', 'OK', { panelClass: 'snack-success' });
-    } else {
-      this.layoutMode.set('1-up');
-    }
-  }
-
-  zoomIn(): void {
-    this.zoomLevel.update(z => Math.min(z + 15, 300));
-  }
-
-  zoomOut(): void {
-    this.zoomLevel.update(z => Math.max(z - 15, 50));
-  }
-
-  resetViewport(): void {
-    this.zoomLevel.set(100);
-    this.rotationDeg.set(0);
-    this.isInverted.set(false);
-    this.isFlippedH.set(false);
-    this.windowWidth.set(350);
-    this.windowLevel.set(50);
-    this.currentSlice.set(18);
-    this.stopCine();
-    this.snackBar.open('Viewport transformations reset to default', 'OK');
-  }
-
-  onSliceChange(slice: number): void {
-    this.currentSlice.set(slice);
-  }
-
-  toggleCine(): void {
-    if (this.isCinePlaying()) {
-      this.stopCine();
-    } else {
-      this.startCine();
-    }
-  }
-
-  private startCine(): void {
-    this.isCinePlaying.set(true);
-    this.cineIntervalId = setInterval(() => {
-      this.currentSlice.update(s => (s % this.totalSlices()) + 1);
-    }, 120);
-  }
-
-  private stopCine(): void {
-    this.isCinePlaying.set(false);
-    if (this.cineIntervalId) {
-      clearInterval(this.cineIntervalId);
-      this.cineIntervalId = undefined;
-    }
   }
 
   formatDicomDate(tag: string): string {

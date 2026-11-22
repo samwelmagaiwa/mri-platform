@@ -79,6 +79,12 @@ a { color: var(--brand-accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 * { min-width: 0; }
 
+// ── Dialogs: always fit the screen (phones and small tablets) ──────────────
+.cdk-overlay-pane.mat-mdc-dialog-panel {
+  max-width: calc(100vw - 32px) !important;
+  max-height: calc(100vh - 32px);
+}
+
 // ── Scrollbar ──────────────────────────────────────────────────────────────
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }

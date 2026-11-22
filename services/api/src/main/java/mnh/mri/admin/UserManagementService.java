@@ -10,6 +10,7 @@ import mnh.mri.admin.dto.CreateUserRequest;
 import mnh.mri.admin.dto.UpdateUserRequest;
 import mnh.mri.admin.dto.UserSummaryDto;
 import mnh.mri.audit.AuditService;
+import mnh.mri.auth.AuthService;
 import mnh.mri.auth.entity.Role;
 import mnh.mri.auth.entity.User;
 import mnh.mri.auth.repository.UserRepository;
@@ -25,16 +26,19 @@ public class UserManagementService {
   private final UserRepository userRepo;
   private final PasswordEncoder passwordEncoder;
   private final AuditService auditService;
+  private final AuthService authService;
 
   @PersistenceContext private EntityManager em;
 
   public UserManagementService(
       UserRepository userRepo,
       PasswordEncoder passwordEncoder,
-      AuditService auditService) {
+      AuditService auditService,
+      AuthService authService) {
     this.userRepo = userRepo;
     this.passwordEncoder = passwordEncoder;
     this.auditService = auditService;
+    this.authService = authService;
   }
 
   @Transactional(readOnly = true)
@@ -98,6 +102,7 @@ public class UserManagementService {
     String action = "USER_UPDATED";
     if (request.active() != null && wasActive && !saved.isActive()) {
       action = "USER_DEACTIVATED";
+      authService.revokeAllRefreshTokens(id);
     } else if (request.active() != null && !wasActive && saved.isActive()) {
       action = "USER_REACTIVATED";
     }

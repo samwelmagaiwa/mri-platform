@@ -22,6 +22,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { StudyService } from '../../core/services/study.service';
+import { ReportOutputService } from '../../core/services/report-output.service';
 import { ReportService } from '../../core/services/report.service';
 import { ReportTemplateService } from '../../core/services/study.service';
 import { ReportTemplate } from '../../core/models/study.model';
@@ -63,6 +64,7 @@ export class ReportEditorComponent implements OnInit {
   private readonly analysisService = inject(AnalysisService);
   private readonly templateService = inject(ReportTemplateService);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly reportOutput = inject(ReportOutputService);
 
   readonly studyId = signal<string>('');
   readonly analysisJob = signal<AnalysisJob | null>(null);
@@ -236,6 +238,10 @@ export class ReportEditorComponent implements OnInit {
     this.loadingReport.set(true);
     this.reportService.getReport(id).subscribe({
       next: (r) => {
+        if (!r) {                     // no report written yet — start a new draft
+          this.loadingReport.set(false);
+          return;
+        }
         this.report.set(r);
         this.form.patchValue({ content: r.content, impression: r.impression ?? '' });
         if (r.status === 'SIGNED') {
@@ -355,6 +361,14 @@ export class ReportEditorComponent implements OnInit {
         this.addingAddendum.set(false);
       },
     });
+  }
+
+  downloadPdf(): void {
+    this.reportOutput.downloadPdf(this.studyId(), this.study()?.accessionNumber ?? undefined);
+  }
+
+  printPdf(): void {
+    this.reportOutput.printPdf(this.studyId());
   }
 
   back(): void {

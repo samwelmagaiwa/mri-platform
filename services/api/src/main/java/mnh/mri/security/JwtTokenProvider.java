@@ -54,6 +54,7 @@ public class JwtTokenProvider {
     Instant now = Instant.now();
     return Jwts.builder()
         .subject(userId.toString())
+        .id(UUID.randomUUID().toString()) // jti — ensures uniqueness even within the same second
         .claim("type", "refresh")
         .issuedAt(Date.from(now))
         .expiration(Date.from(now.plusMillis(refreshExpiryMs)))

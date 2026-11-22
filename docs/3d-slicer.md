@@ -67,6 +67,24 @@ The quickest way — the platform creates a one-time token automatically.
 The launch token is valid for **one hour**, is **read-only**, and covers **only that study**.
 Each click is recorded in the audit log (`SLICER_LAUNCH`).
 
+### 2.1 Open AI findings in 3D (segmentation over the scan)
+
+The AI saves each finding as a **DICOM Segmentation (SEG)** next to the series it analysed.
+Slicer shows it as coloured 3D objects on the scan.
+
+**Once per workstation:** install the **QuantitativeReporting** extension (View → Extensions
+Manager → search "QuantitativeReporting" → Install → restart). Without it Slicer cannot read DICOM SEG.
+
+1. Open the study's **AI findings** page (Study details → AI findings).
+2. Click **3D Slicer** in the header. Only the **analysed series** (e.g. the 449-image lung
+   series) and the **AI segmentation** are sent, not the whole study. The token cannot read
+   any other series.
+3. In Slicer's DICOM browser select **both** series and click **Load**. The segmentation
+   appears over the scan, one colour per finding.
+4. 3D view: **Segmentations** module → *Show 3D*; or **Volume Rendering** for the scan itself.
+
+The coloured "AI Findings Overlay" pictures are 2D snapshots for the web page and are not sent.
+
 ---
 
 ## 3. Browse all studies from Slicer (personal token)
@@ -160,7 +178,7 @@ Every store is recorded in the audit log (`DICOMWEB_TOKEN_STORE`).
 | **Network** | Workstations need HTTPS to the platform only. No Orthanc ports (8042, 4242) need to be opened. |
 | **Token URL format** | `/api/v1/dicomweb-token/{token}/...` — token is in the URL path; no auth header needed. |
 | **Audit events** | `DICOMWEB_TOKEN_CREATED`, `DICOMWEB_TOKEN_REVOKED`, `SLICER_LAUNCH`, `DICOMWEB_TOKEN_STUDY_ACCESS` (once per token+study per 15 min), `DICOMWEB_TOKEN_SEARCH`, `DICOMWEB_TOKEN_STORE`, `DICOMWEB_TOKEN_DENIED` |
-| **Token limits** | Max 5 active personal tokens per user. Launch tokens: 1 hour, read-only, single-study. |
+| **Token limits** | Max 5 active personal tokens per user. Launch tokens: 1 hour, read-only, single-study; from the AI findings page also limited to the analysed series + AI segmentation (other series are hidden from the series list and refused). |
 | **Expiry clean-up** | Expired tokens deleted 30 days after expiry (scheduled nightly). |
 | **DICOM C-STORE** | A Slicer workstation can be registered under *DICOM Nodes* (AE title, IP, port 11112). Works on internal network only; **not audited** by the platform. Prefer token-based access. |
 | **Known limitation** | Slicer writes the `slicer://` launch link (including the one-hour token) to its own application log on the workstation. The token is short-lived and study-scoped to limit exposure. |

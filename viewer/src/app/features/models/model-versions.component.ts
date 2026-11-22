@@ -6,7 +6,6 @@ import {
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -19,9 +18,11 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { AnalysisService } from '../../core/services/analysis.service';
 import { ModelStatus, ModelVersion } from '../../core/models/analysis.model';
 import { AiModelSwitchesComponent } from './ai-model-switches.component';
+import { RegisterModelDialogComponent } from './register-model-dialog.component';
 
 type StatusFilter = 'ALL' | ModelStatus;
 type SortKey = 'name' | 'version' | 'status' | 'createdAt';
@@ -34,7 +35,6 @@ const STATUS_ORDER: Record<ModelStatus, number> = { APPROVED: 0, CANDIDATE: 1, R
   standalone: true,
   imports: [
     CommonModule,
-    ReactiveFormsModule,
     MatInputModule,
     MatFormFieldModule,
     MatIconModule,
@@ -46,20 +46,18 @@ const STATUS_ORDER: Record<ModelStatus, number> = { APPROVED: 0, CANDIDATE: 1, R
     MatToolbarModule,
     MatSortModule,
     MatPaginatorModule,
-    AiModelSwitchesComponent,
+    MatDialogModule,
   ],
   templateUrl: './model-versions.component.html',
   styleUrl: './model-versions.component.scss',
 })
 export class ModelVersionsComponent implements OnInit {
   private readonly service = inject(AnalysisService);
-  private readonly fb = inject(FormBuilder);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
 
   readonly models = signal<ModelVersion[]>([]);
   readonly loading = signal(false);
-  readonly saving = signal(false);
-  readonly showForm = signal(false);
   readonly busyId = signal<string | null>(null);
 
   // ── Table state (client-side: the registry is small) ─────────────────────
@@ -124,12 +122,6 @@ export class ModelVersionsComponent implements OnInit {
     return this.sorted().slice(start, start + this.pageSize());
   });
 
-  readonly form = this.fb.nonNullable.group({
-    name: ['', [Validators.required, Validators.maxLength(100)]],
-    version: ['', [Validators.required, Validators.maxLength(50)]],
-    description: [''],
-  });
-
   ngOnInit(): void {
     this.load();
   }
@@ -183,24 +175,20 @@ export class ModelVersionsComponent implements OnInit {
     return this.pageIndex() * this.pageSize() + i + 1;
   }
 
-  // ── Registry actions (unchanged behaviour) ───────────────────────────────
-  register(): void {
-    if (this.form.invalid) return;
-    this.saving.set(true);
-    const { name, version, description } = this.form.getRawValue();
-    this.service.createModelVersion({ name, version, description }).subscribe({
-      next: () => {
-        this.saving.set(false);
-        this.showForm.set(false);
-        this.form.reset();
-        this.snackBar.open(`Model "${name}" v${version} registered`, 'OK', { panelClass: 'snack-success' });
-        this.load();
-      },
-      error: (err) => {
-        this.snackBar.open(err.error?.error ?? 'Failed to register model', 'Dismiss', { panelClass: 'snack-error' });
-        this.saving.set(false);
-      },
+  // ── Registry actions ─────────────────────────────────────────────────────
+  /** Administrator on/off switches for each AI model, as a pop-up card. */
+  openSwitchesDialog(): void {
+    this.dialog.open(AiModelSwitchesComponent, {
+      width: '960px',
+      maxWidth: 'calc(100vw - 32px)',
+      autoFocus: false,
+      ariaLabel: 'AI models on / off',
     });
+  }
+
+  openRegisterDialog(): void {
+    this.dialog.open(RegisterModelDialogComponent, { width: '480px' })
+      .afterClosed().subscribe((ok) => { if (ok) this.load(); });
   }
 
   approve(id: string): void {
@@ -231,6 +219,29 @@ export class ModelVersionsComponent implements OnInit {
       error: (err) => {
         this.busyId.set(null);
         this.snackBar.open(err.error?.error ?? 'Failed to retire model', 'Dismiss', { panelClass: 'snack-error' });
+      },
+    });
+  }
+
+  /**
+   * Retired → Candidate. The version does not run again until it is approved:
+   * putting a model back into clinical use stays a separate, deliberate decision.
+   */
+  reinstate(id: string): void {
+    if (!confirm('Reinstate this model as a Candidate?\n\nIt will NOT run yet — approve it afterwards '
+        + 'to use it for analysis again.')) return;
+    this.busyId.set(id);
+    this.service.updateModelStatus(id, 'CANDIDATE').subscribe({
+      next: () => {
+        this.busyId.set(null);
+        this.snackBar.open('Model reinstated as Candidate — approve it to use it again', 'OK',
+          { duration: 5000 });
+        this.load();
+      },
+      error: (err) => {
+        this.busyId.set(null);
+        this.snackBar.open(err.error?.error ?? err.error?.message ?? 'Failed to reinstate model', 'Dismiss',
+          { panelClass: 'snack-error' });
       },
     });
   }

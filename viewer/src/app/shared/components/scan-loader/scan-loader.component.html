@@ -1,0 +1,39 @@
+<div class="sl-root" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+     [attr.aria-valuenow]="percent()" [attr.aria-label]="message() || 'Loading'">
+
+  <!-- ── Gantry: crest in the bore, orbiting coils, sweep, pulses ───────── -->
+  <div class="sl-gantry" aria-hidden="true">
+    <span class="sl-pulse"></span>
+    <span class="sl-pulse sl-pulse--late"></span>
+
+    <svg class="sl-rings" viewBox="0 0 200 200">
+      <defs>
+        <linearGradient id="slCoil" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#7fd3ff" stop-opacity="0" />
+          <stop offset="55%" stop-color="#7fd3ff" />
+          <stop offset="100%" stop-color="#ffffff" />
+        </linearGradient>
+      </defs>
+      <circle cx="100" cy="100" r="94" class="sl-housing" />
+      <circle cx="100" cy="100" r="84" class="sl-ticks" />
+      <g class="sl-orbit">
+        <circle cx="100" cy="100" r="76" class="sl-coil" stroke="url(#slCoil)" />
+      </g>
+      <g class="sl-orbit sl-orbit--reverse">
+        <circle cx="100" cy="100" r="68" class="sl-coil sl-coil--thin" />
+      </g>
+    </svg>
+
+    <div class="sl-bore">
+      <img src="assets/mnh-logo.png" alt="" width="282" height="292">
+      <span class="sl-scanline"></span>
+      <span class="sl-grid"></span>
+    </div>
+  </div>
+
+  <!-- ── Single status line with percentage ─────────────────────────────── -->
+  <div class="sl-status">
+    <span>{{ message() }}</span>
+    <strong>{{ percent() }}%</strong>
+  </div>
+</div>

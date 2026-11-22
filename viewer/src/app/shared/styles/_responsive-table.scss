@@ -22,11 +22,12 @@ $mobile-bp: 1000px;
 :host { display: block; }
 
 // ── Card ───────────────────────────────────────────────────────────────────
+// Full width of the content area on every device (no max-width cap).
 .table-holder {
   background: #fff;
   border: 1px solid $header-blue;
-  max-width: 1500px;
-  margin: 0 auto 24px;
+  width: 100%;
+  margin: 0 0 24px;
 }
 
 // ── Blue toolbar header ────────────────────────────────────────────────────
@@ -47,6 +48,9 @@ $mobile-bp: 1000px;
     letter-spacing: .3px;
   }
   .spacer { flex: 1 1 auto; }
+  // The title gives way (ellipsis) before any button is squeezed or clipped.
+  .header-title { min-width: 0; }
+  > button, > a { flex-shrink: 0; }
 
   .header-btn {
     color: #fff !important;
@@ -272,6 +276,16 @@ $mobile-bp: 1000px;
 }
 
 mat-paginator { background: transparent; }
+
+@media screen and (max-width: $mobile-bp) {
+  // Status filters wrap onto two rows instead of clipping their labels.
+  .status-toggle { flex-wrap: wrap; overflow-x: visible; }
+  .status-toggle mat-button-toggle { flex: 1 1 auto; }
+
+  // Paginator: wrap its parts and keep "1 – 10 of 42" on one line.
+  mat-paginator ::ng-deep .mat-mdc-paginator-container { flex-wrap: wrap; justify-content: center; padding: 0 4px; }
+  mat-paginator ::ng-deep .mat-mdc-paginator-range-label { white-space: nowrap; margin: 0 12px; }
+}
 
 // ── Small screens: rows become labelled cards (template behaviour) ──────────
 @media screen and (max-width: $mobile-bp) {

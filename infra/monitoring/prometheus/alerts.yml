@@ -1,0 +1,69 @@
+# Alert rules — what should wake someone up in a radiology department.
+groups:
+  - name: platform
+    rules:
+      - alert: ApiDown
+        expr: up{job="api"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "Platform API is down"
+          description: "The API has not answered for 2 minutes: no worklist, viewer or reporting."
+
+      - alert: PacsDown
+        expr: mri_orthanc_up == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "PACS (Orthanc) unreachable"
+          description: "Scanners may be unable to send images and studies cannot be viewed."
+
+  - name: clinical-safety
+    rules:
+      - alert: CriticalResultOverdue
+        expr: mri_critical_results_overdue > 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $value }} critical result(s) past the acknowledgement deadline"
+          description: "A critical finding has not been acknowledged by the referring clinician. Phone them now."
+
+      - alert: StudiesNotReachingWorklist
+        expr: mri_ingestion_missing_studies > 0
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value }} stable PACS study(ies) not on the worklist"
+          description: "Reconciliation could not register them for 15 minutes. Check the API logs."
+
+      - alert: ReconciliationStalled
+        expr: mri_ingestion_last_reconcile_age_seconds > 1800
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Missed-study safety net has not run for over 30 minutes"
+
+      - alert: ScannerWorklistPublishFailing
+        expr: mri_worklist_entries_with_errors > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value }} booked exam(s) not visible to scanners"
+          description: "Publishing to the Modality Worklist keeps failing; technicians will have to type patient details."
+
+      - alert: AiQueueStuck
+        expr: mri_analysis_jobs_queued > 0 and mri_analysis_jobs_running == 0
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: "AI analyses queued for 30 minutes with none running"
+
+  - name: host
+    rules:
+      - alert: DiskSpaceLow
+        expr: (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"}) < 0.15
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: "Less than 15% disk free on {{ $labels.mountpoint }}"
+          description: "The PACS stops accepting images when the disk is full."

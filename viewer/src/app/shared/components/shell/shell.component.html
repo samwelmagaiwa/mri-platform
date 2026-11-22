@@ -82,6 +82,10 @@
             @if (sidenavOpen()) {
               <span class="nav-label">{{ item.label }}</span>
             }
+            @if (item.badge) {
+              <span class="nav-item-badge" [class.alert]="item.badgeAlert"
+                    [attr.aria-label]="item.badge + (item.badgeAlert ? ' open, some overdue' : ' open')">{{ item.badge }}</span>
+            }
           </a>
         }
       }

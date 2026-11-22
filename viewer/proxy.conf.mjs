@@ -68,6 +68,16 @@ export default [
     proxyTimeout: 60_000,
   },
 
+  // ── Grafana monitoring (Monitoring page) — via Nginx, which checks the session ─
+  {
+    context: ['/grafana'],
+    target: 'http://127.0.0.1',
+    secure: false,
+    changeOrigin: true,
+    ws: true,                // Grafana live updates
+    proxyTimeout: 300_000,
+  },
+
   // ── OHIF root-level bundle assets ────────────────────────────────────────────
   // OHIF v3 builds with PUBLIC_URL=/ so ALL its bundles are served at root paths:
   // /app-config.js, /app.bundle.*.js, /app.bundle.css, /NNN.bundle.*.js, /NNN.css
