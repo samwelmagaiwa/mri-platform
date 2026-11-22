@@ -190,12 +190,16 @@ export class ShellComponent {
     if (roles.includes('ADMIN') || roles.includes('TECHNICIAN') || roles.includes('RADIOLOGIST')) {
       items.push({ label: 'Scanner Worklist', icon: 'event_note', route: '/scanner-worklist' });
     }
-    // Clinical workflow items (all authenticated users)
-    items.push(
-      { label: 'Report Templates', icon: 'description',    route: '/report-templates', section: 'Clinical' },
-      { label: 'FHIR Orders',      icon: 'medication',     route: '/fhir-orders' },
-      { label: 'Research Export',  icon: 'science',        route: '/research-exports' },
-    );
+    if (roles.includes('ADMIN') || roles.includes('RADIOLOGIST')) {
+      items.push({ label: 'Report Templates', icon: 'description', route: '/report-templates',
+                   section: roles.includes('ADMIN') ? undefined : 'Clinical' });
+    }
+    if (roles.includes('ADMIN') || roles.includes('RADIOLOGIST') || roles.includes('TECHNICIAN')) {
+      items.push({ label: 'FHIR Orders', icon: 'medication', route: '/fhir-orders' });
+    }
+    if (roles.includes('ADMIN') || roles.includes('ML_ENGINEER') || roles.includes('RADIOLOGIST')) {
+      items.push({ label: 'Research Export', icon: 'science', route: '/research-exports' });
+    }
     if (roles.includes('ADMIN') || roles.includes('ML_ENGINEER')) {
       items.push({ label: 'AI Models',    icon: 'memory',      route: '/models',       section: 'AI' });
       items.push({ label: 'AI Analytics', icon: 'analytics',   route: '/ai-analytics' });
