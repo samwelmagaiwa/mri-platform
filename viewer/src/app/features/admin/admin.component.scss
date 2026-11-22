@@ -107,7 +107,7 @@
   .role-picker-label {
     display: block;
     font-size: .75rem;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: .06em;
     text-transform: uppercase;
     color: #5f6578;
@@ -192,51 +192,27 @@
   &.role-other       { background: rgba(255, 167, 38, .18);  color: #e65100; }
 }
 
-// ── Role Permissions Matrix ───────────────────────────────────────────────
-.perm-card {
-  background: #fff;
-  border-radius: 8px;
-  margin-bottom: 24px;
-  overflow: hidden;
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
-.perm-header {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 18px 20px 14px;
-  border-bottom: 1px solid #eceff1;
+// ── Role Permissions Matrix ───────────────────────────────────────────────
+// Uses the shared .table-holder / .table-header from responsive-table.
+// Extra overrides specific to the perm matrix:
 
-  .header-icon {
-    color: #327ebd;
-    font-size: 26px;
-    width: 26px;
-    height: 26px;
-    flex-shrink: 0;
-    margin-top: 2px;
-  }
+.perm-holder {
+  margin-bottom: 24px;
+}
 
-  .header-title {
-    margin: 0 0 2px;
-    font-size: 1rem;
-    font-weight: 600;
-    color: #263238;
-  }
-
-  .header-sub {
-    margin: 0;
-    font-size: .8rem;
-    color: #78909c;
-    line-height: 1.4;
-
-    .inline-icon {
-      font-size: 14px;
-      width: 14px;
-      height: 14px;
-      vertical-align: middle;
-      color: #546e7a;
-    }
-  }
+.perm-hint {
+  margin: 0;
+  padding: 10px 20px 6px;
+  font-size: .82rem;
+  color: #546e7a;
+  background: #f5f7fb;
+  border-bottom: 1px solid #dde3ee;
 }
 
 .perm-scroll {
@@ -244,38 +220,23 @@
   -webkit-overflow-scrolling: touch;
 }
 
+// The perm matrix re-uses .rtable but with custom column widths and cell styles.
 .perm-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: .82rem;
-
-  thead tr {
-    background: #f5f7fa;
-    border-bottom: 2px solid #e0e6ed;
-  }
-
-  th {
-    padding: 10px 12px;
-    font-weight: 700;
-    font-size: .72rem;
-    letter-spacing: .05em;
-    text-transform: uppercase;
-    color: #546e7a;
-    white-space: nowrap;
-  }
+  table-layout: auto;
 
   .col-module {
-    min-width: 220px;
-    text-align: left;
+    min-width: 240px;
   }
 
   .col-role {
-    width: 100px;
+    width: 110px;
     text-align: center;
+
+    &.col-role-locked { background: rgba(50, 126, 189, .04); }
   }
 
   .perm-section-row td.perm-section {
-    padding: 8px 12px 4px;
+    padding: 7px 12px 4px;
     font-size: .7rem;
     font-weight: 700;
     letter-spacing: .08em;
@@ -283,28 +244,15 @@
     color: #90a4ae;
     background: #f9fafb;
     border-top: 1px solid #eceff1;
+    text-align: left;
   }
 
   .perm-row {
-    border-bottom: 1px solid #f0f4f8;
-    transition: background .1s;
-
-    &:hover { background: #f5f9ff; }
-
-    td {
-      padding: 8px 12px;
-      vertical-align: middle;
-      color: #37474f;
-    }
-
     .col-module {
       display: flex;
       align-items: center;
       gap: 8px;
-    }
-
-    .col-role {
-      text-align: center;
+      text-align: left;
     }
   }
 }
@@ -317,22 +265,56 @@
   flex-shrink: 0;
 }
 
-.pcheck {
-  font-size: 18px;
-  width: 18px;
-  height: 18px;
-  color: #2e7d32;
+// Toggleable permission cell button
+.perm-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: background .15s, transform .1s;
+
+  mat-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    color: #cfd8dc;
+    transition: color .15s;
+  }
+
+  &.perm-on mat-icon { color: #2e7d32; }
+
+  &:not(.perm-locked):hover {
+    background: rgba(50, 126, 189, .1);
+    mat-icon { color: #327ebd; }
+    &.perm-on mat-icon { color: #ef5350; }
+  }
+
+  &.perm-locked {
+    cursor: default;
+    mat-icon { color: #2e7d32 !important; }
+  }
 }
 
-.pdash {
-  font-size: 18px;
-  width: 18px;
-  height: 18px;
-  color: #cfd8dc;
-}
-
-.actions {
-  display: flex;
+// "Saved" flash in the toolbar
+.saved-hint {
+  display: inline-flex;
   align-items: center;
   gap: 4px;
+  color: rgba(255, 255, 255, .9);
+  font-size: .85rem;
+  animation: fade-in-out 3s ease forwards;
+
+  mat-icon { font-size: 18px; width: 18px; height: 18px; color: #a5d6a7; }
+}
+
+@keyframes fade-in-out {
+  0%   { opacity: 0; }
+  10%  { opacity: 1; }
+  80%  { opacity: 1; }
+  100% { opacity: 0; }
 }
