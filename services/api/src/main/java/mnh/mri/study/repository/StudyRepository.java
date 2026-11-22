@@ -1,10 +1,13 @@
 package mnh.mri.study.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import mnh.mri.study.entity.Study;
+import mnh.mri.study.entity.StudyPriority;
+import mnh.mri.study.entity.StudyStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -43,4 +46,9 @@ public interface StudyRepository
       GROUP BY s.modality
       """, nativeQuery = true)
   List<Object[]> countPendingByModality();
+
+  long countByStatusAndDeletedAtIsNull(StudyStatus status);
+
+  long countByPriorityInAndStatusNotInAndDeletedAtIsNull(
+      Collection<StudyPriority> priorities, Collection<StudyStatus> excludedStatuses);
 }
