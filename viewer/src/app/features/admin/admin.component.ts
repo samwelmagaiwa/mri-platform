@@ -16,82 +16,55 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { UserService } from '../../core/services/user.service';
+import { PermissionsService, FeaturePermission } from '../../core/services/permissions.service';
 import { UserSummary } from '../../core/models/user.model';
 import { AddUserDialogComponent } from './add-user-dialog.component';
 import { EditRolesDialogComponent } from './edit-roles-dialog.component';
 import { SyncResultDialogComponent, SyncResultDialogData } from './sync-result-dialog.component';
 import { PacsImportDialogComponent } from './pacs-import-dialog.component';
 
-/** Role-to-module permission matrix shown in the admin dashboard. */
-interface PermRow {
+/** Display metadata for each feature row in the matrix. */
+interface FeatureMeta {
+  featureKey: string;
   section?: string;
   label: string;
   icon: string;
-  admin: boolean; radiologist: boolean; technician: boolean; ml: boolean; clinician: boolean;
 }
 
-const PERM_MATRIX: PermRow[] = [
-  // Overview
-  { section: 'Overview', label: 'Statistics / Dashboard', icon: 'insights',
-    admin: true,  radiologist: false, technician: false, ml: false, clinician: false },
-  { label: 'Platform Monitoring', icon: 'monitor_heart',
-    admin: true,  radiologist: false, technician: false, ml: false, clinician: false },
-  // Clinical
-  { section: 'Clinical', label: 'Worklist', icon: 'list',
-    admin: true,  radiologist: true,  technician: true,  ml: true,  clinician: true  },
-  { label: 'Study Details & DICOM Viewer', icon: 'medical_information',
-    admin: true,  radiologist: true,  technician: true,  ml: false, clinician: true  },
-  { label: 'Report Editor', icon: 'edit_note',
-    admin: true,  radiologist: true,  technician: false, ml: false, clinician: false },
-  { label: 'Critical Results', icon: 'priority_high',
-    admin: true,  radiologist: true,  technician: false, ml: false, clinician: false },
-  { label: 'Scanner Worklist', icon: 'event_note',
-    admin: true,  radiologist: true,  technician: true,  ml: false, clinician: false },
-  { label: 'FHIR Orders', icon: 'medication',
-    admin: true,  radiologist: true,  technician: true,  ml: false, clinician: false },
-  { label: 'Report Templates', icon: 'description',
-    admin: true,  radiologist: true,  technician: false, ml: false, clinician: false },
-  { label: 'Upload Studies', icon: 'cloud_upload',
-    admin: true,  radiologist: false, technician: true,  ml: false, clinician: false },
-  { label: 'Disc Burn (CD/DVD)', icon: 'album',
-    admin: true,  radiologist: true,  technician: true,  ml: false, clinician: false },
-  // AI & Research
-  { section: 'AI & Research', label: 'AI Findings Review', icon: 'biotech',
-    admin: true,  radiologist: true,  technician: false, ml: true,  clinician: true  },
-  { label: 'AI Model Management', icon: 'memory',
-    admin: true,  radiologist: true,  technician: false, ml: true,  clinician: false },
-  { label: 'AI Analytics', icon: 'analytics',
-    admin: true,  radiologist: false, technician: false, ml: true,  clinician: false },
-  { label: 'Research Export', icon: 'science',
-    admin: true,  radiologist: true,  technician: false, ml: true,  clinician: false },
-  { label: '3D Slicer Access', icon: 'view_in_ar',
-    admin: true,  radiologist: true,  technician: false, ml: true,  clinician: false },
-  // Administration
-  { section: 'Administration', label: 'User Management', icon: 'people',
-    admin: true,  radiologist: false, technician: false, ml: false, clinician: false },
-  { label: 'Departments', icon: 'business',
-    admin: true,  radiologist: false, technician: false, ml: false, clinician: false },
-  { label: 'DICOM Nodes', icon: 'wifi',
-    admin: true,  radiologist: false, technician: false, ml: false, clinician: false },
-  { label: 'Audit Log', icon: 'assignment',
-    admin: true,  radiologist: false, technician: false, ml: false, clinician: false },
+/** All features in display order — section marks a new group header above this row. */
+export const FEATURES: FeatureMeta[] = [
+  { featureKey: 'statistics_dashboard', section: 'Overview', label: 'Statistics / Dashboard',   icon: 'insights'           },
+  { featureKey: 'platform_monitoring',                        label: 'Platform Monitoring',       icon: 'monitor_heart'      },
+  { featureKey: 'worklist',             section: 'Clinical', label: 'Worklist',                  icon: 'list'               },
+  { featureKey: 'study_viewer',                               label: 'Study Details & DICOM Viewer', icon: 'medical_information' },
+  { featureKey: 'report_editor',                              label: 'Report Editor',             icon: 'edit_note'          },
+  { featureKey: 'critical_results',                           label: 'Critical Results',          icon: 'priority_high'      },
+  { featureKey: 'scanner_worklist',                           label: 'Scanner Worklist',          icon: 'event_note'         },
+  { featureKey: 'fhir_orders',                                label: 'FHIR Orders',               icon: 'medication'         },
+  { featureKey: 'report_templates',                           label: 'Report Templates',          icon: 'description'        },
+  { featureKey: 'upload_studies',                             label: 'Upload Studies',            icon: 'cloud_upload'       },
+  { featureKey: 'disc_burn',                                  label: 'Disc Burn (CD/DVD)',        icon: 'album'              },
+  { featureKey: 'ai_findings',          section: 'AI & Research', label: 'AI Findings Review',   icon: 'biotech'            },
+  { featureKey: 'ai_models',                                  label: 'AI Model Management',       icon: 'memory'             },
+  { featureKey: 'ai_analytics',                               label: 'AI Analytics',              icon: 'analytics'          },
+  { featureKey: 'research_export',                            label: 'Research Export',           icon: 'science'            },
+  { featureKey: 'slicer_access',                              label: '3D Slicer Access',          icon: 'view_in_ar'         },
+  { featureKey: 'user_management',      section: 'Administration', label: 'User Management',     icon: 'people'             },
+  { featureKey: 'departments',                                label: 'Departments',               icon: 'business'           },
+  { featureKey: 'dicom_nodes',                                label: 'DICOM Nodes',               icon: 'wifi'               },
+  { featureKey: 'audit_log',                                  label: 'Audit Log',                 icon: 'assignment'         },
 ];
 
-interface SyncResult {
-  registered: number;
-  skipped: number;
-  failed: number;
-  errors: string[];
-}
+export const ALL_ROLES = ['ADMIN', 'RADIOLOGIST', 'TECHNICIAN', 'ML_ENGINEER', 'CLINICIAN'] as const;
+export type AppRole = typeof ALL_ROLES[number];
 
-interface OrthancStudyPreview {
-  orthancId: string;
-  patientName: string | null;
-  patientId: string | null;
-  studyDate: string | null;
-  description: string | null;
-  modality: string | null;
-  alreadyImported: boolean;
+const ROLE_LABELS: Record<AppRole, string> = {
+  ADMIN: 'Admin', RADIOLOGIST: 'Radiologist', TECHNICIAN: 'Technician',
+  ML_ENGINEER: 'ML Engineer', CLINICIAN: 'Clinician',
+};
+
+interface SyncResult {
+  registered: number; skipped: number; failed: number; errors: string[];
 }
 
 type UserFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
@@ -121,19 +94,64 @@ type UserSortKey = 'username' | 'email' | 'status' | 'createdAt';
 })
 export class AdminComponent implements OnInit {
   private readonly userService = inject(UserService);
+  private readonly permSvc = inject(PermissionsService);
   private readonly http = inject(HttpClient);
   private readonly fb = inject(FormBuilder);
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
 
-  readonly permMatrix = PERM_MATRIX;
+  // ── Permission matrix ──────────────────────────────────────────────────────
+  readonly features = FEATURES;
+  readonly allRoles = ALL_ROLES;
+  readonly roleLabels = ROLE_LABELS;
 
+  /** Local draft of the matrix — editable by admin; starts from the PermissionsService. */
+  readonly draft = signal<FeaturePermission[]>([]);
+  readonly permDirty = signal(false);
+  readonly permSaving = signal(false);
+  readonly permSaved = signal(false);
+
+  isAllowed(featureKey: string, role: string): boolean {
+    return this.draft().some((p) => p.featureKey === featureKey && p.role === role && p.allowed);
+  }
+
+  togglePerm(featureKey: string, role: string): void {
+    if (role === 'ADMIN') return; // Admin always has full access
+    this.draft.update((list) =>
+      list.map((p) =>
+        p.featureKey === featureKey && p.role === role
+          ? { ...p, allowed: !p.allowed }
+          : p,
+      ),
+    );
+    this.permDirty.set(true);
+    this.permSaved.set(false);
+  }
+
+  savePermissions(): void {
+    this.permSaving.set(true);
+    this.permSvc.saveAll(this.draft()).subscribe({
+      next: (saved) => {
+        this.draft.set(saved);
+        this.permSaving.set(false);
+        this.permDirty.set(false);
+        this.permSaved.set(true);
+        setTimeout(() => this.permSaved.set(false), 3000);
+        this.snackBar.open('Role permissions saved', 'OK', { panelClass: 'snack-success' });
+      },
+      error: () => {
+        this.permSaving.set(false);
+        this.snackBar.open('Failed to save permissions', 'Dismiss', { panelClass: 'snack-error' });
+      },
+    });
+  }
+
+  // ── Users ──────────────────────────────────────────────────────────────────
   readonly users = signal<UserSummary[]>([]);
   readonly loading = signal(false);
   readonly busyUserId = signal<string | null>(null);
   readonly syncing = signal(false);
 
-  // ── Users table state (client-side) ────────────────────────────────────────
   readonly userSearch = signal('');
   readonly userFilter = signal<UserFilter>('ALL');
   readonly userSort = signal<Sort>({ active: 'createdAt', direction: 'desc' });
@@ -171,17 +189,10 @@ export class AdminComponent implements OnInit {
     return rows.sort((a, b) => {
       let cmp: number;
       switch (key) {
-        case 'email':
-          cmp = a.email.localeCompare(b.email);
-          break;
-        case 'status':
-          cmp = Number(b.active) - Number(a.active);
-          break;
-        case 'createdAt':
-          cmp = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-          break;
-        default:
-          cmp = a.username.localeCompare(b.username);
+        case 'email':    cmp = a.email.localeCompare(b.email); break;
+        case 'status':   cmp = Number(b.active) - Number(a.active); break;
+        case 'createdAt': cmp = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(); break;
+        default:          cmp = a.username.localeCompare(b.username);
       }
       return cmp * dir;
     });
@@ -192,20 +203,20 @@ export class AdminComponent implements OnInit {
     return this.sortedUsers().slice(start, start + this.userPageSize());
   });
 
-  // ── PACS ───────────────────────────────────────────────────────────────────
-
   ngOnInit(): void {
     this.loadUsers();
+    this.permSvc.load().subscribe(() => {
+      this.draft.set([...this.permSvc.permissions()]);
+    });
+    if (this.draft().length === 0) {
+      this.draft.set([...this.permSvc.permissions()]);
+    }
   }
 
   loadUsers(): void {
     this.loading.set(true);
     this.userService.listUsers().subscribe({
-      next: (list) => {
-        this.users.set(list);
-        this.clampUserPage();
-        this.loading.set(false);
-      },
+      next: (list) => { this.users.set(list); this.clampUserPage(); this.loading.set(false); },
       error: () => {
         this.snackBar.open('Failed to load users from database', 'Dismiss', { panelClass: 'snack-error' });
         this.loading.set(false);
@@ -213,57 +224,33 @@ export class AdminComponent implements OnInit {
     });
   }
 
-  // ── Users table events ─────────────────────────────────────────────────────
-  onUserSearch(value: string): void {
-    this.userSearch.set(value);
-    this.userPageIndex.set(0);
-  }
-
-  onUserFilter(value: UserFilter): void {
-    this.userFilter.set(value);
-    this.userPageIndex.set(0);
-  }
-
-  onUserSort(sort: Sort): void {
-    this.userSort.set(sort);
-  }
-
-  onUserPage(event: PageEvent): void {
-    this.userPageIndex.set(event.pageIndex);
-    this.userPageSize.set(event.pageSize);
-  }
+  onUserSearch(value: string): void { this.userSearch.set(value); this.userPageIndex.set(0); }
+  onUserFilter(value: UserFilter): void { this.userFilter.set(value); this.userPageIndex.set(0); }
+  onUserSort(sort: Sort): void { this.userSort.set(sort); }
+  onUserPage(event: PageEvent): void { this.userPageIndex.set(event.pageIndex); this.userPageSize.set(event.pageSize); }
 
   private clampUserPage(): void {
     const last = Math.max(0, Math.ceil(this.filteredUsers().length / this.userPageSize()) - 1);
     if (this.userPageIndex() > last) this.userPageIndex.set(last);
   }
 
-  userRowNumber(i: number): number {
-    return this.userPageIndex() * this.userPageSize() + i + 1;
-  }
-
-  initials(username: string): string {
-    return username.substring(0, 2).toUpperCase();
-  }
+  userRowNumber(i: number): number { return this.userPageIndex() * this.userPageSize() + i + 1; }
+  initials(username: string): string { return username.substring(0, 2).toUpperCase(); }
 
   roleClass(role: string): string {
     switch (role) {
-      case 'ADMIN': return 'role-admin';
+      case 'ADMIN':       return 'role-admin';
       case 'RADIOLOGIST': return 'role-radiologist';
-      case 'TECHNICIAN': return 'role-technician';
+      case 'TECHNICIAN':  return 'role-technician';
       case 'ML_ENGINEER': return 'role-ml';
-      default: return 'role-other';
+      default:            return 'role-other';
     }
   }
 
-  // ── User actions ───────────────────────────────────────────────────────────
   openCreateUserDialog(): void {
     this.dialog.open(AddUserDialogComponent, { width: '480px' })
       .afterClosed().subscribe((user: UserSummary | undefined) => {
-        if (user) {
-          this.users.update((list) => [...list, user]);
-          this.clampUserPage();
-        }
+        if (user) { this.users.update((list) => [...list, user]); this.clampUserPage(); }
       });
   }
 
@@ -302,10 +289,7 @@ export class AdminComponent implements OnInit {
   syncFromPacs(): void {
     this.syncing.set(true);
     this.http.post<SyncResult>('/api/v1/admin/pacs/sync', null).subscribe({
-      next: (result) => {
-        this.syncing.set(false);
-        this.openSyncResultDialog(result, 'sync');
-      },
+      next: (result) => { this.syncing.set(false); this.openSyncResultDialog(result, 'sync'); },
       error: () => {
         this.syncing.set(false);
         this.snackBar.open('Could not reach Orthanc PACS. Is the service running?', 'Dismiss', { panelClass: 'snack-error' });
@@ -316,9 +300,5 @@ export class AdminComponent implements OnInit {
   private openSyncResultDialog(result: SyncResult, source: 'sync' | 'import'): void {
     const data: SyncResultDialogData = { ...result, source };
     this.dialog.open(SyncResultDialogComponent, { width: '440px', data });
-  }
-
-  trackById(_: number, u: UserSummary): string {
-    return u.id;
   }
 }

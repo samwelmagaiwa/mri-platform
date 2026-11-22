@@ -15,6 +15,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../../core/auth/auth.service';
+import { PermissionsService } from '../../../core/services/permissions.service';
 
 interface NavItem {
   label: string;
@@ -52,6 +53,7 @@ const COMPACT_QUERY = '(max-width: 960px)';
 })
 export class ShellComponent {
   private readonly auth = inject(AuthService);
+  private readonly permSvc = inject(PermissionsService);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
@@ -119,6 +121,8 @@ export class ShellComponent {
         this.loadCriticalSummary();
       });
     this.loadCriticalSummary();
+    // Load stored permissions so sidebar reacts to admin-configured access
+    this.permSvc.load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
 
   private loadCriticalSummary(): void {
@@ -173,48 +177,55 @@ export class ShellComponent {
   }
 
   readonly navItems = computed<NavItem[]>(() => {
-    const roles = this.userRoles();
+    const can = this.permSvc.canAccess();
+    const c = this.criticalSummary();
+    const isAdmin = this.userRoles().includes('ADMIN');
     const items: NavItem[] = [];
-    if (roles.includes('ADMIN')) {
+
+    if (can('statistics_dashboard'))
       items.push({ label: 'Statistics', icon: 'insights',      route: '/dashboard',  section: 'Overview' });
+    if (can('platform_monitoring'))
       items.push({ label: 'Monitoring', icon: 'monitor_heart', route: '/monitoring' });
-    }
-    items.push({ label: 'Worklist',    icon: 'list',          route: '/worklist',
-                 section: roles.includes('ADMIN') ? undefined : 'Clinical' });
-    if (roles.includes('ADMIN') || roles.includes('RADIOLOGIST')) {
-      const c = this.criticalSummary();
+
+    if (can('worklist'))
+      items.push({ label: 'Worklist', icon: 'list', route: '/worklist',
+                   section: isAdmin ? undefined : 'Clinical' });
+
+    if (can('critical_results'))
       items.push({ label: 'Critical Results', icon: 'priority_high', route: '/critical-results',
-                   section: roles.includes('ADMIN') ? undefined : 'Clinical',
+                   section: isAdmin ? undefined : 'Clinical',
                    badge: c.open, badgeAlert: c.overdue > 0 });
-    }
-    if (roles.includes('ADMIN') || roles.includes('TECHNICIAN') || roles.includes('RADIOLOGIST')) {
+
+    if (can('scanner_worklist'))
       items.push({ label: 'Scanner Worklist', icon: 'event_note', route: '/scanner-worklist' });
-    }
-    if (roles.includes('ADMIN') || roles.includes('RADIOLOGIST')) {
+
+    if (can('report_templates'))
       items.push({ label: 'Report Templates', icon: 'description', route: '/report-templates',
-                   section: roles.includes('ADMIN') ? undefined : 'Clinical' });
-    }
-    if (roles.includes('ADMIN') || roles.includes('RADIOLOGIST') || roles.includes('TECHNICIAN')) {
+                   section: isAdmin ? undefined : 'Clinical' });
+
+    if (can('fhir_orders'))
       items.push({ label: 'FHIR Orders', icon: 'medication', route: '/fhir-orders' });
-    }
-    if (roles.includes('ADMIN') || roles.includes('ML_ENGINEER') || roles.includes('RADIOLOGIST')) {
+
+    if (can('research_export'))
       items.push({ label: 'Research Export', icon: 'science', route: '/research-exports' });
-    }
-    if (roles.includes('ADMIN') || roles.includes('ML_ENGINEER')) {
-      items.push({ label: 'AI Models',    icon: 'memory',      route: '/models',       section: 'AI' });
-      items.push({ label: 'AI Analytics', icon: 'analytics',   route: '/ai-analytics' });
-    }
-    if (roles.includes('ADMIN') || roles.includes('TECHNICIAN')) {
-      items.push({ label: 'Upload',       icon: 'cloud_upload', route: '/upload' });
-    }
-    if (roles.includes('ADMIN')) {
-      items.push(
-        { label: 'User Admin',  icon: 'people',       route: '/admin',        section: 'Administration' },
-        { label: 'Departments', icon: 'business',     route: '/departments' },
-        { label: 'DICOM Nodes', icon: 'wifi',         route: '/dicom-nodes' },
-        { label: 'Audit Log',   icon: 'assignment',   route: '/audit' },
-      );
-    }
+
+    if (can('ai_models'))
+      items.push({ label: 'AI Models',    icon: 'memory',    route: '/models',       section: 'AI' });
+    if (can('ai_analytics'))
+      items.push({ label: 'AI Analytics', icon: 'analytics', route: '/ai-analytics' });
+
+    if (can('upload_studies'))
+      items.push({ label: 'Upload', icon: 'cloud_upload', route: '/upload' });
+
+    if (can('user_management'))
+      items.push({ label: 'User Admin',  icon: 'people',     route: '/admin',        section: 'Administration' });
+    if (can('departments'))
+      items.push({ label: 'Departments', icon: 'business',   route: '/departments' });
+    if (can('dicom_nodes'))
+      items.push({ label: 'DICOM Nodes', icon: 'wifi',       route: '/dicom-nodes' });
+    if (can('audit_log'))
+      items.push({ label: 'Audit Log',   icon: 'assignment', route: '/audit' });
+
     return items;
   });
 }
