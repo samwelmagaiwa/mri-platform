@@ -9,44 +9,119 @@ $header-blue: #327ebd;
 $ink:         #263238;
 $muted:       #78849e;
 
-// ── Summary tiles ──────────────────────────────────────────────────────────
-.wl-tiles {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 20px;
+// ── Layout: host fills page-content flex slot, table body scrolls ───────────
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
 
-  @media (max-width: 1000px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  @media (max-width: 480px)  { grid-template-columns: minmax(0, 1fr); }
+// ── Summary tiles at the top ─────────────────────────────────────────────────
+.wl-tiles {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: 10px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .18);
+
+  @media (max-width: 760px) { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 420px) { grid-template-columns: 1fr; }
 }
 
 .wl-tile {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 16px 18px;
-  border-radius: 6px;
+  gap: 18px;
+  padding: 20px 24px;
   color: #fff;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, .12);
 
-  > mat-icon {
-    flex: none;
-    width: 46px; height: 46px;
+  .tile-icon-wrap {
     display: grid;
     place-items: center;
-    font-size: 26px;
+    width: 52px;
+    height: 52px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, .2);
+    background: rgba(255, 255, 255, .18);
+    flex-shrink: 0;
+
+    mat-icon { font-size: 26px; width: 26px; height: 26px; }
   }
-  > div { display: flex; flex-direction: column; }
 
-  &__value { font-size: 1.6rem; font-weight: 600; line-height: 1.15; }
-  &__label { font-size: .78rem; letter-spacing: .5px; text-transform: uppercase; opacity: .88; }
+  .tile-body {
+    strong {
+      display: block;
+      font-size: 2rem;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+    span {
+      font-size: .7rem;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      opacity: .88;
+    }
+  }
 
-  &--indigo { background: linear-gradient(135deg, $indigo-soft, $indigo-dark); }
-  &--blue   { background: linear-gradient(135deg, #42a5f5, #1e78c2); }
-  &--teal   { background: linear-gradient(135deg, #26a69a, #00796b); }
-  &--green  { background: linear-gradient(135deg, #66bb6a, #2e7d32); }
+  &--indigo { background: linear-gradient(135deg, #5c6bc0 0%, #3949ab 100%); }
+  &--blue   { background: linear-gradient(135deg, #1e88e5 0%, #1565c0 100%); }
+  &--teal   { background: linear-gradient(135deg, #26a69a 0%, #00796b 100%); }
+  &--green  { background: linear-gradient(135deg, #66bb6a 0%, #2e7d32 100%); }
+}
+
+// Controls card: flush against tiles, allows filter popup to overflow below
+.table-holder--head {
+  flex-shrink: 0;
+  margin-bottom: 0 !important;
+  border-bottom: none !important;
+  overflow: visible !important;
+  position: relative;
+}
+
+// Zero-height anchor: filter popup floats from here without shifting layout
+.filter-anchor {
+  position: relative;
+  height: 0;
+  z-index: 300;
+}
+
+.filter-popup {
+  position: absolute;
+  top: 0;
+  left: -1px;
+  right: -1px;
+  background: #fff;
+  padding: 20px 24px 16px;
+  border: 1px solid #c5ccdb;
+  border-top: none;
+  border-radius: 0 0 10px 10px;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, .18);
+
+  .form-panel-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    color: #327ebd;
+    margin-bottom: 16px;
+    font-size: .95rem;
+  }
+
+  .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 4px;
+  }
+}
+
+// Body card: fills remaining height and scrolls internally
+.table-holder--body {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  border-top: none !important;
 }
 
 // ── Toolbar extras ─────────────────────────────────────────────────────────
@@ -70,6 +145,49 @@ $muted:       #78849e;
     color: $header-blue;
     background: #fff;
   }
+}
+
+// ── Toolbar search (white-on-blue pill inside the blue mat-toolbar) ──────────
+.toolbar-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  margin-right: 8px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, .18);
+  border: 1px solid rgba(255, 255, 255, .3);
+  transition: background .15s;
+
+  &:focus-within { background: rgba(255, 255, 255, .28); }
+
+  mat-icon { color: rgba(255, 255, 255, .85); font-size: 18px; width: 18px; height: 18px; }
+
+  input {
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-size: .88rem;
+    width: 180px;
+    min-width: 0;
+    &::placeholder { color: rgba(255, 255, 255, .6); }
+    &::-webkit-search-cancel-button { display: none; }
+  }
+
+  .clear-btn {
+    border: 0; background: none; cursor: pointer; padding: 0; display: flex;
+    mat-icon { font-size: 16px; width: 16px; height: 16px; color: rgba(255, 255, 255, .7); }
+  }
+
+  @media (max-width: 700px) { display: none; }
+}
+
+// ── Table tools: status left · priority right ─────────────────────────────────
+.table-tools {
+  .priority-toggle { margin-left: auto; }
 }
 
 .wl-filter-grid {

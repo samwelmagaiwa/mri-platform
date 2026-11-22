@@ -74,10 +74,13 @@ public class DicomWebTokenController {
   }
 
   @Operation(summary = "Create a one-study token to open a study in 3D Slicer",
-      description = "Read-only, valid for one hour, limited to the given study.")
+      description = "Read-only, valid for one hour, limited to the given study — and, when "
+          + "`seriesUids` is given, to those series only (the series list Slicer receives is "
+          + "filtered, so it downloads nothing else).")
   @ApiResponses({
       @ApiResponse(responseCode = "201", description = "Launch token issued",
           content = @Content(schema = @Schema(implementation = IssuedDicomWebTokenDto.class))),
+      @ApiResponse(responseCode = "400", description = "Invalid series UID"),
       @ApiResponse(responseCode = "403", description = "Role may not use desktop viewers"),
       @ApiResponse(responseCode = "404", description = "Study not found"),
       @ApiResponse(responseCode = "409", description = "Study has no StudyInstanceUID yet"),
@@ -88,7 +91,8 @@ public class DicomWebTokenController {
       @AuthenticationPrincipal UUID userId,
       HttpServletRequest http) {
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(service.createLaunch(userId, request.studyId(), clientIp(http), http.getHeader("User-Agent")));
+        .body(service.createLaunch(userId, request.studyId(), request.seriesUids(),
+            clientIp(http), http.getHeader("User-Agent")));
   }
 
   @Operation(summary = "Revoke one of my DICOMweb tokens")

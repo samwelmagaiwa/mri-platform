@@ -12,6 +12,11 @@
     <button mat-icon-button (click)="load()" matTooltip="Refresh" aria-label="Refresh AI model switches">
       <mat-icon>refresh</mat-icon>
     </button>
+    @if (inDialog) {
+      <button mat-icon-button (click)="close()" matTooltip="Close" aria-label="Close">
+        <mat-icon>close</mat-icon>
+      </button>
+    }
   </header>
 
   @if (loading()) {

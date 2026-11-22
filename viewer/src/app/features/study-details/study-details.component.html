@@ -26,6 +26,48 @@
         <a mat-stroked-button class="sd-btn-ghost" [routerLink]="['/viewer', studyId()]">
           <mat-icon>visibility</mat-icon> Viewer
         </a>
+        @if (s.status === 'REPORTED' || canDownloadDicom()) {
+          <button mat-stroked-button class="sd-btn-ghost" [matMenuTriggerFor]="exportMenu">
+            <mat-icon>file_download</mat-icon> Export
+          </button>
+          <mat-menu #exportMenu="matMenu" xPosition="before">
+            @if (s.status === 'REPORTED') {
+              <button mat-menu-item (click)="reportOutput.downloadPdf(studyId(), s.accessionNumber ?? undefined)">
+                <mat-icon>picture_as_pdf</mat-icon><span>Download report PDF</span>
+              </button>
+              <button mat-menu-item (click)="reportOutput.printPdf(studyId())">
+                <mat-icon>print</mat-icon><span>Print report</span>
+              </button>
+            }
+            @if (canDownloadDicom()) {
+              <button mat-menu-item (click)="reportOutput.downloadStudy(studyId(), 'ARCHIVE')">
+                <mat-icon>download</mat-icon><span>Download images (DICOM ZIP)</span>
+              </button>
+              <button mat-menu-item (click)="reportOutput.downloadStudy(studyId(), 'DICOMDIR')">
+                <mat-icon>download_for_offline</mat-icon><span>Download for USB/CD (ZIP)</span>
+              </button>
+            }
+          </mat-menu>
+        }
+        @if (canFlagCritical() || canCorrect()) {
+          <button mat-stroked-button class="sd-btn-ghost" [matMenuTriggerFor]="moreMenu" aria-label="More actions">
+            <mat-icon>more_horiz</mat-icon> More
+          </button>
+          <mat-menu #moreMenu="matMenu" xPosition="before">
+            @if (canFlagCritical()) {
+              <button mat-menu-item (click)="flagCritical()">
+                <mat-icon color="warn">priority_high</mat-icon><span>Flag critical result</span>
+              </button>
+            }
+            @if (canCorrect()) {
+              <button mat-menu-item (click)="correct('patient')"><mat-icon>person_search</mat-icon><span>Correct patient…</span></button>
+              <button mat-menu-item (click)="correct('merge')"><mat-icon>call_merge</mat-icon><span>Merge another study in…</span></button>
+              <button mat-menu-item (click)="correct('split')" [disabled]="s.series.length < 2">
+                <mat-icon>call_split</mat-icon><span>Split series off…</span>
+              </button>
+            }
+          </mat-menu>
+        }
         @if (canUseSlicer()) {
           <button mat-stroked-button class="sd-btn-ghost" (click)="openInSlicer()"
                   [disabled]="launchingSlicer() || !s.studyInstanceUid"
@@ -49,6 +91,29 @@
   @if (study(); as s) {
 
     <!-- ══ Summary tiles ═══════════════════════════════════════════════════ -->
+    <!-- ══ Critical results on this study (always visible to whoever opens it) ══ -->
+    @if (criticalResults().length) {
+      <section class="sd-critical" aria-label="Critical results">
+        @for (r of criticalResults(); track r.id) {
+          <div class="sd-crit" [class.open]="r.status === 'OPEN'" [class.overdue]="r.overdue">
+            <mat-icon>{{ r.status === 'OPEN' ? 'priority_high' : r.status === 'ACKNOWLEDGED' ? 'done_all' : 'block' }}</mat-icon>
+            <div class="sd-crit__body">
+              <strong>{{ r.severity }}</strong> — {{ r.finding }}
+              <div class="sd-crit__meta">
+                for {{ r.recipientName }} ·
+                @if (r.status === 'OPEN') { <span class="due">{{ dueText(r) }}</span> }
+                @else if (r.status === 'ACKNOWLEDGED') { acknowledged by {{ r.acknowledgedByName }} }
+                @else { cancelled }
+              </div>
+            </div>
+            @if (r.status === 'OPEN' && canFlagCritical()) {
+              <a mat-stroked-button routerLink="/critical-results">Manage</a>
+            }
+          </div>
+        }
+      </section>
+    }
+
     <section class="sd-tiles">
       <div class="sd-tile sd-tile--indigo">
         <mat-icon>medical_services</mat-icon>
@@ -185,6 +250,26 @@
         }
       </div>
     </article>
+
+    <!-- ══ Corrections history ═════════════════════════════════════════════ -->
+    @if (corrections().length) {
+      <article class="sd-card mat-elevation-z2">
+        <mat-toolbar class="sd-card__head">
+          <mat-icon>history</mat-icon>
+          <h2>Corrections</h2>
+          <span class="header-count">{{ corrections().length }}</span>
+        </mat-toolbar>
+        <ul class="sd-corrections">
+          @for (c of corrections(); track c.id) {
+            <li [class.failed]="c.outcome === 'FAILED'">
+              <strong>{{ correctionLabel(c) }}</strong> — {{ correctionSummary(c) }}
+              @if (c.outcome === 'FAILED') { <span class="sd-fail">FAILED: {{ c.errorMessage }}</span> }
+              <div class="sd-corr-meta">{{ c.performedAt | date: 'd MMM y, HH:mm' }} · {{ c.reason }}</div>
+            </li>
+          }
+        </ul>
+      </article>
+    }
 
     <!-- ══ DICOM series (responsive table) ═════════════════════════════════ -->
     <article class="sd-card mat-elevation-z2">

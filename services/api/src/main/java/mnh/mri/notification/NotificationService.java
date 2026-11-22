@@ -40,7 +40,7 @@ public class NotificationService {
   @Async
   public void notifyStatArrived(Study study) {
     List<User> recipients = userRepo.findAll().stream()
-        .filter(u -> u.isEnabled() && hasStatNotification(u.getId()))
+        .filter(u -> u.isActive() && hasStatNotification(u.getId()))
         .toList();
     for (User u : recipients) {
       if (u.getEmail() == null || u.getEmail().isBlank()) continue;
@@ -65,7 +65,7 @@ public class NotificationService {
         + "Download PDF: " + baseUrl + "/studies/" + study.getId() + "/report/pdf\n";
 
     List<User> recipients = userRepo.findAll().stream()
-        .filter(u -> u.isEnabled() && hasReportSignedNotification(u.getId()))
+        .filter(u -> u.isActive() && hasReportSignedNotification(u.getId()))
         .toList();
     for (User u : recipients) {
       if (u.getEmail() == null || u.getEmail().isBlank()) continue;
@@ -100,6 +100,6 @@ public class NotificationService {
   }
 
   private String fullName(User u) {
-    return u.getFirstName() + " " + u.getLastName();
+    return u.getUsername();
   }
 }

@@ -1,5 +1,6 @@
 package mnh.mri.security;
 
+import jakarta.servlet.DispatcherType;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -66,11 +67,27 @@ public class SecurityConfig {
 
         // ── Authorization rules ───────────────────────────────────────────────────
         .authorizeHttpRequests(auth -> auth
+            // Streamed responses (CSV export, downloads, SSE) finish on an ASYNC dispatch that
+            // carries no JWT; the original REQUEST dispatch was already authorised.
+            .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
             .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
             .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()
             .requestMatchers(HttpMethod.GET,  "/api/v1/health").permitAll()
+            // Prometheus scrape: internal Docker network only — nginx returns 404 for this
+            // path, and the API port is published on 127.0.0.1 only.
+            .requestMatchers(HttpMethod.GET,  "/api/v1/prometheus").permitAll()
+            // QR code on printed reports: authenticity check needs no login
+            .requestMatchers(HttpMethod.GET,  "/api/v1/public/reports/*/verification").permitAll()
+            // Critical-result acknowledgement link emailed to the clinician
+            // (256-bit token in the link is the authorisation; expires after 7 days)
+            .requestMatchers(HttpMethod.GET,  "/api/v1/public/critical-results/acknowledge").permitAll()
+            .requestMatchers(HttpMethod.POST, "/api/v1/public/critical-results/acknowledge").permitAll()
+            // One-time download tickets (the ticket itself is the credential, 60 s, single use)
+            .requestMatchers(HttpMethod.GET,  "/api/v1/downloads/*").permitAll()
             // Orthanc webhook: called from internal network, not by browser users
             .requestMatchers(HttpMethod.POST, "/api/v1/webhook/orthanc").permitAll()
+            // Burn stations (Windows burn agent): BurnAgentController checks X-Burn-Agent-Key
+            .requestMatchers("/api/v1/burn-agent/**").permitAll()
             // Swagger UI + OpenAPI spec — accessible without auth (internal network only)
             .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
             // All other endpoints require authentication (includes /change-password, /dicomweb/**)

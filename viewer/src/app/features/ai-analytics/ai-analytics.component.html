@@ -1,69 +1,54 @@
-<div class="ai-page">
-  <mat-toolbar class="ai-toolbar">
-    <mat-icon>smart_toy</mat-icon>
-    <h1>AI Analytics</h1>
+<div class="table-holder">
+
+  <mat-toolbar class="table-header">
+    <mat-icon class="header-icon">smart_toy</mat-icon>
+    <h1 class="header-title">AI Analytics</h1>
     <span class="spacer"></span>
-    <button mat-icon-button (click)="load()" matTooltip="Refresh"><mat-icon>refresh</mat-icon></button>
+    <button mat-icon-button class="header-btn" (click)="load()" matTooltip="Refresh">
+      <mat-icon>refresh</mat-icon>
+    </button>
   </mat-toolbar>
 
-  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+  @if (loading()) { <mat-progress-bar class="loading-bar" mode="indeterminate"></mat-progress-bar> }
 
   @if (analytics(); as a) {
-    <!-- Summary tiles -->
-    <div class="ai-tiles">
-      <div class="ai-tile ai-tile--indigo">
-        <mat-icon>analytics</mat-icon>
-        <div>
-          <span class="ai-tile__value">{{ a.overallTotal }}</span>
-          <span class="ai-tile__label">Total AI Jobs</span>
+    <div class="table-container">
+      <div class="ai-tiles">
+        <div class="ai-tile ai-tile--indigo">
+          <mat-icon>analytics</mat-icon>
+          <div><span class="ai-tile__value">{{ a.overallTotal }}</span><span class="ai-tile__label">Total AI Jobs</span></div>
+        </div>
+        <div class="ai-tile ai-tile--teal">
+          <mat-icon>check_circle</mat-icon>
+          <div><span class="ai-tile__value">{{ acceptanceRate() }}%</span><span class="ai-tile__label">Acceptance Rate</span></div>
+        </div>
+        <div class="ai-tile ai-tile--blue">
+          <mat-icon>timer</mat-icon>
+          <div><span class="ai-tile__value">{{ avgTurnaroundSec() }}s</span><span class="ai-tile__label">Avg Turnaround</span></div>
+        </div>
+        <div class="ai-tile ai-tile--green">
+          <mat-icon>task_alt</mat-icon>
+          <div><span class="ai-tile__value">{{ a.overallAccepted }}</span><span class="ai-tile__label">Accepted Results</span></div>
         </div>
       </div>
-      <div class="ai-tile ai-tile--teal">
-        <mat-icon>check_circle</mat-icon>
-        <div>
-          <span class="ai-tile__value">{{ acceptanceRate() }}%</span>
-          <span class="ai-tile__label">Acceptance Rate</span>
-        </div>
-      </div>
-      <div class="ai-tile ai-tile--blue">
-        <mat-icon>timer</mat-icon>
-        <div>
-          <span class="ai-tile__value">{{ avgTurnaroundSec() }}s</span>
-          <span class="ai-tile__label">Avg Turnaround</span>
-        </div>
-      </div>
-      <div class="ai-tile ai-tile--green">
-        <mat-icon>task_alt</mat-icon>
-        <div>
-          <span class="ai-tile__value">{{ a.overallAccepted }}</span>
-          <span class="ai-tile__label">Accepted Results</span>
-        </div>
-      </div>
-    </div>
 
-    <!-- Per-model breakdown -->
-    <mat-card class="ai-card">
-      <mat-card-header>
-        <mat-card-title>Per-model breakdown</mat-card-title>
-      </mat-card-header>
-      <mat-card-content>
+      <div class="ai-breakdown">
+        <div class="ai-breakdown__title"><mat-icon>bar_chart</mat-icon> Per-model breakdown</div>
         @for (stat of a.byModel; track stat.model) {
           <div class="ai-model-row">
             <span class="ai-model-name">{{ stat.model }}</span>
             <div class="ai-bar-wrapper">
-              <mat-progress-bar mode="determinate" [value]="modelAcceptance(stat)"
-                                class="ai-bar" color="primary"></mat-progress-bar>
+              <mat-progress-bar mode="determinate" [value]="modelAcceptance(stat)" class="ai-bar" color="primary"></mat-progress-bar>
             </div>
             <span class="ai-model-pct">{{ modelAcceptance(stat) }}%</span>
-            <span class="ai-model-meta">{{ stat.accepted }}/{{ stat.total }} accepted · {{ (stat.avgTurnaroundMs/1000).toFixed(1) }}s avg</span>
+            <span class="ai-model-meta">{{ stat.accepted }}/{{ stat.total }} · {{ (stat.avgTurnaroundMs/1000).toFixed(1) }}s avg</span>
           </div>
         }
-        @empty {
-          <p class="ai-empty">No AI job data yet.</p>
-        }
-      </mat-card-content>
-    </mat-card>
+        @empty { <p class="ai-empty">No AI job data yet.</p> }
+      </div>
+    </div>
   } @else {
     @if (!loading()) { <p class="ai-empty">No analytics data available.</p> }
   }
+
 </div>

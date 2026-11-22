@@ -194,59 +194,18 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    Loading overlay
    ═══════════════════════════════════════════════════════════════════════════ */
+// Backdrop for the branded scan loader (shared/components/scan-loader)
 .ohif-loading-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(10, 20, 35, 0.92);
+  background:
+    radial-gradient(60% 60% at 50% 45%, rgba(43, 48, 125, .55), transparent 70%),
+    rgba(7, 10, 32, .9);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 10;
-  backdrop-filter: blur(4px);
-}
-
-.ohif-loading-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  padding: 36px 48px;
-  background: rgba(16, 32, 54, 0.95);
-  border: 1px solid rgba(79, 163, 232, 0.25);
-  border-radius: 12px;
-  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6);
-  text-align: center;
-}
-
-.ohif-spinner-ring {
-  width: 48px;
-  height: 48px;
-  border: 3px solid rgba(79, 163, 232, 0.15);
-  border-top-color: #4fa3e8;
-  border-radius: 50%;
-  animation: ohif-spin 0.9s linear infinite;
-}
-
-@keyframes ohif-spin {
-  to { transform: rotate(360deg); }
-}
-
-.ohif-loading-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: #d0e4f4;
-  letter-spacing: 0.02em;
-}
-
-.ohif-loading-sub {
-  font-size: 13px;
-  color: #7a9ab4;
-}
-
-.ohif-loading-hint {
-  font-size: 11px;
-  color: rgba(120, 150, 180, 0.6);
-  margin-top: -4px;
+  backdrop-filter: blur(5px);
 }
 
 // Link to the side-by-side AI findings page
@@ -377,4 +336,11 @@
     &.primary { border-color: transparent; color: #fff; background: linear-gradient(90deg, #5e35b1, #3f51b5); }
     &:disabled { opacity: .45; cursor: not-allowed; }
   }
+}
+
+// Fade the loader out once it has reached 100 %
+.ohif-loading-overlay--leaving {
+  opacity: 0;
+  transition: opacity .4s ease .1s;
+  pointer-events: none;
 }

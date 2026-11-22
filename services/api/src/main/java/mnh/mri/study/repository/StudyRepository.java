@@ -22,6 +22,12 @@ public interface StudyRepository
 
   Optional<Study> findFirstByStudyInstanceUid(String studyInstanceUid);
 
+  /** Live (not soft-deleted) study with this StudyInstanceUID — used to close worklist entries. */
+  Optional<Study> findFirstByStudyInstanceUidAndDeletedAtIsNull(String studyInstanceUid);
+
+  /** Live study with this accession number (fallback match for worklist entries). */
+  Optional<Study> findFirstByAccessionNumberAndDeletedAtIsNull(String accessionNumber);
+
   /** All registered Orthanc study IDs — used to diff against Orthanc during reconciliation. */
   @Query("select s.orthancId from Study s")
   Set<String> findAllOrthancIds();

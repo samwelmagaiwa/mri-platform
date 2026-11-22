@@ -287,8 +287,8 @@ $rail-width:     80px;
   height: 18px;
   padding: 0 5px;
   border-radius: 9px;
-  background: rgba(255, 255, 255, .9);
-  color: $side-bg-dark;
+  background: #e53935;
+  color: #fff;
   font-size: 11px;
   font-weight: 700;
   display: flex;
@@ -419,4 +419,43 @@ $rail-width:     80px;
   overflow-y: auto;
 
   @media (max-width: 600px) { padding: 14px; }
+
+  // Worklist handles its own internal scroll — disable page-level overflow
+  &:has(app-worklist) {
+    overflow: hidden;
+    padding: 10px 0 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  // Monitoring embeds Grafana, which scrolls itself — fill the area instead.
+  &:has(app-monitoring) {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
 }
+
+// Count on a sidebar link (e.g. open critical results); red + pulsing when overdue.
+.nav-item { position: relative; }
+.nav-item-badge {
+  margin-left: auto;
+  flex-shrink: 0;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #fb8c00;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  &.alert { background: #e53935; animation: badge-pulse 1.6s ease-in-out infinite; }
+}
+// Icon-only rail: pin the badge to the icon's corner.
+:host-context(.rail) .nav-item-badge, .nav-item:not(:has(.nav-label)) .nav-item-badge {
+  position: absolute; top: 4px; right: 10px; margin: 0; min-width: 16px; height: 16px; line-height: 16px;
+}
+@keyframes badge-pulse { 50% { box-shadow: 0 0 0 4px rgba(229, 57, 53, .25); } }
+@media (prefers-reduced-motion: reduce) { .nav-item-badge.alert { animation: none; } }

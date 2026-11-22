@@ -1,0 +1,85 @@
+<main class="vr-page">
+  <section class="vr-card" aria-live="polite">
+    <header class="vr-head">
+      <mat-icon class="vr-head__icon">verified</mat-icon>
+      <div>
+        <h1>Report verification</h1>
+        <p>Check that a printed radiology report is authentic and unaltered.</p>
+      </div>
+    </header>
+
+    @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+    @if (result(); as r) {
+      @switch (r.status) {
+        @case ('VALID') {
+          <div class="vr-result vr-result--ok">
+            <mat-icon>check_circle</mat-icon>
+            <div>
+              <strong>Authentic report</strong>
+              <span>The text on your copy matches the report signed in {{ r.institution }}'s system.</span>
+            </div>
+          </div>
+          <dl class="vr-details">
+            <dt>Patient</dt><dd>{{ r.patientInitials || '—' }} <span class="vr-muted">(initials)</span></dd>
+            <dt>Examination</dt><dd>{{ r.modality || '—' }}{{ r.studyDescription ? ' · ' + r.studyDescription : '' }}</dd>
+            <dt>Study date</dt><dd>{{ r.studyDate ? (r.studyDate | date:'mediumDate') : '—' }}</dd>
+            <dt>Signed by</dt><dd>{{ r.signedBy }}</dd>
+            <dt>Signed on</dt><dd>{{ r.signedAt | date:'medium' }}</dd>
+            <dt>Addenda</dt>
+            <dd>
+              @if (r.addendaCount === 0) { None }
+              @else {
+                {{ r.addendaCount }} — latest {{ r.lastAddendumAt | date:'medium' }}
+                <span class="vr-warn">Make sure your copy includes {{ r.addendaCount === 1 ? 'it' : 'all of them' }}.</span>
+              }
+            </dd>
+          </dl>
+        }
+        @case ('CODE_MISMATCH') {
+          <div class="vr-result vr-result--bad">
+            <mat-icon>gpp_bad</mat-icon>
+            <div>
+              <strong>Code does not match</strong>
+              <span>Check the code under the QR code. If it is typed correctly, this copy may have been altered —
+                contact the Radiology department.</span>
+            </div>
+          </div>
+        }
+        @case ('NOT_SIGNED') {
+          <div class="vr-result vr-result--bad">
+            <mat-icon>pending</mat-icon>
+            <div><strong>Not a final report</strong><span>This report has not been signed.</span></div>
+          </div>
+        }
+        @default {
+          <div class="vr-result vr-result--bad">
+            <mat-icon>help</mat-icon>
+            <div><strong>Report not found</strong><span>No report matches this link.</span></div>
+          </div>
+        }
+      }
+    }
+
+    @if (error()) {
+      <div class="vr-result vr-result--bad">
+        <mat-icon>cloud_off</mat-icon>
+        <div><strong>Could not check right now</strong><span>Please try again later.</span></div>
+      </div>
+    }
+
+    @if (!result() || result()?.status === 'CODE_MISMATCH') {
+      <form class="vr-form" (ngSubmit)="verify()">
+        <mat-form-field appearance="outline">
+          <mat-label>Verification code</mat-label>
+          <input matInput name="code" [(ngModel)]="code" placeholder="1A2B-3C4D-5E6F-7A8B"
+                 autocomplete="off" autocapitalize="characters" required>
+          <mat-hint>Printed under the QR code at the end of the report</mat-hint>
+        </mat-form-field>
+        <button mat-flat-button color="primary" type="submit" [disabled]="loading() || !code.trim()">Verify</button>
+      </form>
+    }
+
+    <footer class="vr-foot">Muhimbili National Hospital · Department of Radiology</footer>
+  </section>
+</main>

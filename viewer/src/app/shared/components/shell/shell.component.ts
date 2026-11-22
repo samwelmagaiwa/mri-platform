@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { NavigationEnd, Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, interval } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { StudyService } from '../../../core/services/study.service';
 import { ModalityCount } from '../../../core/models/study.model';
@@ -21,6 +22,10 @@ interface NavItem {
   route: string;
   /** Section heading shown above this item (expanded sidebar only). */
   section?: string;
+  /** Count shown on the item (e.g. open critical results); hidden when 0. */
+  badge?: number;
+  /** Red badge when something is overdue. */
+  badgeAlert?: boolean;
 }
 
 /** Below this width the sidebar collapses to the icon-only rail. */
@@ -51,6 +56,10 @@ export class ShellComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly studyService = inject(StudyService);
+  private readonly http = inject(HttpClient);
+
+  /** Open / overdue critical results, for the sidebar badge (radiologists and admins). */
+  readonly criticalSummary = signal<{ open: number; overdue: number }>({ open: 0, overdue: 0 });
 
   /** Pages that take over the whole window (the OHIF viewer) — hide the sidebar there. */
   readonly fullscreen = signal(isFullscreenUrl(this.router.url));
@@ -105,7 +114,19 @@ export class ShellComponent {
     }
 
     interval(30000).pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => { if (this.worklistExpanded()) this.loadModalityCounts(); });
+      .subscribe(() => {
+        if (this.worklistExpanded()) this.loadModalityCounts();
+        this.loadCriticalSummary();
+      });
+    this.loadCriticalSummary();
+  }
+
+  private loadCriticalSummary(): void {
+    const roles = this.userRoles();
+    if (!roles.includes('ADMIN') && !roles.includes('RADIOLOGIST')) return;
+    this.http.get<{ open: number; overdue: number }>('/api/v1/critical-results/summary')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: s => this.criticalSummary.set(s), error: () => { /* badge keeps last value */ } });
   }
 
   private loadModalityCounts(): void {
@@ -155,10 +176,20 @@ export class ShellComponent {
     const roles = this.userRoles();
     const items: NavItem[] = [];
     if (roles.includes('ADMIN')) {
-      items.push({ label: 'Dashboard', icon: 'dashboard', route: '/dashboard', section: 'Overview' });
+      items.push({ label: 'Statistics', icon: 'insights',      route: '/dashboard',  section: 'Overview' });
+      items.push({ label: 'Monitoring', icon: 'monitor_heart', route: '/monitoring' });
     }
     items.push({ label: 'Worklist',    icon: 'list',          route: '/worklist',
                  section: roles.includes('ADMIN') ? undefined : 'Clinical' });
+    if (roles.includes('ADMIN') || roles.includes('RADIOLOGIST')) {
+      const c = this.criticalSummary();
+      items.push({ label: 'Critical Results', icon: 'priority_high', route: '/critical-results',
+                   section: roles.includes('ADMIN') ? undefined : 'Clinical',
+                   badge: c.open, badgeAlert: c.overdue > 0 });
+    }
+    if (roles.includes('ADMIN') || roles.includes('TECHNICIAN') || roles.includes('RADIOLOGIST')) {
+      items.push({ label: 'Scanner Worklist', icon: 'event_note', route: '/scanner-worklist' });
+    }
     // Clinical workflow items (all authenticated users)
     items.push(
       { label: 'Report Templates', icon: 'description',    route: '/report-templates', section: 'Clinical' },

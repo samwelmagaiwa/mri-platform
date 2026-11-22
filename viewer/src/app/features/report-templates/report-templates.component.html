@@ -1,78 +1,48 @@
-<div class="rt-page">
-  <mat-toolbar class="rt-toolbar">
-    <mat-icon>description</mat-icon>
-    <h1>Report Templates</h1>
+<div class="table-holder">
+
+  <mat-toolbar class="table-header">
+    <mat-icon class="header-icon">description</mat-icon>
+    <h1 class="header-title">Report Templates</h1>
     <span class="spacer"></span>
     @if (auth.isAdmin()) {
-      <button mat-flat-button color="primary" (click)="cancelEdit(); editingId.set('new')">
-        <mat-icon>add</mat-icon> New Template
+      <button mat-stroked-button class="header-btn" (click)="openCreateDialog()">
+        <mat-icon>add</mat-icon><span class="btn-label"> New Template</span>
       </button>
     }
   </mat-toolbar>
 
-  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+  @if (loading()) { <mat-progress-bar class="loading-bar" mode="indeterminate"></mat-progress-bar> }
 
-  @if (editingId() !== null) {
-    <mat-card class="rt-form-card">
-      <mat-card-header>
-        <mat-card-title>{{ editingId() === 'new' ? 'New Template' : 'Edit Template' }}</mat-card-title>
-      </mat-card-header>
-      <mat-card-content>
-        <form [formGroup]="form" class="rt-form">
-          <mat-form-field appearance="outline" class="rt-name">
-            <mat-label>Name</mat-label>
-            <input matInput formControlName="name" placeholder="e.g. Brain MRI — Routine">
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>Modality (optional)</mat-label>
-            <mat-select formControlName="modality">
-              @for (m of modalityOptions; track m) {
-                <mat-option [value]="m">{{ m || 'All modalities' }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-          <mat-form-field appearance="outline" class="rt-body">
-            <mat-label>Template body</mat-label>
-            <textarea matInput formControlName="body" rows="8"
-                      placeholder="TECHNIQUE:\n\nFINDINGS:\n\nIMPRESSION:"></textarea>
-          </mat-form-field>
-        </form>
-      </mat-card-content>
-      <mat-card-actions align="end">
-        <button mat-stroked-button (click)="cancelEdit()">Cancel</button>
-        <button mat-flat-button color="primary" [disabled]="saving()" (click)="save()">
-          {{ saving() ? 'Saving…' : 'Save' }}
-        </button>
-      </mat-card-actions>
-    </mat-card>
-  }
-
-  <div class="rt-grid">
-    @for (t of templates(); track t.id) {
-      <mat-card class="rt-card">
-        <mat-card-header>
-          <mat-card-title>{{ t.name }}</mat-card-title>
-          @if (t.modality) {
-            <mat-card-subtitle><span class="modality-chip">{{ t.modality }}</span></mat-card-subtitle>
+  <div class="table-container">
+    <div class="rt-grid">
+      @for (t of templates(); track t.id) {
+        <div class="rt-card">
+          <div class="rt-card__head">
+            <span class="rt-card__name">{{ t.name }}</span>
+            @if (t.modality) {
+              <span class="mod-chip">{{ t.modality }}</span>
+            }
+          </div>
+          <pre class="rt-card__preview">{{ t.body }}</pre>
+          @if (auth.isAdmin()) {
+            <div class="rt-card__actions actions">
+              <button mat-icon-button matTooltip="Edit" (click)="openEditDialog(t)">
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button mat-icon-button matTooltip="Delete" color="warn" (click)="delete(t)">
+                <mat-icon>delete</mat-icon>
+              </button>
+            </div>
           }
-        </mat-card-header>
-        <mat-card-content>
-          <pre class="rt-preview">{{ t.body }}</pre>
-        </mat-card-content>
-        @if (auth.isAdmin()) {
-          <mat-card-actions>
-            <button mat-icon-button matTooltip="Edit" (click)="startEdit(t)">
-              <mat-icon>edit</mat-icon>
-            </button>
-            <button mat-icon-button matTooltip="Delete" color="warn" (click)="delete(t)">
-              <mat-icon>delete</mat-icon>
-            </button>
-          </mat-card-actions>
-        }
-      </mat-card>
-    }
-    @empty {
-      <p class="empty-msg">No templates yet. Create one above.</p>
-    }
+        </div>
+      }
+      @empty {
+        <div class="rt-empty">
+          <mat-icon>description</mat-icon>
+          <p>No templates yet. Click "New Template" to create one.</p>
+        </div>
+      }
+    </div>
   </div>
+
 </div>

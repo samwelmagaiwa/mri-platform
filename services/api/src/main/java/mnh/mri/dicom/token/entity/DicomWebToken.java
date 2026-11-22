@@ -41,6 +41,10 @@ public class DicomWebToken {
   @Column(name = "study_uid", length = 128, updatable = false)
   private String studyUid;
 
+  /** Comma-separated SeriesInstanceUIDs a launch token is limited to; {@code null} = whole study. */
+  @Column(name = "series_uids", columnDefinition = "TEXT", updatable = false)
+  private String seriesUids;
+
   @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt = Instant.now();
 

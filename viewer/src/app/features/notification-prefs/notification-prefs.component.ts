@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
+import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -16,17 +17,18 @@ interface NotifPrefs { emailOnReportSigned: boolean; emailOnStatArrived: boolean
   imports: [
     CommonModule,
     MatButtonModule, MatCardModule, MatIconModule,
-    MatSlideToggleModule, MatProgressBarModule,
+    MatSlideToggleModule, MatProgressBarModule, MatToolbarModule,
   ],
   template: `
-    <mat-card class="notif-card">
-      <mat-card-header>
-        <mat-icon mat-card-avatar>notifications</mat-icon>
-        <mat-card-title>Email Notifications</mat-card-title>
-        <mat-card-subtitle>Manage what emails you receive</mat-card-subtitle>
-      </mat-card-header>
-      @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
-      <mat-card-content>
+    <div class="table-holder">
+      <mat-toolbar class="table-header">
+        <mat-icon class="header-icon">notifications</mat-icon>
+        <h1 class="header-title">Email Notifications</h1>
+        <span class="spacer"></span>
+      </mat-toolbar>
+      @if (loading()) { <mat-progress-bar class="loading-bar" mode="indeterminate"></mat-progress-bar> }
+      <div class="notif-body">
+        <p class="notif-sub">Manage what email alerts you receive from the system.</p>
         <div class="notif-row">
           <div class="notif-desc">
             <strong>Report signed</strong>
@@ -45,17 +47,31 @@ interface NotifPrefs { emailOnReportSigned: boolean; emailOnStatArrived: boolean
                             (change)="toggle('emailOnStatArrived', $event.checked)">
           </mat-slide-toggle>
         </div>
-      </mat-card-content>
-    </mat-card>
+      </div>
+    </div>
   `,
   styles: [`
-    .notif-card { max-width: 560px; }
-    .notif-row { display: flex; align-items: center; gap: 16px; padding: 16px 0; border-bottom: 1px solid #eceff1;
-      &:last-child { border-bottom: none; } }
-    .notif-desc { flex: 1; display: flex; flex-direction: column; gap: 2px;
-      strong { font-size: .9rem; color: #263238; }
-      span   { font-size: .8rem; color: #78909c; }
+    :host { display: block; }
+    .table-holder { background: #fff; border: 1px solid #327ebd; margin-bottom: 24px; }
+    .table-header {
+      background: #327ebd; color: #fff; min-height: 64px; padding: 0 12px 0 20px; gap: 10px;
+      .header-icon { font-size: 28px; width: 28px; height: 28px; }
+      .header-title { font-size: 1.35rem; font-weight: 400; margin: 0; }
+      .spacer { flex: 1 1 auto; }
     }
+    .loading-bar { height: 3px; }
+    .notif-body { padding: 20px 24px; }
+    .notif-sub { margin: 0 0 20px; font-size: .88rem; color: #546e7a; }
+    .notif-row {
+      display: flex; align-items: center; gap: 16px;
+      padding: 16px 0; border-bottom: 1px solid #eceff1;
+    }
+    .notif-row:last-child { border-bottom: none; }
+    .notif-desc {
+      flex: 1; display: flex; flex-direction: column; gap: 4px;
+    }
+    .notif-desc strong { font-size: .92rem; color: #263238; font-weight: 600; }
+    .notif-desc span   { font-size: .82rem; color: #78909c; }
   `],
 })
 export class NotificationPrefsComponent implements OnInit {

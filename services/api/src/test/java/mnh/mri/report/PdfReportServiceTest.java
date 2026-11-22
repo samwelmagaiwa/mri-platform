@@ -27,14 +27,16 @@ class PdfReportServiceTest {
     study.setPatientName("MWANGI^AMINA");
     study.setPatientId("MRN-001");
     study.setModality("MR");
-    study.setStudyDate("20240115");
+    study.setStudyDate(java.time.LocalDate.of(2024, 1, 15));
 
     Report report = new Report();
     report.setId(UUID.randomUUID());
     report.setStudy(study);
     report.setContent("TECHNIQUE: Brain MRI 3T without contrast.\n\nFINDINGS: Normal brain.");
     report.setImpression("No acute intracranial abnormality.");
-    report.setAuthorUsername("dr.osei");
+    mnh.mri.auth.entity.User author = new mnh.mri.auth.entity.User();
+    author.setUsername("dr.osei");
+    report.setAuthor(author);
     report.setSignedAt(Instant.now());
     report.setPdfVersion(1);
 

@@ -153,8 +153,7 @@ $page:        #eef0f6;
 // Single column: the patient / study / AI panels live on the Study details page
 .re-body {
   display: block;
-  max-width: 1200px;
-  margin: 0 auto;
+  width: 100%;
 }
 
 .re-details-btn {

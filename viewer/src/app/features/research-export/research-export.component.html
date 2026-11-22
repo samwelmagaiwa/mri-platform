@@ -1,73 +1,130 @@
-<div class="re-page">
-  <mat-toolbar class="re-toolbar">
-    <mat-icon>science</mat-icon>
-    <h1>Research Data Export</h1>
+<div class="table-holder">
+
+  <!-- Blue header -->
+  <mat-toolbar class="table-header">
+    <mat-icon class="header-icon">science</mat-icon>
+    <h1 class="header-title">Research Data Export</h1>
     <span class="spacer"></span>
     @if (auth.isAdmin()) {
-      <mat-button-toggle-group [value]="viewMode()" (change)="onModeChange($event.value)">
+      <mat-button-toggle-group [value]="viewMode()" (change)="onModeChange($event.value)" class="re-toggle"
+                               aria-label="Which requests to show">
         <mat-button-toggle value="mine">My requests</mat-button-toggle>
         <mat-button-toggle value="pending">Pending approval</mat-button-toggle>
+        <mat-button-toggle value="all">All</mat-button-toggle>
       </mat-button-toggle-group>
     }
-    <button mat-icon-button (click)="load()" matTooltip="Refresh"><mat-icon>refresh</mat-icon></button>
+    <button mat-icon-button class="header-btn" (click)="load()" matTooltip="Refresh" aria-label="Refresh">
+      <mat-icon>refresh</mat-icon>
+    </button>
   </mat-toolbar>
 
-  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+  @if (loading()) { <mat-progress-bar class="loading-bar" mode="indeterminate"></mat-progress-bar> }
 
-  <mat-card class="re-form-card">
-    <mat-card-header>
-      <mat-card-title>New Export Request</mat-card-title>
-    </mat-card-header>
-    <mat-card-content>
-      <form [formGroup]="form" class="re-form">
-        <mat-form-field appearance="outline">
-          <mat-label>Study title</mat-label>
-          <input matInput formControlName="title">
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Purpose / description</mat-label>
-          <textarea matInput formControlName="description" rows="3"></textarea>
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Inclusion criteria (optional)</mat-label>
-          <textarea matInput formControlName="criteria" rows="2"
-                    placeholder="e.g. Adult patients, brain MRI, 2023-2024"></textarea>
-        </mat-form-field>
-      </form>
-    </mat-card-content>
-    <mat-card-actions align="end">
-      <button mat-flat-button color="primary" [disabled]="submitting()" (click)="submit()">
-        {{ submitting() ? 'Submitting…' : 'Submit request' }}
+  <!-- New request form -->
+  <form class="form-panel" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="form-panel-title"><mat-icon>add_circle_outline</mat-icon> New export request</div>
+    <p class="re-hint">
+      An administrator reviews each request. Once approved, the platform builds a ZIP of
+      <strong>de-identified</strong> DICOM images (names, IDs, dates and UIDs replaced) that you can download here.
+    </p>
+    <div class="form-grid re-grid">
+      <mat-form-field appearance="outline">
+        <mat-label>Title</mat-label>
+        <input matInput formControlName="title" maxlength="160" placeholder="Glioma volumetry pilot">
+        @if (form.controls.title.invalid && form.controls.title.touched) { <mat-error>A title is required</mat-error> }
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Inclusion criteria (optional)</mat-label>
+        <input matInput formControlName="criteria" placeholder="Adults, brain MRI with contrast, 2025–2026">
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="span-all">
+        <mat-label>Purpose and ethics approval reference</mat-label>
+        <textarea matInput formControlName="purpose" rows="2"
+                  placeholder="e.g. MUHAS-REC-2026-123 — validation of tumour segmentation"></textarea>
+        @if (form.controls.purpose.invalid && form.controls.purpose.touched) { <mat-error>Describe the purpose</mat-error> }
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="span-all">
+        <mat-label>Studies</mat-label>
+        <textarea matInput formControlName="studies" rows="4"
+                  placeholder="One per line: accession number or Study Instance UID"></textarea>
+        <mat-hint>{{ studyRefs().length }} / {{ maxStudies }} studies</mat-hint>
+        @if (form.controls.studies.invalid && form.controls.studies.touched) { <mat-error>List at least one study</mat-error> }
+      </mat-form-field>
+    </div>
+    @if (tooManyStudies()) {
+      <p class="re-warn"><mat-icon>warning</mat-icon> At most {{ maxStudies }} studies per request — split the cohort.</p>
+    }
+    <div class="form-actions">
+      <button type="submit" mat-flat-button color="primary" [disabled]="submitting() || tooManyStudies()">
+        <mat-icon>send</mat-icon> {{ submitting() ? 'Submitting…' : 'Submit for approval' }}
       </button>
-    </mat-card-actions>
-  </mat-card>
+    </div>
+  </form>
 
-  <div class="re-list">
-    @for (r of requests(); track r.id) {
-      <mat-card class="re-request-card">
-        <mat-card-header>
-          <mat-card-title>{{ r.title }}</mat-card-title>
-          <mat-card-subtitle>Requested {{ formatDate(r.createdAt) }}</mat-card-subtitle>
-          <span class="re-status" [ngClass]="statusClass(r.status)">{{ r.status }}</span>
-        </mat-card-header>
-        <mat-card-content>
-          <p>{{ r.description }}</p>
-          @if (r.criteria) { <small class="re-criteria">Criteria: {{ r.criteria }}</small> }
-        </mat-card-content>
-        @if (auth.isAdmin() && r.status === 'PENDING') {
-          <mat-card-actions>
-            <button mat-flat-button color="primary" (click)="review(r.id, 'APPROVED')">
-              <mat-icon>check</mat-icon> Approve
-            </button>
-            <button mat-stroked-button color="warn" (click)="review(r.id, 'REJECTED')">
-              <mat-icon>close</mat-icon> Reject
-            </button>
-          </mat-card-actions>
-        }
-      </mat-card>
-    }
-    @empty {
-      @if (!loading()) { <p class="re-empty">No requests found.</p> }
-    }
+  <!-- Requests list -->
+  <div class="table-container">
+    <div class="re-cards">
+      @for (r of requests(); track r.id) {
+        <article class="re-card">
+          <div class="re-card__head">
+            <span class="re-card__title">{{ r.title }}</span>
+            <span class="status-pill" [ngClass]="statusClass(r.status)">
+              <span class="dot" [class.pulse]="r.status === 'EXPORTING'"></span>{{ r.status }}
+            </span>
+          </div>
+          <p class="re-card__desc">{{ r.purpose }}</p>
+          @if (r.criteria) {
+            <p class="re-card__criteria"><mat-icon>filter_list</mat-icon> {{ r.criteria }}</p>
+          }
+          <dl class="re-card__meta">
+            <div><dt>Studies</dt><dd>{{ r.studyCount }}</dd></div>
+            @if (viewMode() !== 'mine' && r.requesterName) { <div><dt>Requested by</dt><dd>{{ r.requesterName }}</dd></div> }
+            <div><dt>Requested</dt><dd>{{ formatDate(r.createdAt) }}</dd></div>
+            @if (r.reviewedAt) { <div><dt>Reviewed</dt><dd>{{ formatDate(r.reviewedAt) }}</dd></div> }
+            @if (r.status === 'EXPORTED') {
+              <div><dt>Images</dt><dd>{{ r.instanceCount | number }}</dd></div>
+              <div><dt>Size</dt><dd>{{ formatSize(r.fileSizeBytes) }}</dd></div>
+            }
+          </dl>
+          @if (r.reviewComment) {
+            <p class="re-card__note"><mat-icon>comment</mat-icon> {{ r.reviewComment }}</p>
+          }
+          @if (r.status === 'EXPORTING') {
+            <mat-progress-bar mode="indeterminate" class="re-card__progress"></mat-progress-bar>
+            <p class="re-card__criteria">De-identifying images — this can take several minutes.</p>
+          }
+          @if (r.status === 'FAILED' && r.errorMessage) {
+            <p class="re-card__error"><mat-icon>error_outline</mat-icon> {{ r.errorMessage }}</p>
+          }
+          <div class="re-card__foot">
+            <div class="actions">
+              @if (canDownload(r)) {
+                <button mat-flat-button color="primary" (click)="download(r)">
+                  <mat-icon>download</mat-icon> Download dataset
+                </button>
+              }
+              @if (auth.isAdmin() && r.status === 'PENDING') {
+                <button mat-flat-button class="btn-green" (click)="review(r, true)">
+                  <mat-icon>check</mat-icon> Approve
+                </button>
+                <button mat-stroked-button color="warn" (click)="review(r, false)">
+                  <mat-icon>close</mat-icon> Reject
+                </button>
+              }
+              @if (auth.isAdmin() && r.status === 'FAILED') {
+                <button mat-stroked-button (click)="retry(r)"><mat-icon>replay</mat-icon> Retry export</button>
+              }
+            </div>
+          </div>
+        </article>
+      }
+      @if (requests().length === 0 && !loading()) {
+        <div class="re-empty-row">
+          <mat-icon>inbox</mat-icon>
+          <p>No requests found.</p>
+        </div>
+      }
+    </div>
   </div>
+
 </div>

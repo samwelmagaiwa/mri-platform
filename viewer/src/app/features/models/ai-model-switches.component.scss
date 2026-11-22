@@ -1,5 +1,14 @@
 :host { display: block; margin-bottom: 24px; }
 
+// Opened as the "AI models on / off" pop-up: no page spacing or extra shadow,
+// header stays put while the list scrolls.
+:host(.in-dialog) {
+  margin-bottom: 0;
+
+  .switches { box-shadow: none; border-radius: 0; display: flex; flex-direction: column; max-height: 85vh; }
+  .model-list { overflow-y: auto; }
+}
+
 .switches {
   background: #fff;
   border-radius: 4px;

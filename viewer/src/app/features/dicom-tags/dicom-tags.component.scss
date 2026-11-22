@@ -13,8 +13,6 @@ $line:        #e3e6f0;
 $mono:        'Roboto Mono', ui-monospace, monospace;
 
 .dt-root {
-  max-width: 1500px;
-  margin: 0 auto;
   padding: 20px 24px 32px;
   @media (max-width: 700px) { padding: 12px; }
 }

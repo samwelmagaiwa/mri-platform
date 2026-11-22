@@ -5,12 +5,15 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.UUID;
+import mnh.mri.common.ClientInfo;
 import mnh.mri.report.dto.AddendumRequest;
 import mnh.mri.report.dto.ReportDto;
 import mnh.mri.report.dto.ReportSaveRequest;
 import mnh.mri.report.pdf.PdfReportService;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -33,14 +36,17 @@ public class ReportController {
     this.pdfService = pdfService;
   }
 
-  @Operation(summary = "Get report for a study")
+  @Operation(summary = "Get report for a study",
+      description = "204 when no report has been written yet — the normal state of a new study.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "Report with addenda"),
-    @ApiResponse(responseCode = "404", description = "No report found for this study"),
+    @ApiResponse(responseCode = "204", description = "No report written for this study yet"),
   })
   @GetMapping
   public ResponseEntity<ReportDto> getReport(@PathVariable UUID studyId) {
-    return ResponseEntity.ok(reportService.getReport(studyId));
+    return reportService.findReport(studyId)
+        .map(ResponseEntity::ok)
+        .orElseGet(() -> ResponseEntity.noContent().build());
   }
 
   @Operation(
@@ -89,18 +95,28 @@ public class ReportController {
   }
 
   @Operation(summary = "Download signed report as PDF",
-      description = "Returns the report as a PDF file. The report must be SIGNED.")
+      description = "Returns the report as a PDF file. The report must be SIGNED. "
+          + "`inline=true` asks the browser to display it (used for printing) instead of saving it. "
+          + "Every download is recorded in the audit log (REPORT_PDF_DOWNLOADED / REPORT_PDF_PRINTED).")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "PDF file"),
-    @ApiResponse(responseCode = "404", description = "No signed report for this study"),
+    @ApiResponse(responseCode = "400", description = "Report is not signed yet"),
+    @ApiResponse(responseCode = "404", description = "No report for this study"),
   })
   @GetMapping(value = "/pdf", produces = "application/pdf")
-  public ResponseEntity<byte[]> downloadPdf(@PathVariable UUID studyId) {
-    byte[] pdf = reportService.generatePdf(studyId, pdfService);
+  public ResponseEntity<byte[]> downloadPdf(
+      @PathVariable UUID studyId,
+      @RequestParam(defaultValue = "false") boolean inline,
+      HttpServletRequest request) {
+    byte[] pdf = reportService.generatePdf(
+        studyId, pdfService, currentUserId(), inline, ClientInfo.ip(request), ClientInfo.userAgent(request));
+    String filename = "report-" + studyId + ".pdf";
     HttpHeaders headers = new HttpHeaders();
     headers.setContentType(MediaType.APPLICATION_PDF);
-    headers.setContentDisposition(
-        ContentDisposition.attachment().filename("report-" + studyId + ".pdf").build());
+    headers.setContentDisposition(inline
+        ? ContentDisposition.inline().filename(filename).build()
+        : ContentDisposition.attachment().filename(filename).build());
+    headers.setCacheControl(CacheControl.noStore());
     return ResponseEntity.ok().headers(headers).body(pdf);
   }
 

@@ -54,6 +54,13 @@ public class AuditService {
         .map(AuditLogDto::from);
   }
 
+  /** Raw entries for export, oldest-first within the page order given by {@code pageable}. */
+  @Transactional(readOnly = true)
+  public Page<AuditLog> queryEntities(
+      UUID userId, String action, String resourceType, Instant from, Instant to, Pageable pageable) {
+    return auditRepo.findAll(buildSpec(userId, action, resourceType, from, to), pageable);
+  }
+
   private Specification<AuditLog> buildSpec(
       UUID userId, String action, String resourceType, Instant from, Instant to) {
     return (root, query, cb) -> {
@@ -79,6 +86,7 @@ public class AuditService {
 
   private String sanitizeUserAgent(String userAgent) {
     if (userAgent == null) return null;
-    return userAgent.replaceAll("[\\p{Cntrl}]", "").substring(0, Math.min(userAgent.length(), 500));
+    String clean = userAgent.replaceAll("[\\p{Cntrl}]", "");
+    return clean.substring(0, Math.min(clean.length(), 500));
   }
 }

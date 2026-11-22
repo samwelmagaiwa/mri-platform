@@ -1,0 +1,89 @@
+:host {
+  --vr-bg: #eef2f7;
+  --vr-card: #ffffff;
+  --vr-text: #263238;
+  --vr-muted: #607d8b;
+  --vr-border: #dde3ee;
+  --vr-ok: #2e7d32;
+  --vr-ok-bg: #e8f5e9;
+  --vr-bad: #c62828;
+  --vr-bad-bg: #ffebee;
+  --vr-accent: #327ebd;
+  display: block;
+}
+
+.vr-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 32px 16px;
+  background: var(--vr-bg);
+  color: var(--vr-text);
+}
+
+.vr-card {
+  width: 100%;
+  max-width: 560px;
+  background: var(--vr-card);
+  border: 1px solid var(--vr-border);
+  border-radius: 10px;
+  padding: 24px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .06);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.vr-head {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  h1 { margin: 0; font-size: 1.3rem; font-weight: 600; }
+  p { margin: 4px 0 0; color: var(--vr-muted); font-size: .9rem; }
+  &__icon { color: var(--vr-accent); font-size: 36px; width: 36px; height: 36px; }
+}
+
+.vr-result {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  mat-icon { flex: none; font-size: 28px; width: 28px; height: 28px; }
+  div { display: flex; flex-direction: column; gap: 4px; }
+  strong { font-size: 1.05rem; }
+  span { font-size: .88rem; line-height: 1.45; }
+
+  &--ok  { background: var(--vr-ok-bg);  color: var(--vr-ok); }
+  &--bad { background: var(--vr-bad-bg); color: var(--vr-bad); }
+}
+
+.vr-details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 16px;
+  margin: 0;
+  font-size: .92rem;
+  dt { color: var(--vr-muted); }
+  dd { margin: 0; overflow-wrap: anywhere; }
+}
+
+.vr-muted { color: var(--vr-muted); font-size: .8rem; }
+.vr-warn  { display: block; color: #e65100; font-size: .82rem; margin-top: 2px; }
+
+.vr-form {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  mat-form-field { flex: 1 1 240px; }
+  button { margin-top: 8px; }
+}
+
+.vr-foot {
+  border-top: 1px solid var(--vr-border);
+  padding-top: 12px;
+  font-size: .78rem;
+  color: var(--vr-muted);
+  text-align: center;
+}

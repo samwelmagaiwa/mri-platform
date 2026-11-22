@@ -6,7 +6,6 @@ import {
   computed,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -21,7 +20,22 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { catchError, of } from 'rxjs';
+import { AddEditDicomNodeDialogComponent } from './add-edit-dicom-node-dialog.component';
+import { RemoteSearchDialogComponent } from './remote-search-dialog.component';
+
+export type DicomNodeType = 'SCANNER' | 'REMOTE_PACS' | 'PRINTER' | 'WORKSTATION';
+
+/** What a node may do on our PACS (mirrors the API's DicomNodePermissions). */
+export interface DicomNodePermissions {
+  store: boolean;
+  worklist: boolean;
+  find: boolean;
+  move: boolean;
+  get: boolean;
+  storageCommitment: boolean;
+}
 
 export interface DicomNode {
   name: string;
@@ -29,7 +43,9 @@ export interface DicomNode {
   host: string;
   port: number;
   manufacturer: string | null;
-  nodeType: 'SCANNER' | 'REMOTE_PACS' | 'PRINTER' | 'WORKSTATION';
+  /** UNKNOWN: registered in the PACS before node types were stored — edit it to set one. */
+  nodeType: DicomNodeType | 'UNKNOWN';
+  permissions: DicomNodePermissions;
 }
 
 export interface EchoResult {
@@ -54,12 +70,10 @@ type PanelMode = 'list' | 'add' | 'edit';
   standalone: true,
   imports: [
     CommonModule,
-    ReactiveFormsModule,
     MatButtonModule,
     MatIconModule,
     MatInputModule,
     MatFormFieldModule,
-    MatSelectModule,
     MatProgressSpinnerModule,
     MatTooltipModule,
     MatToolbarModule,
@@ -67,20 +81,18 @@ type PanelMode = 'list' | 'add' | 'edit';
     MatProgressBarModule,
     MatSortModule,
     MatPaginatorModule,
+    MatDialogModule,
   ],
   templateUrl: './dicom-nodes.component.html',
   styleUrl: './dicom-nodes.component.scss',
 })
 export class DicomNodesComponent implements OnInit {
   private readonly http = inject(HttpClient);
-  private readonly fb = inject(FormBuilder);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
 
   readonly loading = signal(false);
-  readonly saving = signal(false);
   readonly nodes = signal<NodeState[]>([]);
-  readonly mode = signal<PanelMode>('list');
-  readonly editingName = signal<string | null>(null);
 
   readonly nodeTypes = [
     { value: 'SCANNER',     label: 'MRI / CT Scanner', icon: 'sensors' },
@@ -88,31 +100,6 @@ export class DicomNodesComponent implements OnInit {
     { value: 'PRINTER',     label: 'DICOM Printer',     icon: 'print' },
     { value: 'WORKSTATION', label: 'Workstation',        icon: 'desktop_windows' },
   ];
-
-  readonly manufacturers = [
-    'Siemens Healthineers',
-    'GE HealthCare',
-    'Philips Healthcare',
-    'Canon Medical',
-    'Hitachi Medical',
-    'Fujifilm',
-    'Agfa HealthCare',
-    'Carestream Health',
-    'Generic',
-  ];
-
-  readonly form = this.fb.nonNullable.group({
-    name:         ['', [Validators.required, Validators.maxLength(64),
-                        Validators.pattern(/^[A-Za-z0-9_-]+$/)]],
-    aet:          ['', [Validators.required, Validators.maxLength(16)]],
-    host:         ['', [Validators.required, Validators.maxLength(255)]],
-    port:         [104, [Validators.required, Validators.min(1), Validators.max(65535)]],
-    manufacturer: ['Generic'],
-    nodeType:     ['SCANNER' as string, Validators.required],
-  });
-
-  readonly isEditing = computed(() => this.mode() === 'edit');
-  readonly showForm  = computed(() => this.mode() !== 'list');
 
   readonly onlineCnt  = computed(() => this.nodes().filter(n => n.status === 'online').length);
   readonly offlineCnt = computed(() => this.nodes().filter(n => n.status === 'offline').length);
@@ -193,62 +180,48 @@ export class DicomNodesComponent implements OnInit {
     });
   }
 
-  openAdd(): void {
-    this.form.reset({
-      name: '', aet: '', host: '', port: 104, manufacturer: 'Generic', nodeType: 'SCANNER',
-    });
-    this.editingName.set(null);
-    this.mode.set('add');
-  }
-
-  openEdit(ns: NodeState): void {
-    this.form.reset({
-      name:         ns.node.name,
-      aet:          ns.node.aet,
-      host:         ns.node.host,
-      port:         ns.node.port,
-      manufacturer: ns.node.manufacturer ?? 'Generic',
-      nodeType:     ns.node.nodeType,
-    });
-    this.editingName.set(ns.node.name);
-    this.mode.set('edit');
-  }
-
-  cancelForm(): void {
-    this.mode.set('list');
-    this.editingName.set(null);
-  }
-
-  save(): void {
-    if (this.form.invalid) { this.form.markAllAsTouched(); return; }
-    this.saving.set(true);
-    const v = this.form.getRawValue();
-    const payload = { ...v, port: Number(v.port) };
-    const req$ = this.isEditing()
-      ? this.http.put<DicomNode>(`/api/v1/dicom-nodes/${this.editingName()}`, payload)
-      : this.http.post<DicomNode>('/api/v1/dicom-nodes', payload);
-
-    req$.subscribe({
-      next: saved => {
-        if (this.isEditing()) {
-          this.nodes.update(list => list.map(ns =>
-            ns.node.name === this.editingName()
-              ? { node: saved, status: 'unknown', latency: -1 }
-              : ns));
-          this.snackBar.open(`Node "${saved.name}" updated`, 'OK', { panelClass: 'snack-success' });
-        } else {
-          this.nodes.update(list => [...list, { node: saved, status: 'unknown', latency: -1 }]);
-          this.snackBar.open(`Node "${saved.name}" added`, 'OK', { panelClass: 'snack-success' });
+  openAddDialog(): void {
+    this.dialog.open(AddEditDicomNodeDialogComponent, { width: '560px', data: {} })
+      .afterClosed().subscribe((res?: { action: string; node: DicomNode }) => {
+        if (res?.action === 'created') {
+          this.nodes.update(list => [...list, { node: res.node, status: 'unknown', latency: -1 }]);
         }
-        this.saving.set(false);
-        this.mode.set('list');
-        this.editingName.set(null);
-      },
-      error: err => {
-        this.snackBar.open(err.error?.message ?? 'Failed to save node', 'Dismiss', { panelClass: 'snack-error' });
-        this.saving.set(false);
-      },
+      });
+  }
+
+  openRemoteSearch(ns: NodeState): void {
+    this.dialog.open(RemoteSearchDialogComponent, {
+      width: '960px', maxWidth: '100vw', data: { node: ns.node },
     });
+  }
+
+  /** e.g. "Send · Worklist · Commit" — what the node may do on our PACS. */
+  permissionSummary(n: DicomNode): string {
+    const p = n.permissions;
+    if (!p) return '';
+    const parts = [p.store && 'Send', p.worklist && 'Worklist', p.storageCommitment && 'Commit',
+      p.find && 'Search', p.move && 'Move', p.get && 'Get'].filter(Boolean);
+    return parts.length ? parts.join(' · ') : 'Echo only';
+  }
+
+  permissionTooltip(n: DicomNode): string {
+    const p = n.permissions;
+    if (!p) return '';
+    return [
+      `Send images: ${p.store ? 'yes' : 'no'}`, `Read worklist: ${p.worklist ? 'yes' : 'no'}`,
+      `Storage commitment: ${p.storageCommitment ? 'yes' : 'no'}`, `Search archive: ${p.find ? 'yes' : 'no'}`,
+      `Request sends (C-MOVE): ${p.move ? 'yes' : 'no'}`, `Pull (C-GET): ${p.get ? 'yes' : 'no'}`,
+    ].join(' | ');
+  }
+
+  openEditDialog(ns: NodeState): void {
+    this.dialog.open(AddEditDicomNodeDialogComponent, { width: '560px', data: { node: ns.node } })
+      .afterClosed().subscribe((res?: { action: string; node: DicomNode }) => {
+        if (res?.action === 'updated') {
+          this.nodes.update(list => list.map(n =>
+            n.node.name === ns.node.name ? { node: res.node, status: 'unknown', latency: -1 } : n));
+        }
+      });
   }
 
   delete(ns: NodeState): void {
@@ -298,15 +271,4 @@ export class DicomNodesComponent implements OnInit {
   }
 
   trackByName(_: number, ns: NodeState): string { return ns.node.name; }
-
-  fieldError(field: string): string {
-    const ctrl = this.form.get(field);
-    if (!ctrl?.touched || !ctrl.errors) return '';
-    if (ctrl.errors['required']) return 'Required';
-    if (ctrl.errors['maxlength']) return `Max ${ctrl.errors['maxlength'].requiredLength} characters`;
-    if (ctrl.errors['min']) return `Min value is ${ctrl.errors['min'].min}`;
-    if (ctrl.errors['max']) return `Max value is ${ctrl.errors['max'].max}`;
-    if (ctrl.errors['pattern']) return 'Only letters, digits, hyphens and underscores allowed';
-    return 'Invalid';
-  }
 }

@@ -40,6 +40,27 @@
   "DicomModalitiesInDatabase": true,
   "DicomModalities": {},
 
+  // ── Modality Worklist (scanner pulls today's scheduled patients, C-FIND) ──────
+  // Items are created by the API (worklist_entries table is the source of truth),
+  // stored in the PostgreSQL index, and carry a StudyInstanceUID chosen by the API
+  // so the arriving study can be matched to its order exactly.
+  "Worklists": {
+    "Enable": true,
+    "SaveInOrthancDatabase": true,
+    // Items without a station AE title are offered to every registered scanner of
+    // that modality; the API sets ScheduledStationAETitle when a scanner is chosen.
+    "FilterIssuerAet": false,
+    "LimitAnswers": 500,
+    "SetStudyInstanceUidIfMissing": true,
+    // The API is the only owner: it withdraws an item once the study is ingested.
+    // (If Orthanc also deleted on stable study, the API could briefly re-publish an
+    // exam that was just performed.) The 48 h delay only cleans up orphans if the
+    // API is down for a long time; the API re-publishes anything still open.
+    "DeleteWorklistsOnStableStudy": false,
+    "DeleteWorklistsDelay": 48,
+    "HousekeepingInterval": 60
+  },
+
   // A study is "stable" (and the API webhook fires) once no new instance has
   // arrived for this many seconds. MRI protocols can pause between sequences;
   // a late series re-triggers the webhook and the API enriches the record.
@@ -48,8 +69,24 @@
   "HttpPort": 8042,
   "HttpServerEnabled": true,
 
+  // DICOM files stay on disk (StorageDirectory); the index of patients, studies,
+  // series, instances, DICOM nodes and worklists lives in PostgreSQL, which scales
+  // to years of MRI (thousands of instances per study) far better than SQLite.
   "StorageDirectory": "/var/lib/orthanc/db",
-  "IndexDirectory": "/var/lib/orthanc/db",
+  "PostgreSQL": {
+    "EnableIndex": true,
+    "EnableStorage": false,
+    "Host": "postgres",
+    "Port": 5432,
+    "Database": "${ORTHANC_DB_NAME}",
+    "Username": "${ORTHANC_DB_USER}",
+    "Password": "${ORTHANC_DB_PASSWORD}",
+    "EnableSsl": false,
+    // false = several Orthanc instances may share this index (future high availability).
+    "Lock": false,
+    "MaximumConnectionRetries": 30,
+    "ConnectionRetryInterval": 2
+  },
 
   "LuaScripts": [
     "/etc/orthanc/lua/notify_api.lua"
