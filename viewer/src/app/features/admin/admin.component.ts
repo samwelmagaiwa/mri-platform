@@ -55,12 +55,12 @@ export const FEATURES: FeatureMeta[] = [
   { featureKey: 'audit_log',                                  label: 'Audit Log',                 icon: 'assignment'         },
 ];
 
-export const ALL_ROLES = ['ADMIN', 'RADIOLOGIST', 'TECHNICIAN', 'ML_ENGINEER', 'CLINICIAN'] as const;
+export const ALL_ROLES = ['ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'TECHNICIAN', 'ML_ENGINEER', 'CLINICIAN'] as const;
 export type AppRole = typeof ALL_ROLES[number];
 
 const ROLE_LABELS: Record<AppRole, string> = {
-  ADMIN: 'Admin', RADIOLOGIST: 'Radiologist', TECHNICIAN: 'Technician',
-  ML_ENGINEER: 'ML Engineer', CLINICIAN: 'Clinician',
+  ADMIN: 'Admin', RADIOLOGIST: 'Radiologist', RADIOLOGY_HOD: 'HOD',
+  TECHNICIAN: 'Technician', ML_ENGINEER: 'ML Engineer', CLINICIAN: 'Clinician',
 };
 
 interface SyncResult {
@@ -242,11 +242,12 @@ export class AdminComponent implements OnInit {
 
   roleClass(role: string): string {
     switch (role) {
-      case 'ADMIN':       return 'role-admin';
-      case 'RADIOLOGIST': return 'role-radiologist';
-      case 'TECHNICIAN':  return 'role-technician';
-      case 'ML_ENGINEER': return 'role-ml';
-      default:            return 'role-other';
+      case 'ADMIN':         return 'role-admin';
+      case 'RADIOLOGIST':   return 'role-radiologist';
+      case 'RADIOLOGY_HOD': return 'role-hod';
+      case 'TECHNICIAN':    return 'role-technician';
+      case 'ML_ENGINEER':   return 'role-ml';
+      default:              return 'role-other';
     }
   }
 

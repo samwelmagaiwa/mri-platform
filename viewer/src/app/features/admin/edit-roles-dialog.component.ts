@@ -10,11 +10,12 @@ import { UserSummary } from '../../core/models/user.model';
 export interface EditRolesDialogData { user: UserSummary; }
 
 const ALL_ROLES: { name: string; label: string; desc: string }[] = [
-  { name: 'ADMIN',       label: 'Admin',           desc: 'Full system access — user management, audit, monitoring' },
-  { name: 'RADIOLOGIST', label: 'Radiologist',      desc: 'Worklist, reports, critical results, DICOM viewer' },
-  { name: 'TECHNICIAN',  label: 'Technician',       desc: 'Upload, scanner worklist, study booking, disc burn' },
-  { name: 'ML_ENGINEER', label: 'ML Engineer',      desc: 'AI models, analytics, research exports' },
-  { name: 'CLINICIAN',   label: 'Referring Clinician', desc: 'View study details, AI findings, critical result acknowledgement' },
+  { name: 'ADMIN',         label: 'Admin',               desc: 'Full system access — user management, audit, monitoring' },
+  { name: 'RADIOLOGIST',   label: 'Radiologist',          desc: 'Worklist, reports, critical results, DICOM viewer' },
+  { name: 'RADIOLOGY_HOD', label: 'Radiology HOD',        desc: 'Head of Department — full radiology access plus audit, analytics and departments' },
+  { name: 'TECHNICIAN',    label: 'Technician',           desc: 'Upload, scanner worklist, study booking, disc burn' },
+  { name: 'ML_ENGINEER',   label: 'ML Engineer',          desc: 'AI models, analytics, research exports' },
+  { name: 'CLINICIAN',     label: 'Referring Clinician',  desc: 'View study details, AI findings, critical result acknowledgement' },
 ];
 
 @Component({
