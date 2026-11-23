@@ -23,11 +23,15 @@ public class FeaturePermissionService {
     @Transactional
     public List<FeaturePermissionDto> updateAll(List<FeaturePermissionDto> updates) {
         for (FeaturePermissionDto dto : updates) {
-            repo.findByFeatureKeyAndRole(dto.featureKey(), dto.role())
-                    .ifPresent(fp -> {
-                        fp.setAllowed(dto.allowed());
-                        repo.save(fp);
+            FeaturePermission fp = repo.findByFeatureKeyAndRole(dto.featureKey(), dto.role())
+                    .orElseGet(() -> {
+                        FeaturePermission n = new FeaturePermission();
+                        n.setFeatureKey(dto.featureKey());
+                        n.setRole(dto.role());
+                        return n;
                     });
+            fp.setAllowed(dto.allowed());
+            repo.save(fp);
         }
         return getAll();
     }

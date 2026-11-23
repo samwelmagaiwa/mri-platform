@@ -59,7 +59,7 @@ export const ALL_ROLES = ['ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'TECHNICIAN',
 export type AppRole = typeof ALL_ROLES[number];
 
 const ROLE_LABELS: Record<AppRole, string> = {
-  ADMIN: 'Admin', RADIOLOGIST: 'Radiologist', RADIOLOGY_HOD: 'HOD',
+  ADMIN: 'Admin', RADIOLOGIST: 'Radiologist', RADIOLOGY_HOD: 'R.HOD',
   TECHNICIAN: 'Technician', ML_ENGINEER: 'ML Engineer', CLINICIAN: 'Clinician',
 };
 
@@ -120,13 +120,16 @@ export class AdminComponent implements OnInit {
 
   togglePerm(featureKey: string, role: string): void {
     if (role === 'ADMIN') return; // Admin always has full access
-    this.draft.update((list) =>
-      list.map((p) =>
-        p.featureKey === featureKey && p.role === role
-          ? { ...p, allowed: !p.allowed }
-          : p,
-      ),
-    );
+    this.draft.update((list) => {
+      const existing = list.find((p) => p.featureKey === featureKey && p.role === role);
+      if (existing) {
+        return list.map((p) =>
+          p.featureKey === featureKey && p.role === role ? { ...p, allowed: !p.allowed } : p,
+        );
+      }
+      // Row absent from DB (e.g. new role not yet migrated) — add it as granted
+      return [...list, { featureKey, role, allowed: true }];
+    });
     this.permDirty.set(true);
     this.permSaved.set(false);
   }
