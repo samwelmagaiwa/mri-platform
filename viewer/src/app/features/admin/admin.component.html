@@ -105,6 +105,7 @@
     <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar>
   }
 
+  @if (!showPermMatrix()) {
   <div class="table-container">
     <div class="table-tools">
       <mat-button-toggle-group class="status-toggle" [value]="userFilter()"
@@ -212,4 +213,5 @@
                    aria-label="Select page of users">
     </mat-paginator>
   </div>
+  } <!-- /!showPermMatrix -->
 </div>
