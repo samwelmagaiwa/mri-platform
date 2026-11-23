@@ -1,7 +1,7 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -29,22 +29,27 @@ interface PeerReview {
   selector: 'app-peer-review',
   standalone: true,
   imports: [
-    CommonModule, MatCardModule, MatIconModule, MatButtonModule,
+    CommonModule, RouterLink, MatCardModule, MatIconModule, MatButtonModule,
     MatProgressSpinnerModule, MatTableModule, MatChipsModule,
     MatTooltipModule, MatDividerModule, MatSnackBarModule,
   ],
   template: `
 <div class="pr-wrap">
-  <div class="pr-header">
-    <mat-icon>rate_review</mat-icon>
-    <h1>Peer Reviews</h1>
+  <div class="pr-banner">
+    <div class="pr-banner-inner">
+      <div class="pr-icon-wrap"><mat-icon>rate_review</mat-icon></div>
+      <div>
+        <h1 class="pr-title">Peer Reviews</h1>
+        <p class="pr-subtitle">Review radiologist reports and flag discrepancies</p>
+      </div>
+    </div>
   </div>
-
+  <div class="pr-body">
   @if (loading()) {
-    <mat-spinner diameter="40"></mat-spinner>
+    <div class="center-spinner"><mat-spinner diameter="40"></mat-spinner></div>
   } @else if (reviews().length === 0) {
     <div class="empty-state">
-      <mat-icon>check_circle</mat-icon>
+      <mat-icon>check_circle_outline</mat-icon>
       <p>No pending peer reviews.</p>
     </div>
   } @else {
@@ -74,7 +79,7 @@ interface PeerReview {
       <ng-container matColumnDef="status">
         <th mat-header-cell *matHeaderCellDef>Status</th>
         <td mat-cell *matCellDef="let r">
-          <mat-chip [color]="chipColor(r.status)" highlighted>{{ r.status }}</mat-chip>
+          <span [class]="'pr-status pr-status--' + r.status.toLowerCase()">{{ r.status }}</span>
         </td>
       </ng-container>
 
@@ -94,17 +99,41 @@ interface PeerReview {
       <tr mat-row *matRowDef="let row; columns: cols;"></tr>
     </table>
   }
+  </div>
 </div>
   `,
   styles: [`
-    .pr-wrap { padding: 24px; max-width: 1100px; margin: 0 auto; }
-    .pr-header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
-    .pr-header h1 { margin: 0; font-size: 1.5rem; }
+    .pr-wrap { display: flex; flex-direction: column; min-height: 100%; }
+    .pr-banner {
+      background: linear-gradient(135deg, #2b307d 0%, #3949ab 100%);
+      color: #fff; padding: 20px 28px; flex-shrink: 0;
+    }
+    .pr-banner-inner { display: flex; align-items: center; gap: 16px; max-width: 1100px; }
+    .pr-icon-wrap {
+      display: grid; place-items: center; width: 48px; height: 48px;
+      border-radius: 50%; background: rgba(255,255,255,.18); flex-shrink: 0;
+    }
+    .pr-icon-wrap mat-icon { font-size: 24px; width: 24px; height: 24px; }
+    .pr-title { margin: 0; font-size: 1.35rem; font-weight: 600; }
+    .pr-subtitle { margin: 3px 0 0; font-size: .78rem; opacity: .82; }
+    .pr-body { padding: 24px; max-width: 1100px; }
+    .center-spinner { display: flex; justify-content: center; padding: 48px; }
     .pr-table { width: 100%; }
-    .empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px;
-                   padding: 48px; color: var(--mat-sys-on-surface-variant); }
-    .study-link { color: inherit; text-decoration: underline; cursor: pointer; }
+    .empty-state {
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      padding: 64px 24px; color: #78849e;
+    }
+    .empty-state mat-icon { font-size: 48px; width: 48px; height: 48px; opacity: .4; }
+    .study-link { color: #3f51b5; text-decoration: none; font-weight: 500; }
+    .study-link:hover { text-decoration: underline; }
     .ml-8 { margin-left: 8px; }
+    .pr-status {
+      display: inline-block; padding: 2px 10px; border-radius: 12px;
+      font-size: .72rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
+    }
+    .pr-status--pending   { background: #fff3e0; color: #e65100; }
+    .pr-status--agreed    { background: #e8f5e9; color: #2e7d32; }
+    .pr-status--disagreed { background: #fce4ec; color: #c62828; }
   `],
 })
 export class PeerReviewComponent implements OnInit {
