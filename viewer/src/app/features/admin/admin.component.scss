@@ -198,12 +198,58 @@
   gap: 4px;
 }
 
-// ── Role Permissions Matrix ───────────────────────────────────────────────
-// Uses the shared .table-holder / .table-header from responsive-table.
-// Extra overrides specific to the perm matrix:
+// ── Toolbar button active state (Access Rights toggle) ────────────────────
+.header-btn.btn-active {
+  background: rgba(50, 126, 189, .15);
+  border-color: #327ebd;
+  color: #327ebd;
+}
 
-.perm-holder {
-  margin-bottom: 24px;
+// ── Role Permissions Panel (inline, inside .table-holder) ─────────────────
+.perm-panel {
+  border-top: 1px solid #dde4f0;
+  background: #f9fafc;
+}
+
+.perm-panel-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  background: #edf2fb;
+  border-bottom: 1px solid #dde4f0;
+  font-size: .85rem;
+  font-weight: 600;
+  color: #3d5a80;
+
+  mat-icon { font-size: 20px; width: 20px; height: 20px; color: #327ebd; }
+  .spacer  { flex: 1; }
+}
+
+.perm-save-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .8rem;
+  height: 32px;
+  line-height: 32px;
+  padding: 0 14px;
+  border-color: #327ebd;
+  color: #327ebd;
+
+  mat-spinner { display: inline-block; }
+}
+
+// "Saved" flash inside the panel toolbar
+.saved-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #2e7d32;
+  font-size: .82rem;
+  animation: fade-in-out 3s ease forwards;
+
+  mat-icon { font-size: 18px; width: 18px; height: 18px; color: #66bb6a; }
 }
 
 .perm-hint {
@@ -298,18 +344,6 @@
     cursor: default;
     mat-icon { color: #2e7d32 !important; }
   }
-}
-
-// "Saved" flash in the toolbar
-.saved-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: rgba(255, 255, 255, .9);
-  font-size: .85rem;
-  animation: fade-in-out 3s ease forwards;
-
-  mat-icon { font-size: 18px; width: 18px; height: 18px; color: #a5d6a7; }
 }
 
 @keyframes fade-in-out {

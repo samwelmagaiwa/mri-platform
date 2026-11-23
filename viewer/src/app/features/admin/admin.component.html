@@ -1,74 +1,4 @@
 <!-- ═══════════════════════════════════════════════════════════════════════════
-     Role Permissions Matrix — admin-configurable
-     ═══════════════════════════════════════════════════════════════════════════ -->
-<div class="table-holder perm-holder">
-
-  <mat-toolbar class="table-header">
-    <mat-icon class="header-icon">security</mat-icon>
-    <h1 class="header-title">Role Permissions</h1>
-    <span class="spacer"></span>
-    @if (permSaved()) {
-      <span class="saved-hint"><mat-icon>check_circle</mat-icon> Saved</span>
-    }
-    @if (permDirty()) {
-      <button mat-stroked-button class="header-btn" (click)="savePermissions()"
-              [disabled]="permSaving()" matTooltip="Persist permission changes to the database">
-        @if (permSaving()) { <mat-spinner diameter="16"></mat-spinner> } @else { <mat-icon>save</mat-icon> }
-        <span class="btn-label">{{ permSaving() ? 'Saving…' : 'Save Changes' }}</span>
-      </button>
-    }
-  </mat-toolbar>
-
-  <p class="perm-hint">
-    Click any cell to toggle access for that role. Admin access is locked.
-    Changes are reflected in the sidebar immediately; click <strong>Save Changes</strong> to persist.
-  </p>
-
-  <div class="perm-scroll">
-    <table class="rtable perm-table">
-      <thead>
-        <tr>
-          <th class="col-module cell-left">Module / Feature</th>
-          @for (role of allRoles; track role) {
-            <th class="col-role" [class.col-role-locked]="role === 'ADMIN'">
-              {{ roleLabels[role] }}
-            </th>
-          }
-        </tr>
-      </thead>
-      <tbody>
-        @for (feat of features; track feat.featureKey) {
-          @if (feat.section) {
-            <tr class="perm-section-row">
-              <td colspan="6" class="perm-section">{{ feat.section }}</td>
-            </tr>
-          }
-          <tr class="perm-row">
-            <td class="col-module cell-left">
-              <mat-icon class="perm-row-icon">{{ feat.icon }}</mat-icon>
-              {{ feat.label }}
-            </td>
-            @for (role of allRoles; track role) {
-              <td class="col-role" [class.col-role-locked]="role === 'ADMIN'">
-                <button type="button" class="perm-cell"
-                        [class.perm-on]="isAllowed(feat.featureKey, role)"
-                        [class.perm-locked]="role === 'ADMIN'"
-                        [disabled]="role === 'ADMIN'"
-                        (click)="togglePerm(feat.featureKey, role)"
-                        [matTooltip]="role === 'ADMIN' ? 'Admin always has full access' :
-                          (isAllowed(feat.featureKey, role) ? 'Click to revoke' : 'Click to grant')">
-                  <mat-icon>{{ isAllowed(feat.featureKey, role) ? 'check_circle' : 'remove' }}</mat-icon>
-                </button>
-              </td>
-            }
-          </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-</div>
-
-<!-- ═══════════════════════════════════════════════════════════════════════════
      User Management  (PACS import buttons merged here)
      ═══════════════════════════════════════════════════════════════════════════ -->
 <div class="table-holder mat-elevation-z4">
@@ -79,6 +9,11 @@
     <span class="spacer"></span>
     <button mat-icon-button (click)="loadUsers()" matTooltip="Refresh" aria-label="Refresh users">
       <mat-icon>refresh</mat-icon>
+    </button>
+    <button mat-stroked-button class="header-btn" [class.btn-active]="showPermMatrix()"
+            (click)="togglePermMatrix()" matTooltip="View and configure role permissions">
+      <mat-icon>security</mat-icon>
+      <span class="btn-label">Access Rights</span>
     </button>
     <button mat-stroked-button class="header-btn" [disabled]="syncing()" (click)="syncFromPacs()"
             matTooltip="Import all studies from Orthanc at once (no filter)">
@@ -95,6 +30,76 @@
       <span class="btn-label">New User</span>
     </button>
   </mat-toolbar>
+
+  <!-- ── Role Permissions Matrix (collapsed by default) ──────────────────── -->
+  @if (showPermMatrix()) {
+    <div class="perm-panel">
+      <div class="perm-panel-toolbar">
+        <mat-icon>security</mat-icon>
+        <span>Role Permissions</span>
+        <span class="spacer"></span>
+        @if (permSaved()) {
+          <span class="saved-hint"><mat-icon>check_circle</mat-icon> Saved</span>
+        }
+        @if (permDirty()) {
+          <button mat-stroked-button class="perm-save-btn" (click)="savePermissions()"
+                  [disabled]="permSaving()">
+            @if (permSaving()) { <mat-spinner diameter="14"></mat-spinner> } @else { <mat-icon>save</mat-icon> }
+            {{ permSaving() ? 'Saving…' : 'Save Changes' }}
+          </button>
+        }
+        <button mat-icon-button (click)="togglePermMatrix()" matTooltip="Close" aria-label="Close access rights">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+      <p class="perm-hint">
+        Click any cell to toggle access for that role. Admin access is locked.
+        Changes are reflected in the sidebar immediately; click <strong>Save Changes</strong> to persist.
+      </p>
+      <div class="perm-scroll">
+        <table class="rtable perm-table">
+          <thead>
+            <tr>
+              <th class="col-module cell-left">Module / Feature</th>
+              @for (role of allRoles; track role) {
+                <th class="col-role" [class.col-role-locked]="role === 'ADMIN'">
+                  {{ roleLabels[role] }}
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (feat of features; track feat.featureKey) {
+              @if (feat.section) {
+                <tr class="perm-section-row">
+                  <td colspan="6" class="perm-section">{{ feat.section }}</td>
+                </tr>
+              }
+              <tr class="perm-row">
+                <td class="col-module cell-left">
+                  <mat-icon class="perm-row-icon">{{ feat.icon }}</mat-icon>
+                  {{ feat.label }}
+                </td>
+                @for (role of allRoles; track role) {
+                  <td class="col-role" [class.col-role-locked]="role === 'ADMIN'">
+                    <button type="button" class="perm-cell"
+                            [class.perm-on]="isAllowed(feat.featureKey, role)"
+                            [class.perm-locked]="role === 'ADMIN'"
+                            [disabled]="role === 'ADMIN'"
+                            (click)="togglePerm(feat.featureKey, role)"
+                            [matTooltip]="role === 'ADMIN' ? 'Admin always has full access' :
+                              (isAllowed(feat.featureKey, role) ? 'Click to revoke' : 'Click to grant')">
+                      <mat-icon>{{ isAllowed(feat.featureKey, role) ? 'check_circle' : 'remove' }}</mat-icon>
+                    </button>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
 
   @if (loading()) {
     <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar>

@@ -107,9 +107,12 @@ export class AdminComponent implements OnInit {
 
   /** Local draft of the matrix — editable by admin; starts from the PermissionsService. */
   readonly draft = signal<FeaturePermission[]>([]);
+  readonly showPermMatrix = signal(false);
   readonly permDirty = signal(false);
   readonly permSaving = signal(false);
   readonly permSaved = signal(false);
+
+  togglePermMatrix(): void { this.showPermMatrix.update(v => !v); }
 
   isAllowed(featureKey: string, role: string): boolean {
     return this.draft().some((p) => p.featureKey === featureKey && p.role === role && p.allowed);
