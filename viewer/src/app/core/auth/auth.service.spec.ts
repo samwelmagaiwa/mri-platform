@@ -103,7 +103,7 @@ describe('AuthService', () => {
   it('logout skips revoke call when no refresh token', () => {
     tokenSvc.getRefreshToken.and.returnValue(null);
     svc.logout();
-    http.expectNone('/api/v1/auth/logout');
+    expect(http.match('/api/v1/auth/logout').length).toBe(0);
   });
 
   it('isAdmin is true for ADMIN role', () => {
