@@ -25,11 +25,16 @@ interface StudySummary {
   ],
   template: `
 <div class="portal-wrap">
-  <div class="portal-header">
-    <mat-icon>person</mat-icon>
-    <h1>My Patients</h1>
+  <div class="portal-banner">
+    <div class="portal-banner-inner">
+      <div class="portal-icon-wrap"><mat-icon>people</mat-icon></div>
+      <div>
+        <h1 class="portal-title">My Patients</h1>
+        <p class="portal-subtitle">View imaging studies for your authorized patients</p>
+      </div>
+    </div>
   </div>
-
+  <div class="portal-body">
   @if (loading()) {
     <div class="center"><mat-spinner diameter="40"/></div>
   } @else if (patients().length === 0) {
@@ -77,7 +82,7 @@ interface StudySummary {
           <ng-container matColumnDef="status">
             <th mat-header-cell *matHeaderCellDef>Status</th>
             <td mat-cell *matCellDef="let s">
-              <mat-chip [class]="'status-' + s.status.toLowerCase()">{{ s.status }}</mat-chip>
+              <span [class]="'status-pill status-' + s.status.toLowerCase()">{{ s.status }}</span>
             </td>
           </ng-container>
           <ng-container matColumnDef="actions">
@@ -96,23 +101,46 @@ interface StudySummary {
       }
     }
   }
+  </div>
 </div>
   `,
   styles: [`
-    .portal-wrap { padding: 24px; max-width: 960px; margin: 0 auto; }
-    .portal-header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
-    .portal-header h1 { margin: 0; font-size: 1.5rem; }
+    .portal-wrap { display: flex; flex-direction: column; min-height: 100%; }
+    .portal-banner {
+      background: linear-gradient(135deg, #00695c 0%, #00897b 100%);
+      color: #fff; padding: 20px 28px; flex-shrink: 0;
+    }
+    .portal-banner-inner { display: flex; align-items: center; gap: 16px; max-width: 960px; }
+    .portal-icon-wrap {
+      display: grid; place-items: center; width: 48px; height: 48px;
+      border-radius: 50%; background: rgba(255,255,255,.18); flex-shrink: 0;
+    }
+    .portal-icon-wrap mat-icon { font-size: 24px; width: 24px; height: 24px; }
+    .portal-title { margin: 0; font-size: 1.35rem; font-weight: 600; }
+    .portal-subtitle { margin: 3px 0 0; font-size: .78rem; opacity: .82; }
+    .portal-body { padding: 24px; max-width: 960px; }
     .center { display: flex; justify-content: center; padding: 32px; }
     .patient-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
-    .patient-card { cursor: pointer; transition: box-shadow .15s; }
-    .patient-card:hover, .patient-card.selected { box-shadow: 0 0 0 2px var(--mdc-theme-primary, #3f51b5); }
+    .patient-card { cursor: pointer; transition: box-shadow .2s, border .2s; border: 2px solid transparent; }
+    .patient-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,.12); }
+    .patient-card.selected { border-color: #00897b; box-shadow: 0 4px 16px rgba(0,137,123,.2); }
     .patient-card mat-card-content { display: flex; flex-direction: column; gap: 4px; }
-    .patient-id { font-weight: 600; }
+    .patient-id { font-weight: 600; font-size: 1rem; }
     .granted-date { font-size: .75rem; color: #888; }
-    .studies-table { width: 100%; margin-top: 16px; }
+    .studies-table { width: 100%; }
     .empty-card mat-card-content { display: flex; align-items: center; gap: 12px; padding: 16px; }
     .no-studies { color: #888; padding: 16px 0; }
-    h2 { margin: 24px 0 8px; }
+    h2 { margin: 24px 0 12px; font-size: 1.1rem; font-weight: 500; }
+    mat-divider { margin: 8px 0; }
+    .status-pill {
+      display: inline-block; padding: 2px 10px; border-radius: 12px;
+      font-size: .72rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
+    }
+    .status-pending     { background: #fff3e0; color: #e65100; }
+    .status-in_progress { background: #e3f2fd; color: #1565c0; }
+    .status-reported    { background: #e8f5e9; color: #2e7d32; }
+    .status-signed      { background: #e8f5e9; color: #1b5e20; }
+    .status-failed      { background: #fce4ec; color: #c62828; }
   `],
 })
 export class ClinicianPortalComponent implements OnInit {
