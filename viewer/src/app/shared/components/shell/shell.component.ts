@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, computed, signal, ViewChild } from '@angular/core';
+import { Component, DestroyRef, effect, inject, computed, signal, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { NavigationEnd, Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
@@ -31,6 +31,26 @@ interface NavItem {
 
 /** Below this width the sidebar collapses to the icon-only rail. */
 const COMPACT_QUERY = '(max-width: 960px)';
+
+/** Routes that map 1-to-1 to a permission feature key.
+ *  When a user is already on one of these pages and the permission is revoked,
+ *  the shell redirects them away immediately. */
+const GUARDED_ROUTES: { prefix: string; feature: string }[] = [
+  { prefix: '/dashboard',        feature: 'statistics_dashboard' },
+  { prefix: '/monitoring',       feature: 'platform_monitoring'  },
+  { prefix: '/critical-results', feature: 'critical_results'     },
+  { prefix: '/scanner-worklist', feature: 'scanner_worklist'     },
+  { prefix: '/report-templates', feature: 'report_templates'     },
+  { prefix: '/fhir-orders',      feature: 'fhir_orders'          },
+  { prefix: '/research-exports', feature: 'research_export'      },
+  { prefix: '/models',           feature: 'ai_models'            },
+  { prefix: '/ai-analytics',     feature: 'ai_analytics'         },
+  { prefix: '/upload',           feature: 'upload_studies'       },
+  { prefix: '/admin',            feature: 'user_management'      },
+  { prefix: '/departments',      feature: 'departments'          },
+  { prefix: '/dicom-nodes',      feature: 'dicom_nodes'          },
+  { prefix: '/audit',            feature: 'audit_log'            },
+];
 
 @Component({
   selector: 'app-shell',
@@ -123,6 +143,20 @@ export class ShellComponent {
     this.loadCriticalSummary();
     // Load stored permissions so sidebar reacts to admin-configured access
     this.permSvc.load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+
+    // Redirect away from the current page if its permission is revoked after a save.
+    // Runs every time _permissions updates (tracked through the canAccess closure).
+    effect(() => {
+      const can = this.permSvc.canAccess();
+      if (!this.permSvc.loaded()) return;
+      const url = this.router.url;
+      const match = GUARDED_ROUTES.find(r => url.startsWith(r.prefix));
+      if (match && !can(match.feature)) {
+        // Fall back to the first accessible nav item, or /worklist as a safe default.
+        const fallback = this.navItems()[0]?.route ?? '/worklist';
+        this.router.navigate([fallback]);
+      }
+    });
   }
 
   private loadCriticalSummary(): void {
