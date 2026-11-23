@@ -21,6 +21,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { StudyService } from '../../core/services/study.service';
 import { ReportOutputService } from '../../core/services/report-output.service';
 import { ReportService } from '../../core/services/report.service';
@@ -50,6 +52,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
     MatTooltipModule,
     MatSelectModule,
     MatSnackBarModule,
+    MatDialogModule,
   ],
   templateUrl: './report-editor.component.html',
   styleUrl: './report-editor.component.scss',
@@ -65,6 +68,7 @@ export class ReportEditorComponent implements OnInit {
   private readonly templateService = inject(ReportTemplateService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly reportOutput = inject(ReportOutputService);
+  private readonly dialog = inject(MatDialog);
 
   readonly studyId = signal<string>('');
   readonly analysisJob = signal<AnalysisJob | null>(null);
@@ -187,10 +191,15 @@ export class ReportEditorComponent implements OnInit {
   // ── Template picker ──────────────────────────────────────────────────────
   applyTemplate(template: ReportTemplate): void {
     const v = this.form.getRawValue();
-    if ((v.content?.trim() || v.impression?.trim()) &&
-        !confirm('Apply this template? Your current text will be replaced.')) return;
-    this.form.patchValue({ content: template.body, impression: '' });
-    this.form.markAsDirty();
+    const apply = () => {
+      this.form.patchValue({ content: template.body, impression: '' });
+      this.form.markAsDirty();
+    };
+    if (!v.content?.trim() && !v.impression?.trim()) { apply(); return; }
+    this.dialog.open(ConfirmDialogComponent, {
+      data: { message: 'Apply this template? Your current text will be replaced.' },
+      width: '400px',
+    }).afterClosed().subscribe(ok => { if (ok) apply(); });
   }
 
   dicomStr(tag: string): string {

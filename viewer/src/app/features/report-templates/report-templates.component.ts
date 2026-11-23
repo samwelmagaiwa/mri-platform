@@ -13,6 +13,7 @@ import { ReportTemplate } from '../../core/models/study.model';
 import { ReportTemplateService } from '../../core/services/study.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { ReportTemplateDialogComponent } from './report-template-dialog.component';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
   selector: 'app-report-templates',
@@ -55,10 +56,15 @@ export class ReportTemplatesComponent implements OnInit {
   }
 
   delete(t: ReportTemplate): void {
-    if (!confirm(`Delete template "${t.name}"?`)) return;
-    this.service.delete(t.id).subscribe({
-      next: () => { this.snackBar.open('Deleted', undefined, { duration: 2000 }); this.load(); },
-      error: () => this.snackBar.open('Delete failed', 'Dismiss', { duration: 3000 }),
+    this.dialog.open(ConfirmDialogComponent, {
+      data: { message: `Delete template "${t.name}"?`, danger: true },
+      width: '400px',
+    }).afterClosed().subscribe(ok => {
+      if (!ok) return;
+      this.service.delete(t.id).subscribe({
+        next: () => { this.snackBar.open('Deleted', undefined, { duration: 2000 }); this.load(); },
+        error: () => this.snackBar.open('Delete failed', 'Dismiss', { duration: 3000 }),
+      });
     });
   }
 }

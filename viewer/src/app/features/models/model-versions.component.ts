@@ -23,6 +23,7 @@ import { AnalysisService } from '../../core/services/analysis.service';
 import { ModelStatus, ModelVersion } from '../../core/models/analysis.model';
 import { AiModelSwitchesComponent } from './ai-model-switches.component';
 import { RegisterModelDialogComponent } from './register-model-dialog.component';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 
 type StatusFilter = 'ALL' | ModelStatus;
 type SortKey = 'name' | 'version' | 'status' | 'createdAt';
@@ -192,57 +193,67 @@ export class ModelVersionsComponent implements OnInit {
   }
 
   approve(id: string): void {
-    if (!confirm('Approve this model for clinical inference? Only APPROVED models can be used in analysis.')) return;
-    this.busyId.set(id);
-    this.service.updateModelStatus(id, 'APPROVED').subscribe({
-      next: () => {
-        this.busyId.set(null);
-        this.snackBar.open('Model status updated to APPROVED', 'OK', { panelClass: 'snack-success' });
-        this.load();
-      },
-      error: (err) => {
-        this.busyId.set(null);
-        this.snackBar.open(err.error?.error ?? 'Failed to approve model', 'Dismiss', { panelClass: 'snack-error' });
-      },
+    this.dialog.open(ConfirmDialogComponent, {
+      data: { message: 'Approve this model for clinical inference? Only APPROVED models can be used in analysis.' },
+      width: '440px',
+    }).afterClosed().subscribe(ok => {
+      if (!ok) return;
+      this.busyId.set(id);
+      this.service.updateModelStatus(id, 'APPROVED').subscribe({
+        next: () => {
+          this.busyId.set(null);
+          this.snackBar.open('Model status updated to APPROVED', 'OK', { panelClass: 'snack-success' });
+          this.load();
+        },
+        error: (err) => {
+          this.busyId.set(null);
+          this.snackBar.open(err.error?.error ?? 'Failed to approve model', 'Dismiss', { panelClass: 'snack-error' });
+        },
+      });
     });
   }
 
   retire(id: string): void {
-    if (!confirm('Retire this model? It will no longer be available for inference.')) return;
-    this.busyId.set(id);
-    this.service.updateModelStatus(id, 'RETIRED').subscribe({
-      next: () => {
-        this.busyId.set(null);
-        this.snackBar.open('Model has been retired', 'OK');
-        this.load();
-      },
-      error: (err) => {
-        this.busyId.set(null);
-        this.snackBar.open(err.error?.error ?? 'Failed to retire model', 'Dismiss', { panelClass: 'snack-error' });
-      },
+    this.dialog.open(ConfirmDialogComponent, {
+      data: { message: 'Retire this model? It will no longer be available for inference.', danger: true },
+      width: '400px',
+    }).afterClosed().subscribe(ok => {
+      if (!ok) return;
+      this.busyId.set(id);
+      this.service.updateModelStatus(id, 'RETIRED').subscribe({
+        next: () => {
+          this.busyId.set(null);
+          this.snackBar.open('Model has been retired', 'OK');
+          this.load();
+        },
+        error: (err) => {
+          this.busyId.set(null);
+          this.snackBar.open(err.error?.error ?? 'Failed to retire model', 'Dismiss', { panelClass: 'snack-error' });
+        },
+      });
     });
   }
 
-  /**
-   * Retired → Candidate. The version does not run again until it is approved:
-   * putting a model back into clinical use stays a separate, deliberate decision.
-   */
   reinstate(id: string): void {
-    if (!confirm('Reinstate this model as a Candidate?\n\nIt will NOT run yet — approve it afterwards '
-        + 'to use it for analysis again.')) return;
-    this.busyId.set(id);
-    this.service.updateModelStatus(id, 'CANDIDATE').subscribe({
-      next: () => {
-        this.busyId.set(null);
-        this.snackBar.open('Model reinstated as Candidate — approve it to use it again', 'OK',
-          { duration: 5000 });
-        this.load();
-      },
-      error: (err) => {
-        this.busyId.set(null);
-        this.snackBar.open(err.error?.error ?? err.error?.message ?? 'Failed to reinstate model', 'Dismiss',
-          { panelClass: 'snack-error' });
-      },
+    this.dialog.open(ConfirmDialogComponent, {
+      data: { message: 'Reinstate this model as a Candidate?\n\nIt will NOT run yet — approve it afterwards to use it for analysis again.' },
+      width: '440px',
+    }).afterClosed().subscribe(ok => {
+      if (!ok) return;
+      this.busyId.set(id);
+      this.service.updateModelStatus(id, 'CANDIDATE').subscribe({
+        next: () => {
+          this.busyId.set(null);
+          this.snackBar.open('Model reinstated as Candidate — approve it to use it again', 'OK',
+            { duration: 5000 });
+          this.load();
+        },
+        error: (err) => {
+          this.busyId.set(null);
+          this.snackBar.open(err.error?.error ?? err.error?.message ?? 'Failed to reinstate model', 'Dismiss',
+            { panelClass: 'snack-error' });
+        },
+      });
     });
   }
 

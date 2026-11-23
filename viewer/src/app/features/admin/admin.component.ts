@@ -19,6 +19,7 @@ import { UserService } from '../../core/services/user.service';
 import { PermissionsService, FeaturePermission } from '../../core/services/permissions.service';
 import { UserSummary } from '../../core/models/user.model';
 import { AddUserDialogComponent } from './add-user-dialog.component';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { EditRolesDialogComponent } from './edit-roles-dialog.component';
 import { SyncResultDialogComponent, SyncResultDialogData } from './sync-result-dialog.component';
 import { PacsImportDialogComponent } from './pacs-import-dialog.component';
@@ -272,20 +273,25 @@ export class AdminComponent implements OnInit {
 
   toggleActive(user: UserSummary): void {
     const action = user.active ? 'deactivate' : 'activate';
-    if (!confirm(`${action.charAt(0).toUpperCase() + action.slice(1)} user "${user.username}"?`))
-      return;
-    this.busyUserId.set(user.id);
-    this.userService.updateUser(user.id, { active: !user.active }).subscribe({
-      next: (updated) => {
-        this.busyUserId.set(null);
-        this.users.update((list) => list.map((u) => (u.id === updated.id ? updated : u)));
-        this.clampUserPage();
-        this.snackBar.open(`User "${updated.username}" ${updated.active ? 'activated' : 'deactivated'}`, 'OK', { panelClass: 'snack-success' });
-      },
-      error: (err) => {
-        this.busyUserId.set(null);
-        this.snackBar.open(err.error?.error ?? 'Failed to update user', 'Dismiss', { panelClass: 'snack-error' });
-      },
+    const label = action.charAt(0).toUpperCase() + action.slice(1);
+    this.dialog.open(ConfirmDialogComponent, {
+      data: { message: `${label} user "${user.username}"?`, danger: user.active },
+      width: '400px',
+    }).afterClosed().subscribe(ok => {
+      if (!ok) return;
+      this.busyUserId.set(user.id);
+      this.userService.updateUser(user.id, { active: !user.active }).subscribe({
+        next: (updated) => {
+          this.busyUserId.set(null);
+          this.users.update((list) => list.map((u) => (u.id === updated.id ? updated : u)));
+          this.clampUserPage();
+          this.snackBar.open(`User "${updated.username}" ${updated.active ? 'activated' : 'deactivated'}`, 'OK', { panelClass: 'snack-success' });
+        },
+        error: (err) => {
+          this.busyUserId.set(null);
+          this.snackBar.open(err.error?.error ?? 'Failed to update user', 'Dismiss', { panelClass: 'snack-error' });
+        },
+      });
     });
   }
 

@@ -23,6 +23,7 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { catchError, of } from 'rxjs';
 import { AddEditDicomNodeDialogComponent } from './add-edit-dicom-node-dialog.component';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { RemoteSearchDialogComponent } from './remote-search-dialog.component';
 
 export type DicomNodeType = 'SCANNER' | 'REMOTE_PACS' | 'PRINTER' | 'WORKSTATION';
@@ -225,15 +226,20 @@ export class DicomNodesComponent implements OnInit {
   }
 
   delete(ns: NodeState): void {
-    if (!confirm(`Remove "${ns.node.name}" (${ns.node.aet}) from the DICOM node list?`)) return;
-    this.http.delete(`/api/v1/dicom-nodes/${ns.node.name}`).subscribe({
-      next: () => {
-        this.nodes.update(list => list.filter(n => n.node.name !== ns.node.name));
-        const last = Math.max(0, Math.ceil(this.filtered().length / this.pageSize()) - 1);
-        if (this.pageIndex() > last) this.pageIndex.set(last);
-        this.snackBar.open(`Node "${ns.node.name}" removed`, 'OK');
-      },
-      error: () => this.snackBar.open('Could not remove node', 'Dismiss', { panelClass: 'snack-error' }),
+    this.dialog.open(ConfirmDialogComponent, {
+      data: { message: `Remove "${ns.node.name}" (${ns.node.aet}) from the DICOM node list?`, danger: true },
+      width: '400px',
+    }).afterClosed().subscribe(ok => {
+      if (!ok) return;
+      this.http.delete(`/api/v1/dicom-nodes/${ns.node.name}`).subscribe({
+        next: () => {
+          this.nodes.update(list => list.filter(n => n.node.name !== ns.node.name));
+          const last = Math.max(0, Math.ceil(this.filtered().length / this.pageSize()) - 1);
+          if (this.pageIndex() > last) this.pageIndex.set(last);
+          this.snackBar.open(`Node "${ns.node.name}" removed`, 'OK');
+        },
+        error: () => this.snackBar.open('Could not remove node', 'Dismiss', { panelClass: 'snack-error' }),
+      });
     });
   }
 
