@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -47,7 +48,7 @@ class AnalysisJobServiceTest {
     aiModelService = mock(AiModelService.class);
     service = new AnalysisJobService(jobRepo, mock(SuggestedRegionRepository.class), studyRepo,
         mock(ModelVersionService.class), inferenceClient, new ObjectMapper(), aiModelService,
-        TransactionOperations.withoutTransaction(), 360);
+        TransactionOperations.withoutTransaction(), new SimpleMeterRegistry(), 360L);
     when(jobRepo.findByStatusInAndAttemptCountLessThan(anyList(), anyShort())).thenReturn(List.of());
     when(jobRepo.findByStatusInAndAttemptCountGreaterThanEqual(anyList(), anyShort()))
         .thenReturn(List.of());
