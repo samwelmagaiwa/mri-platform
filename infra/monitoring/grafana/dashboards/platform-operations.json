@@ -1,1557 +1,397 @@
 {
   "uid": "mri-platform-ops",
-  "title": "MRI Platform \u2014 Operations",
-  "tags": [
-    "mri"
-  ],
+  "title": "MRI Platform — Operations",
+  "tags": ["mri"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 3,
+  "version": 4,
   "refresh": "30s",
-  "time": {
-    "from": "now-24h",
-    "to": "now"
-  },
+  "time": {"from": "now-24h", "to": "now"},
   "panels": [
-    {
-      "id": 1,
-      "type": "stat",
-      "title": "API up",
-      "description": "1 = answering",
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "up{job=\"api\"}",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "textMode": "value_and_name"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "green",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 2,
-      "type": "stat",
-      "title": "PACS up",
-      "description": "",
-      "gridPos": {
-        "x": 4,
-        "y": 0,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "mri_orthanc_up",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "textMode": "value_and_name"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "green",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 3,
-      "type": "stat",
-      "title": "Critical results overdue",
-      "description": "Past the acknowledgement deadline",
-      "gridPos": {
-        "x": 8,
-        "y": 0,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "mri_critical_results_overdue",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "textMode": "value_and_name"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 4,
-      "type": "stat",
-      "title": "Critical results open",
-      "description": "",
-      "gridPos": {
-        "x": 12,
-        "y": 0,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "mri_critical_results_open",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "textMode": "value_and_name"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 5,
-      "type": "stat",
-      "title": "Studies missing from worklist",
-      "description": "",
-      "gridPos": {
-        "x": 16,
-        "y": 0,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "mri_ingestion_missing_studies",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "textMode": "value_and_name"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 6,
-      "type": "stat",
-      "title": "Worklist publish errors",
-      "description": "",
-      "gridPos": {
-        "x": 20,
-        "y": 0,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "mri_worklist_entries_with_errors",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "textMode": "value_and_name"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 7,
-      "type": "stat",
-      "title": "Studies in PACS",
-      "description": "",
-      "gridPos": {
-        "x": 0,
-        "y": 4,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "mri_orthanc_studies",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "textMode": "value_and_name"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 8,
-      "type": "stat",
-      "title": "Images in PACS",
-      "description": "",
-      "gridPos": {
-        "x": 4,
-        "y": 4,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "mri_orthanc_instances",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "textMode": "value_and_name"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 9,
-      "type": "stat",
-      "title": "PACS disk used",
-      "description": "",
-      "gridPos": {
-        "x": 8,
-        "y": 4,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "mri_orthanc_disk_bytes",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "textMode": "value_and_name"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 10,
-      "type": "stat",
-      "title": "Booked exams open",
-      "description": "",
-      "gridPos": {
-        "x": 12,
-        "y": 4,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "mri_worklist_open_entries",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "textMode": "value_and_name"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 11,
-      "type": "stat",
-      "title": "AI queued",
-      "description": "",
-      "gridPos": {
-        "x": 16,
-        "y": 4,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "mri_analysis_jobs_queued",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "textMode": "value_and_name"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 12,
-      "type": "stat",
-      "title": "AI running",
-      "description": "",
-      "gridPos": {
-        "x": 20,
-        "y": 4,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "mri_analysis_jobs_running",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "textMode": "value_and_name"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 13,
-      "type": "timeseries",
-      "title": "PACS growth",
-      "gridPos": {
-        "x": 0,
-        "y": 8,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "mri_orthanc_studies",
-          "legendFormat": "studies",
-          "refId": "A"
-        },
-        {
-          "expr": "mri_orthanc_instances",
-          "legendFormat": "images",
-          "refId": "B"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 14,
-      "type": "timeseries",
-      "title": "PACS disk used",
-      "gridPos": {
-        "x": 12,
-        "y": 8,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "mri_orthanc_disk_bytes",
-          "legendFormat": "disk",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 15,
-      "type": "timeseries",
-      "title": "Critical results",
-      "gridPos": {
-        "x": 0,
-        "y": 16,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "mri_critical_results_open",
-          "legendFormat": "open",
-          "refId": "A"
-        },
-        {
-          "expr": "mri_critical_results_overdue",
-          "legendFormat": "overdue",
-          "refId": "B"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 16,
-      "type": "timeseries",
-      "title": "API requests / s by status",
-      "gridPos": {
-        "x": 12,
-        "y": 16,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "sum by (status) (rate(http_server_requests_seconds_count{job=\"api\"}[5m]))",
-          "legendFormat": "{{status}}",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 17,
-      "type": "timeseries",
-      "title": "API latency p95",
-      "gridPos": {
-        "x": 0,
-        "y": 24,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job=\"api\"}[5m])))",
-          "legendFormat": "p95",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 18,
-      "type": "timeseries",
-      "title": "API memory",
-      "gridPos": {
-        "x": 12,
-        "y": 24,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "sum(jvm_memory_used_bytes{job=\"api\",area=\"heap\"})",
-          "legendFormat": "heap used",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 19,
-      "type": "stat",
-      "title": "Reports signed today",
-      "description": "Reports signed since midnight",
-      "gridPos": {
-        "x": 0,
-        "y": 32,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "mri_reports_signed_today",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "textMode": "value_and_name",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 20,
-      "type": "stat",
-      "title": "Avg report TAT",
-      "description": "Avg time study\u2192signed report (last 30 days)",
-      "gridPos": {
-        "x": 4,
-        "y": 32,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "mri_report_turnaround_avg_seconds / 60",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "textMode": "value_and_name",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "m",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 21,
-      "type": "stat",
-      "title": "STAT/URGENT pending",
+
+    { "id": 36, "type": "row", "title": "⚠️  Alerts & Priorities", "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 0}, "panels": [] },
+
+    { "id": 3, "type": "stat", "title": "Critical results overdue",
+      "description": "Past the acknowledgement deadline — must be zero",
+      "gridPos": {"x": 0, "y": 1, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mri_critical_results_overdue", "refId": "A", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "value_and_name"},
+      "fieldConfig": {"defaults": {"unit": "none", "thresholds": {"mode": "absolute",
+        "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}},
+        "overrides": []} },
+
+    { "id": 4, "type": "stat", "title": "Critical results open",
+      "description": "Unacknowledged critical findings awaiting clinician response",
+      "gridPos": {"x": 4, "y": 1, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mri_critical_results_open", "refId": "A", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "value_and_name"},
+      "fieldConfig": {"defaults": {"unit": "none", "thresholds": {"mode": "absolute",
+        "steps": [{"color": "green", "value": null}]}}, "overrides": []} },
+
+    { "id": 21, "type": "stat", "title": "STAT/URGENT pending",
       "description": "High-priority studies not yet reported",
-      "gridPos": {
-        "x": 8,
-        "y": 32,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "mri_studies_stat_urgent_pending",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "textMode": "value_and_name",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 5
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 22,
-      "type": "stat",
-      "title": "Burn jobs active",
-      "description": "CD/DVD burn jobs in progress",
-      "gridPos": {
-        "x": 12,
-        "y": 32,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "mri_burn_jobs_active",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "textMode": "value_and_name",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 23,
-      "type": "stat",
-      "title": "Burn failed today",
-      "description": "Burn jobs that failed since midnight",
-      "gridPos": {
-        "x": 16,
-        "y": 32,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "mri_burn_jobs_failed_today",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "textMode": "value_and_name",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 24,
-      "type": "stat",
-      "title": "Login failures (1h)",
+      "gridPos": {"x": 8, "y": 1, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mri_studies_stat_urgent_pending", "refId": "A", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "value_and_name"},
+      "fieldConfig": {"defaults": {"unit": "short", "thresholds": {"mode": "absolute",
+        "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 1},
+                  {"color": "red", "value": 5}]}}, "overrides": []} },
+
+    { "id": 24, "type": "stat", "title": "Login failures (1h)",
       "description": "Failed login attempts in the last 60 min",
-      "gridPos": {
-        "x": 20,
-        "y": 32,
-        "w": 4,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
+      "gridPos": {"x": 12, "y": 1, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mri_login_failures_last_hour", "refId": "A", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "value_and_name"},
+      "fieldConfig": {"defaults": {"unit": "short", "thresholds": {"mode": "absolute",
+        "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 1},
+                  {"color": "red", "value": 5}]}}, "overrides": []} },
+
+    { "id": 5, "type": "stat", "title": "Studies missing from worklist",
+      "description": "Studies in PACS not yet visible in the worklist",
+      "gridPos": {"x": 16, "y": 1, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mri_ingestion_missing_studies", "refId": "A", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "value_and_name"},
+      "fieldConfig": {"defaults": {"unit": "none", "thresholds": {"mode": "absolute",
+        "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}},
+        "overrides": []} },
+
+    { "id": 6, "type": "stat", "title": "Worklist publish errors",
+      "description": "Worklist entries that failed to publish",
+      "gridPos": {"x": 20, "y": 1, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mri_worklist_entries_with_errors", "refId": "A", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "value_and_name"},
+      "fieldConfig": {"defaults": {"unit": "none", "thresholds": {"mode": "absolute",
+        "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}},
+        "overrides": []} },
+
+    { "id": 15, "type": "timeseries", "title": "Critical results over time",
+      "description": "Open and overdue critical findings",
+      "gridPos": {"x": 0, "y": 5, "w": 24, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
       "targets": [
-        {
-          "expr": "mri_login_failures_last_hour",
-          "refId": "A",
-          "instant": true
-        }
+        {"expr": "mri_critical_results_open", "legendFormat": "open", "refId": "A"},
+        {"expr": "mri_critical_results_overdue", "legendFormat": "overdue", "refId": "B"}
       ],
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "textMode": "value_and_name",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 5
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 25,
-      "type": "barchart",
-      "title": "Studies by status",
+      "options": {"tooltip": {"mode": "multi"}},
+      "fieldConfig": {"defaults": {"unit": "none"}, "overrides": []} },
+
+    { "id": 37, "type": "row", "title": "📋  Workflow & Operations", "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 13}, "panels": [] },
+
+    { "id": 19, "type": "stat", "title": "Reports signed today",
+      "description": "Reports signed since midnight",
+      "gridPos": {"x": 0, "y": 14, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mri_reports_signed_today", "refId": "A", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none",
+        "textMode": "value_and_name", "reduceOptions": {"calcs": ["lastNotNull"]}},
+      "fieldConfig": {"defaults": {"unit": "short", "thresholds": {"mode": "absolute",
+        "steps": [{"color": "text", "value": null}]}}, "overrides": []} },
+
+    { "id": 20, "type": "stat", "title": "Avg report TAT",
+      "description": "Avg time study→signed report (last 30 days)",
+      "gridPos": {"x": 4, "y": 14, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "clamp_min(mri_report_turnaround_avg_seconds, 0) / 60",
+                   "refId": "A", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none",
+        "textMode": "value_and_name", "reduceOptions": {"calcs": ["lastNotNull"]}},
+      "fieldConfig": {"defaults": {"unit": "m", "decimals": 1,
+        "thresholds": {"mode": "absolute",
+          "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 60},
+                    {"color": "red", "value": 120}]}}, "overrides": []} },
+
+    { "id": 22, "type": "stat", "title": "Burn jobs active",
+      "description": "CD/DVD burn jobs in progress",
+      "gridPos": {"x": 8, "y": 14, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mri_burn_jobs_active", "refId": "A", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none",
+        "textMode": "value_and_name", "reduceOptions": {"calcs": ["lastNotNull"]}},
+      "fieldConfig": {"defaults": {"unit": "short", "thresholds": {"mode": "absolute",
+        "steps": [{"color": "text", "value": null}]}}, "overrides": []} },
+
+    { "id": 23, "type": "stat", "title": "Burn failed today",
+      "description": "Burn jobs that failed since midnight",
+      "gridPos": {"x": 12, "y": 14, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mri_burn_jobs_failed_today", "refId": "A", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none",
+        "textMode": "value_and_name", "reduceOptions": {"calcs": ["lastNotNull"]}},
+      "fieldConfig": {"defaults": {"unit": "short", "thresholds": {"mode": "absolute",
+        "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}},
+        "overrides": []} },
+
+    { "id": 25, "type": "barchart", "title": "Studies by status",
       "description": "Current study count per workflow state",
-      "gridPos": {
-        "x": 0,
-        "y": 36,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "mri_studies_by_status",
-          "refId": "A",
-          "instant": true,
-          "legendFormat": "{{status}}"
-        }
-      ],
-      "options": {
-        "orientation": "horizontal",
-        "groupWidth": 0.7,
-        "tooltip": {
-          "mode": "single"
-        },
-        "legend": {
-          "displayMode": "hidden"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "palette-classic"
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 26,
-      "type": "timeseries",
-      "title": "Ingestion health",
+      "gridPos": {"x": 0, "y": 18, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mri_studies_by_status", "refId": "A", "instant": true,
+                   "legendFormat": "{{status}}"}],
+      "options": {"orientation": "horizontal", "groupWidth": 0.7,
+        "tooltip": {"mode": "single"}, "legend": {"displayMode": "hidden"}},
+      "fieldConfig": {"defaults": {"unit": "short",
+        "color": {"mode": "palette-classic"}}, "overrides": []} },
+
+    { "id": 26, "type": "timeseries", "title": "Ingestion health",
       "description": "Reconciliation age and failed-study count over time",
-      "gridPos": {
-        "x": 12,
-        "y": 36,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
+      "gridPos": {"x": 12, "y": 18, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
       "targets": [
-        {
-          "expr": "mri_ingestion_last_reconcile_age_seconds",
-          "refId": "A",
-          "legendFormat": "Reconcile age (s)"
-        },
-        {
-          "expr": "mri_ingestion_failed_studies",
-          "refId": "B",
-          "legendFormat": "Failed studies"
-        },
-        {
-          "expr": "mri_ingestion_missing_studies",
-          "refId": "C",
-          "legendFormat": "Missing from worklist"
-        }
+        {"expr": "mri_ingestion_last_reconcile_age_seconds", "refId": "A",
+         "legendFormat": "Reconcile age (s)"},
+        {"expr": "mri_ingestion_failed_studies", "refId": "B",
+         "legendFormat": "Failed studies"},
+        {"expr": "mri_ingestion_missing_studies", "refId": "C",
+         "legendFormat": "Missing from worklist"}
       ],
-      "options": {
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 27,
-      "type": "timeseries",
-      "title": "DB connections",
-      "description": "PostgreSQL active / idle connections over time",
-      "gridPos": {
-        "x": 0,
-        "y": 44,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
+      "options": {"tooltip": {"mode": "multi"}},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []} },
+
+    { "id": 38, "type": "row", "title": "🏥  System Status", "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 26}, "panels": [] },
+
+    { "id": 1, "type": "stat", "title": "API up",
+      "description": "1 = answering",
+      "gridPos": {"x": 0, "y": 27, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "up{job=\"api\"}", "refId": "A", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "value_and_name"},
+      "fieldConfig": {"defaults": {"unit": "none", "thresholds": {"mode": "absolute",
+        "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}},
+        "overrides": []} },
+
+    { "id": 2, "type": "stat", "title": "PACS up",
+      "description": "1 = Orthanc answering",
+      "gridPos": {"x": 4, "y": 27, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mri_orthanc_up", "refId": "A", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "value_and_name"},
+      "fieldConfig": {"defaults": {"unit": "none", "thresholds": {"mode": "absolute",
+        "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}},
+        "overrides": []} },
+
+    { "id": 7, "type": "stat", "title": "Studies in PACS",
+      "description": "",
+      "gridPos": {"x": 8, "y": 27, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mri_orthanc_studies", "refId": "A", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "value_and_name"},
+      "fieldConfig": {"defaults": {"unit": "none", "thresholds": {"mode": "absolute",
+        "steps": [{"color": "green", "value": null}]}}, "overrides": []} },
+
+    { "id": 8, "type": "stat", "title": "Images in PACS",
+      "description": "",
+      "gridPos": {"x": 12, "y": 27, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mri_orthanc_instances", "refId": "A", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "value_and_name"},
+      "fieldConfig": {"defaults": {"unit": "none", "thresholds": {"mode": "absolute",
+        "steps": [{"color": "green", "value": null}]}}, "overrides": []} },
+
+    { "id": 9, "type": "stat", "title": "PACS disk used",
+      "description": "",
+      "gridPos": {"x": 16, "y": 27, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mri_orthanc_disk_bytes", "refId": "A", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "value_and_name"},
+      "fieldConfig": {"defaults": {"unit": "bytes", "thresholds": {"mode": "absolute",
+        "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 10737418240},
+                  {"color": "red", "value": 53687091200}]}}, "overrides": []} },
+
+    { "id": 10, "type": "stat", "title": "Booked exams open",
+      "description": "Scheduled exams not yet completed",
+      "gridPos": {"x": 20, "y": 27, "w": 2, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mri_worklist_open_entries", "refId": "A", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "value_and_name"},
+      "fieldConfig": {"defaults": {"unit": "none", "thresholds": {"mode": "absolute",
+        "steps": [{"color": "green", "value": null}]}}, "overrides": []} },
+
+    { "id": 11, "type": "stat", "title": "AI queued",
+      "description": "Analysis jobs waiting to run",
+      "gridPos": {"x": 22, "y": 27, "w": 1, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mri_analysis_jobs_queued", "refId": "A", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "value_and_name"},
+      "fieldConfig": {"defaults": {"unit": "none", "thresholds": {"mode": "absolute",
+        "steps": [{"color": "green", "value": null}]}}, "overrides": []} },
+
+    { "id": 12, "type": "stat", "title": "AI running",
+      "description": "Analysis jobs currently executing",
+      "gridPos": {"x": 23, "y": 27, "w": 1, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mri_analysis_jobs_running", "refId": "A", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "value_and_name"},
+      "fieldConfig": {"defaults": {"unit": "none", "thresholds": {"mode": "absolute",
+        "steps": [{"color": "green", "value": null}]}}, "overrides": []} },
+
+    { "id": 13, "type": "timeseries", "title": "PACS growth",
+      "gridPos": {"x": 0, "y": 31, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
       "targets": [
-        {
-          "expr": "pg_stat_activity_count{state=\"active\"}",
-          "refId": "A",
-          "legendFormat": "Active"
-        },
-        {
-          "expr": "pg_stat_activity_count{state=\"idle\"}",
-          "refId": "B",
-          "legendFormat": "Idle"
-        }
+        {"expr": "mri_orthanc_studies", "legendFormat": "studies", "refId": "A"},
+        {"expr": "mri_orthanc_instances", "legendFormat": "images", "refId": "B"}
       ],
-      "options": {
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 28,
-      "type": "timeseries",
-      "title": "DB transactions/s",
-      "description": "Committed and rolled-back transactions per second",
-      "gridPos": {
-        "x": 12,
-        "y": 44,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "rate(pg_stat_database_xact_commit{datname=\"mri-platform\"}[1m])",
-          "refId": "A",
-          "legendFormat": "Commits/s"
-        },
-        {
-          "expr": "rate(pg_stat_database_xact_rollback{datname=\"mri-platform\"}[1m])",
-          "refId": "B",
-          "legendFormat": "Rollbacks/s"
-        }
-      ],
-      "options": {
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 29,
-      "type": "timeseries",
-      "title": "Host CPU usage",
-      "description": "Percentage of CPU in use (node_exporter \u2014 linux hosts only)",
-      "gridPos": {
-        "x": 0,
-        "y": 52,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "100 - (avg by(instance)(rate(node_cpu_seconds_total{mode=\"idle\"}[1m])) * 100)",
-          "refId": "A",
-          "legendFormat": "CPU %"
-        }
-      ],
-      "options": {
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 30,
-      "type": "timeseries",
-      "title": "Host memory",
-      "description": "Total vs available RAM (node_exporter \u2014 linux hosts only)",
-      "gridPos": {
-        "x": 12,
-        "y": 52,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes",
-          "refId": "A",
-          "legendFormat": "Used"
-        },
-        {
-          "expr": "node_memory_MemTotal_bytes",
-          "refId": "B",
-          "legendFormat": "Total"
-        }
-      ],
-      "options": {
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 31,
-      "type": "timeseries",
-      "title": "DB deadlock rate",
-      "description": "Deadlocks per second in mri-platform (non-zero = application query ordering issue)",
-      "gridPos": {
-        "x": 0,
-        "y": 60,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "rate(pg_stat_database_deadlocks{datname=\"mri-platform\"}[5m])",
-          "refId": "A",
-          "legendFormat": "Deadlocks/s"
-        }
-      ],
-      "options": {
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 32,
-      "type": "timeseries",
-      "title": "Table bloat (dead tuple ratio)",
-      "description": "Dead tuples / (live + dead) per table \u2014 spikes mean VACUUM is falling behind",
-      "gridPos": {
-        "x": 12,
-        "y": 60,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "topk(5, pg_stat_user_tables_n_dead_tup / clamp_min(pg_stat_user_tables_n_live_tup + pg_stat_user_tables_n_dead_tup, 1))",
-          "refId": "A",
-          "legendFormat": "{{relname}}"
-        }
-      ],
-      "options": {
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 33,
-      "type": "timeseries",
-      "title": "Inference submission latency",
-      "description": "Time for the API to submit a job to the MONAI inference service (p50 / p95 / p99)",
-      "gridPos": {
-        "x": 0,
-        "y": 68,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "histogram_quantile(0.50, rate(mri_analysis_inference_seconds_bucket[5m]))",
-          "refId": "A",
-          "legendFormat": "p50"
-        },
-        {
-          "expr": "histogram_quantile(0.95, rate(mri_analysis_inference_seconds_bucket[5m]))",
-          "refId": "B",
-          "legendFormat": "p95"
-        },
-        {
-          "expr": "histogram_quantile(0.99, rate(mri_analysis_inference_seconds_bucket[5m]))",
-          "refId": "C",
-          "legendFormat": "p99"
-        }
-      ],
-      "options": {
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 34,
-      "type": "stat",
-      "title": "TLS cert expiry",
-      "description": "Days until the HTTPS certificate expires (blackbox probe)",
-      "gridPos": {
-        "x": 12,
-        "y": 68,
-        "w": 6,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "(probe_ssl_earliest_cert_expiry{job=\"blackbox-https\"} - time()) / 86400",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "textMode": "value_and_name",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "d",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 30
-              },
-              {
-                "color": "green",
-                "value": 60
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 35,
-      "type": "stat",
-      "title": "HTTPS probe",
-      "description": "1 = API health endpoint reachable via nginx TLS (blackbox probe)",
-      "gridPos": {
-        "x": 18,
-        "y": 68,
-        "w": 6,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "probe_success{job=\"blackbox-https\"}",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "textMode": "value_and_name",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "green",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    }
+      "fieldConfig": {"defaults": {"unit": "none"}, "overrides": []} },
+
+    { "id": 14, "type": "timeseries", "title": "PACS disk used",
+      "gridPos": {"x": 12, "y": 31, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"expr": "mri_orthanc_disk_bytes", "legendFormat": "disk", "refId": "A"}],
+      "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []} },
+
+    { "id": 39, "type": "row", "title": "Advanced — API Performance",
+      "collapsed": true,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 39}, "panels": [
+        { "id": 16, "type": "timeseries", "title": "API requests / s by status",
+          "gridPos": {"x": 0, "y": 40, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{"expr": "sum by (status) (rate(http_server_requests_seconds_count{job=\"api\"}[5m]))",
+            "legendFormat": "{{status}}", "refId": "A"}],
+          "options": {"tooltip": {"mode": "multi"}},
+          "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []} },
+        { "id": 17, "type": "timeseries", "title": "API latency p95",
+          "gridPos": {"x": 12, "y": 40, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{"expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job=\"api\"}[5m])))",
+            "legendFormat": "p95", "refId": "A"}],
+          "options": {"tooltip": {"mode": "multi"}},
+          "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []} },
+        { "id": 18, "type": "timeseries", "title": "API memory (heap used)",
+          "gridPos": {"x": 0, "y": 48, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{"expr": "sum(jvm_memory_used_bytes{job=\"api\",area=\"heap\"})",
+            "legendFormat": "heap used", "refId": "A"}],
+          "options": {"tooltip": {"mode": "multi"}},
+          "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []} }
+      ] },
+
+    { "id": 40, "type": "row", "title": "Advanced — Database",
+      "collapsed": true,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 40}, "panels": [
+        { "id": 27, "type": "timeseries", "title": "DB connections",
+          "description": "Total active connections to mri-platform (postgres_exporter)",
+          "gridPos": {"x": 0, "y": 41, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "pg_stat_database_numbackends{datname=\"mri-platform\"}",
+             "legendFormat": "Connections", "refId": "A"},
+            {"expr": "pg_stat_activity_count{state=\"active\"}",
+             "legendFormat": "Active", "refId": "B"}
+          ],
+          "options": {"tooltip": {"mode": "multi"}},
+          "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []} },
+        { "id": 28, "type": "timeseries", "title": "DB transactions/s",
+          "description": "Committed and rolled-back transactions per second",
+          "gridPos": {"x": 12, "y": 41, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "rate(pg_stat_database_xact_commit{datname=\"mri-platform\"}[1m])",
+             "legendFormat": "Commits/s", "refId": "A"},
+            {"expr": "rate(pg_stat_database_xact_rollback{datname=\"mri-platform\"}[1m])",
+             "legendFormat": "Rollbacks/s", "refId": "B"}
+          ],
+          "options": {"tooltip": {"mode": "multi"}},
+          "fieldConfig": {"defaults": {"unit": "ops"}, "overrides": []} },
+        { "id": 31, "type": "timeseries", "title": "DB deadlock rate",
+          "description": "Deadlocks per second — non-zero indicates query ordering issues",
+          "gridPos": {"x": 0, "y": 49, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{"expr": "rate(pg_stat_database_deadlocks{datname=\"mri-platform\"}[5m])",
+            "legendFormat": "Deadlocks/s", "refId": "A"}],
+          "options": {"tooltip": {"mode": "multi"}},
+          "fieldConfig": {"defaults": {"unit": "ops"}, "overrides": []} },
+        { "id": 32, "type": "timeseries", "title": "Table bloat (dead tuple ratio)",
+          "description": "Dead tuples / (live + dead) — spikes mean VACUUM is falling behind",
+          "gridPos": {"x": 12, "y": 49, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{"expr": "topk(5, pg_stat_user_tables_n_dead_tup / clamp_min(pg_stat_user_tables_n_live_tup + pg_stat_user_tables_n_dead_tup, 1))",
+            "legendFormat": "{{relname}}", "refId": "A"}],
+          "options": {"tooltip": {"mode": "multi"}},
+          "fieldConfig": {"defaults": {"unit": "percentunit"}, "overrides": []} }
+      ] },
+
+    { "id": 41, "type": "row", "title": "Advanced — Infrastructure & TLS",
+      "collapsed": true,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 41}, "panels": [
+        { "id": 29, "type": "timeseries", "title": "Host CPU usage",
+          "description": "% CPU in use (node_exporter — Linux hosts only; no data on Windows)",
+          "gridPos": {"x": 0, "y": 42, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{"expr": "100 - (avg by(instance)(rate(node_cpu_seconds_total{mode=\"idle\"}[1m])) * 100)",
+            "legendFormat": "CPU %", "refId": "A"}],
+          "options": {"tooltip": {"mode": "multi"}},
+          "fieldConfig": {"defaults": {"unit": "percent"}, "overrides": []} },
+        { "id": 30, "type": "timeseries", "title": "Host memory",
+          "description": "Total vs available RAM (node_exporter — Linux hosts only; no data on Windows)",
+          "gridPos": {"x": 12, "y": 42, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes",
+             "legendFormat": "Used", "refId": "A"},
+            {"expr": "node_memory_MemTotal_bytes", "legendFormat": "Total", "refId": "B"}
+          ],
+          "options": {"tooltip": {"mode": "multi"}},
+          "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []} },
+        { "id": 33, "type": "timeseries", "title": "Inference submission latency",
+          "description": "Time for the API to submit a job to the MONAI inference service (p50/p95/p99)",
+          "gridPos": {"x": 0, "y": 50, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "histogram_quantile(0.50, rate(mri_analysis_inference_seconds_bucket[5m]))",
+             "legendFormat": "p50", "refId": "A"},
+            {"expr": "histogram_quantile(0.95, rate(mri_analysis_inference_seconds_bucket[5m]))",
+             "legendFormat": "p95", "refId": "B"},
+            {"expr": "histogram_quantile(0.99, rate(mri_analysis_inference_seconds_bucket[5m]))",
+             "legendFormat": "p99", "refId": "C"}
+          ],
+          "options": {"tooltip": {"mode": "multi"}},
+          "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []} },
+        { "id": 34, "type": "stat", "title": "TLS cert expiry",
+          "description": "Days until HTTPS cert expires (blackbox probe). No data = HTTP-only deployment — not an error.",
+          "gridPos": {"x": 12, "y": 50, "w": 6, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{"expr": "(probe_ssl_earliest_cert_expiry{job=\"blackbox-https\"} - time()) / 86400",
+            "refId": "A", "instant": true}],
+          "options": {"colorMode": "background", "graphMode": "none",
+            "textMode": "value_and_name", "reduceOptions": {"calcs": ["lastNotNull"]}},
+          "fieldConfig": {"defaults": {"unit": "d", "noValue": "N/A",
+            "thresholds": {"mode": "absolute",
+              "steps": [{"color": "text", "value": null}, {"color": "yellow", "value": 30},
+                        {"color": "green", "value": 60}]}}, "overrides": []} },
+        { "id": 35, "type": "stat", "title": "HTTPS probe",
+          "description": "1 = API health endpoint reachable via TLS (blackbox probe). No data = HTTP-only deployment — not an error.",
+          "gridPos": {"x": 18, "y": 50, "w": 6, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{"expr": "probe_success{job=\"blackbox-https\"}", "refId": "A", "instant": true}],
+          "options": {"colorMode": "background", "graphMode": "none",
+            "textMode": "value_and_name", "reduceOptions": {"calcs": ["lastNotNull"]}},
+          "fieldConfig": {"defaults": {"unit": "short", "noValue": "N/A",
+            "thresholds": {"mode": "absolute",
+              "steps": [{"color": "text", "value": null}, {"color": "green", "value": 1}]}},
+            "overrides": []} }
+      ] }
   ]
 }
