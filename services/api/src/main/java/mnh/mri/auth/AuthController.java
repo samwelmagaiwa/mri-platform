@@ -13,6 +13,7 @@ import java.util.UUID;
 import mnh.mri.auth.dto.ChangePasswordRequest;
 import mnh.mri.auth.dto.LoginRequest;
 import mnh.mri.auth.dto.LoginResponse;
+import mnh.mri.auth.dto.LogoutRequest;
 import mnh.mri.auth.dto.RefreshRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -61,8 +62,24 @@ public class AuthController {
   }
 
   @Operation(
+      summary = "Logout",
+      description = "Revokes the supplied refresh token so it cannot be used again. "
+          + "The client must also discard the access token (it remains valid until it expires).")
+  @ApiResponses({
+    @ApiResponse(responseCode = "204", description = "Logged out — refresh token revoked"),
+    @ApiResponse(responseCode = "400", description = "Missing or malformed refresh token"),
+  })
+  @PostMapping("/logout")
+  public ResponseEntity<Void> logout(
+      @Valid @RequestBody LogoutRequest request, HttpServletRequest httpRequest) {
+    authService.logout(request.refreshToken(), getClientIp(httpRequest), httpRequest.getHeader("User-Agent"));
+    return ResponseEntity.noContent().build();
+  }
+
+  @Operation(
       summary = "Change password",
-      description = "Change password for the authenticated user. Clears the mustChangePassword flag.")
+      description = "Change password for the authenticated user. Clears the mustChangePassword flag. "
+          + "Also revokes all refresh tokens for the user.")
   @ApiResponses({
     @ApiResponse(responseCode = "204", description = "Password changed successfully"),
     @ApiResponse(responseCode = "401", description = "Current password is incorrect"),
@@ -79,9 +96,20 @@ public class AuthController {
   }
 
   private String getClientIp(HttpServletRequest request) {
+    // X-Real-IP is set by Nginx to the genuine client address (not spoofable via the
+    // request itself because Nginx overwrites it). Prefer it over X-Forwarded-For.
+    String realIp = request.getHeader("X-Real-IP");
+    if (realIp != null && !realIp.isBlank()) {
+      return realIp.trim();
+    }
+    // X-Forwarded-For: take the LAST entry added by the nearest trusted proxy, not the
+    // first (which the client can forge). Behind a single Nginx proxy the last value is
+    // the real client IP; with multiple proxies this may still be an intermediate hop,
+    // but it is never client-controlled.
     String forwarded = request.getHeader("X-Forwarded-For");
     if (forwarded != null && !forwarded.isBlank()) {
-      return forwarded.split(",")[0].trim();
+      String[] hops = forwarded.split(",");
+      return hops[hops.length - 1].trim();
     }
     return request.getRemoteAddr();
   }

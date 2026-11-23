@@ -50,6 +50,8 @@ const GUARDED_ROUTES: { prefix: string; feature: string }[] = [
   { prefix: '/departments',      feature: 'departments'          },
   { prefix: '/dicom-nodes',      feature: 'dicom_nodes'          },
   { prefix: '/audit',            feature: 'audit_log'            },
+  { prefix: '/clinician-portal', feature: 'clinician_portal'    },
+  { prefix: '/peer-reviews',     feature: 'peer_review'         },
 ];
 
 @Component({
@@ -250,6 +252,14 @@ export class ShellComponent {
 
     if (can('upload_studies'))
       items.push({ label: 'Upload', icon: 'cloud_upload', route: '/upload' });
+
+    if (can('clinician_portal'))
+      items.push({ label: 'My Patients', icon: 'people_outline', route: '/clinician-portal',
+                   section: isAdmin ? undefined : 'Clinical' });
+
+    if (can('peer_review'))
+      items.push({ label: 'Peer Reviews', icon: 'rate_review', route: '/peer-reviews',
+                   section: isAdmin ? undefined : 'Clinical' });
 
     if (can('user_management'))
       items.push({ label: 'User Admin',  icon: 'people',     route: '/admin',        section: 'Administration' });

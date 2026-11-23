@@ -70,7 +70,13 @@ public class DicomWebProxyController {
       RequestMethod.GET, RequestMethod.POST, RequestMethod.OPTIONS
   })
   public ResponseEntity<byte[]> proxy(HttpServletRequest request) {
-    String path = request.getRequestURI().replaceFirst("/api/v1/dicomweb", "");
+    String raw = request.getRequestURI().replaceFirst("/api/v1/dicomweb", "");
+    // Reject paths that contain dot-dot sequences (URL-decoded or literal) to prevent
+    // navigating out of the /dicomweb prefix on the Orthanc server (A10 / path traversal).
+    if (raw.contains("..") || raw.contains("%2e%2e") || raw.contains("%2E%2E")) {
+      return ResponseEntity.badRequest().build();
+    }
+    String path = raw;
     String queryString = request.getQueryString();
     String targetUrl = orthancDicomWebBase + path
         + (queryString != null ? "?" + queryString : "");

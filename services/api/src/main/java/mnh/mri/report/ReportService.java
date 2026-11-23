@@ -23,6 +23,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import java.util.List;
 
 @Service
 public class ReportService {
@@ -33,6 +34,7 @@ public class ReportService {
   private final UserRepository userRepo;
   private final AuditService auditService;
   private final NotificationService notificationService;
+  private final DicomSrService dicomSrService;
 
   public ReportService(
       ReportRepository reportRepo,
@@ -40,13 +42,15 @@ public class ReportService {
       StudyRepository studyRepo,
       UserRepository userRepo,
       AuditService auditService,
-      NotificationService notificationService) {
+      NotificationService notificationService,
+      DicomSrService dicomSrService) {
     this.reportRepo = reportRepo;
     this.addendumRepo = addendumRepo;
     this.studyRepo = studyRepo;
     this.userRepo = userRepo;
     this.auditService = auditService;
     this.notificationService = notificationService;
+    this.dicomSrService = dicomSrService;
   }
 
   /** The study's report, or empty when nothing has been written yet (the normal case for new studies). */
@@ -128,13 +132,18 @@ public class ReportService {
     studyRepo.save(study);
 
     Report saved = reportRepo.save(report);
+    List<Addendum> addenda = addendumRepo.findByReportIdOrderByCreatedAtAsc(saved.getId());
+
     auditService.log(
         "REPORT_SIGNED", "SUCCESS", authorId, "report", saved.getId().toString(), null, null);
+
+    // Generate DICOM SR in Orthanc (non-fatal — sign succeeds even if SR creation fails).
+    dicomSrService.createForReport(saved, addenda);
 
     // Notify assigned radiologist / requesters that report is ready
     notificationService.notifyReportSigned(saved);
 
-    return ReportDto.from(saved, addendumRepo.findByReportIdOrderByCreatedAtAsc(saved.getId()));
+    return ReportDto.from(saved, addenda);
   }
 
   @Transactional

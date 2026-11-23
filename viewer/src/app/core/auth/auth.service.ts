@@ -118,11 +118,18 @@ export class AuthService {
   }
 
   logout(): void {
+    const refreshToken = this.tokenService.getRefreshToken();
     this.tokenService.clearTokens();
     this.isLoggedIn.set(false);
     this.currentUser.set(null);
     this.mustChangePassword.set(false);
     this.router.navigate(['/login']);
+    // Best-effort: revoke the refresh token server-side. Fire-and-forget — if the
+    // request fails (network down, already expired) the token was going to expire
+    // anyway; the local session is already cleared above.
+    if (refreshToken) {
+      this.http.post(`${this.apiBase}/logout`, { refreshToken }).subscribe({ error: () => {} });
+    }
   }
 
   storeTokenForViewer(): void {

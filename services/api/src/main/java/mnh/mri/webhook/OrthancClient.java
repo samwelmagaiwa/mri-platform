@@ -495,6 +495,25 @@ public class OrthancClient {
     }
   }
 
+  /**
+   * Creates a DICOM instance via Orthanc's /tools/create-dicom endpoint.
+   * @param body  JSON payload with at least a "Tags" key; optionally "Parent" (Orthanc study ID).
+   * @return the Orthanc instance ID of the newly created instance.
+   */
+  public String createDicomInstance(java.util.Map<String, Object> body) {
+    HttpHeaders headers = new HttpHeaders();
+    headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+    @SuppressWarnings("unchecked")
+    java.util.Map<String, Object> resp = restTemplate.postForObject(
+        orthancBaseUrl + "/tools/create-dicom",
+        new HttpEntity<>(body, headers),
+        java.util.Map.class);
+    if (resp == null || !resp.containsKey("ID")) {
+      throw new RuntimeException("Orthanc /tools/create-dicom returned unexpected response");
+    }
+    return (String) resp.get("ID");
+  }
+
   /** Sends a study to a registered DICOM modality via C-STORE (Orthanc /modalities/{name}/store). */
   public void sendStudyToModality(String orthancStudyId, String modalityName) {
     try {
