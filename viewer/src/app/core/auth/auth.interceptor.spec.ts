@@ -9,6 +9,7 @@ import {
   provideHttpClient,
   withInterceptors,
 } from '@angular/common/http';
+import { of, throwError } from 'rxjs';
 import { AuthService, AuthResponse } from './auth.service';
 import { TokenService } from './token.service';
 import { authInterceptor } from './auth.interceptor';
@@ -102,7 +103,6 @@ describe('authInterceptor', () => {
   });
 
   it('proactively refreshes when access token is expiring', () => {
-    const { of } = require('rxjs');
     const expiringToken = makeJwt(10); // expires in 10s — within 30s skew
     tokenSvc.getAccessToken.and.returnValue(expiringToken);
     tokenSvc.getRefreshToken.and.returnValue('rt');
@@ -116,7 +116,6 @@ describe('authInterceptor', () => {
   });
 
   it('calls logout and retries on 401, then logs out if refresh fails', () => {
-    const { throwError } = require('rxjs');
     tokenSvc.getAccessToken.and.returnValue(makeJwt(3600));
     tokenSvc.getRefreshToken.and.returnValue('rt');
     authSvc.refresh.and.returnValue(throwError(() => new Error('expired')));

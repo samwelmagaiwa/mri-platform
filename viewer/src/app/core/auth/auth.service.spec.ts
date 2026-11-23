@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { AuthService, AuthResponse } from './auth.service';
 import { TokenService } from './token.service';
@@ -56,7 +56,7 @@ describe('AuthService', () => {
     tokenSvc.getStoredUser.and.returnValue({ username: 'rad1', roles: ['RADIOLOGIST'] });
     // Recreate service to trigger constructor with tokens
     const freshSvc = new AuthService(
-      TestBed.inject(require('@angular/common/http').HttpClient),
+      TestBed.inject(HttpClient),
       tokenSvc,
       router,
     );
