@@ -13,6 +13,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { Department } from '../../core/models/study.model';
 import { DepartmentService } from '../../core/services/study.service';
 import { AddDepartmentDialogComponent } from './add-department-dialog.component';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
   selector: 'app-departments',
@@ -57,10 +58,15 @@ export class DepartmentsComponent implements OnInit {
   }
 
   delete(d: Department): void {
-    if (!confirm(`Delete department "${d.name}"?`)) return;
-    this.svc.delete(d.id).subscribe({
-      next: () => { this.snack.open('Deleted', undefined, { duration: 2000 }); this.load(); },
-      error: () => this.snack.open('Delete failed', 'Dismiss', { duration: 3000 }),
+    this.dialog.open(ConfirmDialogComponent, {
+      data: { message: `Delete department "${d.name}"?`, danger: true },
+      width: '400px',
+    }).afterClosed().subscribe(ok => {
+      if (!ok) return;
+      this.svc.delete(d.id).subscribe({
+        next: () => { this.snack.open('Deleted', undefined, { duration: 2000 }); this.load(); },
+        error: () => this.snack.open('Delete failed', 'Dismiss', { duration: 3000 }),
+      });
     });
   }
 }

@@ -4,6 +4,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatChipsModule } from '@angular/material/chips';
@@ -16,7 +18,7 @@ import { StudyService } from '../../core/services/study.service';
   imports: [
     CommonModule,
     MatButtonModule, MatCardModule, MatIconModule,
-    MatProgressBarModule, MatTooltipModule, MatChipsModule,
+    MatProgressBarModule, MatTooltipModule, MatChipsModule, MatDialogModule,
   ],
   templateUrl: './share-links.component.html',
   styleUrl: './share-links.component.scss',
@@ -26,6 +28,7 @@ export class ShareLinksComponent implements OnInit {
 
   private readonly svc = inject(StudyService);
   private readonly snack = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
 
   readonly links = signal<ShareLink[]>([]);
   readonly loading = signal(false);
@@ -55,10 +58,15 @@ export class ShareLinksComponent implements OnInit {
   }
 
   revoke(linkId: string): void {
-    if (!confirm('Revoke this share link?')) return;
-    this.svc.revokeShareLink(this.studyId, linkId).subscribe({
-      next: () => { this.snack.open('Link revoked', undefined, { duration: 2000 }); this.load(); },
-      error: () => this.snack.open('Failed to revoke', 'Dismiss', { duration: 3000 }),
+    this.dialog.open(ConfirmDialogComponent, {
+      data: { message: 'Revoke this share link?', danger: true },
+      width: '400px',
+    }).afterClosed().subscribe(ok => {
+      if (!ok) return;
+      this.svc.revokeShareLink(this.studyId, linkId).subscribe({
+        next: () => { this.snack.open('Link revoked', undefined, { duration: 2000 }); this.load(); },
+        error: () => this.snack.open('Failed to revoke', 'Dismiss', { duration: 3000 }),
+      });
     });
   }
 
