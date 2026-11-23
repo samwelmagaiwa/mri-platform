@@ -11,4 +11,8 @@ public interface ClinicianPatientAccessRepository
     extends JpaRepository<ClinicianPatientAccess, UUID> {
 
   List<ClinicianPatientAccess> findByClinicianId(UUID clinicianId);
+
+  java.util.Optional<ClinicianPatientAccess> findByClinicianIdAndPatientId(UUID clinicianId, String patientId);
+
+  void deleteByClinicianIdAndPatientId(UUID clinicianId, String patientId);
 }

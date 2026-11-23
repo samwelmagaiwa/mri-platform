@@ -4,7 +4,7 @@ WORKDIR /build
 
 COPY pom.xml .
 # Download dependencies first (layer cache)
-RUN mvn dependency:go-offline -q 2>/dev/null || true
+RUN mvn dependency:go-offline --no-transfer-progress 2>&1 || true
 
 COPY src ./src
 RUN mvn package -DskipTests

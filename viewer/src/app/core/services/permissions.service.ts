@@ -131,6 +131,18 @@ const DEFAULTS: FeaturePermission[] = [
   { featureKey: 'audit_log',            role: 'TECHNICIAN',    allowed: false },
   { featureKey: 'audit_log',            role: 'ML_ENGINEER',   allowed: false },
   { featureKey: 'audit_log',            role: 'CLINICIAN',     allowed: false },
+  { featureKey: 'clinician_portal',     role: 'ADMIN',         allowed: false },
+  { featureKey: 'clinician_portal',     role: 'RADIOLOGIST',   allowed: false },
+  { featureKey: 'clinician_portal',     role: 'RADIOLOGY_HOD', allowed: false },
+  { featureKey: 'clinician_portal',     role: 'TECHNICIAN',    allowed: false },
+  { featureKey: 'clinician_portal',     role: 'ML_ENGINEER',   allowed: false },
+  { featureKey: 'clinician_portal',     role: 'CLINICIAN',     allowed: true  },
+  { featureKey: 'peer_review',          role: 'ADMIN',         allowed: true  },
+  { featureKey: 'peer_review',          role: 'RADIOLOGIST',   allowed: true  },
+  { featureKey: 'peer_review',          role: 'RADIOLOGY_HOD', allowed: true  },
+  { featureKey: 'peer_review',          role: 'TECHNICIAN',    allowed: false },
+  { featureKey: 'peer_review',          role: 'ML_ENGINEER',   allowed: false },
+  { featureKey: 'peer_review',          role: 'CLINICIAN',     allowed: false },
 ];
 
 @Injectable({ providedIn: 'root' })

@@ -88,6 +88,20 @@ export const routes: Routes = [
           import('./features/ai-findings/ai-findings.component').then((m) => m.AiFindingsComponent),
         canActivate: [roleGuard('ADMIN', 'RADIOLOGIST', 'ML_ENGINEER', 'CLINICIAN')],
       },
+      // ── Clinician portal ─────────────────────────────────────────────────
+      {
+        path: 'clinician-portal',
+        loadComponent: () =>
+          import('./features/clinician-portal/clinician-portal.component').then((m) => m.ClinicianPortalComponent),
+        canActivate: [roleGuard('CLINICIAN', 'ADMIN')],
+      },
+      // ── Peer review (double-read) ─────────────────────────────────────────
+      {
+        path: 'peer-reviews',
+        loadComponent: () =>
+          import('./features/peer-review/peer-review.component').then((m) => m.PeerReviewComponent),
+        canActivate: [roleGuard('RADIOLOGIST', 'RADIOLOGY_HOD', 'ADMIN')],
+      },
       // ── Clinical workflow ─────────────────────────────────────────────────
       {
         path: 'critical-results',

@@ -143,6 +143,16 @@ public class AuthService {
         user.getUsername(), roles, user.isMustChangePassword());
   }
 
+  /** Revokes the refresh token identified by {@code rawToken}. Silently ignores unknown tokens. */
+  @Transactional
+  public void logout(String rawToken, String ipAddress, String userAgent) {
+    String hash = sha256(rawToken);
+    refreshTokenRepo.findByTokenHash(hash).ifPresent(t -> {
+      refreshTokenRepo.deleteById(t.getId());
+      auditService.log("LOGOUT", "SUCCESS", t.getUserId(), "auth", null, ipAddress, userAgent);
+    });
+  }
+
   @Transactional
   public void changePassword(UUID userId, ChangePasswordRequest request, String ipAddress, String userAgent) {
     User user = userRepo.findById(userId)
@@ -156,6 +166,9 @@ public class AuthService {
     user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
     user.setMustChangePassword(false);
     userRepo.save(user);
+
+    // Invalidate all sessions — the user must log in again with the new password.
+    refreshTokenRepo.deleteAllByUserId(userId);
 
     auditService.log("PASSWORD_CHANGED", "SUCCESS", userId, "user", userId.toString(), ipAddress, userAgent);
   }

@@ -130,7 +130,7 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "127.0.0.1:${ORTHANC_DICOM_PORT:-4242}:4242"   # DICOM C-STORE: loopback-only; in production route scanner traffic through a firewall rule or VPN, never expose to 0.0.0.0
+      - "${ORTHANC_DICOM_BIND:-127.0.0.1}:${ORTHANC_DICOM_PORT:-4242}:4242"   # DICOM C-STORE: set ORTHANC_DICOM_BIND=0.0.0.0 in .env for LAN scanners (behind VPN/firewall only)
       - "127.0.0.1:${ORTHANC_HTTP_PORT:-8042}:8042"     # Orthanc web UI — dev only, IPv4 loopback (http://localhost:8042/ui/app/)
     networks:
       - internal
@@ -340,7 +340,7 @@ services:
     image: prometheuscommunity/postgres-exporter:v0.15.0
     container_name: mri_postgres_exporter
     environment:
-      DATA_SOURCE_NAME: "postgresql://samwel:12345678@postgres:5432/mri-platform?sslmode=disable"
+      DATA_SOURCE_NAME: "postgresql://${POSTGRES_USER:-mri_app}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mri_platform}?sslmode=disable"
     networks:
       - internal
     depends_on:
