@@ -34,28 +34,20 @@
   <!-- ── Role Permissions Matrix (collapsed by default) ──────────────────── -->
   @if (showPermMatrix()) {
     <div class="perm-panel">
-      <div class="perm-panel-toolbar">
-        <mat-icon>security</mat-icon>
-        <span>Role Permissions</span>
-        <span class="spacer"></span>
-        @if (permSaved()) {
-          <span class="saved-hint"><mat-icon>check_circle</mat-icon> Saved</span>
-        }
-        @if (permDirty()) {
-          <button mat-stroked-button class="perm-save-btn" (click)="savePermissions()"
-                  [disabled]="permSaving()">
-            @if (permSaving()) { <mat-spinner diameter="14"></mat-spinner> } @else { <mat-icon>save</mat-icon> }
-            {{ permSaving() ? 'Saving…' : 'Save Changes' }}
-          </button>
-        }
-        <button mat-icon-button (click)="togglePermMatrix()" matTooltip="Close" aria-label="Close access rights">
-          <mat-icon>close</mat-icon>
-        </button>
-      </div>
-      <p class="perm-hint">
-        Click any cell to toggle access for that role. Admin access is locked.
-        Changes are reflected in the sidebar immediately; click <strong>Save Changes</strong> to persist.
-      </p>
+      @if (permDirty() || permSaved()) {
+        <div class="perm-actions">
+          @if (permSaved()) {
+            <span class="saved-hint"><mat-icon>check_circle</mat-icon> Saved</span>
+          }
+          @if (permDirty()) {
+            <button mat-stroked-button class="perm-save-btn" (click)="savePermissions()"
+                    [disabled]="permSaving()">
+              @if (permSaving()) { <mat-spinner diameter="14"></mat-spinner> } @else { <mat-icon>save</mat-icon> }
+              {{ permSaving() ? 'Saving…' : 'Save Changes' }}
+            </button>
+          }
+        </div>
+      }
       <div class="perm-scroll">
         <table class="rtable perm-table">
           <thead>
