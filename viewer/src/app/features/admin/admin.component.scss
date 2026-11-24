@@ -212,19 +212,14 @@
   background: #f9fafc;
 }
 
-.perm-panel-toolbar {
+.perm-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
-  padding: 8px 16px;
-  background: #edf2fb;
+  padding: 6px 16px;
+  background: #f0f4fb;
   border-bottom: 1px solid #dde4f0;
-  font-size: .85rem;
-  font-weight: 600;
-  color: #3d5a80;
-
-  mat-icon { font-size: 20px; width: 20px; height: 20px; color: #327ebd; }
-  .spacer  { flex: 1; }
 }
 
 .perm-save-btn {
@@ -253,18 +248,20 @@
   mat-icon { font-size: 18px; width: 18px; height: 18px; color: #66bb6a; }
 }
 
-.perm-hint {
-  margin: 0;
-  padding: 10px 20px 6px;
-  font-size: .82rem;
-  color: #546e7a;
-  background: #f5f7fb;
-  border-bottom: 1px solid #dde3ee;
-}
-
 .perm-scroll {
   overflow-x: auto;
+  overflow-y: auto;
+  max-height: calc(100vh - 200px);
   -webkit-overflow-scrolling: touch;
+
+  // Sticky column header — stays visible while body rows scroll
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #f5f7fb;
+    box-shadow: 0 1px 0 #dde3ee;
+  }
 }
 
 // The perm matrix re-uses .rtable but with custom column widths and cell styles.
