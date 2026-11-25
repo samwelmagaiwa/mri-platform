@@ -183,7 +183,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
   ];
 
   // ── HIS (Jeeva) live data source ──────────────────────────────────────────
-  readonly dataSource        = signal<'pacs' | 'his'>('pacs');
+  readonly dataSource        = signal<'pacs' | 'his'>('his');
   readonly hisItems          = signal<HisWorklistItem[]>([]);
   readonly hisLoading        = signal(false);
   readonly hisError          = signal<string | null>(null);
@@ -244,6 +244,9 @@ export class WorklistComponent implements OnInit, OnDestroy {
         this.currentPage.set(0);
         if (this.dataSource() === 'pacs') this.load();
       });
+
+    // Auto-load HIS orders on page open (no button click required)
+    this.loadHis();
   }
 
   ngOnDestroy(): void {
