@@ -391,3 +391,21 @@
   }
   .recent-meta { font-size: .78rem; color: var(--text-secondary); margin-top: 2px; }
 }
+
+.recent-view-all {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 0;
+  font-size: .85rem;
+  font-weight: 600;
+  color: #3949ab;
+  text-decoration: none;
+  border-top: 1px solid var(--divider);
+  margin-top: 4px;
+  transition: background .15s;
+
+  mat-icon { font-size: 18px; width: 18px; height: 18px; }
+  &:hover { background: #e8eaf6; }
+}
