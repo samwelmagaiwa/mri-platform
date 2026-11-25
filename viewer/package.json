@@ -9,7 +9,7 @@
     "build": "ng build --configuration production",
     "build:dev": "ng build --configuration development",
     "test": "ng test --browsers ChromeHeadless --watch=false --code-coverage",
-    "lint": "ng lint",
+    "lint": "eslint \"src/**/*.ts\"",
     "e2e": "playwright test"
   },
   "dependencies": {
