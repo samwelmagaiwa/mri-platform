@@ -396,7 +396,7 @@ import { HisWorklistItem } from '../../core/models/study.model';
 }
 
 .mono { font-family: 'Roboto Mono', ui-monospace, monospace; font-size: .84rem; }
-.muted { color: #{$muted}; }
+.muted { color: rgba(0,0,0,.54); }
 
 .copy-btn {
   width: 24px !important; height: 24px !important;
