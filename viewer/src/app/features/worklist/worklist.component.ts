@@ -38,6 +38,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { StudyService } from '../../core/services/study.service';
+import { HisWorklistStateService } from '../../core/services/his-worklist-state.service';
 import { HisWorklistItem, HisWorklistPage, StudySummary, StudyPriority, StudyWorklist } from '../../core/models/study.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { AuthService } from '../../core/auth/auth.service';
@@ -86,6 +87,7 @@ import { BurnDiscDialogComponent, BurnDiscData } from '../disc-burn/burn-disc-di
 })
 export class WorklistComponent implements OnInit, OnDestroy {
   private readonly studyService = inject(StudyService);
+  private readonly hisState    = inject(HisWorklistStateService);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
   private readonly authService = inject(AuthService);
@@ -181,15 +183,21 @@ export class WorklistComponent implements OnInit, OnDestroy {
   ];
 
   // ── HIS (Jeeva) live data source ──────────────────────────────────────────
-  readonly dataSource      = signal<'pacs' | 'his'>('pacs');
-  readonly hisItems        = signal<HisWorklistItem[]>([]);
-  readonly hisLoading      = signal(false);
-  readonly hisError        = signal<string | null>(null);
-  readonly hisStatusFilter = signal<string>('');
+  readonly dataSource        = signal<'pacs' | 'his'>('pacs');
+  readonly hisItems          = signal<HisWorklistItem[]>([]);
+  readonly hisLoading        = signal(false);
+  readonly hisError          = signal<string | null>(null);
+  readonly hisStatusFilter   = signal<string>('');
+  readonly hisModalityFilter = signal<string>('');
 
   readonly hisFilteredItems = computed(() => {
-    const f = this.hisStatusFilter();
-    return f ? this.hisItems().filter(i => i.orderStatus === f) : this.hisItems();
+    const statusF   = this.hisStatusFilter();
+    const modalityF = this.hisModalityFilter();
+    const codes = modalityF ? modalityF.split(',') : [];
+    return this.hisItems().filter(i =>
+      (!statusF || i.orderStatus === statusF) &&
+      (!codes.length || codes.includes(i.modality))
+    );
   });
 
   readonly hisStat = computed(() => {
@@ -232,8 +240,9 @@ export class WorklistComponent implements OnInit, OnDestroy {
       .subscribe(params => {
         const modality = params['modality'] ?? '';
         this.modalityFilter.setValue(modality, { emitEvent: false });
+        this.hisModalityFilter.set(modality);
         this.currentPage.set(0);
-        this.load();
+        if (this.dataSource() === 'pacs') this.load();
       });
   }
 
@@ -459,6 +468,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (data: HisWorklistPage) => {
           this.hisItems.set(data.content);
+          this.hisState.items.set(data.content);
           this.hisLoading.set(false);
           if (!data.hisAvailable) {
             this.hisError.set('HIS connection not configured. Set HIS_SOURCE=jeeva in .env to enable.');

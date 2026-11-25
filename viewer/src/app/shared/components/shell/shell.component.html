@@ -68,6 +68,9 @@
                   @if (m.count > 0) {
                     <span class="nav-sub-badge">{{ m.count }}</span>
                   }
+                  @if (hisCountsByGroup().get(m.group)) {
+                    <span class="nav-sub-badge nav-sub-badge--his">{{ hisCountsByGroup().get(m.group) }}</span>
+                  }
                 </button>
               }
             </div>

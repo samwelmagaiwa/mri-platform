@@ -6,6 +6,7 @@ import { filter, interval } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { StudyService } from '../../../core/services/study.service';
+import { HisWorklistStateService } from '../../../core/services/his-worklist-state.service';
 import { ModalityCount } from '../../../core/models/study.model';
 import { MatSidenavModule, MatSidenav } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
@@ -80,6 +81,7 @@ export class ShellComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly studyService = inject(StudyService);
+  private readonly hisState = inject(HisWorklistStateService);
   private readonly http = inject(HttpClient);
 
   /** Open / overdue critical results, for the sidebar badge (radiologists and admins). */
@@ -92,6 +94,18 @@ export class ShellComponent {
   readonly worklistExpanded = signal(false);
   readonly modalityCounts = signal<ModalityCount[]>([]);
   readonly currentModality = signal('ALL');
+
+  /** Map: modality group name → count of pending/accepted HIS orders for that group. */
+  readonly hisCountsByGroup = computed(() => {
+    const byCode = this.hisState.pendingByCode();
+    const counts = new Map<string, number>();
+    for (const m of this.modalityCounts()) {
+      if (!m.dicomCodes?.length) continue;
+      const n = m.dicomCodes.reduce((s, c) => s + (byCode.get(c) ?? 0), 0);
+      if (n > 0) counts.set(m.group, n);
+    }
+    return counts;
+  });
 
   @ViewChild('sidenav') sidenav!: MatSidenav;
 
