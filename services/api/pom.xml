@@ -90,6 +90,16 @@
             <artifactId>spring-boot-starter-webflux</artifactId>
         </dependency>
 
+        <!-- ── Apache HttpClient5 — pooled connections for OrthancClient ──────
+             RestTemplateBuilder auto-detects httpclient5 on the classpath and
+             switches from SimpleClientHttpRequestFactory to the pooled
+             HttpComponentsClientHttpRequestFactory. -->
+        <dependency>
+            <groupId>org.apache.httpcomponents.client5</groupId>
+            <artifactId>httpclient5</artifactId>
+            <!-- version managed by Spring Boot BOM -->
+        </dependency>
+
         <!-- ── FHIR client (HAPI FHIR R4) ──────────────────────────────────── -->
         <dependency>
             <groupId>ca.uhn.hapi.fhir</groupId>

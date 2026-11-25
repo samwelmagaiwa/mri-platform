@@ -1,15 +1,17 @@
 // ── External HIS worklist (Jeeva API) ────────────────────────────────────────
-export type HisOrderStatus = 'P' | 'A' | 'R' | 'V';
-export type HisOrderStatusLabel = 'PENDING' | 'ACCEPTED' | 'REPORTED' | 'VERIFIED';
+export type HisOrderStatus = 'P' | 'A' | 'R' | 'V' | 'C';
+export type HisOrderStatusLabel = 'PENDING' | 'ACCEPTED' | 'REPORTED' | 'VERIFIED' | 'CANCELLED';
 
 export interface HisWorklistItem {
   orderNumber: string;
   medicalRecordNumber: string;
+  registrationNumber: string;  // hospital admission/reg no. (blank for outpatients)
   patientName: string;
   ageDisplay: string;
   sex: string;
   orderDate: string | null;    // ISO date yyyy-MM-dd
   orderTime: string | null;    // HH:mm:ss
+  orderType: string;           // R=Radiology, L=Laboratory
   serviceName: string;
   modality: string;            // DICOM code: MR, CT, US, CR, MG, RF, XA, NM, PT, OT
   orderStatus: HisOrderStatus;

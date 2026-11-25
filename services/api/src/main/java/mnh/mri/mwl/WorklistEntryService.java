@@ -24,6 +24,7 @@ import mnh.mri.study.entity.StudyPriority;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -47,6 +48,7 @@ public class WorklistEntryService {
   private final HisOrderRepository hisOrders;
   private final FhirOrderRepository fhirOrders;
   private final AuditService audit;
+  private final ApplicationEventPublisher events;
   private final ZoneId zone;
   private final LocalTime defaultHisTime;
 
@@ -55,17 +57,21 @@ public class WorklistEntryService {
       HisOrderRepository hisOrders,
       FhirOrderRepository fhirOrders,
       AuditService audit,
+      ApplicationEventPublisher events,
       @Value("${mwl.time-zone:Africa/Dar_es_Salaam}") String timeZone,
       @Value("${mwl.his-default-time:08:00}") String hisDefaultTime,
-      @Value("${his.source:stub}") String hisSource) {
+      @Value("${his.source:stub}") String hisSource,
+      @Value("${mwl.publish-ahead-days:7}") long publishAheadDays) {
     this.repo = repo;
     this.hisOrders = hisOrders;
     this.fhirOrders = fhirOrders;
     this.audit = audit;
+    this.events = events;
     this.zone = ZoneId.of(timeZone);
     this.defaultHisTime = LocalTime.parse(hisDefaultTime);
     // The stub HIS source invents demo patients; they must never reach real scanners.
     this.importHisOrders = !"stub".equalsIgnoreCase(hisSource);
+    this.hisHorizonDays = publishAheadDays;
     if (!importHisOrders) {
       log.warn("HIS source is the stub: HIS orders are NOT imported into the scanner worklist "
           + "(set his.source to a real connector to enable it)");
@@ -73,6 +79,7 @@ public class WorklistEntryService {
   }
 
   private final boolean importHisOrders;
+  private final long hisHorizonDays;
 
   ZoneId zone() {
     return zone;
@@ -120,8 +127,15 @@ public class WorklistEntryService {
     WorklistEntry saved = repo.save(e);
 
     audit.log("WORKLIST_ENTRY_CREATED", "SUCCESS", userId, "worklist_entry", saved.getId().toString(), null, null);
-    log.info("Worklist entry {} booked: accession={} modality={}", saved.getId(),
-        saved.getAccessionNumber(), modality);
+    log.info("Worklist entry {} booked: accession={} modality={} priority={}", saved.getId(),
+        saved.getAccessionNumber(), modality, saved.getPriority());
+
+    // STAT / URGENT orders must reach scanners within seconds — trigger an immediate sync
+    // instead of waiting for the next 8-second scheduled cycle.
+    if (saved.getPriority() == StudyPriority.STAT || saved.getPriority() == StudyPriority.URGENT) {
+      events.publishEvent(new SyncNowEvent(this));
+    }
+
     return WorklistEntryDto.from(saved);
   }
 
@@ -163,8 +177,9 @@ public class WorklistEntryService {
   public int importFromOrders() {
     int added = 0;
     LocalDate today = LocalDate.now(zone);
+    LocalDate horizon = today.plusDays(hisHorizonDays);
     List<HisOrder> his = importHisOrders
-        ? hisOrders.findByStatusAndScheduledDateGreaterThanEqual(HisOrderStatus.SCHEDULED, today)
+        ? hisOrders.findByStatusAndScheduledDateBetween(HisOrderStatus.SCHEDULED, today, horizon)
         : List.of();
     for (HisOrder o : his) {
       String key = o.getExternalOrderId();
@@ -199,11 +214,17 @@ public class WorklistEntryService {
       e.setSource(source);
       e.setSourceOrderId(orderId);
       e.setPatientId(patientId.trim());
-      e.setPatientName(DicomIdentifiers.personNameFromFreeText(patientName));
+      String pn = DicomIdentifiers.personNameFromFreeText(patientName);
+      if (pn.length() > 255) {
+        log.warn("Order {} {} patient name truncated to 255 chars", source, orderId);
+        pn = pn.substring(0, 255);
+      }
+      e.setPatientName(pn);
       e.setModality(mod);
       e.setScheduledStart(start != null ? start : Instant.now());
       e.setProcedureDescription(mod + " examination");
-      e.setReferringPhysician(blankToNull(referrer));
+      String safeReferrer = referrer != null && referrer.length() > 255 ? referrer.substring(0, 255) : referrer;
+      e.setReferringPhysician(blankToNull(safeReferrer));
       e.setPriority(priority);
       assignIdentifiers(e, orderAccession);
       repo.saveAndFlush(e);

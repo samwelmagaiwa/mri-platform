@@ -1,8 +1,18 @@
 package mnh.mri.webhook;
 
+import jakarta.annotation.PreDestroy;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.apache.hc.client5.http.config.ConnectionConfig;
+import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.core5.util.TimeValue;
+import org.apache.hc.core5.util.Timeout;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -11,6 +21,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
@@ -24,7 +35,18 @@ public class OrthancClient {
 
   private static final Logger log = LoggerFactory.getLogger(OrthancClient.class);
 
+  /**
+   * Consecutive failures on worklist-critical paths (listWorklistIds / createWorklist /
+   * deleteWorklist). When this reaches CIRCUIT_THRESHOLD the circuit opens and further
+   * calls fail fast to protect Orthanc during an outage. The first success resets it.
+   */
+  private final AtomicInteger failStreak = new AtomicInteger(0);
+  private static final int CIRCUIT_THRESHOLD = 5;
+
   private final RestTemplate restTemplate;
+  private final RestTemplate heavyRestTemplate; // 90 s response timeout — for uploads & DICOM transfers
+  private final CloseableHttpClient httpClient;
+  private final CloseableHttpClient heavyHttpClient;
   private final String orthancBaseUrl;
 
   public OrthancClient(
@@ -33,12 +55,81 @@ public class OrthancClient {
       @Value("${orthanc.username:orthanc}") String username,
       @Value("${orthanc.password:}") String password) {
     this.orthancBaseUrl = orthancBaseUrl;
+
+    // ── Apache HttpClient5 connection pool (normal — 30 s) ───────────────
+    PoolingHttpClientConnectionManager cm = PoolingHttpClientConnectionManagerBuilder.create()
+        .setMaxConnTotal(50)
+        .setDefaultConnectionConfig(ConnectionConfig.custom()
+            .setConnectTimeout(Timeout.ofSeconds(3))
+            .setSocketTimeout(Timeout.ofSeconds(30))
+            .build())
+        .build();
+    cm.setDefaultMaxPerRoute(20);
+
+    this.httpClient = HttpClients.custom()
+        .setConnectionManager(cm)
+        .setDefaultRequestConfig(RequestConfig.custom()
+            .setConnectionRequestTimeout(Timeout.ofSeconds(3))
+            .setResponseTimeout(Timeout.ofSeconds(30))
+            .build())
+        .evictExpiredConnections()
+        .evictIdleConnections(TimeValue.ofSeconds(30))
+        .build();
+
+    // ── Separate client for uploads / DICOM bulk transfers (90 s) ────────
+    PoolingHttpClientConnectionManager heavyCm = PoolingHttpClientConnectionManagerBuilder.create()
+        .setMaxConnTotal(10)
+        .setDefaultConnectionConfig(ConnectionConfig.custom()
+            .setConnectTimeout(Timeout.ofSeconds(5))
+            .setSocketTimeout(Timeout.ofSeconds(90))
+            .build())
+        .build();
+    heavyCm.setDefaultMaxPerRoute(5);
+
+    this.heavyHttpClient = HttpClients.custom()
+        .setConnectionManager(heavyCm)
+        .setDefaultRequestConfig(RequestConfig.custom()
+            .setConnectionRequestTimeout(Timeout.ofSeconds(5))
+            .setResponseTimeout(Timeout.ofSeconds(90))
+            .build())
+        .evictExpiredConnections()
+        .evictIdleConnections(TimeValue.ofSeconds(60))
+        .build();
+
+    HttpComponentsClientHttpRequestFactory factory =
+        new HttpComponentsClientHttpRequestFactory(httpClient);
+    HttpComponentsClientHttpRequestFactory heavyFactory =
+        new HttpComponentsClientHttpRequestFactory(heavyHttpClient);
+
     this.restTemplate = builder
         .basicAuthentication(username, password)
-        .setConnectTimeout(java.time.Duration.ofSeconds(15))
-        .setReadTimeout(java.time.Duration.ofSeconds(120))
+        .requestFactory(() -> factory)
+        .build();
+
+    this.heavyRestTemplate = builder
+        .basicAuthentication(username, password)
+        .requestFactory(() -> heavyFactory)
         .build();
   }
+
+  @PreDestroy
+  void close() {
+    try { httpClient.close(); } catch (Exception ignored) {}
+    try { heavyHttpClient.close(); } catch (Exception ignored) {}
+  }
+
+  // ── Circuit breaker helpers ──────────────────────────────────────────────
+
+  private void guardCircuit() {
+    if (failStreak.get() >= CIRCUIT_THRESHOLD) {
+      throw new RestClientException(
+          "Orthanc circuit open — " + failStreak.get() + " consecutive failures; "
+              + "check PACS connectivity");
+    }
+  }
+
+  private void onSuccess() { failStreak.set(0); }
+  private void onFailure() { failStreak.incrementAndGet(); }
 
   /**
    * Fetches study metadata from Orthanc and returns a {@link OrthancStudyInfo} with DICOM tags.
@@ -146,7 +237,7 @@ public class OrthancClient {
       headers.setContentType(org.springframework.http.MediaType.valueOf("application/dicom"));
       HttpEntity<byte[]> request = new HttpEntity<>(dicomBytes, headers);
       ResponseEntity<java.util.Map> response =
-          restTemplate.exchange(url, HttpMethod.POST, request, java.util.Map.class);
+          heavyRestTemplate.exchange(url, HttpMethod.POST, request, java.util.Map.class);
       if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
         throw new OrthancUploadException("Orthanc returned HTTP " + response.getStatusCode().value());
       }
@@ -346,19 +437,26 @@ public class OrthancClient {
   /**
    * Publishes a worklist item ({@code {"Tags": {...}}}) and returns its Orthanc id.
    *
-   * @throws RestClientException if Orthanc is unreachable or rejects the item
+   * @throws RestClientException if circuit is open, Orthanc is unreachable, or rejects the item
    */
   @SuppressWarnings("unchecked")
   public String createWorklist(Map<String, Object> body) {
-    HttpHeaders headers = new HttpHeaders();
-    headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
-    Map<String, Object> res = restTemplate.postForObject(
-        orthancBaseUrl + "/worklists/create", new HttpEntity<>(body, headers), Map.class);
-    Object id = res != null ? res.get("ID") : null;
-    if (id == null) {
-      throw new RestClientException("Orthanc did not return a worklist id");
+    guardCircuit();
+    try {
+      HttpHeaders headers = new HttpHeaders();
+      headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+      Map<String, Object> res = restTemplate.postForObject(
+          orthancBaseUrl + "/worklists/create", new HttpEntity<>(body, headers), Map.class);
+      Object id = res != null ? res.get("ID") : null;
+      if (id == null) {
+        throw new RestClientException("Orthanc did not return a worklist id");
+      }
+      onSuccess();
+      return id.toString();
+    } catch (RestClientException e) {
+      onFailure();
+      throw e;
     }
-    return id.toString();
   }
 
   /**
@@ -367,34 +465,47 @@ public class OrthancClient {
    * @throws RestClientException if Orthanc is unreachable
    */
   public void deleteWorklist(String worklistId) {
+    guardCircuit();
     try {
       restTemplate.exchange(orthancBaseUrl + "/worklists/" + worklistId,
           HttpMethod.DELETE, HttpEntity.EMPTY, String.class);
+      onSuccess();
     } catch (org.springframework.web.client.HttpClientErrorException.NotFound e) {
+      onSuccess(); // already gone — counts as success
       log.debug("Worklist {} already removed from Orthanc", worklistId);
+    } catch (RestClientException e) {
+      onFailure();
+      throw e;
     }
   }
 
   /**
    * IDs of all worklist items currently published on Orthanc.
    *
-   * @throws RestClientException if Orthanc is unreachable
+   * @throws RestClientException if circuit is open or Orthanc is unreachable
    */
   @SuppressWarnings("unchecked")
   public java.util.Set<String> listWorklistIds() {
-    java.util.List<Map<String, Object>> items = restTemplate.getForObject(
-        orthancBaseUrl + "/worklists/?format=Short", java.util.List.class);
-    java.util.Set<String> ids = new java.util.HashSet<>();
-    if (items != null) {
-      for (Object item : items) {
-        if (item instanceof Map<?, ?> m && m.get("ID") != null) {
-          ids.add(m.get("ID").toString());
-        } else if (item instanceof String s) {
-          ids.add(s);
+    guardCircuit();
+    try {
+      java.util.List<Map<String, Object>> items = restTemplate.getForObject(
+          orthancBaseUrl + "/worklists/?format=Short", java.util.List.class);
+      java.util.Set<String> ids = new java.util.HashSet<>();
+      if (items != null) {
+        for (Object item : items) {
+          if (item instanceof Map<?, ?> m && m.get("ID") != null) {
+            ids.add(m.get("ID").toString());
+          } else if (item instanceof String s) {
+            ids.add(s);
+          }
         }
       }
+      onSuccess();
+      return ids;
+    } catch (RestClientException e) {
+      onFailure();
+      throw e;
     }
-    return ids;
   }
 
   // ── DICOM Node management ─────────────────────────────────────────────────
@@ -520,7 +631,7 @@ public class OrthancClient {
       HttpHeaders headers = new HttpHeaders();
       headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
       // Orthanc /store accepts an array of resource IDs
-      restTemplate.exchange(
+      heavyRestTemplate.exchange(
           orthancBaseUrl + "/modalities/" + modalityName + "/store",
           HttpMethod.POST,
           new HttpEntity<>(List.of(orthancStudyId), headers),

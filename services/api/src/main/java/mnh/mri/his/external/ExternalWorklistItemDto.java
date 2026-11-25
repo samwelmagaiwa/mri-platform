@@ -14,21 +14,24 @@ import java.util.Set;
  *   A → ACCEPTED   (patient checked in / assigned to technician)
  *   R → REPORTED   (exam done, radiologist has dictated)
  *   V → VERIFIED   (report signed off / verified)
+ *   C → CANCELLED  (order withdrawn by HIS — shown dimmed, never sent to scanner)
  *
  * sequenceNumber: priority within a single patient — 1 means do this exam first.
  */
 public record ExternalWorklistItemDto(
     String orderNumber,
     String medicalRecordNumber,
+    String registrationNumber, // hospital admission/reg number (may be blank for outpatients)
     String patientName,
-    String ageDisplay,       // e.g. "68 yrs" parsed from "68.02.01"
+    String ageDisplay,         // e.g. "68 yrs" parsed from "68.02.01"
     String sex,
     LocalDate orderDate,
     LocalTime orderTime,
+    String orderType,          // R=Radiology, L=Laboratory
     String serviceName,
-    String modality,         // DICOM modality code inferred from serviceName
-    String orderStatus,      // raw code: P / A / R / V
-    String orderStatusLabel, // human-readable: PENDING / ACCEPTED / REPORTED / VERIFIED
+    String modality,           // DICOM modality code inferred from subGroupName/serviceName
+    String orderStatus,        // raw code: P / A / R / V
+    String orderStatusLabel,   // human-readable: PENDING / ACCEPTED / REPORTED / VERIFIED
     int sequenceNumber,
     String testCode,
     String serviceCode,
@@ -39,11 +42,13 @@ public record ExternalWorklistItemDto(
         return new ExternalWorklistItemDto(
             item.orderNumber(),
             item.medicalRecordNumber(),
+            item.registrationNumber(),
             formatName(item.patientName()),
             parseAge(item.age()),
             item.sex(),
             parseDate(item.orderDate()),
             parseTime(item.orderTime()),
+            item.orderType(),
             item.serviceName(),
             inferModality(item.subGroupName(), item.serviceName()),
             item.orderStatus(),
@@ -105,6 +110,7 @@ public record ExternalWorklistItemDto(
             case "A" -> "ACCEPTED";
             case "R" -> "REPORTED";
             case "V" -> "VERIFIED";
+            case "C" -> "CANCELLED";
             default  -> code;
         };
     }

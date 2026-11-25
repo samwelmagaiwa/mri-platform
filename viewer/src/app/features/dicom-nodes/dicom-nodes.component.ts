@@ -26,7 +26,10 @@ import { AddEditDicomNodeDialogComponent } from './add-edit-dicom-node-dialog.co
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { RemoteSearchDialogComponent } from './remote-search-dialog.component';
 
-export type DicomNodeType = 'SCANNER' | 'REMOTE_PACS' | 'PRINTER' | 'WORKSTATION';
+export type DicomNodeType =
+  | 'SCANNER' | 'MRI_SCANNER' | 'CT_SCANNER' | 'US_SCANNER' | 'CR_SCANNER'
+  | 'MG_SCANNER' | 'XA_SCANNER' | 'RF_SCANNER' | 'NM_SCANNER'
+  | 'REMOTE_PACS' | 'PRINTER' | 'WORKSTATION';
 
 /** What a node may do on our PACS (mirrors the API's DicomNodePermissions). */
 export interface DicomNodePermissions {
@@ -95,12 +98,34 @@ export class DicomNodesComponent implements OnInit {
   readonly loading = signal(false);
   readonly nodes = signal<NodeState[]>([]);
 
+  /** All types with their display metadata — used for icon/label lookups. */
   readonly nodeTypes = [
-    { value: 'SCANNER',     label: 'MRI / CT Scanner', icon: 'sensors' },
-    { value: 'REMOTE_PACS', label: 'Remote PACS',       icon: 'dns' },
-    { value: 'PRINTER',     label: 'DICOM Printer',     icon: 'print' },
-    { value: 'WORKSTATION', label: 'Workstation',        icon: 'desktop_windows' },
+    { value: 'MRI_SCANNER', label: 'MRI Scanner',       icon: 'sensors',         group: 'scanner' },
+    { value: 'CT_SCANNER',  label: 'CT Scanner',         icon: 'sensors',         group: 'scanner' },
+    { value: 'US_SCANNER',  label: 'Ultrasound',         icon: 'sensors',         group: 'scanner' },
+    { value: 'CR_SCANNER',  label: 'X-Ray / CR',         icon: 'sensors',         group: 'scanner' },
+    { value: 'MG_SCANNER',  label: 'Mammography',        icon: 'sensors',         group: 'scanner' },
+    { value: 'XA_SCANNER',  label: 'X-Ray Angio',        icon: 'sensors',         group: 'scanner' },
+    { value: 'RF_SCANNER',  label: 'Fluoroscopy',        icon: 'sensors',         group: 'scanner' },
+    { value: 'NM_SCANNER',  label: 'Nuclear Medicine',   icon: 'sensors',         group: 'scanner' },
+    { value: 'SCANNER',     label: 'Generic Scanner',    icon: 'sensors',         group: 'scanner' },
+    { value: 'REMOTE_PACS', label: 'Remote PACS',        icon: 'dns',             group: 'infra' },
+    { value: 'WORKSTATION', label: 'Workstation',         icon: 'desktop_windows', group: 'infra' },
+    { value: 'PRINTER',     label: 'DICOM Printer',      icon: 'print',           group: 'infra' },
   ];
+
+  /** Types shown in the filter toggle — Scanners is a meta-group. */
+  readonly filterTypes = [
+    { value: 'SCANNERS',    label: 'Scanners' },
+    { value: 'REMOTE_PACS', label: 'Remote PACS' },
+    { value: 'WORKSTATION', label: 'Workstation' },
+    { value: 'PRINTER',     label: 'Printer' },
+  ];
+
+  private readonly SCANNER_TYPES = new Set([
+    'SCANNER', 'MRI_SCANNER', 'CT_SCANNER', 'US_SCANNER', 'CR_SCANNER',
+    'MG_SCANNER', 'XA_SCANNER', 'RF_SCANNER', 'NM_SCANNER',
+  ]);
 
   readonly onlineCnt  = computed(() => this.nodes().filter(n => n.status === 'online').length);
   readonly offlineCnt = computed(() => this.nodes().filter(n => n.status === 'offline').length);
@@ -116,7 +141,8 @@ export class DicomNodesComponent implements OnInit {
 
   readonly typeCounts = computed(() => {
     const counts: Record<string, number> = { ALL: this.nodes().length };
-    for (const t of this.nodeTypes) {
+    counts['SCANNERS'] = this.nodes().filter(n => this.SCANNER_TYPES.has(n.node.nodeType)).length;
+    for (const t of this.filterTypes.filter(f => f.value !== 'SCANNERS')) {
       counts[t.value] = this.nodes().filter(n => n.node.nodeType === t.value).length;
     }
     return counts;
@@ -126,7 +152,11 @@ export class DicomNodesComponent implements OnInit {
     const q = this.search().trim().toLowerCase();
     const type = this.typeFilter();
     return this.nodes().filter(ns => {
-      if (type !== 'ALL' && ns.node.nodeType !== type) return false;
+      if (type !== 'ALL') {
+        if (type === 'SCANNERS') {
+          if (!this.SCANNER_TYPES.has(ns.node.nodeType)) return false;
+        } else if (ns.node.nodeType !== type) return false;
+      }
       if (!q) return true;
       const n = ns.node;
       return [n.name, n.aet, n.host, String(n.port), n.manufacturer ?? '']

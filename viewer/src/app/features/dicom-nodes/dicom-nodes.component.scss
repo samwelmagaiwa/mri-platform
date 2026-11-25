@@ -104,7 +104,15 @@
 
     mat-icon { font-size: 19px; width: 19px; height: 19px; }
 
-    &.type-scanner     { background: #5c6bc0; }
+    &.type-scanner,
+    &.type-mri_scanner,
+    &.type-ct_scanner,
+    &.type-us_scanner,
+    &.type-cr_scanner,
+    &.type-mg_scanner,
+    &.type-xa_scanner,
+    &.type-rf_scanner,
+    &.type-nm_scanner  { background: #5c6bc0; }
     &.type-remote_pacs { background: #26a69a; }
     &.type-printer     { background: #ffa726; }
     &.type-workstation { background: #42a5f5; }

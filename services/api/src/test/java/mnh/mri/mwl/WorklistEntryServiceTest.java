@@ -20,6 +20,7 @@ import mnh.mri.mwl.repository.WorklistEntryRepository;
 import mnh.mri.study.entity.StudyPriority;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -34,7 +35,8 @@ class WorklistEntryServiceTest {
     repo = mock(WorklistEntryRepository.class);
     audit = mock(AuditService.class);
     service = new WorklistEntryService(repo, mock(HisOrderRepository.class),
-        mock(FhirOrderRepository.class), audit, "Africa/Dar_es_Salaam", "08:00", "stub");
+        mock(FhirOrderRepository.class), audit, mock(ApplicationEventPublisher.class),
+        "Africa/Dar_es_Salaam", "08:00", "stub", 7L);
     when(repo.save(any())).thenAnswer(inv -> {
       WorklistEntry e = inv.getArgument(0);
       if (e.getId() == null) e.setId(UUID.randomUUID());
@@ -104,10 +106,11 @@ class WorklistEntryServiceTest {
     FhirOrderRepository fhir = mock(FhirOrderRepository.class);
     when(fhir.findByStatusOrderByReceivedAtDesc("PENDING")).thenReturn(java.util.List.of());
 
-    new WorklistEntryService(repo, his, fhir, audit, "Africa/Dar_es_Salaam", "08:00", "stub").importFromOrders();
+    ApplicationEventPublisher pub = mock(ApplicationEventPublisher.class);
+    new WorklistEntryService(repo, his, fhir, audit, pub, "Africa/Dar_es_Salaam", "08:00", "stub", 7L).importFromOrders();
     org.mockito.Mockito.verifyNoInteractions(his);
 
-    new WorklistEntryService(repo, his, fhir, audit, "Africa/Dar_es_Salaam", "08:00", "hl7").importFromOrders();
-    verify(his).findByStatusAndScheduledDateGreaterThanEqual(any(), any());
+    new WorklistEntryService(repo, his, fhir, audit, pub, "Africa/Dar_es_Salaam", "08:00", "hl7", 7L).importFromOrders();
+    verify(his).findByStatusAndScheduledDateBetween(any(), any(), any());
   }
 }

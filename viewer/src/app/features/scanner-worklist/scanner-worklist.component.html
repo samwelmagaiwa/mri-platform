@@ -16,6 +16,30 @@
   </mat-toolbar>
   @if (loading() || syncing()) { <mat-progress-bar class="loading-bar" mode="indeterminate"></mat-progress-bar> }
 
+  <!-- ── Scanner connectivity bar ─────────────────────────────────────────── -->
+  <div class="scanner-health-bar">
+    @if (scannerHealth().length) {
+      <span class="health-label">Scanners:</span>
+      @for (node of scannerHealth(); track node.name) {
+        <span class="scanner-node node--{{ node.status.toLowerCase() }}"
+              [matTooltip]="node.aet + ' · ' + node.host + ':' + node.port
+                            + (node.latencyMs > 0 ? ' · ' + node.latencyMs + ' ms' : ' · unreachable')
+                            + ' · ' + node.consecutiveFailures + ' failure(s)'">
+          <span class="node-dot"></span>
+          {{ node.name }}
+        </span>
+      }
+    } @else {
+      <span class="sse-status sse--{{ sseStatus() }}">
+        <span class="node-dot"></span>
+        {{ sseStatus() === 'connected' ? 'Live' : sseStatus() === 'connecting' ? 'Connecting…' : 'Reconnecting…' }}
+      </span>
+      @if (sseStatus() !== 'connected') {
+        <span class="health-label">No scanner nodes registered yet</span>
+      }
+    }
+  </div>
+
   <div class="table-container">
     <div class="day-bar">
       <span class="day-nav">

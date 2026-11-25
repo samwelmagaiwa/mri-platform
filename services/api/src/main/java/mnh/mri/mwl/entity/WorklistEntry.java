@@ -38,7 +38,7 @@ public class WorklistEntry {
   private String patientId;
 
   /** DICOM person name, e.g. {@code JUMA^ASHA} (family^given). */
-  @Column(name = "patient_name", nullable = false)
+  @Column(name = "patient_name", nullable = false, length = 255)
   private String patientName;
 
   @Column(name = "patient_birth_date")
@@ -59,10 +59,10 @@ public class WorklistEntry {
   @Column(name = "scheduled_start", nullable = false)
   private Instant scheduledStart;
 
-  @Column(name = "procedure_description", nullable = false)
+  @Column(name = "procedure_description", nullable = false, length = 255)
   private String procedureDescription;
 
-  @Column(name = "referring_physician")
+  @Column(name = "referring_physician", length = 255)
   private String referringPhysician;
 
   @Enumerated(EnumType.STRING)

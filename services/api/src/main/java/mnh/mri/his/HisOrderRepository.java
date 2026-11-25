@@ -18,4 +18,7 @@ public interface HisOrderRepository extends JpaRepository<HisOrder, UUID> {
 
     /** Orders still to be performed from a date onward (imported into the scanner worklist). */
     List<HisOrder> findByStatusAndScheduledDateGreaterThanEqual(HisOrderStatus status, LocalDate from);
+
+    /** Orders in a date window; used by the worklist importer to avoid loading the entire future. */
+    List<HisOrder> findByStatusAndScheduledDateBetween(HisOrderStatus status, LocalDate from, LocalDate to);
 }

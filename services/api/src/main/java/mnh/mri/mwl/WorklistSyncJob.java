@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 import mnh.mri.fhir.order.FhirOrderRepository;
 import mnh.mri.his.HisOrderRepository;
 import mnh.mri.his.HisOrderStatus;
@@ -19,6 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientException;
@@ -74,6 +77,13 @@ public class WorklistSyncJob {
 
   private volatile Result lastResult;
 
+  /**
+   * Cooldown for event-driven syncs: prevents a flood of STAT bookings from
+   * triggering a sync on every single one. AtomicReference for a lock-free CAS update.
+   */
+  private final AtomicReference<Instant> lastEventSync = new AtomicReference<>(Instant.EPOCH);
+  private static final Duration EVENT_SYNC_COOLDOWN = Duration.ofSeconds(3);
+
   /** Last completed run, for monitoring (null until the first one). */
   public Result lastResult() {
     return lastResult;
@@ -82,7 +92,12 @@ public class WorklistSyncJob {
   /** Summary of one run (for logs and tests). */
   public record Result(int imported, int completed, int expired, int withdrawn, int published, int failed) {}
 
-  @Scheduled(initialDelayString = "${mwl.initial-delay-ms:20000}", fixedDelayString = "${mwl.sync-interval-ms:30000}")
+  /**
+   * Default interval reduced to 8 seconds so entries are visible on scanner consoles
+   * within one polling cycle (IHE SWF recommends ≤ 60 s; scanners typically poll every
+   * 30–60 s, so 8 s gives us at least 3–7 sync cycles per scanner poll).
+   */
+  @Scheduled(initialDelayString = "${mwl.initial-delay-ms:10000}", fixedDelayString = "${mwl.sync-interval-ms:8000}")
   public void scheduledRun() {
     try {
       Result r = sync();
@@ -91,6 +106,23 @@ public class WorklistSyncJob {
       }
     } catch (RestClientException e) {
       log.warn("Worklist sync skipped — Orthanc unreachable: {}", e.getMessage());
+    }
+  }
+
+  /**
+   * Reacts to {@link SyncNowEvent} published when a STAT order arrives.
+   * Runs the sync cycle asynchronously (fire-and-forget) so the booking
+   * request is not held while Orthanc is called.  A 3-second cooldown
+   * prevents back-to-back event storms from saturating the connection pool.
+   */
+  @EventListener
+  public void onSyncNow(SyncNowEvent event) {
+    Instant now = Instant.now();
+    Instant last = lastEventSync.get();
+    if (Duration.between(last, now).compareTo(EVENT_SYNC_COOLDOWN) > 0
+        && lastEventSync.compareAndSet(last, now)) {
+      CompletableFuture.runAsync(this::scheduledRun);
+      log.debug("Fast sync triggered by SyncNowEvent");
     }
   }
 
