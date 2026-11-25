@@ -34,3 +34,18 @@ export function displayName(pn: string): string {
   const [family, given] = pn.split('^');
   return given ? `${family}, ${given}` : family;
 }
+
+/** Live C-ECHO connectivity status for a registered DICOM scanner node (from API). */
+export interface ScannerHealth {
+  name: string;
+  aet: string;
+  host: string;
+  port: number;
+  /** ONLINE | DEGRADED | OFFLINE | UNKNOWN */
+  status: 'ONLINE' | 'DEGRADED' | 'OFFLINE' | 'UNKNOWN';
+  latencyMs: number;
+  lastCheckedAt: string;
+  consecutiveFailures: number;
+}
+
+export type SseStatus = 'connected' | 'connecting' | 'disconnected';

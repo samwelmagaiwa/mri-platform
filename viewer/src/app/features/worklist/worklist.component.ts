@@ -45,6 +45,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { ReportOutputService } from '../../core/services/report-output.service';
 import { WorklistEventsService } from '../../core/services/worklist-events.service';
 import { BurnDiscDialogComponent, BurnDiscData } from '../disc-burn/burn-disc-dialog.component';
+import { HisOrderDetailDialogComponent } from './his-order-detail-dialog.component';
 
 @Component({
   selector: 'app-worklist',
@@ -193,11 +194,14 @@ export class WorklistComponent implements OnInit, OnDestroy {
   readonly hisFilteredItems = computed(() => {
     const statusF   = this.hisStatusFilter();
     const modalityF = this.hisModalityFilter();
-    const codes = modalityF ? modalityF.split(',') : [];
-    return this.hisItems().filter(i =>
-      (!statusF || i.orderStatus === statusF) &&
-      (!codes.length || codes.includes(i.modality))
-    );
+    const textF     = (this.globalFilter.value ?? '').trim().toLowerCase();
+    const codes     = modalityF ? modalityF.split(',') : [];
+    return this.hisItems().filter(i => {
+      if (statusF && i.orderStatus !== statusF) return false;
+      if (codes.length && !codes.includes(i.modality)) return false;
+      if (textF && !`${i.patientName} ${i.medicalRecordNumber} ${i.orderNumber} ${i.registrationNumber}`.toLowerCase().includes(textF)) return false;
+      return true;
+    });
   });
 
   readonly hisStat = computed(() => {
@@ -207,6 +211,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
       pending:            items.filter(i => i.orderStatus === 'P').length,
       accepted:           items.filter(i => i.orderStatus === 'A').length,
       reportedOrVerified: items.filter(i => i.orderStatus === 'R' || i.orderStatus === 'V').length,
+      cancelled:          items.filter(i => i.orderStatus === 'C').length,
     };
   });
 
@@ -216,7 +221,31 @@ export class WorklistComponent implements OnInit, OnDestroy {
     { value: 'A', label: 'Accepted' },
     { value: 'R', label: 'Reported' },
     { value: 'V', label: 'Verified' },
+    { value: 'C', label: 'Cancelled' },
   ];
+
+  copyOrderNumber(orderNumber: string): void {
+    this.#copy(orderNumber, `Order: ${orderNumber}`);
+  }
+
+  copyMrn(mrn: string): void {
+    this.#copy(mrn, `MRN: ${mrn}`);
+  }
+
+  copyPatientName(name: string): void {
+    this.#copy(name, `Name: ${name}`);
+  }
+
+  #copy(text: string, label: string): void {
+    navigator.clipboard.writeText(text).then(
+      () => this.snackBar.open(`Copied ${label}`, undefined, { duration: 1800 }),
+      () => this.snackBar.open('Copy not available in this browser', undefined, { duration: 2000 }),
+    );
+  }
+
+  filterHisByMrn(mrn: string): void {
+    this.globalFilter.setValue(mrn);
+  }
 
   ngOnInit(): void {
     merge(
@@ -423,6 +452,15 @@ export class WorklistComponent implements OnInit, OnDestroy {
   openStudy(study: StudySummary): void  { this.router.navigate(['/report', study.id]); }
   openDetails(study: StudySummary): void { this.router.navigate(['/study', study.id]); }
 
+  openHisDetail(item: HisWorklistItem): void {
+    this.dialog.open(HisOrderDetailDialogComponent, {
+      data: item,
+      width: '900px',
+      maxWidth: '98vw',
+      panelClass: 'his-detail-dialog',
+    });
+  }
+
   /** Number of filters set in the filter panel (shown as a badge on its button). */
   activeFilterCount(): number {
     return [this.mrnFilter.value, this.startDateFilter.value, this.endDateFilter.value, this.modalityFilter.value]
@@ -498,6 +536,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
       case 'A': return 'his-accepted';
       case 'R': return 'his-reported';
       case 'V': return 'his-verified';
+      case 'C': return 'his-cancelled';
       default:  return '';
     }
   }

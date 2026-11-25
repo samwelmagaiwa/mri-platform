@@ -98,21 +98,30 @@
           <th>Modality</th>
           <th class="cell-left">Service / Procedure</th>
           <th>Status</th>
+          <th class="col-actions">Actions</th>
         </tr>
       </thead>
       <tbody>
         @for (item of hisFilteredItems(); track item.orderNumber) {
-          <tr class="wl-row his-row">
+          <tr class="wl-row his-row" [class.row-cancelled]="item.orderStatus === 'C'" (click)="openHisDetail(item)" style="cursor:pointer">
             <td class="col-seq" data-label="Seq">
               <span class="seq-badge">{{ item.sequenceNumber }}</span>
             </td>
             <td class="cell-left" data-label="Patient">
               <span class="wl-patient">
                 <span class="wl-avatar">{{ initials(item.patientName) }}</span>
-                <strong>{{ item.patientName || '—' }}</strong>
+                <span class="wl-patient-info">
+                  <strong>{{ item.patientName || '—' }}</strong>
+                  <small class="order-ref">{{ item.orderNumber }}</small>
+                </span>
               </span>
             </td>
-            <td data-label="MRN" class="mono">{{ item.medicalRecordNumber || '—' }}</td>
+            <td data-label="MRN" class="mono">
+              {{ item.medicalRecordNumber || '—' }}
+              @if (item.registrationNumber) {
+                <div class="reg-number">Reg: {{ item.registrationNumber }}</div>
+              }
+            </td>
             <td data-label="Age / Sex" class="col-age">
               {{ item.ageDisplay || '—' }}<span class="muted-text">{{ item.sex ? ' · ' + item.sex : '' }}</span>
             </td>
@@ -124,17 +133,31 @@
               @if (item.modality) { <span class="status-pill pill-blue">{{ item.modality }}</span> }
               @else { <span class="muted-text">—</span> }
             </td>
-            <td class="cell-left" data-label="Service">{{ item.serviceName || item.testCode || '—' }}</td>
+            <td class="cell-left" data-label="Service">
+              <span class="service-name">{{ item.serviceName || '—' }}</span>
+              @if (item.testCode) {
+                <span class="test-code-badge">{{ item.testCode }}</span>
+              }
+            </td>
             <td data-label="Status">
               <span class="his-status-pill" [ngClass]="hisStatusPillClass(item.orderStatus)">
                 {{ item.orderStatusLabel }}
               </span>
             </td>
+            <td class="col-actions" data-label="Actions">
+              <button type="button" mat-icon-button class="act-kebab"
+                      [matMenuTriggerFor]="hisRowMenu"
+                      [matMenuTriggerData]="{ item: item }"
+                      (click)="$event.stopPropagation()"
+                      aria-label="Row actions">
+                <mat-icon>more_vert</mat-icon>
+              </button>
+            </td>
           </tr>
         } @empty {
           @if (!hisLoading()) {
             <tr class="empty-row">
-              <td colspan="8">
+              <td colspan="9">
                 <mat-icon>event_busy</mat-icon>
                 <div>No radiology orders for today.</div>
               </td>
@@ -149,6 +172,29 @@
     </div>
   </div><!-- /table-container -->
 </div><!-- /table-holder--body -->
+
+<!-- ══ HIS row action menu ════════════════════════════════════════════════════ -->
+<mat-menu #hisRowMenu="matMenu" class="wl-menu">
+  <ng-template matMenuContent let-item="item">
+    <button mat-menu-item (click)="filterHisByMrn(item.medicalRecordNumber)">
+      <mat-icon class="mi mi--view">person_search</mat-icon>
+      <span>Filter by patient</span>
+    </button>
+    <mat-divider></mat-divider>
+    <button mat-menu-item (click)="copyOrderNumber(item.orderNumber)">
+      <mat-icon class="mi mi--report">content_copy</mat-icon>
+      <span>Copy order number</span>
+    </button>
+    <button mat-menu-item (click)="copyMrn(item.medicalRecordNumber)">
+      <mat-icon class="mi mi--details">badge</mat-icon>
+      <span>Copy patient MRN</span>
+    </button>
+    <button mat-menu-item (click)="copyPatientName(item.patientName)">
+      <mat-icon class="mi mi--tags">person</mat-icon>
+      <span>Copy patient name</span>
+    </button>
+  </ng-template>
+</mat-menu>
 
 <!-- ══ Delete confirm dialog ════════════════════════════════════════════════ -->
 @if (studyToDelete()) {

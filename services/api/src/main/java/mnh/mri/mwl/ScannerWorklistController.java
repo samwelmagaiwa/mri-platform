@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.UUID;
 import mnh.mri.mwl.dto.CancelWorklistEntryRequest;
 import mnh.mri.mwl.dto.CreateWorklistEntryRequest;
+import mnh.mri.mwl.dto.ScannerHealthDto;
 import mnh.mri.mwl.dto.WorklistEntryDto;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -31,10 +32,13 @@ public class ScannerWorklistController {
 
   private final WorklistEntryService service;
   private final WorklistSyncJob syncJob;
+  private final java.util.Optional<OrthancHealthService> healthService;
 
-  public ScannerWorklistController(WorklistEntryService service, WorklistSyncJob syncJob) {
+  public ScannerWorklistController(WorklistEntryService service, WorklistSyncJob syncJob,
+      java.util.Optional<OrthancHealthService> healthService) {
     this.service = service;
     this.syncJob = syncJob;
+    this.healthService = healthService;
   }
 
   @Operation(summary = "List booked examinations for a day",
@@ -90,6 +94,23 @@ public class ScannerWorklistController {
     } catch (RestClientException e) {
       throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "PACS (Orthanc) is not reachable");
     }
+  }
+
+  @Operation(
+      summary = "DICOM scanner connectivity health",
+      description = "Returns the latest C-ECHO result for every scanner node registered in Orthanc. "
+          + "Updated in the background every 60 seconds. "
+          + "ONLINE = last echo succeeded; DEGRADED = 1-2 consecutive failures; "
+          + "OFFLINE = 3+ failures; UNKNOWN = node was never probed yet.")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Current health snapshot (may be empty "
+          + "if no scanner nodes are registered or health check has not run yet)")
+  })
+  @GetMapping("/health")
+  @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN', 'RADIOLOGIST')")
+  public ResponseEntity<List<ScannerHealthDto>> health() {
+    return ResponseEntity.ok(healthService.map(OrthancHealthService::getAll)
+        .orElseGet(java.util.List::of));
   }
 
   private UUID currentUserId() {

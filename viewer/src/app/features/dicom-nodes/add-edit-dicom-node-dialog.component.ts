@@ -17,8 +17,19 @@ export interface DicomNodeDialogData {
 }
 
 /** Least-privilege defaults per node type — mirrors the API's DicomNodeType. */
+const SCANNER_DEFAULTS: DicomNodePermissions =
+  { store: true, worklist: true, find: false, move: false, get: false, storageCommitment: true };
+
 const TYPE_DEFAULTS: Record<DicomNodeType, DicomNodePermissions> = {
-  SCANNER:     { store: true,  worklist: true,  find: false, move: false, get: false, storageCommitment: true },
+  SCANNER:     SCANNER_DEFAULTS,
+  MRI_SCANNER: SCANNER_DEFAULTS,
+  CT_SCANNER:  SCANNER_DEFAULTS,
+  US_SCANNER:  SCANNER_DEFAULTS,
+  CR_SCANNER:  SCANNER_DEFAULTS,
+  MG_SCANNER:  SCANNER_DEFAULTS,
+  XA_SCANNER:  SCANNER_DEFAULTS,
+  RF_SCANNER:  SCANNER_DEFAULTS,
+  NM_SCANNER:  SCANNER_DEFAULTS,
   REMOTE_PACS: { store: true,  worklist: false, find: true,  move: true,  get: true,  storageCommitment: true },
   WORKSTATION: { store: true,  worklist: false, find: true,  move: true,  get: true,  storageCommitment: false },
   PRINTER:     { store: false, worklist: false, find: false, move: false, get: false, storageCommitment: false },
@@ -59,8 +70,12 @@ const PERMISSION_LABELS: { key: keyof DicomNodePermissions; label: string; hint:
           <mat-form-field appearance="outline">
             <mat-label>Node type</mat-label>
             <mat-select formControlName="nodeType" (selectionChange)="applyTypeDefaults()">
-              @for (t of nodeTypes; track t.value) {
-                <mat-option [value]="t.value">{{ t.label }}</mat-option>
+              @for (group of nodeTypeGroups; track group.label) {
+                <mat-optgroup [label]="group.label">
+                  @for (t of group.types; track t.value) {
+                    <mat-option [value]="t.value">{{ t.label }}</mat-option>
+                  }
+                </mat-optgroup>
               }
             </mat-select>
           </mat-form-field>
@@ -99,11 +114,7 @@ const PERMISSION_LABELS: { key: keyof DicomNodePermissions; label: string; hint:
 
         <fieldset class="perms" formGroupName="permissions">
           <legend>What this node may do on our PACS</legend>
-          <p class="perms-hint">
-            Defaults follow the node type (least privilege). A scanner can send images and read
-            its worklist, but cannot search or pull the archive.
-          </p>
-          @for (p of permissionLabels; track p.key) {
+@for (p of permissionLabels; track p.key) {
             <mat-slide-toggle [formControlName]="p.key" (change)="permissionsTouched = true">
               {{ p.label }} <span class="perm-code">{{ p.hint }}</span>
             </mat-slide-toggle>
@@ -138,8 +149,7 @@ const PERMISSION_LABELS: { key: keyof DicomNodePermissions; label: string; hint:
       display: flex; flex-direction: column; gap: 8px;
       legend { font-weight: 600; color: #37474f; padding: 0 6px; font-size: .9rem; }
     }
-    .perms-hint { margin: 0 0 4px; color: #607d8b; font-size: .8rem; }
-    .perm-code { color: #90a4ae; font-size: .75rem; margin-left: 4px; }
+.perm-code { color: #90a4ae; font-size: .75rem; margin-left: 4px; }
     mat-dialog-actions { padding: 8px 24px 20px !important; gap: 8px; }
     @media (max-width: 600px) {
       .form-row { flex-direction: column; gap: 0; }
@@ -160,11 +170,29 @@ export class AddEditDicomNodeDialogComponent {
   /** Once the admin changes a switch, changing the node type no longer overwrites it. */
   permissionsTouched = this.isEdit;
 
-  readonly nodeTypes: { value: DicomNodeType; label: string }[] = [
-    { value: 'SCANNER',     label: 'MRI / CT Scanner' },
-    { value: 'REMOTE_PACS', label: 'Remote PACS' },
-    { value: 'WORKSTATION', label: 'Workstation' },
-    { value: 'PRINTER',     label: 'DICOM Printer' },
+  readonly nodeTypeGroups: { label: string; types: { value: DicomNodeType; label: string }[] }[] = [
+    {
+      label: 'Scanners',
+      types: [
+        { value: 'MRI_SCANNER', label: 'MRI Scanner' },
+        { value: 'CT_SCANNER',  label: 'CT Scanner' },
+        { value: 'US_SCANNER',  label: 'Ultrasound' },
+        { value: 'CR_SCANNER',  label: 'X-Ray / CR' },
+        { value: 'MG_SCANNER',  label: 'Mammography' },
+        { value: 'XA_SCANNER',  label: 'X-Ray Angiography' },
+        { value: 'RF_SCANNER',  label: 'Fluoroscopy' },
+        { value: 'NM_SCANNER',  label: 'Nuclear Medicine' },
+        { value: 'SCANNER',     label: 'Generic Scanner' },
+      ],
+    },
+    {
+      label: 'Infrastructure',
+      types: [
+        { value: 'REMOTE_PACS', label: 'Remote PACS' },
+        { value: 'WORKSTATION', label: 'Workstation' },
+        { value: 'PRINTER',     label: 'DICOM Printer' },
+      ],
+    },
   ];
 
   readonly manufacturers = [
@@ -175,7 +203,7 @@ export class AddEditDicomNodeDialogComponent {
 
   private readonly initialType: DicomNodeType =
     (this.data.node?.nodeType && this.data.node.nodeType in TYPE_DEFAULTS
-      ? this.data.node.nodeType : 'SCANNER') as DicomNodeType;
+      ? this.data.node.nodeType : 'MRI_SCANNER') as DicomNodeType;
   private readonly initialPerms = this.data.node?.permissions ?? TYPE_DEFAULTS[this.initialType];
 
   readonly form = this.fb.nonNullable.group({

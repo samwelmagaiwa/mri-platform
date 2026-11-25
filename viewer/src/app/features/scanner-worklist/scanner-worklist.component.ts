@@ -1,7 +1,6 @@
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -10,10 +9,9 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { interval } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { BookExamDialogComponent } from './book-exam-dialog.component';
-import { WorklistEntry, displayName } from './scanner-worklist.models';
+import { ScannerHealth, SseStatus, WorklistEntry, displayName } from './scanner-worklist.models';
 
 /**
  * Examinations booked for the scanners (DICOM Modality Worklist). Scanners read this list,
@@ -38,6 +36,8 @@ export class ScannerWorklistComponent implements OnInit {
   readonly entries = signal<WorklistEntry[]>([]);
   readonly loading = signal(false);
   readonly syncing = signal(false);
+  readonly scannerHealth = signal<ScannerHealth[]>([]);
+  readonly sseStatus = signal<SseStatus>('connecting');
   readonly canBook = computed(() => {
     const roles = this.auth.currentUser()?.roles ?? [];
     return roles.includes('ADMIN') || roles.includes('TECHNICIAN');
@@ -52,10 +52,45 @@ export class ScannerWorklistComponent implements OnInit {
   });
   readonly displayName = displayName;
 
+  private sseSource: EventSource | null = null;
+  private sseRetryMs = 2000;
+  private sseRetryTimer?: ReturnType<typeof setTimeout>;
+
   ngOnInit(): void {
     this.load();
-    // Entries change on their own (published, completed by arriving studies): refresh.
-    interval(30000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load(true));
+    this.connectSse();
+  }
+
+  private connectSse(): void {
+    this.sseStatus.set('connecting');
+    const es = new EventSource('/api/v1/worklist/events');
+    this.sseSource = es;
+
+    es.onopen = () => {
+      this.sseStatus.set('connected');
+      this.sseRetryMs = 2000; // reset backoff on success
+    };
+
+    es.addEventListener('worklist-updated', () => this.load(true));
+
+    es.addEventListener('scanner-health', (event: MessageEvent) => {
+      try { this.scannerHealth.set(JSON.parse(event.data)); } catch { /* ignore */ }
+    });
+
+    es.onerror = () => {
+      es.close();
+      this.sseSource = null;
+      this.sseStatus.set('disconnected');
+      this.sseRetryTimer = setTimeout(() => {
+        this.sseRetryMs = Math.min(this.sseRetryMs * 2, 30_000);
+        this.connectSse();
+      }, this.sseRetryMs);
+    };
+
+    this.destroyRef.onDestroy(() => {
+      es.close();
+      clearTimeout(this.sseRetryTimer);
+    });
   }
 
   load(quiet = false): void {

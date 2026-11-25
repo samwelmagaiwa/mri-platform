@@ -52,7 +52,7 @@
       <mat-button-toggle-group class="status-toggle" [value]="typeFilter()"
                                (change)="onTypeFilter($event.value)" aria-label="Filter by node type">
         <mat-button-toggle value="ALL">All <span class="tcount">{{ typeCounts()['ALL'] }}</span></mat-button-toggle>
-        @for (t of nodeTypes; track t.value) {
+        @for (t of filterTypes; track t.value) {
           <mat-button-toggle [value]="t.value">{{ t.label }} <span class="tcount">{{ typeCounts()[t.value] }}</span></mat-button-toggle>
         }
       </mat-button-toggle-group>
