@@ -2,7 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
-  Department, DownloadTicket, FhirOrder, ModalityCount, ResearchExportRequest, ReportTemplate,
+  Department, DownloadTicket, FhirOrder, HisWorklistPage, ModalityCount,
+  ResearchExportRequest, ReportTemplate,
   ShareLink, StudyDetail, StudyPriority, StudySummary, StudyWorklist
 } from '../models/study.model';
 
@@ -54,6 +55,16 @@ export class StudyService {
 
   getModalityCounts(): Observable<ModalityCount[]> {
     return this.http.get<ModalityCount[]>('/api/v1/worklist/modality-counts');
+  }
+
+  /**
+   * Live radiology orders from the Jeeva HIS API.
+   * Pass an optional date in YYYYMMDD format; defaults to today on the server.
+   */
+  getHisWorklist(date?: string): Observable<HisWorklistPage> {
+    let params = new HttpParams();
+    if (date) params = params.set('date', date);
+    return this.http.get<HisWorklistPage>('/api/v1/worklist/external', { params });
   }
 
   restore(id: string): Observable<StudySummary> {

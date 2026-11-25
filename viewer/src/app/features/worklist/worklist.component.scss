@@ -476,3 +476,62 @@ $muted:       #78849e;
 .active-nav-btn {
   color: #3f51b5;
 }
+
+// ── HIS toggle button (active = highlighted on the blue toolbar) ─────────────
+.btn-active {
+  background: rgba(255, 255, 255, .25) !important;
+  border-color: rgba(255, 255, 255, .65) !important;
+  color: #fff !important;
+}
+
+// ── HIS status pills ─────────────────────────────────────────────────────────
+.his-status-pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 10px;
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.his-pending  { background: #fff3e0; color: #e65100; border: 1px solid #ffcc80; }
+.his-accepted { background: #e3f2fd; color: #1565c0; border: 1px solid #90caf9; }
+.his-reported { background: #e8f5e9; color: #2e7d32; border: 1px solid #a5d6a7; }
+.his-verified { background: #e8f5e9; color: #1b5e20; border: 1px solid #69f0ae; font-weight: 800; }
+
+// ── HIS sequence badge ────────────────────────────────────────────────────────
+.col-seq  { width: 56px; text-align: center; }
+.seq-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: .78rem;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #5c6bc0, #3949ab);
+}
+
+// ── HIS count label (table-tools right side) ──────────────────────────────────
+.his-count {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: .82rem;
+  color: #546e7a;
+}
+
+.his-count-icon {
+  font-size: 17px;
+  width: 17px;
+  height: 17px;
+  opacity: .7;
+}
+
+// ── HIS row ───────────────────────────────────────────────────────────────────
+.his-row { cursor: default; }
+.col-age { white-space: nowrap; font-size: .84rem; }

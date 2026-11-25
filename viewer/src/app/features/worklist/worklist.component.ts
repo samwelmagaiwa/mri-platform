@@ -38,7 +38,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { StudyService } from '../../core/services/study.service';
-import { StudySummary, StudyPriority, StudyWorklist } from '../../core/models/study.model';
+import { HisWorklistItem, HisWorklistPage, StudySummary, StudyPriority, StudyWorklist } from '../../core/models/study.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { AuthService } from '../../core/auth/auth.service';
 import { ReportOutputService } from '../../core/services/report-output.service';
@@ -178,6 +178,36 @@ export class WorklistComponent implements OnInit, OnDestroy {
     { value: 'STAT', label: 'STAT' },
     { value: 'URGENT', label: 'Urgent' },
     { value: 'ROUTINE', label: 'Routine' },
+  ];
+
+  // ── HIS (Jeeva) live data source ──────────────────────────────────────────
+  readonly dataSource      = signal<'pacs' | 'his'>('pacs');
+  readonly hisItems        = signal<HisWorklistItem[]>([]);
+  readonly hisLoading      = signal(false);
+  readonly hisError        = signal<string | null>(null);
+  readonly hisStatusFilter = signal<string>('');
+
+  readonly hisFilteredItems = computed(() => {
+    const f = this.hisStatusFilter();
+    return f ? this.hisItems().filter(i => i.orderStatus === f) : this.hisItems();
+  });
+
+  readonly hisStat = computed(() => {
+    const items = this.hisItems();
+    return {
+      total:              items.length,
+      pending:            items.filter(i => i.orderStatus === 'P').length,
+      accepted:           items.filter(i => i.orderStatus === 'A').length,
+      reportedOrVerified: items.filter(i => i.orderStatus === 'R' || i.orderStatus === 'V').length,
+    };
+  });
+
+  readonly hisStatusOptions = [
+    { value: '', label: 'All' },
+    { value: 'P', label: 'Pending' },
+    { value: 'A', label: 'Accepted' },
+    { value: 'R', label: 'Reported' },
+    { value: 'V', label: 'Verified' },
   ];
 
   ngOnInit(): void {
@@ -419,6 +449,44 @@ export class WorklistComponent implements OnInit, OnDestroy {
           this.studyToDelete.set(null);
         },
       });
+  }
+
+  loadHis(date?: string): void {
+    this.hisLoading.set(true);
+    this.hisError.set(null);
+    this.studyService.getHisWorklist(date)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (data: HisWorklistPage) => {
+          this.hisItems.set(data.content);
+          this.hisLoading.set(false);
+          if (!data.hisAvailable) {
+            this.hisError.set('HIS connection not configured. Set HIS_SOURCE=jeeva in .env to enable.');
+          }
+        },
+        error: () => {
+          this.hisError.set('Failed to load HIS orders.');
+          this.hisLoading.set(false);
+        },
+      });
+  }
+
+  switchSource(src: 'pacs' | 'his'): void {
+    this.dataSource.set(src);
+    if (src === 'his') {
+      this.hisStatusFilter.set('');
+      this.loadHis();
+    }
+  }
+
+  hisStatusPillClass(status: string): string {
+    switch (status) {
+      case 'P': return 'his-pending';
+      case 'A': return 'his-accepted';
+      case 'R': return 'his-reported';
+      case 'V': return 'his-verified';
+      default:  return '';
+    }
   }
 
   trackById(_: number, s: StudySummary): string { return s.id; }
