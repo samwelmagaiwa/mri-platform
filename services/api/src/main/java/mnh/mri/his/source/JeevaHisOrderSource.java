@@ -1,8 +1,10 @@
 package mnh.mri.his.source;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
 import mnh.mri.his.dto.HisOrderDto;
@@ -13,6 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 
@@ -33,11 +36,22 @@ public class JeevaHisOrderSource implements HisOrderSource {
 
     private final WebClient webClient;
 
-    public JeevaHisOrderSource(@Value("${his.api.base-url}") String baseUrl) {
-        this.webClient = WebClient.builder()
+    public JeevaHisOrderSource(
+            @Value("${his.api.base-url}") String baseUrl,
+            @Value("${his.api.username:}") String username,
+            @Value("${his.api.password:}") String password) {
+
+        WebClient.Builder builder = WebClient.builder()
             .baseUrl(baseUrl)
-            .codecs(c -> c.defaultCodecs().maxInMemorySize(4 * 1024 * 1024))
-            .build();
+            .codecs(c -> c.defaultCodecs().maxInMemorySize(4 * 1024 * 1024));
+
+        if (!username.isBlank()) {
+            String token = Base64.getEncoder().encodeToString(
+                (username + ":" + password).getBytes(StandardCharsets.UTF_8));
+            builder.defaultHeader(HttpHeaders.AUTHORIZATION, "Basic " + token);
+        }
+
+        this.webClient = builder.build();
     }
 
     @Override
@@ -71,7 +85,7 @@ public class JeevaHisOrderSource implements HisOrderSource {
             item.orderNumber(),
             item.medicalRecordNumber(),
             ExternalWorklistItemDto.from(item).patientName(),
-            ExternalWorklistItemDto.inferModality(item.serviceName()),
+            ExternalWorklistItemDto.inferModality(item.subGroupName(), item.serviceName()),
             parseDate(item.orderDate()),
             item.orderNumber()   // use orderNumber as accession number
         );
