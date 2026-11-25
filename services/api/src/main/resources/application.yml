@@ -159,6 +159,8 @@ his:
   source: ${HIS_SOURCE:stub}
   api:
     base-url: ${HIS_API_BASE_URL:}
+    username: ${DASHBOARD_API_USERNAME:}
+    password: ${DASHBOARD_API_PASSWORD:}
   sync:
     interval-ms: ${HIS_SYNC_INTERVAL_MS:60000}
     initial-delay-ms: ${HIS_SYNC_INITIAL_DELAY_MS:10000}
