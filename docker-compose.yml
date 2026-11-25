@@ -68,8 +68,9 @@ services:
       MAIL_USERNAME: ${MAIL_USERNAME:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       CRITICAL_ESCALATION_EMAILS: ${CRITICAL_ESCALATION_EMAILS:-}
-      # stub = demo orders (never published to scanners); set to the real connector in production
-      HIS_SOURCE: ${HIS_SOURCE:-stub}
+      # noop = no orders; jeeva = live Jeeva HIS API (set HIS_API_BASE_URL in .env too)
+      HIS_SOURCE: ${HIS_SOURCE:-noop}
+      HIS_API_BASE_URL: ${HIS_API_BASE_URL:-}
       RESEARCH_EXPORT_DIR: /var/lib/mri/research-exports
       # Patient disc burning: none | agent (Windows burn station, scripts/burn-agent) |
       # xorriso (drive on this Linux host: add docker-compose.burner.yml) |
