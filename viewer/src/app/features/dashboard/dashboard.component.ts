@@ -19,7 +19,8 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { StudyService } from '../../core/services/study.service';
 import { UserService } from '../../core/services/user.service';
 import { AnalysisService } from '../../core/services/analysis.service';
-import { StudyStatus, StudySummary } from '../../core/models/study.model';
+import { HisWorklistStateService } from '../../core/services/his-worklist-state.service';
+import { StudyStatus, StudySummary, HisWorklistItem } from '../../core/models/study.model';
 import { UserSummary } from '../../core/models/user.model';
 import { ModelVersion } from '../../core/models/analysis.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
@@ -97,6 +98,7 @@ export class DashboardComponent implements OnInit {
   private readonly studyService = inject(StudyService);
   private readonly userService = inject(UserService);
   private readonly analysisService = inject(AnalysisService);
+  private readonly hisState = inject(HisWorklistStateService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -104,6 +106,30 @@ export class DashboardComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly lastUpdated = signal<Date | null>(null);
   private readonly data = signal<DashboardData | null>(null);
+
+  // ── HIS (Jeeva) live orders ────────────────────────────────────────────────
+  readonly hisItems   = signal<HisWorklistItem[]>([]);
+  readonly hisLoading = signal(false);
+
+  readonly hisStat = computed(() => {
+    const items = this.hisItems();
+    return {
+      total:              items.length,
+      pending:            items.filter(i => i.orderStatus === 'P').length,
+      accepted:           items.filter(i => i.orderStatus === 'A').length,
+      reportedOrVerified: items.filter(i => i.orderStatus === 'R' || i.orderStatus === 'V').length,
+    };
+  });
+
+  readonly hisByModality = computed(() => {
+    const counts = new Map<string, number>();
+    for (const item of this.hisItems()) {
+      counts.set(item.modality, (counts.get(item.modality) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .map(([code, count]) => ({ code, count }))
+      .sort((a, b) => b.count - a.count);
+  });
 
   // ── Raw slices ─────────────────────────────────────────────────────────────
   readonly sample = computed(() => this.data()?.sample ?? []);
@@ -265,9 +291,24 @@ export class DashboardComponent implements OnInit {
   // ── Lifecycle ──────────────────────────────────────────────────────────────
   ngOnInit(): void {
     this.load();
+    this.loadHis();
     interval(REFRESH_MS)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.load(true));
+      .subscribe(() => { this.load(true); this.loadHis(); });
+  }
+
+  loadHis(): void {
+    this.hisLoading.set(true);
+    this.studyService.getHisWorklist()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (data) => {
+          this.hisItems.set(data.content);
+          this.hisState.items.set(data.content);
+          this.hisLoading.set(false);
+        },
+        error: () => this.hisLoading.set(false),
+      });
   }
 
   load(silent = false): void {
