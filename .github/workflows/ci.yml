@@ -107,3 +107,4 @@ jobs:
           POSTGRES_PASSWORD: ci_password
           JWT_SECRET: ci-only-secret-not-used-in-production-replace-before-deploy
           ORTHANC_PASSWORD: ci_password
+          GRAFANA_ADMIN_PASSWORD: ci_password
