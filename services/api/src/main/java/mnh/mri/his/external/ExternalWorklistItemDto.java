@@ -2,6 +2,9 @@ package mnh.mri.his.external;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Worklist row returned to the Angular frontend for HIS-sourced orders.
@@ -42,7 +45,7 @@ public record ExternalWorklistItemDto(
             parseDate(item.orderDate()),
             parseTime(item.orderTime()),
             item.serviceName(),
-            inferModality(item.serviceName()),
+            inferModality(item.subGroupName(), item.serviceName()),
             item.orderStatus(),
             mapStatusLabel(item.orderStatus()),
             parseSeq(item.sequenceNumber()),
@@ -107,22 +110,38 @@ public record ExternalWorklistItemDto(
     }
 
     /**
-     * Best-effort DICOM modality code inferred from the service name.
-     * Extend this table as new service types are encountered.
+     * Derives a DICOM modality code using subGroupName as the primary signal
+     * (e.g. "MLG MRI" → MR, "MLG CT" → CT) and falls back to serviceName.
+     *
+     * subGroupName typically has the form "&lt;facility&gt; &lt;MODALITY&gt;" so we
+     * tokenise on whitespace and punctuation and check each word against a
+     * known-keyword table.  The same tokeniser runs over serviceName when
+     * subGroupName produces no match.
      */
-    static String inferModality(String name) {
-        if (name == null) return "OT";
-        String u = name.toUpperCase();
-        if (u.contains("MRI") || u.contains(" MR ") || u.startsWith("MR "))  return "MR";
-        if (u.startsWith("CT ") || u.contains(" CT ") || u.contains("COMPUTED TOMOGRAPHY")) return "CT";
-        if (u.contains("USS ") || u.contains("ULTRASOUND") || u.contains("ECHO")) return "US";
-        if (u.contains("MAMMOG")) return "MG";
-        if (u.contains("FLUORO") || u.contains("BARIUM") || u.contains("SWALLOW")) return "RF";
-        if (u.contains("ANGIO") || u.contains("INTERVENT")) return "XA";
-        if (u.contains("NUCLEAR") || u.startsWith("NM ")) return "NM";
-        if (u.contains("PET")) return "PT";
-        if (u.contains("DEXA") || u.contains("BONE DENSITY")) return "MG";
-        if (u.contains("X-RAY") || u.contains("XRAY") || u.contains("OPG") || u.contains("CHEST PA")) return "CR";
+    static String inferModality(String subGroupName, String serviceName) {
+        String fromGroup = matchWords(subGroupName);
+        return "OT".equals(fromGroup) ? matchWords(serviceName) : fromGroup;
+    }
+
+    private static String matchWords(String name) {
+        if (name == null || name.isBlank()) return "OT";
+        // Normalise hyphens/slashes to spaces so "X-RAY" → "X RAY"
+        String u = name.toUpperCase().replaceAll("[\\-/]", " ").trim();
+        String[] tokens = u.split("\\s+");
+        Set<String> words = new HashSet<>(Arrays.asList(tokens));
+        // Rebuild to allow phrase checks
+        String phrase = String.join(" ", tokens);
+
+        if (words.contains("MRI") || words.contains("MR"))                           return "MR";
+        if (words.contains("CT") || phrase.contains("COMPUTED TOMOGRAPHY"))          return "CT";
+        if (words.contains("USS") || words.contains("ULTRASOUND") || words.contains("ECHO")) return "US";
+        if (words.contains("MAMMOGRAPHY") || words.contains("MAMMOG") || words.contains("MAMMO")) return "MG";
+        if (words.contains("FLUOROSCOPY") || words.contains("FLUORO") || words.contains("BARIUM")) return "RF";
+        if (words.contains("ANGIOGRAPHY") || words.contains("ANGIO") || words.contains("INTERVENTIONAL")) return "XA";
+        if (words.contains("NUCLEAR") || words.contains("NM"))                       return "NM";
+        if (words.contains("PET"))                                                    return "PT";
+        if (words.contains("DEXA") || phrase.contains("BONE DENSITY"))               return "MG";
+        if (phrase.contains("X RAY") || words.contains("XRAY") || words.contains("OPG") || phrase.contains("CHEST PA")) return "CR";
         return "OT";
     }
 }
