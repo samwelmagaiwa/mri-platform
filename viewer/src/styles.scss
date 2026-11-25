@@ -132,3 +132,15 @@ a:hover { text-decoration: underline; }
 .spacer { flex: 1 1 auto; }
 .text-muted { color: var(--text-secondary); }
 .w-full { width: 100%; }
+
+// ── Cancel Exam Dialog ──────────────────────────────────────────────────────
+.cancel-exam-dialog-panel .mat-mdc-dialog-container {
+  border-radius: 12px !important;
+  overflow: hidden;
+  padding: 0 !important;
+
+  .mdc-dialog__surface {
+    border-radius: 12px !important;
+    overflow: hidden;
+  }
+}

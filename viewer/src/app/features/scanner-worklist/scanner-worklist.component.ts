@@ -11,6 +11,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../core/auth/auth.service';
 import { BookExamDialogComponent } from './book-exam-dialog.component';
+import { CancelExamDialogComponent } from './cancel-exam-dialog.component';
 import { ScannerHealth, SseStatus, WorklistEntry, displayName } from './scanner-worklist.models';
 
 /**
@@ -139,15 +140,17 @@ export class ScannerWorklistComponent implements OnInit {
   }
 
   cancel(e: WorklistEntry): void {
-    const reason = window.prompt(`Cancel ${displayName(e.patientName)} (${e.accessionNumber})?\nReason (required, kept in the record):`);
-    if (reason === null) return;
-    if (reason.trim().length < 3) {
-      this.snackBar.open('A reason is required to cancel', 'Dismiss', { panelClass: 'snack-error' });
-      return;
-    }
-    this.http.post<WorklistEntry>(`/api/v1/scanner-worklist/${e.id}/cancel`, { reason: reason.trim() }).subscribe({
-      next: updated => this.entries.update(list => list.map(x => (x.id === updated.id ? updated : x))),
-      error: err => this.snackBar.open(err.error?.error ?? 'Could not cancel', 'Dismiss', { panelClass: 'snack-error' }),
+    this.dialog.open(CancelExamDialogComponent, {
+      data: { entry: e },
+      width: '480px',
+      maxWidth: '95vw',
+      panelClass: 'cancel-exam-dialog-panel',
+    }).afterClosed().subscribe((reason: string | undefined) => {
+      if (!reason) return;
+      this.http.post<WorklistEntry>(`/api/v1/scanner-worklist/${e.id}/cancel`, { reason }).subscribe({
+        next: updated => this.entries.update(list => list.map(x => (x.id === updated.id ? updated : x))),
+        error: err => this.snackBar.open(err.error?.error ?? 'Could not cancel', 'Dismiss', { panelClass: 'snack-error' }),
+      });
     });
   }
 
