@@ -286,7 +286,8 @@ export class DashboardComponent implements OnInit {
       .sort((a, b) => b.studies - a.studies);
   });
 
-  readonly recentStudies = computed(() => this.sample().slice(0, 6));
+  readonly recentStudies = computed(() => this.sample().slice(0, 10));
+  readonly hasMoreStudies = computed(() => (this.total() ?? 0) > 10);
 
   // ── Lifecycle ──────────────────────────────────────────────────────────────
   ngOnInit(): void {

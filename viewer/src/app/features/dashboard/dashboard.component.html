@@ -184,6 +184,12 @@
         } @empty {
           <div class="empty small"><mat-icon>inbox</mat-icon>Nothing received yet</div>
         }
+        @if (hasMoreStudies()) {
+          <a routerLink="/worklist" class="recent-view-all">
+            View all {{ (total() ?? 0) | number }} studies
+            <mat-icon>arrow_forward</mat-icon>
+          </a>
+        }
       </div>
     </div>
   </section>
