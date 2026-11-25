@@ -34,5 +34,7 @@ public record JeevaWorklistItem(
     String labDepartmentCode,
     String departmentCode,
     String labDepartmentDescription,
+    /** e.g. "MLG MRI", "MLG CT" — used as the primary modality routing key */
+    String subGroupName,
     String status
 ) {}
