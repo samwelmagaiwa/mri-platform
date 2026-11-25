@@ -118,7 +118,7 @@ public record ExternalWorklistItemDto(
      * known-keyword table.  The same tokeniser runs over serviceName when
      * subGroupName produces no match.
      */
-    static String inferModality(String subGroupName, String serviceName) {
+    public static String inferModality(String subGroupName, String serviceName) {
         String fromGroup = matchWords(subGroupName);
         return "OT".equals(fromGroup) ? matchWords(serviceName) : fromGroup;
     }
