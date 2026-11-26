@@ -66,6 +66,13 @@ $line:        #e3e6f0;
   border: 1px solid $header-blue;
   border-radius: 4px;
   overflow: hidden;
+  // Same depth as the other admin pages' cards (Material elevation 4), a little deeper
+  // while the admin works inside the card.
+  box-shadow: 0 2px 4px -1px rgba(0, 0, 0, .2), 0 4px 5px 0 rgba(0, 0, 0, .14), 0 1px 10px 0 rgba(0, 0, 0, .12);
+  transition: box-shadow .2s ease;
+  &:hover, &:focus-within {
+    box-shadow: 0 5px 5px -3px rgba(0, 0, 0, .2), 0 8px 10px 1px rgba(0, 0, 0, .14), 0 3px 14px 2px rgba(0, 0, 0, .12);
+  }
 
   &__head {
     display: flex; align-items: center; gap: 10px;

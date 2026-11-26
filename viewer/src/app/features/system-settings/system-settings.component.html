@@ -42,7 +42,7 @@
       @for (col of columns(); track $index) {
         <div class="ss-col">
           @for (g of col; track g.category) {
-            <section class="ss-card mat-elevation-z2" [attr.aria-labelledby]="'g-' + g.category">
+            <section class="ss-card" [attr.aria-labelledby]="'g-' + g.category">
               <header class="ss-card__head">
                 <mat-icon>{{ g.icon }}</mat-icon>
                 <h2 [id]="'g-' + g.category">{{ g.label }}</h2>
