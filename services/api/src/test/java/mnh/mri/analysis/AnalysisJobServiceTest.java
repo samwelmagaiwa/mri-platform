@@ -48,7 +48,7 @@ class AnalysisJobServiceTest {
     aiModelService = mock(AiModelService.class);
     service = new AnalysisJobService(jobRepo, mock(SuggestedRegionRepository.class), studyRepo,
         mock(ModelVersionService.class), inferenceClient, new ObjectMapper(), aiModelService,
-        TransactionOperations.withoutTransaction(), new SimpleMeterRegistry(), 360L);
+        TransactionOperations.withoutTransaction(), new SimpleMeterRegistry(), mnh.mri.settings.SystemSettings.defaults());
     when(jobRepo.findByStatusInAndAttemptCountLessThan(anyList(), anyShort())).thenReturn(List.of());
     when(jobRepo.findByStatusInAndAttemptCountGreaterThanEqual(anyList(), anyShort()))
         .thenReturn(List.of());

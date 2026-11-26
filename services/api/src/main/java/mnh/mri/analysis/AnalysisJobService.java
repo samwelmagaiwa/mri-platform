@@ -24,6 +24,8 @@ import mnh.mri.integration.inference.dto.InferRegion;
 import mnh.mri.integration.inference.dto.InferRequest;
 import mnh.mri.model.ModelVersionService;
 import mnh.mri.model.entity.ModelVersion;
+import mnh.mri.settings.SettingKey;
+import mnh.mri.settings.SystemSettings;
 import mnh.mri.study.entity.Study;
 import mnh.mri.study.entity.StudyStatus;
 import mnh.mri.study.repository.StudyRepository;
@@ -31,7 +33,6 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -52,7 +53,8 @@ public class AnalysisJobService {
   private final InferenceClient inferenceClient;
   private final ObjectMapper objectMapper;
   private final AiModelService aiModelService;
-  private final Duration jobTimeout;
+  /** AI job timeout (System Settings, read live). */
+  private final SystemSettings settings;
   private final TransactionOperations tx;
   private final MeterRegistry meterRegistry;
 
@@ -70,7 +72,7 @@ public class AnalysisJobService {
       AiModelService aiModelService,
       TransactionOperations tx,
       MeterRegistry meterRegistry,
-      @Value("${inference.job-timeout-minutes:360}") long jobTimeoutMinutes) {
+      SystemSettings settings) {
     this.aiModelService = aiModelService;
     this.tx = tx;
     this.jobRepo = jobRepo;
@@ -80,7 +82,7 @@ public class AnalysisJobService {
     this.inferenceClient = inferenceClient;
     this.objectMapper = objectMapper;
     this.meterRegistry = meterRegistry;
-    this.jobTimeout = Duration.ofMinutes(jobTimeoutMinutes);
+    this.settings = settings;
   }
 
   /**
@@ -201,11 +203,11 @@ public class AnalysisJobService {
   }
 
   private boolean isPastDeadline(AnalysisJob job) {
-    return job.getRequestedAt() != null && job.getRequestedAt().isBefore(Instant.now().minus(jobTimeout));
+    return job.getRequestedAt() != null && job.getRequestedAt().isBefore(Instant.now().minus(jobTimeout()));
   }
 
   private String timeoutMessage() {
-    return "Analysis did not finish within " + jobTimeout.toMinutes()
+    return "Analysis did not finish within " + jobTimeout().toMinutes()
         + " minutes and was stopped. It can be started again from the viewer.";
   }
 
@@ -373,5 +375,9 @@ public class AnalysisJobService {
       log.warn("Could not serialize geometry: {}", ex.getMessage());
       return "{}";
     }
+  }
+
+  private Duration jobTimeout() {
+    return settings.duration(SettingKey.INFERENCE_JOB_TIMEOUT_MINUTES);
   }
 }

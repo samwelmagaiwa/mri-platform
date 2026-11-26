@@ -11,8 +11,9 @@ import mnh.mri.report.entity.Report;
 import mnh.mri.report.entity.ReportStatus;
 import mnh.mri.report.repository.AddendumRepository;
 import mnh.mri.report.repository.ReportRepository;
+import mnh.mri.settings.SettingKey;
+import mnh.mri.settings.SystemSettings;
 import mnh.mri.study.entity.Study;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,17 +24,18 @@ public class ReportVerificationService {
   private final ReportRepository reportRepo;
   private final AddendumRepository addendumRepo;
   private final AuditService auditService;
-  private final String institution;
+  /** Institution name shown on verification (System Settings, read live). */
+  private final SystemSettings settings;
 
   public ReportVerificationService(
       ReportRepository reportRepo,
       AddendumRepository addendumRepo,
       AuditService auditService,
-      @Value("${hospital.name:Muhimbili National Hospital}") String institution) {
+      SystemSettings settings) {
     this.reportRepo = reportRepo;
     this.addendumRepo = addendumRepo;
     this.auditService = auditService;
-    this.institution = institution;
+    this.settings = settings;
   }
 
   @Transactional(readOnly = true)
@@ -61,7 +63,7 @@ public class ReportVerificationService {
     Instant lastAddendum = addenda.isEmpty() ? null : addenda.get(addenda.size() - 1).getCreatedAt();
     return new ReportVerificationDto(
         ReportVerificationDto.Status.VALID,
-        institution,
+        settings.text(SettingKey.HOSPITAL_NAME),
         initials(study.getPatientName()),
         study.getModality(),
         study.getDescription(),
