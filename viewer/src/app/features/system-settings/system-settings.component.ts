@@ -78,6 +78,22 @@ export class SystemSettingsComponent implements OnInit {
     return [...byCategory.values()];
   });
 
+  /**
+   * Groups split over two columns of similar height: each group, in order, goes to the shorter
+   * column (height ~ number of settings plus the card header). A plain grid would make each row as
+   * tall as its tallest card and leave gaps beside short cards.
+   */
+  readonly columns = computed<Group[][]>(() => {
+    const cols: Group[][] = [[], []];
+    const height = [0, 0];
+    for (const g of this.groups()) {
+      const i = height[0] <= height[1] ? 0 : 1;
+      cols[i].push(g);
+      height[i] += g.settings.length + 1;
+    }
+    return cols;
+  });
+
   /** Keys whose edited value differs from the saved one. */
   readonly dirtyKeys = computed(() => {
     const d = this.draft();
