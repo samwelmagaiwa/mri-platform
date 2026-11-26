@@ -1,0 +1,168 @@
+// System Settings: cdk-admin template look (two-tone tiles, #327ebd card headers), no page title.
+$header-blue: #327ebd;
+$indigo:      #3f51b5;
+$ink:         #263238;
+$muted:       #78849e;
+$line:        #e3e6f0;
+
+.ss-root { position: relative; padding-bottom: 8px; }
+.ss-loading { margin-bottom: 12px; border-radius: 2px; }
+
+.ss-error {
+  display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-radius: 6px;
+  color: #c62828; background: #fff; border: 1px solid #ef9a9a;
+  button { margin-left: auto; }
+}
+
+// ── Tiles ────────────────────────────────────────────────────────────────────
+.ss-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+  @media (max-width: 1100px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 480px)  { grid-template-columns: minmax(0, 1fr); }
+}
+
+.tile {
+  display: flex;
+  height: 72px;
+  overflow: hidden;
+  color: #fff;
+  border-radius: 4px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .14);
+
+  .tile-icon {
+    flex: 0 0 34%;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .2s;
+    mat-icon { font-size: 30px; width: 30px; height: 30px; }
+  }
+  .tile-body {
+    flex: 1; min-width: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 0 8px;
+    transition: background .2s;
+    .v  { font-family: Georgia, 'Times New Roman', serif; font-size: 1.7rem; line-height: 1.1; }
+    .vt { font-size: 1rem; font-weight: 500; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .l  { font-size: .66rem; letter-spacing: .8px; border-top: 1px solid rgba(255, 255, 255, .8); padding-top: 2px;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  }
+}
+
+// ── Cards ────────────────────────────────────────────────────────────────────
+.ss-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+  @media (max-width: 1200px) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.ss-card {
+  background: #fff;
+  border: 1px solid $header-blue;
+  border-radius: 4px;
+  overflow: hidden;
+
+  &__head {
+    display: flex; align-items: center; gap: 10px;
+    min-height: 54px; padding: 0 16px;
+    color: #fff; background: $header-blue;
+    mat-icon { opacity: .95; }
+    h2 { margin: 0; font-size: 1.08rem; font-weight: 400; letter-spacing: .3px; }
+    .spacer { flex: 1; }
+    .count { font-size: .75rem; padding: 2px 10px; border-radius: 12px; background: rgba(255, 255, 255, .2); }
+  }
+}
+
+.ss-rows { padding: 4px 0; }
+
+.ss-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 8px 20px;
+  padding: 14px 18px;
+  border-left: 3px solid transparent;
+  transition: background .15s, border-color .15s;
+
+  & + & { border-top: 1px solid $line; }
+  &:nth-child(even) { background: rgba(145, 151, 187, .06); }
+  &.dirty   { border-left-color: #ffa726; background: #fff8ec; }
+  &.invalid { border-left-color: #e53935; background: #fff5f5; }
+
+  @media (max-width: 700px) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.ss-label {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  font-weight: 500; font-size: .92rem; color: $ink;
+}
+.ss-desc { margin: 4px 0 0; font-size: .8rem; line-height: 1.45; color: $muted; }
+
+.badge {
+  font-size: .66rem; font-weight: 600; letter-spacing: .3px; padding: 1px 8px; border-radius: 10px;
+  &--custom { color: #00796b; background: #e0f2f1; }
+  &--edit   { color: #e65100; background: #fff3e0; }
+}
+
+.ss-input {
+  display: flex; align-items: center;
+  width: min(200px, 100%);
+  border: 1px solid #cfd4e0; border-radius: 6px; background: #fff;
+  transition: border-color .15s, box-shadow .15s;
+  &:focus-within { border-color: $header-blue; box-shadow: 0 0 0 3px rgba(50, 126, 189, .15); }
+  .invalid & { border-color: #e53935; }
+  &--wide { width: 100%; }
+
+  input, textarea {
+    flex: 1; min-width: 0; border: 0; outline: none; background: transparent;
+    font: inherit; font-size: .92rem; color: $ink; padding: 8px 10px;
+  }
+  textarea { resize: vertical; min-height: 40px; }
+  input[type=number] { font-family: 'Roboto Mono', ui-monospace, monospace; }
+  .unit {
+    padding: 0 10px; align-self: stretch; display: flex; align-items: center;
+    font-size: .78rem; color: $muted; background: #f5f7fb; border-left: 1px solid #e3e6f0; border-radius: 0 6px 6px 0;
+  }
+}
+
+.ss-hint, .ss-err { margin: 5px 0 0; font-size: .76rem; line-height: 1.4; }
+.ss-hint { color: $muted; strong { color: #3949ab; font-weight: 600; } }
+.ss-err {
+  display: flex; align-items: center; gap: 4px; color: #c62828; font-weight: 500;
+  mat-icon { font-size: 16px; width: 16px; height: 16px; }
+}
+
+.ss-default {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px;
+  margin-top: 4px; font-size: .76rem; color: $muted;
+  code { font-size: .76rem; color: #455a64; background: #eef1f6; padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+  .reset {
+    height: 26px; line-height: 26px; min-width: 0; padding: 0 8px; font-size: .76rem; color: $indigo;
+    mat-icon { font-size: 16px; width: 16px; height: 16px; margin-right: 2px; }
+  }
+}
+
+.ss-foot {
+  display: flex; align-items: flex-start; gap: 8px;
+  margin: 18px 2px 0; font-size: .8rem; color: $muted;
+  mat-icon { font-size: 18px; width: 18px; height: 18px; flex-shrink: 0; color: #90a4ae; }
+  code { font-size: .78rem; }
+}
+
+// ── Save bar ─────────────────────────────────────────────────────────────────
+.ss-savebar {
+  position: sticky; bottom: 0; z-index: 5;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+  margin-top: 18px; padding: 10px 16px;
+  color: #fff; border-radius: 6px;
+  background: linear-gradient(90deg, #3f51b5, #283593);
+  box-shadow: 0 -2px 14px rgba(40, 53, 147, .35);
+  animation: ss-rise .2s ease;
+  .spacer { flex: 1; }
+  .discard { color: #fff !important; border-color: rgba(255, 255, 255, .7) !important; }
+  .save { background: #fff !important; color: #283593 !important; }
+  mat-spinner { display: inline-block; margin-right: 6px; }
+}
+@keyframes ss-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
