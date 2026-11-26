@@ -65,24 +65,24 @@ const HOST = /^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-
           <tr>
             <th scope="row">Called AE title</th>
             <td class="mono">{{ c.aeTitle ?? '—' }}</td>
-            <td>@if (c.aeTitle) { <button mat-icon-button (click)="copy(c.aeTitle)" matTooltip="Copy" aria-label="Copy AE title"><mat-icon>content_copy</mat-icon></button> }</td>
+            <td class="copy-cell">@if (c.aeTitle) { <button mat-icon-button (click)="copy(c.aeTitle)" matTooltip="Copy" aria-label="Copy AE title"><mat-icon>content_copy</mat-icon></button> }</td>
           </tr>
           <tr>
             <th scope="row">IP address</th>
             <td class="mono">{{ c.hostIp ?? 'Not set' }}</td>
-            <td>@if (c.hostIp) { <button mat-icon-button (click)="copy(c.hostIp)" matTooltip="Copy" aria-label="Copy IP address"><mat-icon>content_copy</mat-icon></button> }</td>
+            <td class="copy-cell">@if (c.hostIp) { <button mat-icon-button (click)="copy(c.hostIp)" matTooltip="Copy" aria-label="Copy IP address"><mat-icon>content_copy</mat-icon></button> }</td>
           </tr>
           <tr>
             <th scope="row">Port</th>
             <td class="mono">{{ c.port }}</td>
-            <td><button mat-icon-button (click)="copy('' + c.port)" matTooltip="Copy" aria-label="Copy port"><mat-icon>content_copy</mat-icon></button></td>
+            <td class="copy-cell"><button mat-icon-button (click)="copy('' + c.port)" matTooltip="Copy" aria-label="Copy port"><mat-icon>content_copy</mat-icon></button></td>
           </tr>
           <tr>
             <th scope="row">Host name <span class="opt">(optional)</span></th>
             <td class="mono">{{ c.hostName ?? '—' }}
               @if (c.hostName && c.hostNameResolvesTo.length) { <span class="hint">→ {{ c.hostNameResolvesTo.join(', ') }}</span> }
             </td>
-            <td>@if (c.hostName) { <button mat-icon-button (click)="copy(c.hostName)" matTooltip="Copy" aria-label="Copy host name"><mat-icon>content_copy</mat-icon></button> }</td>
+            <td class="copy-cell">@if (c.hostName) { <button mat-icon-button (click)="copy(c.hostName)" matTooltip="Copy" aria-label="Copy host name"><mat-icon>content_copy</mat-icon></button> }</td>
           </tr>
           <tr>
             <th scope="row">Use it for</th>
@@ -97,9 +97,9 @@ const HOST = /^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-
           </tr>
         </table>
         <p class="tip"><mat-icon>info</mat-icon>
-          Prefer the IP address on the scanner: many consoles cannot look up host names. Then register the
-          scanner itself with <strong>Add Node</strong>, using its own AE title, IP and port.</p>
-        @if (c.note && !editing()) { <p class="note"><mat-icon>sticky_note_2</mat-icon>{{ c.note }}</p> }
+          <span>Prefer the IP address on the scanner: many consoles cannot look up host names. Then register the
+            scanner itself with <strong>Add Node</strong>, using its own AE title, IP and port.</span></p>
+        @if (c.note && !editing()) { <p class="note"><mat-icon>sticky_note_2</mat-icon><span>{{ c.note }}</span></p> }
 
         @if (editing()) {
           <form [formGroup]="form" id="pacsForm" (ngSubmit)="save()" class="edit">
@@ -146,7 +146,7 @@ const HOST = /^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-
     .dlg-header { display: flex; align-items: center; gap: 12px; padding: 20px 24px 0;
       mat-icon { color: #327ebd; flex-shrink: 0; } h2 { margin: 0; padding: 0 !important; font-size: 1.15rem; font-weight: 600; }
       .sub { margin: 2px 0 0; color: #607d8b; font-size: .82rem; } }
-    mat-dialog-content { padding: 14px 24px !important; width: min(620px, 100%); box-sizing: border-box; }
+    mat-dialog-content { padding: 14px 24px !important; box-sizing: border-box; }
     .center { display: flex; justify-content: center; padding: 24px; }
     .msg { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 4px; margin-bottom: 10px;
       font-size: .86rem; mat-icon { flex-shrink: 0; } }
@@ -154,7 +154,8 @@ const HOST = /^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-
     .msg.bad { background: #ffebee; color: #b71c1c; }
     .settings { width: 100%; border-collapse: collapse; margin: 4px 0 10px; font-size: .9rem;
       th { text-align: left; font-weight: 500; color: #546e7a; width: 38%; padding: 6px 8px 6px 0; vertical-align: top; }
-      td { padding: 4px 0; vertical-align: top; } td:last-child { width: 44px; text-align: right; }
+      td { padding: 4px 0; vertical-align: top; text-align: left; }
+      td.copy-cell { width: 44px; text-align: right; }
       tr { border-bottom: 1px solid #eceff1; } }
     .mono { font-family: 'Roboto Mono', ui-monospace, monospace; font-weight: 600; color: #263238; overflow-wrap: anywhere; }
     .opt, .hint { color: #90a4ae; font-weight: 400; font-size: .8rem; }

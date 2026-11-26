@@ -214,7 +214,7 @@ export class DicomNodesComponent implements OnInit {
 
   /** What to enter on a scanner so it can reach this PACS (server address editable by admins). */
   openPacsSettings(): void {
-    this.dialog.open(PacsConnectionDialogComponent, { maxWidth: '95vw', autoFocus: false });
+    this.dialog.open(PacsConnectionDialogComponent, { width: '640px', maxWidth: '95vw', autoFocus: false });
   }
 
   openAddDialog(): void {
