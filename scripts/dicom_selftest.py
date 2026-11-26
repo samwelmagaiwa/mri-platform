@@ -24,6 +24,7 @@ Exit code 0 only if every requested step passed.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import threading
 import time
@@ -221,7 +222,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pacs-host", required=True)
     ap.add_argument("--pacs-port", type=int, default=4242)
-    ap.add_argument("--pacs-aet", default="ORTHANC")
+    ap.add_argument("--pacs-aet", default=os.environ.get("ORTHANC_AET", "ORTHANC"),
+                    help="called AE title of the PACS (default: $ORTHANC_AET or ORTHANC)")
     ap.add_argument("--our-aet", required=True, help="AE title registered for this PC")
     ap.add_argument("--listen-port", type=int, default=11112, help="port registered for this PC (commitment reports)")
     ap.add_argument("--accession", help="worklist accession number to use")

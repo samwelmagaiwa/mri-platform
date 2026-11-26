@@ -12,6 +12,7 @@ import mnh.mri.auth.entity.User;
 import mnh.mri.auth.repository.UserRepository;
 import mnh.mri.dicomnode.pacs.PacsConnectionDtos.PacsConnectionDto;
 import mnh.mri.dicomnode.pacs.PacsConnectionDtos.UpdatePacsConnectionRequest;
+import mnh.mri.mwl.DicomIdentifiers;
 import mnh.mri.webhook.OrthancClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,6 +46,9 @@ public class PacsConnectionService {
       Pattern.compile("^((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)$");
   private static final Pattern HOST_NAME = Pattern.compile(
       "^(?=.{1,253}$)([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$");
+
+  /** What every scanner handles: capitals, digits, underscore. */
+  private static final Pattern SAFE_AE_TITLE = Pattern.compile("^[A-Z0-9_]{1,16}$");
 
   private final PacsConnectionSettingsRepository repo;
   private final OrthancClient orthanc;
@@ -98,6 +102,12 @@ public class PacsConnectionService {
     }
     if (aeTitle == null) {
       warnings.add("The PACS is not responding, so its AE title could not be read. Check that Orthanc is running.");
+    } else if (!DicomIdentifiers.isAeTitle(aeTitle)) {
+      warnings.add("The AE title \"" + aeTitle + "\" is not valid DICOM (at most 16 characters, no backslash or "
+          + "control characters). Fix ORTHANC_AET in .env and restart Orthanc.");
+    } else if (!SAFE_AE_TITLE.matcher(aeTitle).matches()) {
+      warnings.add("The AE title \"" + aeTitle + "\" is valid, but some scanners mishandle lower-case letters, "
+          + "spaces or punctuation. Prefer capitals, digits and _ (ORTHANC_AET in .env).");
     }
     if (s.getHostName() != null) {
       if (resolved.isEmpty()) {

@@ -30,7 +30,7 @@ moves. The dialog also warns when scanners cannot connect, e.g. `ORTHANC_DICOM_B
 
 | Field | Value |
 |---|---|
-| Destination AE title | `ORTHANC` (must match exactly — Orthanc checks the called AE) |
+| Destination AE title | `ORTHANC_AET` from `.env` (default `ORTHANC`). Must match exactly: Orthanc checks the called AE |
 | Destination IP | The platform server's LAN IP |
 | Destination port | `4242` (or `ORTHANC_DICOM_PORT` in `.env`) |
 | Transfer syntax | Explicit VR Little Endian (JPEG 2000 lossless also accepted) |
