@@ -27,6 +27,9 @@ services:
     build:
       context: ./viewer
       dockerfile: Dockerfile
+      args:
+        # Mirror for networks that block registry.npmjs.org (checksums are still verified)
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
     container_name: mri_web
     networks:
       - internal

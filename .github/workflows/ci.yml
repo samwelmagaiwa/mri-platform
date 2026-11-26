@@ -82,30 +82,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # package-lock.json is generated on Windows and, through npm's optional-dependency bug
-      # (npm/cli#4828), lists only the Windows builds of the native tools. Add the Linux builds
-      # of exactly the installed versions; nothing is saved, so the lock file stays unchanged.
-      - name: Add Linux native builds missing from the lock file
-        run: |
-          PKGS=$(node -e '
-            // npm ci installed exactly the lock file versions (some packages block require of package.json)
-            const lock = require("./package-lock.json").packages;
-            const version = p => lock["node_modules/" + p].version;
-            const pkgs = [
-              ["@rollup/rollup-linux-x64-gnu", "rollup"],
-              ["@esbuild/linux-x64", "esbuild"],
-              ["@lmdb/lmdb-linux-x64", "lmdb"],
-              ["@msgpackr-extract/msgpackr-extract-linux-x64", "msgpackr-extract"],
-            ];
-            const out = [];
-            for (const [native, parent] of pkgs) {
-              try { out.push(native + "@" + version(parent)); } catch { /* parent not installed */ }
-            }
-            console.log(out.join(" "));
-          ')
-          echo "Installing: $PKGS"
-          npm install --no-save --no-audit --no-fund $PKGS
-
       - name: Lint
         run: npm run lint
 
