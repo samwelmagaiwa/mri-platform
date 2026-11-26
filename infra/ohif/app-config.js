@@ -431,12 +431,13 @@ window.config = {
 
   // ── Hotkeys (radiologist workflow) ─────────────────────────────────────────
   hotkeys: [
-    // Window/level presets — standard radiology shortcuts
-    { commandName: 'setWindowLevel', commandOptions: { windowWidth: 400, windowCenter: 40 },   label: 'W/L Soft Tissue', keys: ['1'] },
-    { commandName: 'setWindowLevel', commandOptions: { windowWidth: 1500, windowCenter: -600 }, label: 'W/L Lung',        keys: ['2'] },
+    // Window/level presets 1–5 (Lung, Mediastinum, Bone, Brain, Liver) — the same values as the
+    // CT right-click presets above.
+    { commandName: 'setWindowLevel', commandOptions: { windowWidth: 1500, windowCenter: -600 }, label: 'W/L Lung',        keys: ['1'] },
+    { commandName: 'setWindowLevel', commandOptions: { windowWidth: 350,  windowCenter: 25 },   label: 'W/L Mediastinum', keys: ['2'] },
     { commandName: 'setWindowLevel', commandOptions: { windowWidth: 2500, windowCenter: 480 },  label: 'W/L Bone',        keys: ['3'] },
     { commandName: 'setWindowLevel', commandOptions: { windowWidth: 80,   windowCenter: 40 },   label: 'W/L Brain',       keys: ['4'] },
-    { commandName: 'setWindowLevel', commandOptions: { windowWidth: 350,  windowCenter: 40 },   label: 'W/L Abdomen',     keys: ['5'] },
+    { commandName: 'setWindowLevel', commandOptions: { windowWidth: 150,  windowCenter: 30 },   label: 'W/L Liver',       keys: ['5'] },
 
     // Navigation
     { commandName: 'flipViewportHorizontal', label: 'Flip H',           keys: ['h'] },

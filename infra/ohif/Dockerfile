@@ -4,7 +4,8 @@
 # Mirrors OHIF's own Dockerfile at the same tag (same Node, pnpm, nginx base and build steps),
 # pinned to the exact commit of v3.13.15. MNH additions come from this folder:
 #   build/index-head-extra.html  MNH styles/script inserted into index.html (was a mounted copy)
-#   extensions/, modes/          MNH OHIF extensions and modes (added in later phases)
+#   extensions/mnh, modes/mnh-reading  MNH extension (hanging protocols, toolbar) and MNH Reading mode
+#   build/register-plugins.mjs   registers them with the OHIF app before the install
 # app-config.js, mnh-logo.png etc. are still mounted at runtime by docker-compose.
 #
 # Build:  docker compose build ohif   (first build: ~15-30 min, needs ~8 GB RAM for Docker)
@@ -32,13 +33,25 @@ RUN git init -q . \
  && git checkout -q FETCH_HEAD \
  && test "$(git rev-parse HEAD)" = "$OHIF_COMMIT"
 
+# MNH extension and mode join the OHIF workspace. Only their manifests are copied before the
+# install, so editing MNH code does not invalidate the (slow) install layer below.
+COPY extensions/mnh/package.json extensions/mnh/package.json
+COPY modes/mnh-reading/package.json modes/mnh-reading/package.json
+COPY build/register-plugins.mjs /mnh-build/register-plugins.mjs
+RUN node /mnh-build/register-plugins.mjs /usr/src/app
+
 # Packages come from NPM_REGISTRY (above). The lock file's checksums are verified whatever the
 # source, so an official mirror is safe where registry.npmjs.org is blocked (NPM_REGISTRY in .env).
 ENV PATH=/usr/src/app/node_modules/.bin:$PATH
+# Cypress (OHIF's browser tests) is never used in the image: skip its large binary download.
+ENV CYPRESS_INSTALL_BINARY=0
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm config set registry "$NPM_REGISTRY" \
  && pnpm config set fetch-retries 5 \
  && pnpm install --no-frozen-lockfile
+
+COPY extensions/mnh/ extensions/mnh/
+COPY modes/mnh-reading/ modes/mnh-reading/
 
 ENV QUICK_BUILD=true
 ARG APP_CONFIG=config/default.js
