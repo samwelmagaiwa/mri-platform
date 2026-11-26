@@ -90,6 +90,9 @@
             <td data-label="Status" class="col-status">
               <span class="status-pill" [class]="'st-' + e.status.toLowerCase()" [class.err]="!!e.lastError"
                     [matTooltip]="e.lastError || e.cancelReason || ''">{{ statusLabel(e) }}</span>
+              @if (e.reinstatedFromId) {
+                <span class="reinstated-tag" matTooltip="Booked again from a cancelled exam">Reinstated</span>
+              }
             </td>
             <td data-label="" class="col-actions">
               @if (e.studyId) {
@@ -101,6 +104,18 @@
                 <button mat-icon-button color="warn" (click)="cancel(e)" matTooltip="Cancel this exam" aria-label="Cancel exam">
                   <mat-icon>event_busy</mat-icon>
                 </button>
+              }
+              @if (canBook() && e.status === 'CANCELLED') {
+                @if (e.reinstated) {
+                  <mat-icon class="reinstated-mark" matTooltip="Already reinstated: a new booking was made"
+                            aria-label="Already reinstated">history</mat-icon>
+                } @else {
+                  <button mat-icon-button color="primary" (click)="reinstate(e)" [disabled]="reinstating() === e.id"
+                          matTooltip="Reinstate: book this exam again and put it back on the scanners"
+                          aria-label="Reinstate exam">
+                    <mat-icon>restore</mat-icon>
+                  </button>
+                }
               }
             </td>
           </tr>

@@ -12,6 +12,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../core/auth/auth.service';
 import { BookExamDialogComponent } from './book-exam-dialog.component';
 import { CancelExamDialogComponent } from './cancel-exam-dialog.component';
+import { ConfirmDialogComponent, ConfirmDialogData } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ScannerHealth, SseStatus, WorklistEntry, displayName } from './scanner-worklist.models';
 
 /**
@@ -150,6 +151,38 @@ export class ScannerWorklistComponent implements OnInit {
       this.http.post<WorklistEntry>(`/api/v1/scanner-worklist/${e.id}/cancel`, { reason }).subscribe({
         next: updated => this.entries.update(list => list.map(x => (x.id === updated.id ? updated : x))),
         error: err => this.snackBar.open(err.error?.error ?? 'Could not cancel', 'Dismiss', { panelClass: 'snack-error' }),
+      });
+    });
+  }
+
+  /** Id of the entry being reinstated (disables its button against double clicks). */
+  readonly reinstating = signal<string | null>(null);
+
+  reinstate(e: WorklistEntry): void {
+    this.dialog.open(ConfirmDialogComponent, {
+      data: {
+        title: 'Reinstate exam',
+        message: `Book ${displayName(e.patientName)} (${e.patientId}) for "${e.procedureDescription}" again?\n\n`
+          + `A new booking with accession ${e.accessionNumber} goes back on the scanners. `
+          + 'The cancelled entry is kept as history.',
+        confirmLabel: 'Reinstate',
+      } satisfies ConfirmDialogData,
+      maxWidth: '95vw',
+    }).afterClosed().subscribe(ok => {
+      if (!ok) return;
+      this.reinstating.set(e.id);
+      this.http.post<WorklistEntry>(`/api/v1/scanner-worklist/${e.id}/reinstate`, {}).subscribe({
+        next: () => {
+          this.reinstating.set(null);
+          this.snackBar.open('Exam reinstated — back on the scanners in a few seconds', 'OK', { duration: 5000 });
+          this.load(true);
+        },
+        error: err => {
+          this.reinstating.set(null);
+          this.snackBar.open(err.error?.error ?? err.error?.message ?? 'Could not reinstate the exam', 'Dismiss',
+            { panelClass: 'snack-error' });
+          this.load(true); // e.g. someone else reinstated it meanwhile
+        },
       });
     });
   }

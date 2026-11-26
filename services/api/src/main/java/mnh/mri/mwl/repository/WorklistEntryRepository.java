@@ -25,6 +25,18 @@ public interface WorklistEntryRepository extends JpaRepository<WorklistEntry, UU
 
   boolean existsByAccessionNumber(String accessionNumber);
 
+  /** Live (open or completed) entries holding this accession — a reinstatement must not clash. */
+  boolean existsByAccessionNumberAndStatusNotIn(String accessionNumber, Collection<WorklistStatus> statuses);
+
+  boolean existsBySourceAndSourceOrderIdAndStatusNotIn(
+      WorklistSource source, String sourceOrderId, Collection<WorklistStatus> statuses);
+
+  java.util.Optional<WorklistEntry> findByReinstatedFromId(UUID reinstatedFromId);
+
+  /** Of the given entries, those that have already been reinstated. */
+  @Query("SELECT e.reinstatedFromId FROM WorklistEntry e WHERE e.reinstatedFromId IN :ids")
+  List<UUID> findReinstatedIds(@org.springframework.data.repository.query.Param("ids") Collection<UUID> ids);
+
   long countByStatus(WorklistStatus status);
 
   /** Open entries whose last publish/withdraw attempt failed (monitoring). */
