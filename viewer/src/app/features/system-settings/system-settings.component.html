@@ -38,70 +38,74 @@
     </section>
 
     <!-- ══ One card per group ═══════════════════════════════════════════════════ -->
-    <div class="ss-grid">
-      @for (g of groups(); track g.category) {
-        <section class="ss-card mat-elevation-z2" [attr.aria-labelledby]="'g-' + g.category">
-          <header class="ss-card__head">
-            <mat-icon>{{ g.icon }}</mat-icon>
-            <h2 [id]="'g-' + g.category">{{ g.label }}</h2>
-            <span class="spacer"></span>
-            <span class="count">{{ g.settings.length }}</span>
-          </header>
+    <div class="ss-cols">
+      @for (col of columns(); track $index) {
+        <div class="ss-col">
+          @for (g of col; track g.category) {
+            <section class="ss-card mat-elevation-z2" [attr.aria-labelledby]="'g-' + g.category">
+              <header class="ss-card__head">
+                <mat-icon>{{ g.icon }}</mat-icon>
+                <h2 [id]="'g-' + g.category">{{ g.label }}</h2>
+                <span class="spacer"></span>
+                <span class="count">{{ g.settings.length }}</span>
+              </header>
 
-          <div class="ss-rows">
-            @for (s of g.settings; track s.key) {
-              <div class="ss-row" [class.dirty]="isDirty(s)" [class.invalid]="!!errors()[s.key]">
-                <div class="ss-row__info">
-                  <label class="ss-label" [for]="s.key">
-                    {{ s.label }}
-                    @if (isDirty(s)) { <span class="badge badge--edit">Unsaved</span> }
-                    @else if (s.customised) { <span class="badge badge--custom">Customised</span> }
-                  </label>
-                  <p class="ss-desc">{{ s.description }}</p>
-                </div>
+              <div class="ss-rows">
+                @for (s of g.settings; track s.key) {
+                  <div class="ss-row" [class.dirty]="isDirty(s)" [class.invalid]="!!errors()[s.key]">
+                    <div class="ss-row__info">
+                      <label class="ss-label" [for]="s.key">
+                        {{ s.label }}
+                        @if (isDirty(s)) { <span class="badge badge--edit">Unsaved</span> }
+                        @else if (s.customised) { <span class="badge badge--custom">Customised</span> }
+                      </label>
+                      <p class="ss-desc">{{ s.description }}</p>
+                    </div>
 
-                <div class="ss-row__field">
-                  <div class="ss-input" [class.ss-input--wide]="s.type === 'TEXT' || s.type === 'EMAIL_LIST'">
-                    @switch (s.type) {
-                      @case ('TEXT') {
-                        <input [id]="s.key" type="text" [value]="current(s)" [attr.maxlength]="s.max"
-                               (input)="edit(s, $any($event.target).value)" [attr.aria-describedby]="s.key + '-hint'">
+                    <div class="ss-row__field">
+                      <div class="ss-input" [class.ss-input--wide]="s.type === 'TEXT' || s.type === 'EMAIL_LIST'">
+                        @switch (s.type) {
+                          @case ('TEXT') {
+                            <input [id]="s.key" type="text" [value]="current(s)" [attr.maxlength]="s.max"
+                                   (input)="edit(s, $any($event.target).value)" [attr.aria-describedby]="s.key + '-hint'">
+                          }
+                          @case ('EMAIL_LIST') {
+                            <textarea [id]="s.key" rows="2" [value]="current(s)" placeholder="name@mloganzila.or.tz, …"
+                                      (input)="edit(s, $any($event.target).value)" [attr.aria-describedby]="s.key + '-hint'"></textarea>
+                          }
+                          @default {
+                            <input [id]="s.key" type="number" inputmode="numeric" [min]="s.min" [max]="s.max" step="1"
+                                   [value]="current(s)" (input)="edit(s, $any($event.target).value)"
+                                   [attr.aria-describedby]="s.key + '-hint'">
+                            <span class="unit">{{ s.unit }}</span>
+                          }
+                        }
+                      </div>
+
+                      @if (errors()[s.key]) {
+                        <p class="ss-err" role="alert"><mat-icon>error</mat-icon>{{ errors()[s.key] }}</p>
+                      } @else {
+                        <p class="ss-hint" [id]="s.key + '-hint'">
+                          @if (readable(s); as r) { <strong>{{ r }}</strong> · }
+                          {{ limits(s) }}
+                        </p>
                       }
-                      @case ('EMAIL_LIST') {
-                        <textarea [id]="s.key" rows="2" [value]="current(s)" placeholder="name@mloganzila.or.tz, …"
-                                  (input)="edit(s, $any($event.target).value)" [attr.aria-describedby]="s.key + '-hint'"></textarea>
-                      }
-                      @default {
-                        <input [id]="s.key" type="number" inputmode="numeric" [min]="s.min" [max]="s.max" step="1"
-                               [value]="current(s)" (input)="edit(s, $any($event.target).value)"
-                               [attr.aria-describedby]="s.key + '-hint'">
-                        <span class="unit">{{ s.unit }}</span>
-                      }
-                    }
+                      <div class="ss-default">
+                        <span>Default: <code>{{ shownDefault(s) }}</code></span>
+                        @if (!isDefault(s)) {
+                          <button type="button" mat-button class="reset" (click)="resetToDefault(s)"
+                                  matTooltip="Use the default from .env">
+                            <mat-icon>restart_alt</mat-icon> Reset
+                          </button>
+                        }
+                      </div>
+                    </div>
                   </div>
-
-                  @if (errors()[s.key]) {
-                    <p class="ss-err" role="alert"><mat-icon>error</mat-icon>{{ errors()[s.key] }}</p>
-                  } @else {
-                    <p class="ss-hint" [id]="s.key + '-hint'">
-                      @if (readable(s); as r) { <strong>{{ r }}</strong> · }
-                      {{ limits(s) }}
-                    </p>
-                  }
-                  <div class="ss-default">
-                    <span>Default: <code>{{ shownDefault(s) }}</code></span>
-                    @if (!isDefault(s)) {
-                      <button type="button" mat-button class="reset" (click)="resetToDefault(s)"
-                              matTooltip="Use the default from .env">
-                        <mat-icon>restart_alt</mat-icon> Reset
-                      </button>
-                    }
-                  </div>
-                </div>
+                }
               </div>
-            }
-          </div>
-        </section>
+            </section>
+          }
+        </div>
       }
     </div>
 
