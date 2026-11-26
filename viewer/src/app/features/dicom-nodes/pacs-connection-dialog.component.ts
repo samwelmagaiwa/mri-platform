@@ -21,6 +21,7 @@ export interface PacsConnection {
   port: number;
   services: string[];
   listeningOnNetwork: boolean;
+  bindAddress: string;
   hostNameResolvesTo: string[];
   warnings: string[];
   note: string | null;
@@ -57,6 +58,20 @@ const HOST = /^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-
         <div class="msg bad" role="alert"><mat-icon>error_outline</mat-icon> {{ loadError() }}</div>
       } @else if (s()) {
         @let c = s()!;
+        @if (c.listeningOnNetwork) {
+          <div class="msg ok-banner" role="status">
+            <mat-icon>check_circle</mat-icon>
+            <span><strong>Scanners can connect.</strong> The PACS accepts DICOM from the network
+              (ORTHANC_DICOM_BIND={{ c.bindAddress }}).</span>
+          </div>
+        } @else {
+          <div class="msg warn" role="alert">
+            <mat-icon>warning_amber</mat-icon>
+            <span><strong>No scanner can connect yet.</strong> The PACS only accepts DICOM from this server itself
+              (ORTHANC_DICOM_BIND={{ c.bindAddress }}). Set ORTHANC_DICOM_BIND=0.0.0.0 in .env, then run
+              <code>docker compose up -d orthanc api</code>.</span>
+          </div>
+        }
         @for (w of c.warnings; track w) {
           <div class="msg warn" role="alert"><mat-icon>warning_amber</mat-icon><span>{{ w }}</span></div>
         }
@@ -88,17 +103,7 @@ const HOST = /^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-
             <th scope="row">Use it for</th>
             <td colspan="2"><ul class="services">@for (sv of c.services; track sv) { <li>{{ sv }}</li> }</ul></td>
           </tr>
-          <tr>
-            <th scope="row">Listening on the network</th>
-            <td colspan="2">
-              @if (c.listeningOnNetwork) { <span class="ok"><mat-icon>check_circle</mat-icon> Yes</span> }
-              @else { <span class="no"><mat-icon>block</mat-icon> No, this server only</span> }
-            </td>
-          </tr>
         </table>
-        <p class="tip"><mat-icon>info</mat-icon>
-          <span>Prefer the IP address on the scanner: many consoles cannot look up host names. Then register the
-            scanner itself with <strong>Add Node</strong>, using its own AE title, IP and port.</span></p>
         @if (c.note && !editing()) { <p class="note"><mat-icon>sticky_note_2</mat-icon><span>{{ c.note }}</span></p> }
 
         @if (editing()) {
@@ -152,6 +157,8 @@ const HOST = /^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-
       font-size: .86rem; mat-icon { flex-shrink: 0; } }
     .msg.warn { background: #fff3e0; color: #8a4b00; mat-icon { color: #ef6c00; } }
     .msg.bad { background: #ffebee; color: #b71c1c; }
+    .msg.ok-banner { background: #e8f5e9; color: #1b5e20; mat-icon { color: #2e7d32; } }
+    .msg code { font-size: .8rem; background: rgba(0, 0, 0, .06); padding: 0 4px; border-radius: 3px; }
     .settings { width: 100%; border-collapse: collapse; margin: 4px 0 10px; font-size: .9rem;
       th { text-align: left; font-weight: 500; color: #546e7a; width: 38%; padding: 6px 8px 6px 0; vertical-align: top; }
       td { padding: 4px 0; vertical-align: top; text-align: left; }
@@ -160,9 +167,7 @@ const HOST = /^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-
     .mono { font-family: 'Roboto Mono', ui-monospace, monospace; font-weight: 600; color: #263238; overflow-wrap: anywhere; }
     .opt, .hint { color: #90a4ae; font-weight: 400; font-size: .8rem; }
     .services { margin: 0; padding-left: 18px; color: #37474f; li { margin: 2px 0; } }
-    .ok, .no { display: inline-flex; align-items: center; gap: 4px; mat-icon { font-size: 18px; width: 18px; height: 18px; } }
-    .ok { color: #2e7d32; } .no { color: #c62828; font-weight: 600; }
-    .tip, .note { display: flex; gap: 6px; align-items: flex-start; color: #455a64; font-size: .82rem; margin: 6px 0;
+    .note { display: flex; gap: 6px; align-items: flex-start; color: #455a64; font-size: .82rem; margin: 6px 0;
       mat-icon { font-size: 18px; width: 18px; height: 18px; flex-shrink: 0; color: #78909c; } }
     .edit { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
     .small { color: #78909c; font-size: .78rem; margin: 6px 0 0; }

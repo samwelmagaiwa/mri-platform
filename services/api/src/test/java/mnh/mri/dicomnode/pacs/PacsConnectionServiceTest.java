@@ -75,19 +75,28 @@ class PacsConnectionServiceTest {
     assertThat(d.port()).isEqualTo(4242);
     assertThat(d.services()).hasSize(4).anyMatch(s -> s.startsWith("Modality Worklist"));
     assertThat(d.listeningOnNetwork()).isTrue();
+    assertThat(d.bindAddress()).isEqualTo("0.0.0.0");
     assertThat(d.hostNameResolvesTo()).containsExactly("192.168.236.19");
     assertThat(d.warnings()).isEmpty();
     assertThat(d.updatedBy()).isEqualTo("admin");
   }
 
   @Test
-  void warnsWhenThePacsOnlyListensOnTheServerItself() {
+  void reportsWhetherScannersCanReachThePacsFromTheBindAddress() {
     store("192.168.236.19", null);
 
-    PacsConnectionDto d = service("127.0.0.1", "").get();
+    PacsConnectionDto local = service("127.0.0.1", "").get();
+    assertThat(local.listeningOnNetwork()).isFalse();
+    assertThat(local.bindAddress()).isEqualTo("127.0.0.1");
+    assertThat(local.warnings()).isEmpty(); // shown as the dialog's network status, not a warning
 
-    assertThat(d.listeningOnNetwork()).isFalse();
-    assertThat(d.warnings()).singleElement().asString().contains("ORTHANC_DICOM_BIND=0.0.0.0");
+    assertThat(service("localhost", "").get().listeningOnNetwork()).isFalse();
+    assertThat(service(" ", "").get().bindAddress()).isEqualTo("127.0.0.1"); // unset = safe default
+
+    PacsConnectionDto network = service("0.0.0.0", "").get();
+    assertThat(network.listeningOnNetwork()).isTrue();
+    assertThat(network.bindAddress()).isEqualTo("0.0.0.0");
+    assertThat(service("192.168.236.19", "").get().listeningOnNetwork()).isTrue(); // bound to the LAN card
   }
 
   @Test
