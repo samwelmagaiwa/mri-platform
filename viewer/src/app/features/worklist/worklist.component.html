@@ -1,75 +1,192 @@
-<!-- Summary tiles -->
+<!-- Summary tiles (for the tab being shown) -->
 <section class="wl-tiles">
-  <div class="wl-tile wl-tile--indigo">
-    <span class="tile-icon-wrap"><mat-icon>local_hospital</mat-icon></span>
-    <div class="tile-body">
-      <strong>{{ hisStat().total }}</strong>
-      <span>Orders Today</span>
+  @if (dataSource() === 'his') {
+    <div class="wl-tile wl-tile--indigo">
+      <span class="tile-icon-wrap"><mat-icon>local_hospital</mat-icon></span>
+      <div class="tile-body">
+        <strong>{{ hisStat().total }}</strong>
+        <span>Orders Today</span>
+      </div>
     </div>
-  </div>
-  <div class="wl-tile wl-tile--blue">
-    <span class="tile-icon-wrap"><mat-icon>pending_actions</mat-icon></span>
-    <div class="tile-body">
-      <strong>{{ hisStat().pending }}</strong>
-      <span>Pending</span>
+    <div class="wl-tile wl-tile--blue">
+      <span class="tile-icon-wrap"><mat-icon>pending_actions</mat-icon></span>
+      <div class="tile-body">
+        <strong>{{ hisStat().pending }}</strong>
+        <span>Pending</span>
+      </div>
     </div>
-  </div>
-  <div class="wl-tile wl-tile--teal">
-    <span class="tile-icon-wrap"><mat-icon>assignment_turned_in</mat-icon></span>
-    <div class="tile-body">
-      <strong>{{ hisStat().accepted }}</strong>
-      <span>Accepted</span>
+    <div class="wl-tile wl-tile--teal">
+      <span class="tile-icon-wrap"><mat-icon>assignment_turned_in</mat-icon></span>
+      <div class="tile-body">
+        <strong>{{ hisStat().accepted }}</strong>
+        <span>Accepted</span>
+      </div>
     </div>
-  </div>
-  <div class="wl-tile wl-tile--green">
-    <span class="tile-icon-wrap"><mat-icon>task_alt</mat-icon></span>
-    <div class="tile-body">
-      <strong>{{ hisStat().reportedOrVerified }}</strong>
-      <span>Reported / Verified</span>
+    <div class="wl-tile wl-tile--green">
+      <span class="tile-icon-wrap"><mat-icon>task_alt</mat-icon></span>
+      <div class="tile-body">
+        <strong>{{ hisStat().reportedOrVerified }}</strong>
+        <span>Reported / Verified</span>
+      </div>
     </div>
-  </div>
+  } @else {
+    <div class="wl-tile wl-tile--indigo">
+      <span class="tile-icon-wrap"><mat-icon>perm_media</mat-icon></span>
+      <div class="tile-body">
+        <strong>{{ totalElements() }}</strong>
+        <span>Studies</span>
+      </div>
+    </div>
+    <div class="wl-tile wl-tile--blue">
+      <span class="tile-icon-wrap"><mat-icon>rate_review</mat-icon></span>
+      <div class="tile-body">
+        <strong>{{ statInReview() }}</strong>
+        <span>In Review</span>
+      </div>
+    </div>
+    <div class="wl-tile wl-tile--teal">
+      <span class="tile-icon-wrap"><mat-icon>smart_toy</mat-icon></span>
+      <div class="tile-body">
+        <strong>{{ statAIPending() }}</strong>
+        <span>Awaiting Review</span>
+      </div>
+    </div>
+    <div class="wl-tile wl-tile--green">
+      <span class="tile-icon-wrap"><mat-icon>task_alt</mat-icon></span>
+      <div class="tile-body">
+        <strong>{{ statReported() }}</strong>
+        <span>Reported</span>
+      </div>
+    </div>
+  }
 </section>
 
-<!-- Study list controls card -->
+<!-- List controls card -->
 <div class="table-holder table-holder--head mat-elevation-z4">
 
   <mat-toolbar class="table-header">
-    <mat-icon class="header-icon">local_hospital</mat-icon>
-    <h1 class="header-title">Radiology Orders</h1>
+    <mat-icon class="header-icon">{{ dataSource() === 'his' ? 'local_hospital' : 'perm_media' }}</mat-icon>
+    <h1 class="header-title">{{ dataSource() === 'his' ? 'Radiology Orders' : 'Studies' }}</h1>
     <span class="facility">Muhimbili National Hospital – Mloganzila</span>
     <span class="spacer"></span>
+    <div class="source-tabs" role="tablist" aria-label="What to list">
+      <button type="button" role="tab" class="source-tab"
+              [class.source-tab--active]="dataSource() === 'his'"
+              [attr.aria-selected]="dataSource() === 'his'"
+              (click)="switchSource('his')"
+              matTooltip="Today's radiology orders from Jeeva HIS">
+        <mat-icon>local_hospital</mat-icon><span class="btn-label">Orders (HIS)</span>
+      </button>
+      <button type="button" role="tab" class="source-tab"
+              [class.source-tab--active]="dataSource() === 'pacs'"
+              [attr.aria-selected]="dataSource() === 'pacs'"
+              (click)="switchSource('pacs')"
+              matTooltip="Studies the scanners stored in the PACS (Orthanc)">
+        <mat-icon>perm_media</mat-icon><span class="btn-label">Studies (PACS)</span>
+      </button>
+    </div>
     <div class="toolbar-search">
       <mat-icon>search</mat-icon>
       <input type="search" placeholder="Search name, MRN…"
-             [formControl]="globalFilter" aria-label="Search studies" />
+             [formControl]="globalFilter" aria-label="Search" />
       @if (globalFilter.value) {
         <button type="button" class="clear-btn" (click)="globalFilter.setValue('')" aria-label="Clear search">
           <mat-icon>close</mat-icon>
         </button>
       }
     </div>
-    <button mat-icon-button (click)="loadHis()"
-            matTooltip="Refresh" aria-label="Refresh worklist">
+    <button mat-icon-button (click)="dataSource() === 'his' ? loadHis() : load()"
+            matTooltip="Refresh" aria-label="Refresh list">
       <mat-icon>refresh</mat-icon>
     </button>
+    @if (dataSource() === 'pacs') {
+      <button mat-stroked-button class="header-btn" (click)="showFilters.set(!showFilters())"
+              [attr.aria-expanded]="showFilters()">
+        <mat-icon>{{ showFilters() ? 'filter_list_off' : 'filter_list' }}</mat-icon>
+        <span class="btn-label">{{ showFilters() ? 'Hide filters' : 'Filters' }}</span>
+        @if (activeFilterCount()) { <span class="filter-badge">{{ activeFilterCount() }}</span> }
+      </button>
+    }
   </mat-toolbar>
 
-  @if (loading() || hisLoading()) { <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar> }
+  @if (dataSource() === 'his' ? hisLoading() : loading()) {
+    <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar>
+  }
+
+  <!-- ══ Study filter panel — zero-height anchor so the panel floats over the table ══ -->
+  <div class="filter-anchor">
+    @if (dataSource() === 'pacs' && showFilters()) {
+      <div class="filter-popup" @filterSlide>
+        <div class="form-panel-title"><mat-icon>tune</mat-icon> Filter studies</div>
+        <div class="wl-filter-grid">
+          <mat-form-field appearance="outline">
+            <mat-label>Patient name</mat-label>
+            <mat-icon matPrefix>person</mat-icon>
+            <input matInput [formControl]="patientFilter" placeholder="Name…">
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>MRN / Patient ID</mat-label>
+            <mat-icon matPrefix>badge</mat-icon>
+            <input matInput [formControl]="mrnFilter">
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>From date</mat-label>
+            <input matInput type="date" [formControl]="startDateFilter">
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>To date</mat-label>
+            <input matInput type="date" [formControl]="endDateFilter">
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Modality</mat-label>
+            <mat-select [formControl]="modalityFilter">
+              @for (opt of modalityOptions; track opt.value) {
+                <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="form-actions">
+          <button mat-stroked-button type="button" (click)="resetFilters()">
+            <mat-icon>filter_list_off</mat-icon> Reset filters
+          </button>
+        </div>
+      </div>
+    }
+  </div>
 
   <div class="table-container">
 
-    <!-- ══ HIS status filter tabs ════════════════════════════════════════════ -->
+    <!-- ══ Status filter (HIS) | status left · priority right (studies) ══════ -->
     <div class="table-tools">
-      <mat-button-toggle-group class="status-toggle" [value]="hisStatusFilter()"
-                               (change)="hisStatusFilter.set($event.value)" aria-label="Filter by status">
-        @for (opt of hisStatusOptions; track opt.value) {
-          <mat-button-toggle [value]="opt.value">{{ opt.label }}</mat-button-toggle>
-        }
-      </mat-button-toggle-group>
-      <span class="his-count">
-        <mat-icon class="his-count-icon">assignment</mat-icon>
-        {{ hisFilteredItems().length }} of {{ hisStat().total }} orders
-      </span>
+      @if (dataSource() === 'his') {
+        <mat-button-toggle-group class="status-toggle" [value]="hisStatusFilter()"
+                                 (change)="hisStatusFilter.set($event.value)" aria-label="Filter by status">
+          @for (opt of hisStatusOptions; track opt.value) {
+            <mat-button-toggle [value]="opt.value">{{ opt.label }}</mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+        <span class="his-count">
+          <mat-icon class="his-count-icon">assignment</mat-icon>
+          {{ hisFilteredItems().length }} of {{ hisStat().total }} orders
+        </span>
+      } @else {
+        <mat-button-toggle-group class="status-toggle" [value]="statusFilter()"
+                                 (change)="onStatusChange($event.value)" aria-label="Filter by status">
+          @for (opt of statusOptions; track opt.value) {
+            <mat-button-toggle [value]="opt.value">{{ opt.value === '' ? 'All' : opt.label }}</mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+        <mat-button-toggle-group class="priority-toggle" [value]="priorityFilter()"
+                                 (change)="onPriorityChange($event.value)" aria-label="Filter by priority">
+          @for (opt of priorityOptions; track opt.value) {
+            <mat-button-toggle [value]="opt.value" [class.toggle-stat]="opt.value === 'STAT'"
+                               [class.toggle-urgent]="opt.value === 'URGENT'">
+              {{ opt.label }}
+            </mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+      }
     </div>
 
   </div><!-- /table-container (head) -->
@@ -79,99 +196,265 @@
 <div class="table-holder table-holder--body mat-elevation-z4">
   <div class="table-container">
 
-    <!-- ══ Radiology Orders table (Jeeva HIS) ════════════════════════════ -->
-    @if (hisError()) {
-      <div class="wl-error">
-        <mat-icon>warning</mat-icon><span>{{ hisError() }}</span>
-        <button mat-stroked-button (click)="loadHis()"><mat-icon>refresh</mat-icon> Retry</button>
-      </div>
-    }
+    @if (dataSource() === 'pacs') {
+      <!-- ══ Studies stored in the PACS (Orthanc) ═════════════════════════ -->
+      @if (error()) {
+        <div class="wl-error">
+          <mat-icon>error_outline</mat-icon><span>{{ error() }}</span>
+          <button mat-stroked-button (click)="load()"><mat-icon>refresh</mat-icon> Retry</button>
+        </div>
+      }
 
-    <table class="rtable">
-      <thead>
-        <tr>
-          <th class="col-seq">Seq</th>
-          <th class="cell-left">Patient</th>
-          <th>MRN</th>
-          <th>Age / Sex</th>
-          <th>Order Date</th>
-          <th>Modality</th>
-          <th class="cell-left">Service / Procedure</th>
-          <th>Status</th>
-          <th class="col-actions">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (item of hisFilteredItems(); track item.orderNumber) {
-          <tr class="wl-row his-row" [class.row-cancelled]="item.orderStatus === 'C'" (click)="openHisDetail(item)" style="cursor:pointer">
-            <td class="col-seq" data-label="Seq">
-              <span class="seq-badge">{{ item.sequenceNumber }}</span>
-            </td>
-            <td class="cell-left" data-label="Patient">
-              <span class="wl-patient">
-                <span class="wl-avatar">{{ initials(item.patientName) }}</span>
-                <span class="wl-patient-info">
-                  <strong>{{ item.patientName || '—' }}</strong>
-                  <small class="order-ref">{{ item.orderNumber }}</small>
-                </span>
-              </span>
-            </td>
-            <td data-label="MRN" class="mono">
-              {{ item.medicalRecordNumber || '—' }}
-              @if (item.registrationNumber) {
-                <div class="reg-number">Reg: {{ item.registrationNumber }}</div>
-              }
-            </td>
-            <td data-label="Age / Sex" class="col-age">
-              {{ item.ageDisplay || '—' }}<span class="muted-text">{{ item.sex ? ' · ' + item.sex : '' }}</span>
-            </td>
-            <td data-label="Order Date" class="col-date">
-              {{ formatDate(item.orderDate) }}
-              @if (item.orderTime) { <small class="muted-text"> {{ item.orderTime.slice(0, 5) }}</small> }
-            </td>
-            <td data-label="Modality">
-              @if (item.modality) { <span class="status-pill pill-blue">{{ item.modality }}</span> }
-              @else { <span class="muted-text">—</span> }
-            </td>
-            <td class="cell-left" data-label="Service">
-              <span class="service-name">{{ item.serviceName || '—' }}</span>
-              @if (item.testCode) {
-                <span class="test-code-badge">{{ item.testCode }}</span>
-              }
-            </td>
-            <td data-label="Status">
-              <span class="his-status-pill" [ngClass]="hisStatusPillClass(item.orderStatus)">
-                {{ item.orderStatusLabel }}
-              </span>
-            </td>
-            <td class="col-actions" data-label="Actions">
-              <button type="button" mat-icon-button class="act-kebab"
-                      [matMenuTriggerFor]="hisRowMenu"
-                      [matMenuTriggerData]="{ item: item }"
-                      (click)="$event.stopPropagation()"
-                      aria-label="Row actions">
-                <mat-icon>more_vert</mat-icon>
+      <table class="rtable">
+        <thead>
+          <tr>
+            <th class="col-priority">Priority</th>
+            <th class="col-num">#</th>
+            <th class="cell-left">
+              <button class="sort-btn" (click)="toggleSort('patientName')">
+                Patient <mat-icon>{{ sortIcon('patientName') }}</mat-icon>
               </button>
-            </td>
+            </th>
+            <th>MRN</th>
+            <th>
+              <button class="sort-btn" (click)="toggleSort('studyDate')">
+                Study date <mat-icon>{{ sortIcon('studyDate') }}</mat-icon>
+              </button>
+            </th>
+            <th>Modality</th>
+            <th class="cell-left">Description</th>
+            <th>Images</th>
+            <th>Status</th>
+            <th class="col-actions">Actions</th>
           </tr>
-        } @empty {
-          @if (!hisLoading()) {
-            <tr class="empty-row">
-              <td colspan="9">
-                <mat-icon>event_busy</mat-icon>
-                <div>No radiology orders for today.</div>
+        </thead>
+        <tbody>
+          @for (s of studies(); track s.id; let i = $index) {
+            <tr class="wl-row" [class.wl-row--stat]="s.priority === 'STAT'"
+                [class.wl-row--urgent]="s.priority === 'URGENT'" (click)="openViewer(s)">
+              <td class="col-priority" data-label="Priority">
+                <span class="priority-badge" [ngClass]="priorityClass(s.priority)">{{ s.priority }}</span>
+              </td>
+              <td class="col-num" data-label="#">{{ currentPage() * pageSize + i + 1 }}</td>
+              <td class="cell-left" data-label="Patient">
+                <span class="wl-patient">
+                  <span class="wl-avatar">{{ initials(s.patientName) }}</span>
+                  <strong>{{ s.patientName || '—' }}</strong>
+                </span>
+              </td>
+              <td data-label="MRN" class="mono">{{ s.patientId || '—' }}</td>
+              <td data-label="Study date" class="col-date">{{ formatDate(s.studyDate) }}</td>
+              <td data-label="Modality">
+                @if (s.modality) { <span class="status-pill pill-blue">{{ s.modality }}</span> }
+                @else { <span class="muted-text">—</span> }
+              </td>
+              <td class="cell-left" data-label="Description">{{ s.description || '—' }}</td>
+              <td data-label="Images">
+                @if (s.imageCount) { <span class="wl-count">{{ s.imageCount | number }}</span> }
+                @else { <span class="muted-text">—</span> }
+              </td>
+              <td data-label="Status"><app-status-badge [status]="s.status"></app-status-badge></td>
+              <td class="col-actions" data-label="Actions" (click)="$event.stopPropagation()">
+                @if (s.status === 'PROCESSING' || !s.studyInstanceUid) {
+                  <span class="wl-processing"><mat-icon class="spin-icon">loop</mat-icon> Retrieving…</span>
+                } @else {
+                  <button type="button" mat-icon-button class="act-kebab"
+                          [matMenuTriggerFor]="studyRowMenu"
+                          [matMenuTriggerData]="{ s: s }"
+                          aria-label="Study actions">
+                    <mat-icon>more_vert</mat-icon>
+                  </button>
+                }
               </td>
             </tr>
+          } @empty {
+            @if (!loading()) {
+              <tr class="empty-row">
+                <td colspan="10">
+                  <mat-icon>inbox</mat-icon>
+                  <div>No studies match your filters.</div>
+                </td>
+              </tr>
+            }
           }
-        }
-      </tbody>
-    </table>
+        </tbody>
+      </table>
 
-    <div class="wl-pager">
-      <span class="range-label">{{ hisFilteredItems().length }} order(s) shown</span>
-    </div>
+      <div class="wl-pager">
+        <span class="range-label">{{ rangeLabel() }}</span>
+        <div class="page-btns">
+          <button mat-icon-button [disabled]="currentPage() === 0" (click)="goToPage(0)" matTooltip="First page" aria-label="First page">
+            <mat-icon>first_page</mat-icon>
+          </button>
+          <button mat-icon-button [disabled]="currentPage() === 0" (click)="goToPage(currentPage() - 1)" matTooltip="Previous page" aria-label="Previous page">
+            <mat-icon>chevron_left</mat-icon>
+          </button>
+          <span class="page-num">{{ currentPage() + 1 }} / {{ totalPages() || 1 }}</span>
+          <button mat-icon-button [disabled]="currentPage() >= totalPages() - 1" (click)="goToPage(currentPage() + 1)" matTooltip="Next page" aria-label="Next page">
+            <mat-icon>chevron_right</mat-icon>
+          </button>
+          <button mat-icon-button [disabled]="currentPage() >= totalPages() - 1" (click)="goToPage(totalPages() - 1)" matTooltip="Last page" aria-label="Last page">
+            <mat-icon>last_page</mat-icon>
+          </button>
+        </div>
+      </div>
+
+    } @else {
+      <!-- ══ Radiology Orders table (Jeeva HIS) ════════════════════════════ -->
+      @if (hisError()) {
+        <div class="wl-error">
+          <mat-icon>warning</mat-icon><span>{{ hisError() }}</span>
+          <button mat-stroked-button (click)="loadHis()"><mat-icon>refresh</mat-icon> Retry</button>
+        </div>
+      }
+
+      <table class="rtable">
+        <thead>
+          <tr>
+            <th class="col-seq">Seq</th>
+            <th class="cell-left">Patient</th>
+            <th>MRN</th>
+            <th>Age / Sex</th>
+            <th>Order Date</th>
+            <th>Modality</th>
+            <th class="cell-left">Service / Procedure</th>
+            <th>Status</th>
+            <th class="col-actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of hisFilteredItems(); track item.orderNumber) {
+            <tr class="wl-row his-row" [class.row-cancelled]="item.orderStatus === 'C'" (click)="openHisDetail(item)" style="cursor:pointer">
+              <td class="col-seq" data-label="Seq">
+                <span class="seq-badge">{{ item.sequenceNumber }}</span>
+              </td>
+              <td class="cell-left" data-label="Patient">
+                <span class="wl-patient">
+                  <span class="wl-avatar">{{ initials(item.patientName) }}</span>
+                  <span class="wl-patient-info">
+                    <strong>{{ item.patientName || '—' }}</strong>
+                    <small class="order-ref">{{ item.orderNumber }}</small>
+                  </span>
+                </span>
+              </td>
+              <td data-label="MRN" class="mono">
+                {{ item.medicalRecordNumber || '—' }}
+                @if (item.registrationNumber) {
+                  <div class="reg-number">Reg: {{ item.registrationNumber }}</div>
+                }
+              </td>
+              <td data-label="Age / Sex" class="col-age">
+                {{ item.ageDisplay || '—' }}<span class="muted-text">{{ item.sex ? ' · ' + item.sex : '' }}</span>
+              </td>
+              <td data-label="Order Date" class="col-date">
+                {{ formatDate(item.orderDate) }}
+                @if (item.orderTime) { <small class="muted-text"> {{ item.orderTime.slice(0, 5) }}</small> }
+              </td>
+              <td data-label="Modality">
+                @if (item.modality) { <span class="status-pill pill-blue">{{ item.modality }}</span> }
+                @else { <span class="muted-text">—</span> }
+              </td>
+              <td class="cell-left" data-label="Service">
+                <span class="service-name">{{ item.serviceName || '—' }}</span>
+                @if (item.testCode) {
+                  <span class="test-code-badge">{{ item.testCode }}</span>
+                }
+              </td>
+              <td data-label="Status">
+                <span class="his-status-pill" [ngClass]="hisStatusPillClass(item.orderStatus)">
+                  {{ item.orderStatusLabel }}
+                </span>
+              </td>
+              <td class="col-actions" data-label="Actions">
+                <button type="button" mat-icon-button class="act-kebab"
+                        [matMenuTriggerFor]="hisRowMenu"
+                        [matMenuTriggerData]="{ item: item }"
+                        (click)="$event.stopPropagation()"
+                        aria-label="Row actions">
+                  <mat-icon>more_vert</mat-icon>
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            @if (!hisLoading()) {
+              <tr class="empty-row">
+                <td colspan="9">
+                  <mat-icon>event_busy</mat-icon>
+                  <div>No radiology orders for today.</div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+
+      <div class="wl-pager">
+        <span class="range-label">{{ hisFilteredItems().length }} order(s) shown</span>
+      </div>
+    }
   </div><!-- /table-container -->
 </div><!-- /table-holder--body -->
+
+<!-- ══ Study row action menu ══════════════════════════════════════════════════ -->
+<mat-menu #studyRowMenu="matMenu" xPosition="before" class="wl-menu">
+  <ng-template matMenuContent let-s="s">
+    <button mat-menu-item (click)="openViewer(s)">
+      <mat-icon class="mi mi--view">visibility</mat-icon><span>Open viewer</span>
+    </button>
+    <button mat-menu-item (click)="openStudy(s)">
+      <mat-icon class="mi mi--report">description</mat-icon><span>Report</span>
+    </button>
+    @if (s.status === 'REPORTED') {
+      <button mat-menu-item (click)="downloadPdf(s, $event)">
+        <mat-icon class="mi mi--pdf">picture_as_pdf</mat-icon><span>Download report PDF</span>
+      </button>
+      <button mat-menu-item (click)="printPdf(s, $event)">
+        <mat-icon class="mi mi--pdf">print</mat-icon><span>Print report</span>
+      </button>
+    }
+    @if (canDownloadDicom()) {
+      <button mat-menu-item (click)="downloadDicom(s, 'ARCHIVE', $event)">
+        <mat-icon class="mi">download</mat-icon><span>Download images (DICOM ZIP)</span>
+      </button>
+      <button mat-menu-item (click)="downloadDicom(s, 'DICOMDIR', $event)">
+        <mat-icon class="mi">download_for_offline</mat-icon><span>Download for USB/CD (ZIP)</span>
+      </button>
+      <button mat-menu-item (click)="burnDisc(s)">
+        <mat-icon class="mi">album</mat-icon><span>Burn to CD/DVD</span>
+      </button>
+    }
+    <button mat-menu-item (click)="openDetails(s)">
+      <mat-icon class="mi mi--details">info</mat-icon><span>Study details</span>
+    </button>
+    <button mat-menu-item (click)="openTags(s)">
+      <mat-icon class="mi mi--tags">label</mat-icon><span>DICOM tags</span>
+    </button>
+    <mat-divider></mat-divider>
+    <button mat-menu-item [matMenuTriggerFor]="priorityMenu" [matMenuTriggerData]="{ s: s }">
+      <mat-icon class="mi">priority_high</mat-icon><span>Set priority…</span>
+    </button>
+    @if (isAdmin()) {
+      <mat-divider></mat-divider>
+      <button mat-menu-item class="mi-delete" (click)="confirmDelete(s)">
+        <mat-icon class="mi mi--delete">delete</mat-icon><span>Delete study</span>
+      </button>
+    }
+  </ng-template>
+</mat-menu>
+
+<mat-menu #priorityMenu="matMenu">
+  <ng-template matMenuContent let-s="s">
+    <button mat-menu-item (click)="setPriority(s, 'STAT', $event)">
+      <span class="priority-badge priority-stat">STAT</span>
+    </button>
+    <button mat-menu-item (click)="setPriority(s, 'URGENT', $event)">
+      <span class="priority-badge priority-urgent">URGENT</span>
+    </button>
+    <button mat-menu-item (click)="setPriority(s, 'ROUTINE', $event)">
+      <span class="priority-badge priority-routine">ROUTINE</span>
+    </button>
+  </ng-template>
+</mat-menu>
 
 <!-- ══ HIS row action menu ════════════════════════════════════════════════════ -->
 <mat-menu #hisRowMenu="matMenu" class="wl-menu">
