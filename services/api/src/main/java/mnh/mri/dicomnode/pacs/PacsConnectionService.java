@@ -74,7 +74,7 @@ public class PacsConnectionService {
     this.users = users;
     this.audit = audit;
     this.publishedPort = publishedPort;
-    this.dicomBind = dicomBind == null ? "" : dicomBind.trim();
+    this.dicomBind = dicomBind == null || dicomBind.isBlank() ? "127.0.0.1" : dicomBind.trim();
     this.appBaseUrl = appBaseUrl;
   }
 
@@ -96,10 +96,8 @@ public class PacsConnectionService {
     if (s.getHostIp() == null) {
       warnings.add("The server's IP address is not set. Enter it here so engineers know where to send images.");
     }
-    if (!onNetwork) {
-      warnings.add("The PACS only accepts DICOM from this server itself (ORTHANC_DICOM_BIND=" + dicomBind
-          + "). No scanner can connect until ORTHANC_DICOM_BIND=0.0.0.0 is set in .env and Orthanc is restarted.");
-    }
+    // Network reachability is reported as its own status (listeningOnNetwork + bindAddress), shown
+    // in green or orange by the dialog, so it is not repeated among the warnings.
     if (aeTitle == null) {
       warnings.add("The PACS is not responding, so its AE title could not be read. Check that Orthanc is running.");
     } else if (!DicomIdentifiers.isAeTitle(aeTitle)) {
@@ -120,7 +118,7 @@ public class PacsConnectionService {
 
     String updatedBy = s.getUpdatedBy() == null ? null
         : users.findById(s.getUpdatedBy()).map(User::getUsername).orElse(null);
-    return new PacsConnectionDto(aeTitle, s.getHostIp(), s.getHostName(), publishedPort, SERVICES, onNetwork,
+    return new PacsConnectionDto(aeTitle, s.getHostIp(), s.getHostName(), publishedPort, SERVICES, onNetwork, dicomBind,
         resolved, List.copyOf(warnings), s.getNote(), s.getUpdatedBy() == null ? null : s.getUpdatedAt(), updatedBy);
   }
 

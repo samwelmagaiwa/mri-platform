@@ -23,6 +23,8 @@ public final class PacsConnectionDtos {
       @Schema(description = "DICOM services the scanner should use this destination for") List<String> services,
       @Schema(description = "The PACS accepts DICOM from the network (not only from this server)")
           boolean listeningOnNetwork,
+      @Schema(description = "ORTHANC_DICOM_BIND: 0.0.0.0 = whole network, 127.0.0.1 = this server only",
+          example = "0.0.0.0") String bindAddress,
       @Schema(description = "Addresses the host name currently resolves to (empty if it does not resolve)")
           List<String> hostNameResolvesTo,
       @Schema(description = "Problems a scanner engineer would hit, in plain words") List<String> warnings,
