@@ -153,6 +153,11 @@ app:
   # Public address of the web app — printed in the report QR code (/verify/report/…)
   base-url: ${APP_BASE_URL:http://localhost:4200}
 
+# ── How scanners reach the PACS (DICOM Nodes → PACS-to-scanner settings) ───────
+pacs:
+  dicom-port: ${ORTHANC_DICOM_PORT:4242}       # port docker-compose publishes for DICOM
+  dicom-bind: ${ORTHANC_DICOM_BIND:127.0.0.1}  # 127.0.0.1 = scanners cannot connect
+
 # ── HIS (Hospital Information System) integration ────────────────────────────
 his:
   # stub → StubHisOrderSource (dev default); jeeva → JeevaHisOrderSource (production)

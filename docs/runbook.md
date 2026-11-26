@@ -22,6 +22,12 @@ from the IP address registered for them.
 
 ### 1.2 Values to give the scanner engineer (destination on the scanner console)
 
+The platform shows these values in **Admin → DICOM Nodes → View PACS-to-scanner settings**. The AE
+title comes live from Orthanc and the port is the published `ORTHANC_DICOM_PORT`. The server IP and
+host name are stored there: an admin updates them with **Change server address** when the server
+moves. The dialog also warns when scanners cannot connect, e.g. `ORTHANC_DICOM_BIND` is still
+`127.0.0.1`, the IP is not set, or the host name resolves to a different address.
+
 | Field | Value |
 |---|---|
 | Destination AE title | `ORTHANC` (must match exactly — Orthanc checks the called AE) |
