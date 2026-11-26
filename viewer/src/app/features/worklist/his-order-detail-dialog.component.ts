@@ -6,6 +6,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { Clipboard } from '@angular/cdk/clipboard';
 import { HisWorklistItem } from '../../core/models/study.model';
 
 @Component({
@@ -421,6 +422,8 @@ import { HisWorklistItem } from '../../core/models/study.model';
 export class HisOrderDetailDialogComponent {
   readonly item: HisWorklistItem = inject(MAT_DIALOG_DATA);
   private readonly snackBar = inject(MatSnackBar);
+  // CDK Clipboard also works over plain HTTP (navigator.clipboard needs HTTPS or localhost).
+  private readonly clipboard = inject(Clipboard);
   readonly dialogRef = inject(MatDialogRef<HisOrderDetailDialogComponent>);
 
   get initials(): string {
@@ -483,9 +486,7 @@ export class HisOrderDetailDialogComponent {
   }
 
   copy(text: string): void {
-    navigator.clipboard.writeText(text).then(
-      () => this.snackBar.open(`Copied: ${text}`, undefined, { duration: 1800 }),
-      () => this.snackBar.open('Copy not available', undefined, { duration: 2000 }),
-    );
+    this.snackBar.open(this.clipboard.copy(text) ? `Copied: ${text}` : 'Copy not available', undefined,
+      { duration: 1800 });
   }
 }

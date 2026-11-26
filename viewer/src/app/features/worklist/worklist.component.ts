@@ -32,6 +32,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTableModule } from '@angular/material/table';
 import { MatPaginatorModule } from '@angular/material/paginator';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { Clipboard } from '@angular/cdk/clipboard';
 import { MatDialogModule, MatDialog } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatToolbarModule } from '@angular/material/toolbar';
@@ -91,6 +92,8 @@ export class WorklistComponent implements OnInit, OnDestroy {
   private readonly hisState    = inject(HisWorklistStateService);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
+  // CDK Clipboard also works over plain HTTP (navigator.clipboard needs HTTPS or localhost).
+  private readonly clipboard = inject(Clipboard);
   private readonly authService = inject(AuthService);
   private readonly destroy$ = new Subject<void>();
   private autoRefreshSub?: Subscription;
@@ -237,10 +240,8 @@ export class WorklistComponent implements OnInit, OnDestroy {
   }
 
   #copy(text: string, label: string): void {
-    navigator.clipboard.writeText(text).then(
-      () => this.snackBar.open(`Copied ${label}`, undefined, { duration: 1800 }),
-      () => this.snackBar.open('Copy not available in this browser', undefined, { duration: 2000 }),
-    );
+    this.snackBar.open(this.clipboard.copy(text) ? `Copied ${label}` : 'Copy not available in this browser',
+      undefined, { duration: 1800 });
   }
 
   filterHisByMrn(mrn: string): void {

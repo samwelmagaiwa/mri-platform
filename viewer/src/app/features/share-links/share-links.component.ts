@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { Clipboard } from '@angular/cdk/clipboard';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -28,6 +29,8 @@ export class ShareLinksComponent implements OnInit {
 
   private readonly svc = inject(StudyService);
   private readonly snack = inject(MatSnackBar);
+  // CDK Clipboard also works over plain HTTP (navigator.clipboard needs HTTPS or localhost).
+  private readonly clipboard = inject(Clipboard);
   private readonly dialog = inject(MatDialog);
 
   readonly links = signal<ShareLink[]>([]);
@@ -72,9 +75,8 @@ export class ShareLinksComponent implements OnInit {
 
   copyLink(token: string): void {
     const url = `${window.location.origin}/share/${token}`;
-    navigator.clipboard.writeText(url).then(() =>
-      this.snack.open('Link copied to clipboard', undefined, { duration: 2000 })
-    );
+    this.snack.open(this.clipboard.copy(url) ? 'Link copied to clipboard' : `Copy failed. Link: ${url}`,
+      undefined, { duration: 4000 });
   }
 
   formatDate(d: string): string {
