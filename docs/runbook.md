@@ -71,6 +71,11 @@ restarts. Do **not** add scanners to `infra/orthanc/orthanc.json` — that secti
 
 ## 2. Secrets and configuration
 
+Every setting is listed once, with its default, in `.env.example`; optional ones are commented
+out. After changing a value, restart the service that uses it (`docker compose up -d api`,
+`orthanc`, ...). The hospital name and address on PDF reports are `HOSPITAL_NAME`,
+`HOSPITAL_DEPARTMENT` and `HOSPITAL_ADDRESS`.
+
 All secrets live in `.env` (never committed). Required for ingestion:
 
 | Variable | Purpose |
@@ -288,8 +293,11 @@ A radiologist flags a finding (**Critical**, **Urgent** or **Unexpected**) from 
   - `CRITICAL_ESCALATION_EMAILS`
 - **Without mail settings, nothing is emailed.** Each result is recorded honestly as
   "NOT notified", and staff must phone the clinician and use **Record call**.
-- Default times can be changed through the `CRITICAL_ACK_MINUTES` / `URGENT_ACK_MINUTES` /
-  `UNEXPECTED_ACK_MINUTES` settings.
+- The times are `.env` settings, applied with `docker compose up -d api`:
+  - deadlines: `CRITICAL_ACK_MINUTES`, `URGENT_ACK_MINUTES`, `UNEXPECTED_ACK_MINUTES`
+  - repeat escalation: `CRITICAL_ESCALATE_MINUTES`, `URGENT_ESCALATE_MINUTES`,
+    `UNEXPECTED_ESCALATE_MINUTES`
+  - link validity: `CRITICAL_LINK_VALID_DAYS`
 
 ## 13. Monitoring and alerting
 

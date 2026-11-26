@@ -66,7 +66,9 @@
   // A study is "stable" (and the API webhook fires) once no new instance has
   // arrived for this many seconds. MRI protocols can pause between sequences;
   // a late series re-triggers the webhook and the API enriches the record.
-  "StableAge": 60,
+  // "StableAge" (seconds without new images before a study counts as complete) is set from
+  // ORTHANC_STABLE_AGE in .env via the image's ORTHANC__STABLE_AGE variable (see docker-compose.yml).
+  // Orthanc does not accept "${...}" for numeric options, so it cannot be substituted here.
 
   "HttpPort": 8042,
   "HttpServerEnabled": true,

@@ -92,7 +92,8 @@ cors:
 
 # ── Admin seed ────────────────────────────────────────────────────────────────
 admin:
-  default-password: ${ADMIN_DEFAULT_PASSWORD:12345678}
+  # Only used on a completely empty database; no admin is created if unset (no weak default)
+  default-password: ${ADMIN_DEFAULT_PASSWORD:}
 
 # ── External service URLs ──────────────────────────────────────────────────────
 orthanc:
@@ -112,8 +113,8 @@ mwl:
   enabled: ${MWL_ENABLED:true}
   time-zone: ${MWL_TIME_ZONE:Africa/Dar_es_Salaam}
   sync-interval-ms: ${MWL_SYNC_INTERVAL_MS:30000}
-  publish-ahead-days: 7        # entries further in the future are published later
-  expire-after-hours: 36       # open entries older than this are withdrawn
+  publish-ahead-days: ${MWL_PUBLISH_AHEAD_DAYS:7}      # entries further in the future are published later
+  expire-after-hours: ${MWL_EXPIRE_AFTER_HOURS:36}    # open entries older than this are withdrawn
   his-default-time: "08:00"    # HIS orders carry a date only
 
 # ── Critical results (closed-loop communication) ────────────────────────────
@@ -123,12 +124,12 @@ critical:
     urgent: ${URGENT_ACK_MINUTES:360}
     unexpected: ${UNEXPECTED_ACK_MINUTES:4320}
   escalate-every-minutes:      # repeat escalation until acknowledged
-    critical: 15
-    urgent: 60
-    unexpected: 720
+    critical: ${CRITICAL_ESCALATE_MINUTES:15}
+    urgent: ${URGENT_ESCALATE_MINUTES:60}
+    unexpected: ${UNEXPECTED_ESCALATE_MINUTES:720}
   # Comma-separated: duty radiologist / head of department / quality office
   escalation-emails: ${CRITICAL_ESCALATION_EMAILS:}
-  link-valid-days: 7
+  link-valid-days: ${CRITICAL_LINK_VALID_DAYS:7}
 
 inference:
   base-url: ${INFERENCE_BASE_URL:http://inference:8000}

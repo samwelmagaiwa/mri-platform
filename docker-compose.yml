@@ -75,8 +75,35 @@ services:
       MAIL_USERNAME: ${MAIL_USERNAME:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       CRITICAL_ESCALATION_EMAILS: ${CRITICAL_ESCALATION_EMAILS:-}
+      # ── Policy settings. Each default here matches application.yml: a variable passed
+      #    empty would override the application default, so every one carries the same default.
+      # Report header (PDF reports)
+      HOSPITAL_NAME: ${HOSPITAL_NAME:-Muhimbili National Hospital}
+      HOSPITAL_DEPARTMENT: ${HOSPITAL_DEPARTMENT:-Department of Radiology and Medical Imaging}
+      HOSPITAL_ADDRESS: ${HOSPITAL_ADDRESS:-P.O. Box 65000, Dar es Salaam, Tanzania}
+      # Critical results: acknowledgement deadline, escalation repeat (minutes), link validity
+      CRITICAL_ACK_MINUTES: ${CRITICAL_ACK_MINUTES:-60}
+      URGENT_ACK_MINUTES: ${URGENT_ACK_MINUTES:-360}
+      UNEXPECTED_ACK_MINUTES: ${UNEXPECTED_ACK_MINUTES:-4320}
+      CRITICAL_ESCALATE_MINUTES: ${CRITICAL_ESCALATE_MINUTES:-15}
+      URGENT_ESCALATE_MINUTES: ${URGENT_ESCALATE_MINUTES:-60}
+      UNEXPECTED_ESCALATE_MINUTES: ${UNEXPECTED_ESCALATE_MINUTES:-720}
+      CRITICAL_LINK_VALID_DAYS: ${CRITICAL_LINK_VALID_DAYS:-7}
+      # Scanner worklist
+      MWL_ENABLED: ${MWL_ENABLED:-true}
+      MWL_TIME_ZONE: ${MWL_TIME_ZONE:-Africa/Dar_es_Salaam}
+      MWL_SYNC_INTERVAL_MS: ${MWL_SYNC_INTERVAL_MS:-30000}
+      MWL_PUBLISH_AHEAD_DAYS: ${MWL_PUBLISH_AHEAD_DAYS:-7}
+      MWL_EXPIRE_AFTER_HOURS: ${MWL_EXPIRE_AFTER_HOURS:-36}
+      # Missed-study safety net and AI job timeout
+      ORTHANC_RECONCILE_ENABLED: ${ORTHANC_RECONCILE_ENABLED:-true}
+      INFERENCE_JOB_TIMEOUT_MINUTES: ${INFERENCE_JOB_TIMEOUT_MINUTES:-360}
+      # First admin on an EMPTY database only (none is created if unset)
+      ADMIN_DEFAULT_PASSWORD: ${ADMIN_DEFAULT_PASSWORD:-}
       # noop = no orders; jeeva = live Jeeva HIS API (set HIS_API_BASE_URL in .env too)
       HIS_SOURCE: ${HIS_SOURCE:-noop}
+      HIS_SYNC_INTERVAL_MS: ${HIS_SYNC_INTERVAL_MS:-60000}
+      HIS_SYNC_INITIAL_DELAY_MS: ${HIS_SYNC_INITIAL_DELAY_MS:-10000}
       HIS_API_BASE_URL: ${HIS_API_BASE_URL:-}
       DASHBOARD_API_USERNAME: ${DASHBOARD_API_USERNAME:-}
       DASHBOARD_API_PASSWORD: ${DASHBOARD_API_PASSWORD:-}
@@ -85,6 +112,9 @@ services:
       # xorriso (drive on this Linux host: add docker-compose.burner.yml) |
       # simulated (dev/test only, writes no disc). See docs/runbook.md "Patient disc burner".
       BURNER_MODE: ${BURNER_MODE:-none}
+      BURNER_DISC_WAIT_TIMEOUT: ${BURNER_DISC_WAIT_TIMEOUT:-30m}
+      BURNER_SIM_WRITE_MBPS: ${BURNER_SIM_WRITE_MBPS:-16}
+      BURNER_SIM_READ_MBPS: ${BURNER_SIM_READ_MBPS:-48}
       BURNER_DRIVES: ${BURNER_DRIVES:-}
       BURN_AGENT_KEY: ${BURN_AGENT_KEY:-}
       BURNER_WORK_DIR: /var/lib/mri/burn
@@ -132,6 +162,10 @@ services:
       ORTHANC_DB_PASSWORD: ${ORTHANC_DB_PASSWORD:?ORTHANC_DB_PASSWORD must be set in .env}
       # Our DICOM AE title ("DicomAet" in orthanc.json); scanners call us by this name
       ORTHANC_AET: ${ORTHANC_AET:-ORTHANC}
+      # Seconds without new images before a study counts as complete and reaches the worklist.
+      # ORTHANC__* variables become Orthanc options (numbers kept as numbers), unlike "${...}" in
+      # orthanc.json; StableAge is therefore not in orthanc.json.
+      ORTHANC__STABLE_AGE: ${ORTHANC_STABLE_AGE:-60}
     volumes:
       - ./infra/orthanc/orthanc.json:/etc/orthanc/orthanc.json:ro
       - ./infra/orthanc/lua:/etc/orthanc/lua:ro
@@ -209,7 +243,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
     ports:
-      - "127.0.0.1:5432:5432"   # DBeaver / pgAdmin on this PC only (IPv4 loopback)
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"   # DBeaver / pgAdmin on this PC only (IPv4 loopback)
     networks:
       - internal
       - devtools    # non-internal network required for host port binding to work
