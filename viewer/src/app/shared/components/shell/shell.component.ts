@@ -283,6 +283,7 @@ export class ShellComponent {
       items.push({ label: 'DICOM Nodes', icon: 'wifi',       route: '/dicom-nodes' });
     if (can('audit_log'))
       items.push({ label: 'Audit Log',   icon: 'assignment', route: '/audit' });
+      items.push({ label: 'System Settings', icon: 'tune', route: '/system-settings' });
 
     return items;
   });

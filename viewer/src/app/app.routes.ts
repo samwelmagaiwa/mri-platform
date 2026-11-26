@@ -187,6 +187,12 @@ export const routes: Routes = [
           import('./features/audit/audit.component').then((m) => m.AuditComponent),
         canActivate: [roleGuard('ADMIN')],
       },
+      {
+        path: 'system-settings',
+        loadComponent: () =>
+          import('./features/system-settings/system-settings.component').then((m) => m.SystemSettingsComponent),
+        canActivate: [roleGuard('ADMIN')],
+      },
       // ── Personal ──────────────────────────────────────────────────────────
       {
         path: 'notifications',
