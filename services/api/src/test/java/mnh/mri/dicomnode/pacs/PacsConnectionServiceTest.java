@@ -164,4 +164,19 @@ class PacsConnectionServiceTest {
     assertThatThrownBy(call::run).isInstanceOf(ResponseStatusException.class).hasMessageContaining(text)
         .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
   }
+
+  @Test
+  void aRenamedAeTitleIsShownLiveAndAnUnsafeOneIsFlagged() {
+    store("192.168.236.19", null);
+    when(orthanc.ownAet()).thenReturn("MNH_PACS");
+    PacsConnectionDto renamed = service("0.0.0.0", "").get();
+    assertThat(renamed.aeTitle()).isEqualTo("MNH_PACS");
+    assertThat(renamed.warnings()).isEmpty();
+
+    when(orthanc.ownAet()).thenReturn("Mnh Pacs");
+    assertThat(service("0.0.0.0", "").get().warnings()).singleElement().asString().contains("Prefer capitals");
+
+    when(orthanc.ownAet()).thenReturn("MNH_PACS_TOO_LONG_NAME");
+    assertThat(service("0.0.0.0", "").get().warnings()).singleElement().asString().contains("not valid DICOM");
+  }
 }

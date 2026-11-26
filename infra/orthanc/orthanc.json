@@ -22,8 +22,10 @@
 
   // ── DICOM network (scanner → PACS) ───────────────────────────────────────────
   "DicomPort": 4242,
-  "DicomAet": "ORTHANC",
-  // Scanners must address us by our AE title (ORTHANC).
+  // Our AE title, from ORTHANC_AET in .env (default ORTHANC). Scanners must use exactly this as
+  // the called AE title; the platform reads it live (DICOM Nodes → PACS-to-scanner settings).
+  "DicomAet": "${ORTHANC_AET}",
+  // Scanners must address us by our AE title.
   "DicomCheckCalledAet": true,
   // Only modalities registered in the DICOM Nodes admin screen may push images,
   // and only from the IP address registered for them. C-ECHO stays open so a

@@ -130,6 +130,8 @@ services:
       ORTHANC_DB_NAME: ${ORTHANC_DB_NAME:-orthanc}
       ORTHANC_DB_USER: ${ORTHANC_DB_USER:-orthanc_index}
       ORTHANC_DB_PASSWORD: ${ORTHANC_DB_PASSWORD:?ORTHANC_DB_PASSWORD must be set in .env}
+      # Our DICOM AE title ("DicomAet" in orthanc.json); scanners call us by this name
+      ORTHANC_AET: ${ORTHANC_AET:-ORTHANC}
     volumes:
       - ./infra/orthanc/orthanc.json:/etc/orthanc/orthanc.json:ro
       - ./infra/orthanc/lua:/etc/orthanc/lua:ro
