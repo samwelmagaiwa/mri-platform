@@ -9,6 +9,11 @@
     <button mat-icon-button (click)="load()" matTooltip="Reload node list" aria-label="Reload node list">
       <mat-icon>refresh</mat-icon>
     </button>
+    <button mat-stroked-button class="header-btn" (click)="openPacsSettings()"
+            matTooltip="What to enter on a scanner to connect it to this PACS">
+      <mat-icon>settings_input_antenna</mat-icon>
+      <span class="btn-label">View PACS-to-scanner settings</span>
+    </button>
     <button mat-stroked-button class="header-btn" (click)="echoAll()"
             [disabled]="loading() || nodes().length === 0" matTooltip="Send C-ECHO ping to all nodes">
       <mat-icon>network_ping</mat-icon>

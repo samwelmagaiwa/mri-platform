@@ -25,6 +25,7 @@ import { catchError, of } from 'rxjs';
 import { AddEditDicomNodeDialogComponent } from './add-edit-dicom-node-dialog.component';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { RemoteSearchDialogComponent } from './remote-search-dialog.component';
+import { PacsConnectionDialogComponent } from './pacs-connection-dialog.component';
 
 export type DicomNodeType =
   | 'SCANNER' | 'MRI_SCANNER' | 'CT_SCANNER' | 'US_SCANNER' | 'CR_SCANNER'
@@ -209,6 +210,11 @@ export class DicomNodesComponent implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  /** What to enter on a scanner so it can reach this PACS (server address editable by admins). */
+  openPacsSettings(): void {
+    this.dialog.open(PacsConnectionDialogComponent, { maxWidth: '95vw', autoFocus: false });
   }
 
   openAddDialog(): void {
