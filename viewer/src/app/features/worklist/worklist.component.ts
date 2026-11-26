@@ -48,6 +48,12 @@ import { WorklistEventsService } from '../../core/services/worklist-events.servi
 import { BurnDiscDialogComponent, BurnDiscData } from '../disc-burn/burn-disc-dialog.component';
 import { HisOrderDetailDialogComponent } from './his-order-detail-dialog.component';
 
+/** 'his' = Jeeva radiology orders; 'pacs' = studies the scanners stored in Orthanc. */
+type WorklistSource = 'pacs' | 'his';
+
+/** Query-param value that opens the PACS studies tab. */
+const STUDIES_VIEW = 'studies';
+
 @Component({
   selector: 'app-worklist',
   standalone: true,
@@ -187,7 +193,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
   ];
 
   // ── HIS (Jeeva) live data source ──────────────────────────────────────────
-  readonly dataSource        = signal<'pacs' | 'his'>('his');
+  readonly dataSource        = signal<WorklistSource>('his');
   readonly hisItems          = signal<HisWorklistItem[]>([]);
   readonly hisLoading        = signal(false);
   readonly hisError          = signal<string | null>(null);
@@ -272,7 +278,16 @@ export class WorklistComponent implements OnInit, OnDestroy {
         this.modalityFilter.setValue(modality, { emitEvent: false });
         this.hisModalityFilter.set(modality);
         this.currentPage.set(0);
-        if (this.dataSource() === 'pacs') this.load();
+
+        const source: WorklistSource = params['view'] === STUDIES_VIEW ? 'pacs' : 'his';
+        const switched = source !== this.dataSource();
+        this.dataSource.set(source);
+        if (source === 'pacs') {
+          this.load();
+        } else if (switched) {
+          this.hisStatusFilter.set('');
+          this.loadHis();
+        }
       });
 
     // Auto-load HIS orders on page open (no button click required)
@@ -523,12 +538,19 @@ export class WorklistComponent implements OnInit, OnDestroy {
       });
   }
 
-  switchSource(src: 'pacs' | 'his'): void {
-    this.dataSource.set(src);
-    if (src === 'his') {
-      this.hisStatusFilter.set('');
-      this.loadHis();
-    }
+  /**
+   * Shows HIS orders or the studies stored in the PACS. The choice lives in the URL
+   * (?view=studies) so a reload or a shared link opens the same tab; the queryParams
+   * subscription in ngOnInit does the switching and loading.
+   */
+  switchSource(src: WorklistSource): void {
+    if (src === this.dataSource()) return;
+    this.router.navigate([], {
+      relativeTo: this.activatedRoute,
+      queryParams: { view: src === 'pacs' ? STUDIES_VIEW : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   hisStatusPillClass(status: string): string {
