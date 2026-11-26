@@ -45,7 +45,7 @@ class WorklistSyncJobTest {
     WorklistEntryService entryService = mock(WorklistEntryService.class);
     when(entryService.zone()).thenReturn(ZoneId.of("Africa/Dar_es_Salaam"));
     job = new WorklistSyncJob(repo, entryService, studyRepo, mock(HisOrderRepository.class),
-        mock(FhirOrderRepository.class), orthanc, 36, 7);
+        mock(FhirOrderRepository.class), orthanc, mnh.mri.settings.SystemSettings.defaults());
     when(repo.save(any())).thenAnswer(inv -> inv.getArgument(0));
     when(repo.findByStatusInAndOrthancWorklistIdIsNotNull(anyCollection())).thenReturn(List.of());
     when(studyRepo.findFirstByStudyInstanceUidAndDeletedAtIsNull(anyString())).thenReturn(Optional.empty());

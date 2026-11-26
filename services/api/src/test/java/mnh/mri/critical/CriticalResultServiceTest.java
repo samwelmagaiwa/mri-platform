@@ -50,7 +50,8 @@ class CriticalResultServiceTest {
     studyRepo = mock(StudyRepository.class);
     notifier = mock(CriticalResultNotifier.class);
     service = new CriticalResultService(repo, events, studyRepo, mock(UserRepository.class), notifier,
-        mock(AuditService.class), 60, 360, 4320, 15, 60, 720, "duty@mnh.go.tz, hod@mnh.go.tz", 7);
+        mock(AuditService.class), mnh.mri.settings.SystemSettings.fixed(java.util.Map.of(
+        mnh.mri.settings.SettingKey.CRITICAL_ESCALATION_EMAILS, "duty@mnh.go.tz, hod@mnh.go.tz")));
     study = new Study();
     study.setId(UUID.randomUUID());
     study.setAccessionNumber("MNH26112000001");

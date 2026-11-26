@@ -14,12 +14,13 @@ import mnh.mri.mwl.entity.WorklistEntry;
 import mnh.mri.mwl.entity.WorklistSource;
 import mnh.mri.mwl.entity.WorklistStatus;
 import mnh.mri.mwl.repository.WorklistEntryRepository;
+import mnh.mri.settings.SettingKey;
+import mnh.mri.settings.SystemSettings;
 import mnh.mri.study.entity.Study;
 import mnh.mri.study.repository.StudyRepository;
 import mnh.mri.webhook.OrthancClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -53,8 +54,8 @@ public class WorklistSyncJob {
   private final HisOrderRepository hisOrders;
   private final FhirOrderRepository fhirOrders;
   private final OrthancClient orthanc;
-  private final Duration expireAfter;
-  private final Duration publishAhead;
+  /** Expiry and publish-ahead window (System Settings, read live). */
+  private final SystemSettings settings;
 
   public WorklistSyncJob(
       WorklistEntryRepository repo,
@@ -63,16 +64,14 @@ public class WorklistSyncJob {
       HisOrderRepository hisOrders,
       FhirOrderRepository fhirOrders,
       OrthancClient orthanc,
-      @Value("${mwl.expire-after-hours:36}") long expireAfterHours,
-      @Value("${mwl.publish-ahead-days:7}") long publishAheadDays) {
+      SystemSettings settings) {
     this.repo = repo;
     this.entryService = entryService;
     this.studyRepo = studyRepo;
     this.hisOrders = hisOrders;
     this.fhirOrders = fhirOrders;
     this.orthanc = orthanc;
-    this.expireAfter = Duration.ofHours(expireAfterHours);
-    this.publishAhead = Duration.ofDays(publishAheadDays);
+    this.settings = settings;
   }
 
   private volatile Result lastResult;
@@ -138,7 +137,7 @@ public class WorklistSyncJob {
       if (study.isPresent()) {
         complete(e, study.get(), now);
         completed++;
-      } else if (e.getScheduledStart().plus(expireAfter).isBefore(now)) {
+      } else if (e.getScheduledStart().plus(settings.duration(SettingKey.MWL_EXPIRE_AFTER_HOURS)).isBefore(now)) {
         e.setStatus(WorklistStatus.EXPIRED);
         repo.save(e);
         expired++;
@@ -163,7 +162,7 @@ public class WorklistSyncJob {
     }
 
     // 5: (re)publish open entries due within the publishing window
-    Instant horizon = now.plus(publishAhead);
+    Instant horizon = now.plus(settings.duration(SettingKey.MWL_PUBLISH_AHEAD_DAYS));
     for (WorklistEntry e : repo.findByStatusIn(OPEN)) {
       boolean lost = e.getOrthancWorklistId() != null && !onOrthanc.contains(e.getOrthancWorklistId());
       if (lost) {

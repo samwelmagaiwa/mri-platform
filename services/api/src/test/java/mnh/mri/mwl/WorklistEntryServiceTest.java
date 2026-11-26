@@ -41,7 +41,7 @@ class WorklistEntryServiceTest {
     audit = mock(AuditService.class);
     service = new WorklistEntryService(repo, mock(HisOrderRepository.class),
         mock(FhirOrderRepository.class), audit, mock(ApplicationEventPublisher.class),
-        "Africa/Dar_es_Salaam", "08:00", "stub", 7L);
+        "Africa/Dar_es_Salaam", "08:00", "stub", mnh.mri.settings.SystemSettings.defaults());
     when(repo.save(any())).thenAnswer(inv -> {
       WorklistEntry e = inv.getArgument(0);
       if (e.getId() == null) e.setId(UUID.randomUUID());
@@ -112,10 +112,10 @@ class WorklistEntryServiceTest {
     when(fhir.findByStatusOrderByReceivedAtDesc("PENDING")).thenReturn(java.util.List.of());
 
     ApplicationEventPublisher pub = mock(ApplicationEventPublisher.class);
-    new WorklistEntryService(repo, his, fhir, audit, pub, "Africa/Dar_es_Salaam", "08:00", "stub", 7L).importFromOrders();
+    new WorklistEntryService(repo, his, fhir, audit, pub, "Africa/Dar_es_Salaam", "08:00", "stub", mnh.mri.settings.SystemSettings.defaults()).importFromOrders();
     org.mockito.Mockito.verifyNoInteractions(his);
 
-    new WorklistEntryService(repo, his, fhir, audit, pub, "Africa/Dar_es_Salaam", "08:00", "hl7", 7L).importFromOrders();
+    new WorklistEntryService(repo, his, fhir, audit, pub, "Africa/Dar_es_Salaam", "08:00", "hl7", mnh.mri.settings.SystemSettings.defaults()).importFromOrders();
     verify(his).findByStatusAndScheduledDateBetween(any(), any(), any());
   }
 

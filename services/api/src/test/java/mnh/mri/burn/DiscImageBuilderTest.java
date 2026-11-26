@@ -65,7 +65,7 @@ class DiscImageBuilderTest {
   private DiscImageBuilder builder(Path viewerDir) {
     BurnerProperties props = new BurnerProperties(BurnerProperties.Mode.SIMULATED, List.of(), tmp, viewerDir,
         "xorriso", Duration.ofMinutes(1), Duration.ofMinutes(1), null, new BurnerProperties.Simulated(0, 0, ""));
-    return new DiscImageBuilder(orthanc, reports, mock(PdfReportService.class), props, "Muhimbili National Hospital");
+    return new DiscImageBuilder(orthanc, reports, mock(PdfReportService.class), props, mnh.mri.settings.SystemSettings.defaults());
   }
 
   private void pacsReturns(Map<String, byte[]> entries) throws IOException {

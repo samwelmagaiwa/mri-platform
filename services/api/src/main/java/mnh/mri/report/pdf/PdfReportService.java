@@ -21,6 +21,8 @@ import java.util.Map;
 import mnh.mri.report.entity.Addendum;
 import mnh.mri.report.entity.Report;
 import mnh.mri.report.verify.ReportFingerprint;
+import mnh.mri.settings.SettingKey;
+import mnh.mri.settings.SystemSettings;
 import mnh.mri.study.entity.Study;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -44,14 +46,12 @@ public class PdfReportService {
   @Value("${app.base-url:http://localhost:4200}")
   private String baseUrl;
 
-  @Value("${hospital.name:Muhimbili National Hospital}")
-  private String hospitalName;
+  /** Report header: hospital name, department, address (System Settings, read live). */
+  private final SystemSettings settings;
 
-  @Value("${hospital.department:Department of Radiology and Medical Imaging}")
-  private String hospitalDept;
-
-  @Value("${hospital.address:P.O. Box 65000, Dar es Salaam, Tanzania}")
-  private String hospitalAddress;
+  public PdfReportService(SystemSettings settings) {
+    this.settings = settings;
+  }
 
   public byte[] generate(Report report, java.util.List<Addendum> addenda) {
     try (var baos = new ByteArrayOutputStream()) {
@@ -89,15 +89,15 @@ public class PdfReportService {
     Font nameFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 16, BRAND_COLOR);
     Font subFont  = FontFactory.getFont(FontFactory.HELVETICA, 10, Color.DARK_GRAY);
 
-    Paragraph name = new Paragraph(hospitalName, nameFont);
+    Paragraph name = new Paragraph(settings.text(SettingKey.HOSPITAL_NAME), nameFont);
     name.setAlignment(Element.ALIGN_CENTER);
     doc.add(name);
 
-    Paragraph dept = new Paragraph(hospitalDept, subFont);
+    Paragraph dept = new Paragraph(settings.text(SettingKey.HOSPITAL_DEPARTMENT), subFont);
     dept.setAlignment(Element.ALIGN_CENTER);
     doc.add(dept);
 
-    Paragraph addr = new Paragraph(hospitalAddress, subFont);
+    Paragraph addr = new Paragraph(settings.text(SettingKey.HOSPITAL_ADDRESS), subFont);
     addr.setAlignment(Element.ALIGN_CENTER);
     addr.setSpacingAfter(10);
     doc.add(addr);
@@ -263,7 +263,7 @@ public class PdfReportService {
     public void onEndPage(PdfWriter writer, Document document) {
       PdfContentByte cb = writer.getDirectContent();
       Font footFont = FontFactory.getFont(FontFactory.HELVETICA, 8, Color.GRAY);
-      Phrase footer = new Phrase("Page " + writer.getPageNumber() + " — CONFIDENTIAL — " + hospitalName, footFont);
+      Phrase footer = new Phrase("Page " + writer.getPageNumber() + " — CONFIDENTIAL — " + settings.text(SettingKey.HOSPITAL_NAME), footFont);
       ColumnText.showTextAligned(cb, Element.ALIGN_CENTER, footer,
           (document.left() + document.right()) / 2, document.bottom() - 10, 0);
     }

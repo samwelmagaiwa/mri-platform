@@ -122,7 +122,7 @@ class AnalysisEndpointsTest {
     regionRepo = mock(SuggestedRegionRepository.class);
     return new AnalysisJobService(jobRepo, regionRepo, mock(StudyRepository.class), mock(ModelVersionService.class),
         mock(InferenceClient.class), new ObjectMapper(), mock(AiModelService.class),
-        TransactionOperations.withoutTransaction(), new SimpleMeterRegistry(), 360L);
+        TransactionOperations.withoutTransaction(), new SimpleMeterRegistry(), mnh.mri.settings.SystemSettings.defaults());
   }
 
   @Test

@@ -7,12 +7,9 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Base64;
-import java.util.EnumMap;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import mnh.mri.audit.AuditService;
 import mnh.mri.auth.repository.UserRepository;
@@ -26,6 +23,8 @@ import mnh.mri.critical.dto.CriticalDtos.VerbalAckRequest;
 import mnh.mri.critical.entity.CriticalResult;
 import mnh.mri.critical.entity.CriticalResultEvent;
 import mnh.mri.critical.entity.CriticalSeverity;
+import mnh.mri.settings.SettingKey;
+import mnh.mri.settings.SystemSettings;
 import mnh.mri.critical.entity.CriticalStatus;
 import mnh.mri.critical.repository.CriticalResultEventRepository;
 import mnh.mri.critical.repository.CriticalResultRepository;
@@ -33,7 +32,6 @@ import mnh.mri.study.entity.Study;
 import mnh.mri.study.repository.StudyRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -63,37 +61,35 @@ public class CriticalResultService {
   private final UserRepository userRepo;
   private final CriticalResultNotifier notifier;
   private final AuditService audit;
-  private final Map<CriticalSeverity, Duration> ackTarget = new EnumMap<>(CriticalSeverity.class);
-  private final Map<CriticalSeverity, Duration> escalateEvery = new EnumMap<>(CriticalSeverity.class);
-  private final List<String> escalationEmails;
-  private final Duration linkValidity;
+  /** Deadlines, escalation intervals, link validity and escalation list (System Settings, read live). */
+  private final SystemSettings settings;
 
   public CriticalResultService(
       CriticalResultRepository repo, CriticalResultEventRepository events, StudyRepository studyRepo,
-      UserRepository userRepo, CriticalResultNotifier notifier, AuditService audit,
-      @Value("${critical.ack-minutes.critical:60}") long ackCritical,
-      @Value("${critical.ack-minutes.urgent:360}") long ackUrgent,
-      @Value("${critical.ack-minutes.unexpected:4320}") long ackUnexpected,
-      @Value("${critical.escalate-every-minutes.critical:15}") long escCritical,
-      @Value("${critical.escalate-every-minutes.urgent:60}") long escUrgent,
-      @Value("${critical.escalate-every-minutes.unexpected:720}") long escUnexpected,
-      @Value("${critical.escalation-emails:}") String escalationEmails,
-      @Value("${critical.link-valid-days:7}") long linkValidDays) {
+      UserRepository userRepo, CriticalResultNotifier notifier, AuditService audit, SystemSettings settings) {
     this.repo = repo;
     this.events = events;
     this.studyRepo = studyRepo;
     this.userRepo = userRepo;
     this.notifier = notifier;
     this.audit = audit;
-    ackTarget.put(CriticalSeverity.CRITICAL, Duration.ofMinutes(ackCritical));
-    ackTarget.put(CriticalSeverity.URGENT, Duration.ofMinutes(ackUrgent));
-    ackTarget.put(CriticalSeverity.UNEXPECTED, Duration.ofMinutes(ackUnexpected));
-    escalateEvery.put(CriticalSeverity.CRITICAL, Duration.ofMinutes(escCritical));
-    escalateEvery.put(CriticalSeverity.URGENT, Duration.ofMinutes(escUrgent));
-    escalateEvery.put(CriticalSeverity.UNEXPECTED, Duration.ofMinutes(escUnexpected));
-    this.escalationEmails = Arrays.stream(escalationEmails.split(","))
-        .map(String::trim).filter(s -> !s.isEmpty()).toList();
-    this.linkValidity = Duration.ofDays(linkValidDays);
+    this.settings = settings;
+  }
+
+  private Duration ackTarget(CriticalSeverity severity) {
+    return settings.duration(switch (severity) {
+      case CRITICAL -> SettingKey.CRITICAL_ACK_MINUTES;
+      case URGENT -> SettingKey.URGENT_ACK_MINUTES;
+      case UNEXPECTED -> SettingKey.UNEXPECTED_ACK_MINUTES;
+    });
+  }
+
+  private Duration escalateEvery(CriticalSeverity severity) {
+    return settings.duration(switch (severity) {
+      case CRITICAL -> SettingKey.CRITICAL_ESCALATE_MINUTES;
+      case URGENT -> SettingKey.URGENT_ESCALATE_MINUTES;
+      case UNEXPECTED -> SettingKey.UNEXPECTED_ESCALATE_MINUTES;
+    });
   }
 
   // ── Flag ─────────────────────────────────────────────────────────────────
@@ -113,10 +109,10 @@ public class CriticalResultService {
     cr.setRecipientPhone(blankToNull(req.recipientPhone()));
     cr.setFlaggedBy(userId);
     cr.setFlaggedAt(now);
-    cr.setAckDueAt(now.plus(ackTarget.get(req.severity())));
+    cr.setAckDueAt(now.plus(ackTarget(req.severity())));
     cr.setNextEscalationAt(cr.getAckDueAt());
     cr.setAckTokenHash(sha256(token));
-    cr.setAckTokenExpiresAt(now.plus(linkValidity));
+    cr.setAckTokenExpiresAt(now.plus(settings.duration(SettingKey.CRITICAL_LINK_VALID_DAYS)));
     cr = repo.save(cr);
     event(cr, "FLAGGED", req.severity() + " for " + cr.getRecipientName(), userId, null);
     audit.log("CRITICAL_RESULT_FLAGGED", "SUCCESS", userId, "critical_result", cr.getId().toString(), null, null);
@@ -192,10 +188,10 @@ public class CriticalResultService {
     CriticalResult fresh = repo.findById(cr.getId()).orElse(null);
     if (fresh == null || fresh.getStatus() != CriticalStatus.OPEN) return;   // closed meanwhile
     fresh.setEscalationLevel((short) (fresh.getEscalationLevel() + 1));
-    fresh.setNextEscalationAt(now.plus(escalateEvery.get(fresh.getSeverity())));
+    fresh.setNextEscalationAt(now.plus(escalateEvery(fresh.getSeverity())));
     repo.save(fresh);
 
-    List<String> to = new ArrayList<>(escalationEmails);
+    List<String> to = new ArrayList<>(settings.emails(SettingKey.CRITICAL_ESCALATION_EMAILS));
     userRepo.findById(fresh.getFlaggedBy()).map(u -> u.getEmail()).ifPresent(to::add);
     String accession = studyRepo.findById(fresh.getStudyId()).map(Study::getAccessionNumber).orElse(null);
     CriticalResultNotifier.Outcome sent = notifier.notifyEscalation(fresh, accession, to);

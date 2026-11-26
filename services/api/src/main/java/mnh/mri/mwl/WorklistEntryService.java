@@ -22,6 +22,8 @@ import mnh.mri.mwl.entity.WorklistEntry;
 import mnh.mri.mwl.entity.WorklistSource;
 import mnh.mri.mwl.entity.WorklistStatus;
 import mnh.mri.mwl.repository.WorklistEntryRepository;
+import mnh.mri.settings.SettingKey;
+import mnh.mri.settings.SystemSettings;
 import mnh.mri.study.entity.StudyPriority;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,7 +65,7 @@ public class WorklistEntryService {
       @Value("${mwl.time-zone:Africa/Dar_es_Salaam}") String timeZone,
       @Value("${mwl.his-default-time:08:00}") String hisDefaultTime,
       @Value("${his.source:stub}") String hisSource,
-      @Value("${mwl.publish-ahead-days:7}") long publishAheadDays) {
+      SystemSettings settings) {
     this.repo = repo;
     this.hisOrders = hisOrders;
     this.fhirOrders = fhirOrders;
@@ -73,7 +75,7 @@ public class WorklistEntryService {
     this.defaultHisTime = LocalTime.parse(hisDefaultTime);
     // The stub HIS source invents demo patients; they must never reach real scanners.
     this.importHisOrders = !"stub".equalsIgnoreCase(hisSource);
-    this.hisHorizonDays = publishAheadDays;
+    this.settings = settings;
     if (!importHisOrders) {
       log.warn("HIS source is the stub: HIS orders are NOT imported into the scanner worklist "
           + "(set his.source to a real connector to enable it)");
@@ -81,7 +83,8 @@ public class WorklistEntryService {
   }
 
   private final boolean importHisOrders;
-  private final long hisHorizonDays;
+  /** HIS import horizon = worklist publish-ahead window (System Settings, read live). */
+  private final SystemSettings settings;
 
   ZoneId zone() {
     return zone;
@@ -254,7 +257,7 @@ public class WorklistEntryService {
   public int importFromOrders() {
     int added = 0;
     LocalDate today = LocalDate.now(zone);
-    LocalDate horizon = today.plusDays(hisHorizonDays);
+    LocalDate horizon = today.plusDays(settings.number(SettingKey.MWL_PUBLISH_AHEAD_DAYS));
     List<HisOrder> his = importHisOrders
         ? hisOrders.findByStatusAndScheduledDateBetween(HisOrderStatus.SCHEDULED, today, horizon)
         : List.of();

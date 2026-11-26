@@ -16,10 +16,9 @@ class PdfReportServiceTest {
 
   @Test
   void generate_returnsByteArrayWithPdfHeader() throws Exception {
-    PdfReportService service = new PdfReportService();
-    ReflectionTestUtils.setField(service, "hospitalName", "Muhimbili National Hospital");
-    ReflectionTestUtils.setField(service, "hospitalDept", "Radiology");
-    ReflectionTestUtils.setField(service, "hospitalAddress", "Dar es Salaam, Tanzania");
+    PdfReportService service = new PdfReportService(mnh.mri.settings.SystemSettings.fixed(java.util.Map.of(
+        mnh.mri.settings.SettingKey.HOSPITAL_DEPARTMENT, "Radiology",
+        mnh.mri.settings.SettingKey.HOSPITAL_ADDRESS, "Dar es Salaam, Tanzania")));
     ReflectionTestUtils.setField(service, "baseUrl", "http://localhost:8080");
 
     Study study = new Study();

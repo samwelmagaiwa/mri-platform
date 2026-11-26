@@ -26,8 +26,9 @@ import mnh.mri.download.OrthancExportClient;
 import mnh.mri.report.ReportService;
 import mnh.mri.report.ReportService.SignedReportPdf;
 import mnh.mri.report.pdf.PdfReportService;
+import mnh.mri.settings.SettingKey;
+import mnh.mri.settings.SystemSettings;
 import mnh.mri.study.entity.Study;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -62,15 +63,16 @@ public class DiscImageBuilder {
   private final ReportService reports;
   private final PdfReportService pdf;
   private final BurnerProperties props;
-  private final String hospitalName;
+  /** Hospital name on the disc (System Settings, read live). */
+  private final SystemSettings settings;
 
   public DiscImageBuilder(OrthancExportClient orthanc, ReportService reports, PdfReportService pdf,
-      BurnerProperties props, @Value("${hospital.name:Muhimbili National Hospital}") String hospitalName) {
+      BurnerProperties props, SystemSettings settings) {
     this.orthanc = orthanc;
     this.reports = reports;
     this.pdf = pdf;
     this.props = props;
-    this.hospitalName = hospitalName;
+    this.settings = settings;
   }
 
   /** @param progress 0..1 of this stage, measured against the study size the PACS reports */
@@ -161,7 +163,7 @@ public class DiscImageBuilder {
 
   String readme(Study study, LocalDate burnDate, boolean report, boolean viewer) {
     return String.join("\r\n",
-        hospitalName,
+        settings.text(SettingKey.HOSPITAL_NAME),
         "Patient imaging disc",
         "====================",
         "",
