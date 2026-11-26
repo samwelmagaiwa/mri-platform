@@ -56,35 +56,6 @@
   svg { flex-shrink: 0; }
 }
 
-/* Brand */
-.nav-brand {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-right: 4px;
-
-  .brand-name {
-    font-size: 12px;
-    font-weight: 700;
-    color: #e0eaf4;
-    letter-spacing: 0.03em;
-    white-space: nowrap;
-  }
-
-  .brand-tag {
-    font-size: 10px;
-    font-weight: 600;
-    color: #4fa3e8;
-    letter-spacing: 0.08em;
-    padding: 1px 5px;
-    border: 1px solid rgba(79, 163, 232, 0.4);
-    border-radius: 3px;
-    margin-left: 4px;
-  }
-
-  .brand-icon { flex-shrink: 0; }
-}
-
 /* Patient pill */
 .nav-patient-pill {
   display: flex;
@@ -230,13 +201,10 @@
 // ── "Run AI" model picker ──────────────────────────────────────────────────
 .nav-actions { position: relative; }
 
-// While the picker is open the bar (and its fixed panel) must sit above the
-// OHIF loading overlay, which otherwise blurs it.
-.viewer-nav-bar.menu-open { z-index: 10002; }
-
 .ai-menu-backdrop { position: fixed; inset: 0; z-index: 10000; }
 
-// Fixed (not absolute): the nav bar clips overflow, so anchor to the window instead
+// Fixed to the window: opened from the page's bar (top right) or from OHIF's header,
+// where the component sets top/left under the Run AI button.
 .ai-menu {
   position: fixed;
   top: 60px;
