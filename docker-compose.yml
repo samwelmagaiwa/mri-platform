@@ -2,7 +2,8 @@ services:
 
   # ── Nginx — only service exposed to the hospital network ─────────────────────
   nginx:
-    image: nginx:stable
+    # Pinned: 1.30.7 fixes HTTP/2 remote-code-execution CVEs. Upgrade deliberately, not by re-pull.
+    image: nginx:1.30.7
     container_name: mri_nginx
     ports:
       # IPv4 only ("0.0.0.0:"): still reachable from the hospital LAN, but Docker Desktop
@@ -145,7 +146,7 @@ services:
 
   # ── OHIF v3 viewer — served behind Nginx at /ohif/ ──────────────────────────
   ohif:
-    image: ohif/app:v3.13.14
+    image: ohif/app:v3.13.15   # stable; 3.13.15 = nginx 1.30.7 security update
     container_name: mri_ohif
     volumes:
       - ./infra/ohif/app-config.js:/usr/share/nginx/html/app-config.js:ro

@@ -123,7 +123,7 @@ docker compose ps                 # health status
 ```
 
 nginx re-resolves the `api`, `web`, `ohif` and `grafana` containers through Docker's DNS every
-10 s (`upstream … resolve`, needs nginx 1.27.3 or newer; the `nginx:stable` image qualifies).
+10 s (`upstream … resolve`, needs nginx 1.27.3 or newer; the pinned `nginx:1.30.7` image qualifies).
 Re-creating one of them therefore needs no nginx reload. After editing `infra/nginx/nginx.conf`:
 
 ```bash
