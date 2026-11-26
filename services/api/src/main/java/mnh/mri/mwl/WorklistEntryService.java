@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -158,13 +160,88 @@ public class WorklistEntryService {
     return WorklistEntryDto.from(saved);
   }
 
+  /** Statuses that no longer hold their accession / order link (see V33). */
+  private static final Set<WorklistStatus> RETIRED = EnumSet.of(WorklistStatus.CANCELLED, WorklistStatus.EXPIRED);
+
+  /**
+   * Brings a cancelled examination back: a fresh SCHEDULED copy is booked and published to the
+   * scanners by the next sync. The cancelled entry stays unchanged as history.
+   *
+   * <p>The copy keeps the patient, procedure, modality, scanner, referrer, priority, accession
+   * number and HIS/FHIR order link (so the hospital system still matches the images and receives
+   * the completion). It gets a new StudyInstanceUID, since the withdrawn item may still be cached on
+   * a scanner. It keeps the original time if that is still ahead, otherwise it is due now.
+   *
+   * <p>Refused (409) if the entry is not cancelled, was already reinstated, or its accession or
+   * order is meanwhile live on another entry.
+   */
+  @Transactional
+  public WorklistEntryDto reinstate(UUID id, UUID userId) {
+    WorklistEntry original = repo.findById(id)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Worklist entry not found"));
+    if (original.getStatus() != WorklistStatus.CANCELLED) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT,
+          "Only cancelled entries can be reinstated (this one is " + original.getStatus() + ")");
+    }
+    if (repo.findByReinstatedFromId(id).isPresent()) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "This entry has already been reinstated");
+    }
+    if (repo.existsByAccessionNumberAndStatusNotIn(original.getAccessionNumber(), RETIRED)) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT,
+          "Accession " + original.getAccessionNumber() + " is already booked on another live entry");
+    }
+    if (original.getSourceOrderId() != null && repo.existsBySourceAndSourceOrderIdAndStatusNotIn(
+        original.getSource(), original.getSourceOrderId(), RETIRED)) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT,
+          "The " + original.getSource() + " order is already booked on another live entry");
+    }
+
+    WorklistEntry copy = new WorklistEntry();
+    copy.setSource(original.getSource());
+    copy.setSourceOrderId(original.getSourceOrderId());
+    copy.setAccessionNumber(original.getAccessionNumber());
+    copy.setStudyInstanceUid(DicomIdentifiers.newUid());
+    copy.setPatientId(original.getPatientId());
+    copy.setPatientName(original.getPatientName());
+    copy.setPatientBirthDate(original.getPatientBirthDate());
+    copy.setPatientSex(original.getPatientSex());
+    copy.setModality(original.getModality());
+    copy.setStationAet(original.getStationAet());
+    copy.setProcedureDescription(original.getProcedureDescription());
+    copy.setReferringPhysician(original.getReferringPhysician());
+    copy.setPriority(original.getPriority());
+    Instant now = Instant.now();
+    copy.setScheduledStart(original.getScheduledStart().isAfter(now) ? original.getScheduledStart() : now);
+    copy.setCreatedBy(userId);
+    copy.setReinstatedFromId(original.getId());
+
+    WorklistEntry saved;
+    try {
+      saved = repo.saveAndFlush(copy);
+    } catch (DataIntegrityViolationException race) {
+      // Unique indexes (V33) caught a concurrent reinstatement or booking.
+      throw new ResponseStatusException(HttpStatus.CONFLICT,
+          "This entry was reinstated or its accession booked at the same moment; reload the list");
+    }
+
+    // The new row's reinstated_from_id links it to the cancelled original.
+    audit.log("WORKLIST_ENTRY_REINSTATED", "SUCCESS", userId, "worklist_entry", saved.getId().toString(), null, null);
+    log.info("Worklist entry {} reinstated as {} (accession {})", original.getId(), saved.getId(),
+        saved.getAccessionNumber());
+    events.publishEvent(new SyncNowEvent(this)); // back on the scanners without waiting a cycle
+    return WorklistEntryDto.from(saved);
+  }
+
   @Transactional(readOnly = true)
   public List<WorklistEntryDto> listForDay(LocalDate day) {
     LocalDate d = day != null ? day : LocalDate.now(zone);
     Instant from = d.atStartOfDay(zone).toInstant();
     Instant to = d.plusDays(1).atStartOfDay(zone).toInstant();
-    return repo.findByScheduledStartBetweenOrderByScheduledStartAsc(from, to).stream()
-        .map(WorklistEntryDto::from).toList();
+    List<WorklistEntry> entries = repo.findByScheduledStartBetweenOrderByScheduledStartAsc(from, to);
+    List<UUID> cancelled = entries.stream()
+        .filter(e -> e.getStatus() == WorklistStatus.CANCELLED).map(WorklistEntry::getId).toList();
+    Set<UUID> reinstated = cancelled.isEmpty() ? Set.of() : new HashSet<>(repo.findReinstatedIds(cancelled));
+    return entries.stream().map(e -> WorklistEntryDto.from(e, reinstated.contains(e.getId()))).toList();
   }
 
   // ── Import from orders ───────────────────────────────────────────────────

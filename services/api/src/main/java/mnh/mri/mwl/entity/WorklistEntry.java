@@ -28,7 +28,8 @@ public class WorklistEntry {
   @Column(name = "source_order_id", length = 200)
   private String sourceOrderId;
 
-  @Column(name = "accession_number", nullable = false, unique = true, length = 16)
+  /** Unique among live entries only (V33): a reinstated copy keeps its cancelled original's. */
+  @Column(name = "accession_number", nullable = false, length = 16)
   private String accessionNumber;
 
   @Column(name = "study_instance_uid", nullable = false, unique = true, length = 64)
@@ -97,6 +98,10 @@ public class WorklistEntry {
 
   @Column(name = "last_error", columnDefinition = "text")
   private String lastError;
+
+  /** The cancelled entry this one was reinstated from (V33); null for an original booking. */
+  @Column(name = "reinstated_from_id")
+  private UUID reinstatedFromId;
 
   /** Still waiting for the scanner (not completed, cancelled or expired). */
   public boolean isOpen() {

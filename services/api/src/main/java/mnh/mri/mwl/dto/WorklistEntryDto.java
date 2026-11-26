@@ -30,15 +30,23 @@ public record WorklistEntryDto(
     Instant createdAt,
     Instant completedAt,
     String cancelReason,
-    String lastError) {
+    String lastError,
+    /** The cancelled entry this one was reinstated from; null for an original booking. */
+    UUID reinstatedFromId,
+    /** For a cancelled entry: a copy has already been reinstated (it cannot be reinstated again). */
+    boolean reinstated) {
 
   public static WorklistEntryDto from(WorklistEntry e) {
+    return from(e, false);
+  }
+
+  public static WorklistEntryDto from(WorklistEntry e, boolean reinstated) {
     return new WorklistEntryDto(
         e.getId(), e.getSource(), e.getSourceOrderId(), e.getAccessionNumber(),
         e.getStudyInstanceUid(), e.getPatientId(), e.getPatientName(), e.getPatientBirthDate(),
         e.getPatientSex(), e.getModality(), e.getStationAet(), e.getScheduledStart(),
         e.getProcedureDescription(), e.getReferringPhysician(), e.getPriority(), e.getStatus(),
         e.getOrthancWorklistId() != null && e.isOpen(), e.getStudyId(), e.getCreatedAt(),
-        e.getCompletedAt(), e.getCancelReason(), e.getLastError());
+        e.getCompletedAt(), e.getCancelReason(), e.getLastError(), e.getReinstatedFromId(), reinstated);
   }
 }

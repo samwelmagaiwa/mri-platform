@@ -79,6 +79,23 @@ public class ScannerWorklistController {
     return ResponseEntity.ok(service.cancel(id, request.reason(), currentUserId()));
   }
 
+  @Operation(summary = "Reinstate a cancelled examination",
+      description = "Books a fresh SCHEDULED copy of a cancelled entry and puts it back on the scanners. "
+          + "Keeps the patient ID, procedure description, modality, scanner, priority, accession number "
+          + "and HIS/FHIR order link; gets a new StudyInstanceUID. Scheduled at the original time if that "
+          + "is still ahead, otherwise now. The cancelled entry is kept unchanged. Audited.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "201", description = "Reinstated: the new entry"),
+    @ApiResponse(responseCode = "404", description = "Entry not found"),
+    @ApiResponse(responseCode = "409", description = "Not cancelled, already reinstated, or its accession "
+        + "or order is live on another entry"),
+  })
+  @PostMapping("/{id}/reinstate")
+  @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN')")
+  public ResponseEntity<WorklistEntryDto> reinstate(@PathVariable UUID id) {
+    return ResponseEntity.status(HttpStatus.CREATED).body(service.reinstate(id, currentUserId()));
+  }
+
   @Operation(summary = "Synchronise with the scanner worklist now",
       description = "Runs the import / publish / complete / withdraw cycle immediately instead of "
           + "waiting for the next scheduled run (every 30 seconds).")
