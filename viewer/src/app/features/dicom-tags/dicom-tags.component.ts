@@ -14,6 +14,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { Clipboard } from '@angular/cdk/clipboard';
 
 import { DicomMetaService } from './dicom-meta.service';
 import { StudyService } from '../../core/services/study.service';
@@ -39,6 +40,8 @@ export class DicomTagsComponent implements OnInit {
   private readonly studyService = inject(StudyService);
   private readonly metaService = inject(DicomMetaService);
   private readonly snackBar = inject(MatSnackBar);
+  // CDK Clipboard also works over plain HTTP (navigator.clipboard needs HTTPS or localhost).
+  private readonly clipboard = inject(Clipboard);
 
   // ── State ──────────────────────────────────────────────────────────────────
   readonly studyId = signal<string>('');
@@ -175,10 +178,12 @@ export class DicomTagsComponent implements OnInit {
 
   copyTag(tag: DicomTag): void {
     const text = `${tag.display}  ${tag.keyword}: ${tag.value}`;
-    navigator.clipboard.writeText(text).then(() => {
+    if (this.clipboard.copy(text)) {
       this.copiedTag.set(tag.tag);
       setTimeout(() => this.copiedTag.set(null), 1500);
-    });
+    } else {
+      this.snackBar.open('Copy failed: the browser blocked the clipboard', 'OK');
+    }
   }
 
   copyAllTags(): void {
@@ -186,9 +191,11 @@ export class DicomTagsComponent implements OnInit {
       `── ${sec.name} ──`,
       ...sec.tags.map((t) => `${t.display}  ${t.keyword.padEnd(40)} ${t.value}`),
     ]);
-    navigator.clipboard.writeText(lines.join('\n')).then(() => {
+    if (this.clipboard.copy(lines.join('\n'))) {
       this.snackBar.open('All tags copied to clipboard', 'OK', { panelClass: 'snack-success' });
-    });
+    } else {
+      this.snackBar.open('Copy failed: the browser blocked the clipboard', 'OK');
+    }
   }
 
   goBack(): void {

@@ -9,50 +9,119 @@ $header-blue: #327ebd;
 $ink:         #263238;
 $muted:       #78849e;
 
+// ── Layout: host fills page-content flex slot, table body scrolls ───────────
 :host {
-  display: block;
-  max-width: 1500px;
-  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
 }
 
-// ── Summary tiles ──────────────────────────────────────────────────────────
+// ── Summary tiles at the top ─────────────────────────────────────────────────
 .wl-tiles {
+  flex-shrink: 0;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 20px;
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: 10px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .18);
 
-  @media (max-width: 1000px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  @media (max-width: 480px)  { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 760px) { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 420px) { grid-template-columns: 1fr; }
 }
 
 .wl-tile {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 16px 18px;
-  border-radius: 6px;
+  gap: 18px;
+  padding: 20px 24px;
   color: #fff;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, .12);
 
-  > mat-icon {
-    flex: none;
-    width: 46px; height: 46px;
+  .tile-icon-wrap {
     display: grid;
     place-items: center;
-    font-size: 26px;
+    width: 52px;
+    height: 52px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, .2);
+    background: rgba(255, 255, 255, .18);
+    flex-shrink: 0;
+
+    mat-icon { font-size: 26px; width: 26px; height: 26px; }
   }
-  > div { display: flex; flex-direction: column; }
 
-  &__value { font-size: 1.6rem; font-weight: 600; line-height: 1.15; }
-  &__label { font-size: .78rem; letter-spacing: .5px; text-transform: uppercase; opacity: .88; }
+  .tile-body {
+    strong {
+      display: block;
+      font-size: 2rem;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+    span {
+      font-size: .7rem;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      opacity: .88;
+    }
+  }
 
-  &--indigo { background: linear-gradient(135deg, $indigo-soft, $indigo-dark); }
-  &--blue   { background: linear-gradient(135deg, #42a5f5, #1e78c2); }
-  &--teal   { background: linear-gradient(135deg, #26a69a, #00796b); }
-  &--green  { background: linear-gradient(135deg, #66bb6a, #2e7d32); }
+  &--indigo { background: linear-gradient(135deg, #5c6bc0 0%, #3949ab 100%); }
+  &--blue   { background: linear-gradient(135deg, #1e88e5 0%, #1565c0 100%); }
+  &--teal   { background: linear-gradient(135deg, #26a69a 0%, #00796b 100%); }
+  &--green  { background: linear-gradient(135deg, #66bb6a 0%, #2e7d32 100%); }
+}
+
+// Controls card: flush against tiles, allows filter popup to overflow below
+.table-holder--head {
+  flex-shrink: 0;
+  margin-bottom: 0 !important;
+  border-bottom: none !important;
+  overflow: visible !important;
+  position: relative;
+}
+
+// Zero-height anchor: filter popup floats from here without shifting layout
+.filter-anchor {
+  position: relative;
+  height: 0;
+  z-index: 300;
+}
+
+.filter-popup {
+  position: absolute;
+  top: 0;
+  left: -1px;
+  right: -1px;
+  background: #fff;
+  padding: 20px 24px 16px;
+  border: 1px solid #c5ccdb;
+  border-top: none;
+  border-radius: 0 0 10px 10px;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, .18);
+
+  .form-panel-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    color: #327ebd;
+    margin-bottom: 16px;
+    font-size: .95rem;
+  }
+
+  .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 4px;
+  }
+}
+
+// Body card: fills remaining height and scrolls internally
+.table-holder--body {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  border-top: none !important;
 }
 
 // ── Toolbar extras ─────────────────────────────────────────────────────────
@@ -76,6 +145,94 @@ $muted:       #78849e;
     color: $header-blue;
     background: #fff;
   }
+}
+
+// ── Toolbar search (white-on-blue pill inside the blue mat-toolbar) ──────────
+.toolbar-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  margin-right: 8px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, .18);
+  border: 1px solid rgba(255, 255, 255, .3);
+  transition: background .15s;
+
+  &:focus-within { background: rgba(255, 255, 255, .28); }
+
+  mat-icon { color: rgba(255, 255, 255, .85); font-size: 18px; width: 18px; height: 18px; }
+
+  input {
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-size: .88rem;
+    width: 180px;
+    min-width: 0;
+    &::placeholder { color: rgba(255, 255, 255, .6); }
+    &::-webkit-search-cancel-button { display: none; }
+  }
+
+  .clear-btn {
+    border: 0; background: none; cursor: pointer; padding: 0; display: flex;
+    mat-icon { font-size: 16px; width: 16px; height: 16px; color: rgba(255, 255, 255, .7); }
+  }
+
+  @media (max-width: 700px) { display: none; }
+}
+
+// ── Orders (HIS) | Studies (PACS) tabs, white-on-blue like the search pill ────
+.source-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  margin-right: 10px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, .14);
+  border: 1px solid rgba(255, 255, 255, .3);
+}
+
+.source-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: rgba(255, 255, 255, .85);
+  font: inherit;
+  font-size: .84rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+
+  mat-icon { font-size: 18px; width: 18px; height: 18px; }
+
+  &:hover { background: rgba(255, 255, 255, .16); }
+  &:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+
+  &--active,
+  &--active:hover {
+    background: #fff;
+    color: $header-blue;
+  }
+
+  // Icon-only on narrow screens; the tooltip still names the tab.
+  @media (max-width: 900px) {
+    padding: 0 10px;
+    .btn-label { display: none; }
+  }
+}
+
+// ── Table tools: status left · priority right ─────────────────────────────────
+.table-tools {
+  .priority-toggle { margin-left: auto; }
 }
 
 .wl-filter-grid {
@@ -123,6 +280,47 @@ $muted:       #78849e;
   align-items: center;
   gap: 10px;
   strong { font-weight: 600; color: $ink; }
+}
+
+.wl-patient-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.order-ref {
+  font-size: .72rem;
+  color: #90a4ae;
+  font-family: 'Roboto Mono', ui-monospace, monospace;
+  letter-spacing: .02em;
+}
+
+.reg-number {
+  font-size: .75rem;
+  color: #90a4ae;
+  font-family: 'Roboto Mono', ui-monospace, monospace;
+  margin-top: 2px;
+}
+
+.service-name { display: block; }
+
+.test-code-badge {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: .7rem;
+  font-weight: 600;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  color: #01579b;
+  background: #e1f5fe;
+  border: 1px solid #b3e5fc;
+}
+
+.act-kebab {
+  color: #78849e;
+  &:hover { color: $indigo; }
 }
 
 .wl-avatar {
@@ -242,7 +440,18 @@ $muted:       #78849e;
 
 // Row menu (rendered in the CDK overlay, so styles must reach outside the host)
 ::ng-deep .wl-menu {
-  .mi { margin-right: 12px; }
+  min-width: 230px !important;
+
+  .mat-mdc-menu-item { height: 46px; }
+
+  .mi {
+    font-size: 22px;
+    width: 22px;
+    height: 22px;
+    margin-right: 14px;
+    flex-shrink: 0;
+  }
+
   .mi--view    { color: #1e78c2; }
   .mi--report  { color: #3f51b5; }
   .mi--details { color: #00796b; }
@@ -278,3 +487,158 @@ $muted:       #78849e;
   .toggle-stat .mdc-button__label { color: #b71c1c; font-weight: 700; }
   .toggle-urgent .mdc-button__label { color: #e65100; font-weight: 600; }
 }
+
+// ── Modality navigation sidebar ────────────────────────────────────────────
+.wl-body {
+  display: block;
+  &--split {
+    display: flex;
+    align-items: flex-start;
+  }
+}
+
+.wl-table-col {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.wl-modality-nav {
+  flex: 0 0 190px;
+  min-width: 170px;
+  border-right: 1px solid #e0e4f0;
+  padding: 6px 0;
+  background: #fafbfd;
+  align-self: stretch;
+}
+
+.wl-mnav-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  padding: 7px 14px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: #546e7a;
+  font-size: 13px;
+  font-family: inherit;
+  transition: background 150ms ease, color 150ms ease;
+  border-radius: 0;
+
+  &:hover {
+    background: #e8ecf5;
+    color: #1a237e;
+  }
+
+  &--active {
+    background: #e8eaf6;
+    color: #3f51b5;
+    font-weight: 600;
+    border-left: 3px solid #3f51b5;
+    padding-left: 11px;
+  }
+}
+
+.wl-mnav-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.wl-mnav-label {
+  flex: 1 1 auto;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wl-mnav-badge {
+  flex-shrink: 0;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: #3f51b5;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.active-nav-btn {
+  color: #3f51b5;
+}
+
+// ── HIS toggle button (active = highlighted on the blue toolbar) ─────────────
+.btn-active {
+  background: rgba(255, 255, 255, .25) !important;
+  border-color: rgba(255, 255, 255, .65) !important;
+  color: #fff !important;
+}
+
+// ── HIS status pills ─────────────────────────────────────────────────────────
+.his-status-pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 10px;
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.his-pending   { background: #fff3e0; color: #e65100; border: 1px solid #ffcc80; }
+.his-accepted  { background: #e3f2fd; color: #1565c0; border: 1px solid #90caf9; }
+.his-reported  { background: #e8f5e9; color: #2e7d32; border: 1px solid #a5d6a7; }
+.his-verified  { background: #e8f5e9; color: #1b5e20; border: 1px solid #69f0ae; font-weight: 800; }
+.his-cancelled { background: #f5f5f5; color: #9e9e9e; border: 1px solid #e0e0e0; }
+
+// ── Cancelled row — dimmed + struck through ───────────────────────────────────
+tr.row-cancelled {
+  td { opacity: .45; }
+  .wl-patient strong,
+  .service-name { text-decoration: line-through; }
+  .his-status-pill { font-style: italic; }
+  &:hover td { opacity: .6; }
+}
+
+// ── HIS sequence badge ────────────────────────────────────────────────────────
+.col-seq  { width: 56px; text-align: center; }
+.seq-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: .78rem;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #5c6bc0, #3949ab);
+}
+
+// ── HIS count label (table-tools right side) ──────────────────────────────────
+.his-count {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: .82rem;
+  color: #546e7a;
+}
+
+.his-count-icon {
+  font-size: 17px;
+  width: 17px;
+  height: 17px;
+  opacity: .7;
+}
+
+// ── HIS row ───────────────────────────────────────────────────────────────────
+.his-row { cursor: default; }
+.col-age { white-space: nowrap; font-size: .84rem; }

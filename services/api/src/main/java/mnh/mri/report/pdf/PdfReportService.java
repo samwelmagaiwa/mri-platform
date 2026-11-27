@@ -8,9 +8,11 @@ import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.google.zxing.common.BitMatrix;
 import com.lowagie.text.*;
 import com.lowagie.text.Font;
+import com.lowagie.text.Image;
 import com.lowagie.text.Rectangle;
 import com.lowagie.text.pdf.*;
-import java.awt.*;
+import com.lowagie.text.pdf.draw.LineSeparator;
+import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.format.DateTimeFormatter;
@@ -18,6 +20,9 @@ import java.util.EnumMap;
 import java.util.Map;
 import mnh.mri.report.entity.Addendum;
 import mnh.mri.report.entity.Report;
+import mnh.mri.report.verify.ReportFingerprint;
+import mnh.mri.settings.SettingKey;
+import mnh.mri.settings.SystemSettings;
 import mnh.mri.study.entity.Study;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -41,14 +46,12 @@ public class PdfReportService {
   @Value("${app.base-url:http://localhost:4200}")
   private String baseUrl;
 
-  @Value("${hospital.name:Muhimbili National Hospital}")
-  private String hospitalName;
+  /** Report header: hospital name, department, address (System Settings, read live). */
+  private final SystemSettings settings;
 
-  @Value("${hospital.department:Department of Radiology and Medical Imaging}")
-  private String hospitalDept;
-
-  @Value("${hospital.address:P.O. Box 65000, Dar es Salaam, Tanzania}")
-  private String hospitalAddress;
+  public PdfReportService(SystemSettings settings) {
+    this.settings = settings;
+  }
 
   public byte[] generate(Report report, java.util.List<Addendum> addenda) {
     try (var baos = new ByteArrayOutputStream()) {
@@ -67,11 +70,11 @@ public class PdfReportService {
         addSection(doc, "IMPRESSION", report.getImpression());
       }
       addDivider(doc);
-      addSignatureBlock(doc, report);
+      addSignatureBlock(doc, report, addenda.size());
       if (!addenda.isEmpty()) {
         addAddenda(doc, addenda);
       }
-      addQrCode(doc, writer, report);
+      addQrCode(doc, report);
 
       doc.close();
       return baos.toByteArray();
@@ -86,15 +89,15 @@ public class PdfReportService {
     Font nameFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 16, BRAND_COLOR);
     Font subFont  = FontFactory.getFont(FontFactory.HELVETICA, 10, Color.DARK_GRAY);
 
-    Paragraph name = new Paragraph(hospitalName, nameFont);
+    Paragraph name = new Paragraph(settings.text(SettingKey.HOSPITAL_NAME), nameFont);
     name.setAlignment(Element.ALIGN_CENTER);
     doc.add(name);
 
-    Paragraph dept = new Paragraph(hospitalDept, subFont);
+    Paragraph dept = new Paragraph(settings.text(SettingKey.HOSPITAL_DEPARTMENT), subFont);
     dept.setAlignment(Element.ALIGN_CENTER);
     doc.add(dept);
 
-    Paragraph addr = new Paragraph(hospitalAddress, subFont);
+    Paragraph addr = new Paragraph(settings.text(SettingKey.HOSPITAL_ADDRESS), subFont);
     addr.setAlignment(Element.ALIGN_CENTER);
     addr.setSpacingAfter(10);
     doc.add(addr);
@@ -180,11 +183,11 @@ public class PdfReportService {
 
   // ── Signature block ─────────────────────────────────────────────────────────
 
-  private void addSignatureBlock(Document doc, Report report) throws DocumentException {
+  private void addSignatureBlock(Document doc, Report report, int addendaCount) throws DocumentException {
     Font labelFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10, Color.BLACK);
     Font valueFont = FontFactory.getFont(FontFactory.HELVETICA, 10, Color.BLACK);
 
-    String radiologist = report.getAuthor().getFirstName() + " " + report.getAuthor().getLastName();
+    String radiologist = report.getAuthor().getUsername();
     String signedAt = report.getSignedAt() != null
         ? java.time.ZonedDateTime.ofInstant(report.getSignedAt(), java.time.ZoneId.of("Africa/Dar_es_Salaam"))
             .format(DATETIME_FMT) + " EAT"
@@ -198,8 +201,8 @@ public class PdfReportService {
     block.add(new Chunk("Signed at: ", labelFont));
     block.add(new Chunk(signedAt, valueFont));
     block.add(Chunk.NEWLINE);
-    block.add(new Chunk("Version:   ", labelFont));
-    block.add(new Chunk("v" + report.getPdfVersion(), valueFont));
+    block.add(new Chunk("Addenda:   ", labelFont));
+    block.add(new Chunk(addendaCount == 0 ? "None" : Integer.toString(addendaCount), valueFont));
     doc.add(block);
   }
 
@@ -215,9 +218,7 @@ public class PdfReportService {
 
     int n = 1;
     for (Addendum a : addenda) {
-      String who = a.getAuthor() != null
-          ? a.getAuthor().getFirstName() + " " + a.getAuthor().getLastName()
-          : "Unknown";
+      String who = a.getAuthor() != null ? a.getAuthor().getUsername() : "Unknown";
       String when = java.time.ZonedDateTime.ofInstant(a.getCreatedAt(), java.time.ZoneId.of("Africa/Dar_es_Salaam"))
           .format(DATETIME_FMT);
       Paragraph header = new Paragraph("Addendum " + n++ + " — " + who + " (" + when + " EAT)", headFont);
@@ -229,9 +230,11 @@ public class PdfReportService {
 
   // ── QR code ─────────────────────────────────────────────────────────────────
 
-  private void addQrCode(Document doc, PdfWriter writer, Report report)
+  /** QR code + printed code for the public verify page (viewer route /verify/report/:id). */
+  private void addQrCode(Document doc, Report report)
       throws WriterException, DocumentException, IOException {
-    String verifyUrl = baseUrl + "/reports/" + report.getId() + "/verify";
+    String code = ReportFingerprint.of(report);
+    String verifyUrl = baseUrl + "/verify/report/" + report.getId() + "?code=" + code;
     Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
     hints.put(EncodeHintType.MARGIN, 1);
 
@@ -245,7 +248,8 @@ public class PdfReportService {
     img.scaleToFit(70, 70);
 
     Font capFont = FontFactory.getFont(FontFactory.HELVETICA, 7, Color.GRAY);
-    Paragraph cap = new Paragraph("Scan to verify this report", capFont);
+    Paragraph cap = new Paragraph(
+        "Scan to verify this report  ·  Verification code: " + code, capFont);
     cap.setAlignment(Element.ALIGN_RIGHT);
     cap.setSpacingBefore(6);
     doc.add(cap);
@@ -259,7 +263,7 @@ public class PdfReportService {
     public void onEndPage(PdfWriter writer, Document document) {
       PdfContentByte cb = writer.getDirectContent();
       Font footFont = FontFactory.getFont(FontFactory.HELVETICA, 8, Color.GRAY);
-      Phrase footer = new Phrase("Page " + writer.getPageNumber() + " — CONFIDENTIAL — " + hospitalName, footFont);
+      Phrase footer = new Phrase("Page " + writer.getPageNumber() + " — CONFIDENTIAL — " + settings.text(SettingKey.HOSPITAL_NAME), footFont);
       ColumnText.showTextAligned(cb, Element.ALIGN_CENTER, footer,
           (document.left() + document.right()) / 2, document.bottom() - 10, 0);
     }

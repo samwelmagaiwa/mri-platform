@@ -56,35 +56,6 @@
   svg { flex-shrink: 0; }
 }
 
-/* Brand */
-.nav-brand {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-right: 4px;
-
-  .brand-name {
-    font-size: 12px;
-    font-weight: 700;
-    color: #e0eaf4;
-    letter-spacing: 0.03em;
-    white-space: nowrap;
-  }
-
-  .brand-tag {
-    font-size: 10px;
-    font-weight: 600;
-    color: #4fa3e8;
-    letter-spacing: 0.08em;
-    padding: 1px 5px;
-    border: 1px solid rgba(79, 163, 232, 0.4);
-    border-radius: 3px;
-    margin-left: 4px;
-  }
-
-  .brand-icon { flex-shrink: 0; }
-}
-
 /* Patient pill */
 .nav-patient-pill {
   display: flex;
@@ -194,59 +165,18 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    Loading overlay
    ═══════════════════════════════════════════════════════════════════════════ */
+// Backdrop for the branded scan loader (shared/components/scan-loader)
 .ohif-loading-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(10, 20, 35, 0.92);
+  background:
+    radial-gradient(60% 60% at 50% 45%, rgba(43, 48, 125, .55), transparent 70%),
+    rgba(7, 10, 32, .9);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 10;
-  backdrop-filter: blur(4px);
-}
-
-.ohif-loading-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  padding: 36px 48px;
-  background: rgba(16, 32, 54, 0.95);
-  border: 1px solid rgba(79, 163, 232, 0.25);
-  border-radius: 12px;
-  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6);
-  text-align: center;
-}
-
-.ohif-spinner-ring {
-  width: 48px;
-  height: 48px;
-  border: 3px solid rgba(79, 163, 232, 0.15);
-  border-top-color: #4fa3e8;
-  border-radius: 50%;
-  animation: ohif-spin 0.9s linear infinite;
-}
-
-@keyframes ohif-spin {
-  to { transform: rotate(360deg); }
-}
-
-.ohif-loading-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: #d0e4f4;
-  letter-spacing: 0.02em;
-}
-
-.ohif-loading-sub {
-  font-size: 13px;
-  color: #7a9ab4;
-}
-
-.ohif-loading-hint {
-  font-size: 11px;
-  color: rgba(120, 150, 180, 0.6);
-  margin-top: -4px;
+  backdrop-filter: blur(5px);
 }
 
 // Link to the side-by-side AI findings page
@@ -271,13 +201,10 @@
 // ── "Run AI" model picker ──────────────────────────────────────────────────
 .nav-actions { position: relative; }
 
-// While the picker is open the bar (and its fixed panel) must sit above the
-// OHIF loading overlay, which otherwise blurs it.
-.viewer-nav-bar.menu-open { z-index: 10002; }
-
 .ai-menu-backdrop { position: fixed; inset: 0; z-index: 10000; }
 
-// Fixed (not absolute): the nav bar clips overflow, so anchor to the window instead
+// Fixed to the window: opened from the page's bar (top right) or from OHIF's header,
+// where the component sets top/left under the Run AI button.
 .ai-menu {
   position: fixed;
   top: 60px;
@@ -377,4 +304,11 @@
     &.primary { border-color: transparent; color: #fff; background: linear-gradient(90deg, #5e35b1, #3f51b5); }
     &:disabled { opacity: .45; cursor: not-allowed; }
   }
+}
+
+// Fade the loader out once it has reached 100 %
+.ohif-loading-overlay--leaving {
+  opacity: 0;
+  transition: opacity .4s ease .1s;
+  pointer-events: none;
 }

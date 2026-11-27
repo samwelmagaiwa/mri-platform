@@ -19,17 +19,15 @@
       }
     </div>
 
-    <!-- User profile -->
-    <div class="sidenav-profile">
-      <div class="profile-avatar" [matTooltip]="sidenavOpen() ? '' : username()" matTooltipPosition="right">
-        {{ userInitial() }}
-        <span class="online-dot"></span>
+    <!-- Hospital identity (the signed-in user is in the top-right menu) -->
+    <div class="sidenav-logo">
+      <div class="logo-medallion" [matTooltip]="sidenavOpen() ? '' : 'Muhimbili National Hospital'"
+           matTooltipPosition="right">
+        <img src="assets/mnh-logo.png" alt="Muhimbili National Hospital logo" width="282" height="292">
       </div>
       @if (sidenavOpen()) {
-        <div class="profile-name">{{ username() }}</div>
-        @if (primaryRole()) {
-          <div class="profile-role">{{ roleLabel(primaryRole()) }}</div>
-        }
+        <div class="logo-name">Muhimbili-Mloganzila National Hospital</div>
+        
       }
     </div>
 
@@ -43,16 +41,56 @@
             <div class="nav-section-rule"></div>
           }
         }
-        <a class="nav-item"
-           [routerLink]="item.route"
-           routerLinkActive="active"
-           [matTooltip]="sidenavOpen() ? '' : item.label"
-           matTooltipPosition="right">
-          <mat-icon class="nav-icon">{{ item.icon }}</mat-icon>
-          @if (sidenavOpen()) {
-            <span class="nav-label">{{ item.label }}</span>
+
+        @if (item.route === '/worklist') {
+          <!-- Expandable Worklist entry with modality sub-menu -->
+          <div class="nav-item nav-item--worklist" [class.nav-item--on-worklist]="isOnWorklist()"
+               (click)="navigateWorklist()"
+               [matTooltip]="sidenavOpen() ? '' : 'Worklist — click to expand'"
+               matTooltipPosition="right"
+               role="button" tabindex="0">
+            <mat-icon class="nav-icon">{{ item.icon }}</mat-icon>
+            @if (sidenavOpen()) {
+              <span class="nav-label">{{ item.label }}</span>
+              <mat-icon class="nav-expand-icon"
+                        (click)="$event.stopPropagation(); toggleWorklistExpand()">
+                {{ worklistExpanded() ? 'expand_less' : 'expand_more' }}
+              </mat-icon>
+            }
+          </div>
+          @if (worklistExpanded() && sidenavOpen()) {
+            <div class="nav-sub">
+              @for (m of modalityCounts(); track m.group) {
+                <button class="nav-sub-item" [class.active]="currentModality() === m.group"
+                        (click)="selectModality(m)">
+                  <mat-icon class="nav-sub-icon">{{ m.icon }}</mat-icon>
+                  <span class="nav-sub-label">{{ m.label }}</span>
+                  @if (m.count > 0) {
+                    <span class="nav-sub-badge">{{ m.count }}</span>
+                  }
+                  @if (hisCountsByGroup().get(m.group)) {
+                    <span class="nav-sub-badge nav-sub-badge--his">{{ hisCountsByGroup().get(m.group) }}</span>
+                  }
+                </button>
+              }
+            </div>
           }
-        </a>
+        } @else {
+          <a class="nav-item"
+             [routerLink]="item.route"
+             routerLinkActive="active"
+             [matTooltip]="sidenavOpen() ? '' : item.label"
+             matTooltipPosition="right">
+            <mat-icon class="nav-icon">{{ item.icon }}</mat-icon>
+            @if (sidenavOpen()) {
+              <span class="nav-label">{{ item.label }}</span>
+            }
+            @if (item.badge) {
+              <span class="nav-item-badge" [class.alert]="item.badgeAlert"
+                    [attr.aria-label]="item.badge + (item.badgeAlert ? ' open, some overdue' : ' open')">{{ item.badge }}</span>
+            }
+          </a>
+        }
       }
     </nav>
 
@@ -87,6 +125,11 @@
       <span class="toolbar-title">Muhimbili National Hospital · MRI Platform</span>
 
       <span class="spacer"></span>
+
+      <!-- Notifications -->
+      <a mat-icon-button routerLink="/notifications" matTooltip="Notification preferences" aria-label="Notifications">
+        <mat-icon>notifications_none</mat-icon>
+      </a>
 
       <!-- User menu -->
       <button mat-button [matMenuTriggerFor]="userMenu" class="user-btn" [attr.aria-label]="'User menu for ' + username()">

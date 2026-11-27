@@ -2,7 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
+import { MatDialogModule, MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -12,13 +12,15 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Department } from '../../core/models/study.model';
 import { DepartmentService } from '../../core/services/study.service';
+import { AddDepartmentDialogComponent } from './add-department-dialog.component';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
   selector: 'app-departments',
   standalone: true,
   imports: [
     CommonModule, ReactiveFormsModule,
-    MatButtonModule, MatCardModule, MatFormFieldModule,
+    MatButtonModule, MatDialogModule, MatFormFieldModule,
     MatIconModule, MatInputModule, MatProgressBarModule,
     MatToolbarModule, MatTooltipModule,
   ],
@@ -28,15 +30,10 @@ import { DepartmentService } from '../../core/services/study.service';
 export class DepartmentsComponent implements OnInit {
   private readonly svc = inject(DepartmentService);
   private readonly snack = inject(MatSnackBar);
-  private readonly fb = inject(FormBuilder);
+  private readonly dialog = inject(MatDialog);
 
   readonly departments = signal<Department[]>([]);
   readonly loading = signal(false);
-  readonly saving = signal(false);
-
-  readonly form = this.fb.nonNullable.group({
-    name: ['', [Validators.required, Validators.maxLength(80)]],
-  });
 
   ngOnInit(): void { this.load(); }
 
@@ -48,25 +45,28 @@ export class DepartmentsComponent implements OnInit {
     });
   }
 
-  create(): void {
-    if (this.form.invalid) { this.form.markAllAsTouched(); return; }
-    this.saving.set(true);
-    this.svc.create(this.form.getRawValue().name).subscribe({
-      next: () => {
-        this.snack.open('Department created', undefined, { duration: 2000 });
-        this.form.reset();
-        this.saving.set(false);
-        this.load();
-      },
-      error: () => { this.snack.open('Create failed', 'Dismiss', { duration: 3000 }); this.saving.set(false); },
+  openAddDialog(): void {
+    const ref = this.dialog.open(AddDepartmentDialogComponent, { width: '440px' });
+    ref.afterClosed().subscribe((result) => {
+      if (result) {
+        this.svc.create(result).subscribe({
+          next: () => { this.snack.open('Department created', undefined, { duration: 2000 }); this.load(); },
+          error: () => this.snack.open('Create failed', 'Dismiss', { duration: 3000 }),
+        });
+      }
     });
   }
 
   delete(d: Department): void {
-    if (!confirm(`Delete department "${d.name}"?`)) return;
-    this.svc.delete(d.id).subscribe({
-      next: () => { this.snack.open('Deleted', undefined, { duration: 2000 }); this.load(); },
-      error: () => this.snack.open('Delete failed', 'Dismiss', { duration: 3000 }),
+    this.dialog.open(ConfirmDialogComponent, {
+      data: { message: `Delete department "${d.name}"?`, danger: true },
+      width: '400px',
+    }).afterClosed().subscribe(ok => {
+      if (!ok) return;
+      this.svc.delete(d.id).subscribe({
+        next: () => { this.snack.open('Deleted', undefined, { duration: 2000 }); this.load(); },
+        error: () => this.snack.open('Delete failed', 'Dismiss', { duration: 3000 }),
+      });
     });
   }
 }

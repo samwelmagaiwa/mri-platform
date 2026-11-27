@@ -39,6 +39,18 @@ public class OrthancReconciliationJob {
     this.ingestionService = ingestionService;
   }
 
+  /** Last completed run (null until the first one) and when it succeeded — for monitoring. */
+  private volatile Result lastResult;
+  private volatile java.time.Instant lastSuccessAt;
+
+  public Result lastResult() {
+    return lastResult;
+  }
+
+  public java.time.Instant lastSuccessAt() {
+    return lastSuccessAt;
+  }
+
   /** Summary of one reconciliation run. */
   public record Result(int missing, int registered, int notYetStable, int failed) {}
 
@@ -48,6 +60,8 @@ public class OrthancReconciliationJob {
   public void scheduledRun() {
     try {
       Result r = reconcile();
+      lastResult = r;
+      lastSuccessAt = java.time.Instant.now();
       if (r.missing() > 0) {
         log.info("Orthanc reconciliation: missing={} registered={} notYetStable={} failed={}",
             r.missing(), r.registered(), r.notYetStable(), r.failed());

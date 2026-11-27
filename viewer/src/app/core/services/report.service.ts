@@ -11,8 +11,9 @@ export class ReportService {
     return `/api/v1/studies/${studyId}/report`;
   }
 
-  getReport(studyId: string): Observable<Report> {
-    return this.http.get<Report>(this.base(studyId));
+  /** The study's report, or null when none has been written yet (API answers 204). */
+  getReport(studyId: string): Observable<Report | null> {
+    return this.http.get<Report | null>(this.base(studyId));
   }
 
   saveReport(

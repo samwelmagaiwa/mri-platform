@@ -34,7 +34,10 @@ public class DataInitializer implements ApplicationRunner {
   @PersistenceContext
   private EntityManager em;
 
-  @Value("${admin.default-password:12345678}")
+  /** Minimum length of the first admin's password (it must also be changed at first sign-in). */
+  static final int MIN_PASSWORD_LENGTH = 12;
+
+  @Value("${admin.default-password:}")
   private String adminDefaultPassword;
 
   public DataInitializer(UserRepository userRepo, PasswordEncoder passwordEncoder) {
@@ -47,18 +50,28 @@ public class DataInitializer implements ApplicationRunner {
   public void run(ApplicationArguments args) {
     if (userRepo.count() > 0) return;
 
+    // No weak built-in default: without a deliberately chosen password, create no admin.
+    String password = adminDefaultPassword == null ? "" : adminDefaultPassword.trim();
+    if (password.length() < MIN_PASSWORD_LENGTH) {
+      log.error("The database has no users, but no admin was created: set ADMIN_DEFAULT_PASSWORD in .env "
+          + "(at least {} characters) and restart the API. It must be changed at first sign-in.",
+          MIN_PASSWORD_LENGTH);
+      return;
+    }
+
     Role adminRole = em.createQuery("SELECT r FROM Role r WHERE r.name = 'ADMIN'", Role.class)
         .getSingleResult();
 
     User admin = new User();
     admin.setUsername("admin");
     admin.setEmail("admin@gmail.com");
-    admin.setPasswordHash(passwordEncoder.encode(adminDefaultPassword));
+    admin.setPasswordHash(passwordEncoder.encode(password));
     admin.setActive(true);
     admin.setMustChangePassword(true);
     admin.setRoles(Set.of(adminRole));
     userRepo.save(admin);
 
-    log.warn("Default admin user created. Change the password immediately via ADMIN_DEFAULT_PASSWORD.");
+    log.warn("First admin user 'admin' created from ADMIN_DEFAULT_PASSWORD; the password must be changed at "
+        + "first sign-in.");
   }
 }

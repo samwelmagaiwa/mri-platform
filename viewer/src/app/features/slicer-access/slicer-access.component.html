@@ -16,11 +16,12 @@
   <section class="sa-intro">
     <p>
       To open one study, use <strong>Open in 3D Slicer</strong> on the study page.
-      To browse studies from Slicer itself, create a token below and enter these details in
-      Slicer → <em>DICOM</em> module → <em>DICOMweb browser</em>.
+      To browse all studies from Slicer itself, create a token below — the
+      <em>DICOMweb Browser URL</em> that appears after creation goes into
+      Slicer → <em>DICOM</em> module → <em>DICOMweb browser</em> as the server address.
     </p>
-    <div class="sa-field">
-      <span class="sa-label">DICOMweb endpoint</span>
+    <div class="sa-field sa-field--muted">
+      <span class="sa-label">Base DICOMweb endpoint <span class="sa-hint">(slicer:// links only)</span></span>
       <code class="sa-value">{{ endpoint }}</code>
       <button mat-icon-button (click)="copy(endpoint, 'Endpoint')" matTooltip="Copy endpoint"
               aria-label="Copy DICOMweb endpoint"><mat-icon>content_copy</mat-icon></button>
@@ -31,18 +32,44 @@
   @if (issued(); as i) {
     <section class="sa-issued" role="status">
       <div class="sa-issued__title">
-        <mat-icon>key</mat-icon> Token "{{ i.token.name }}" created — copy it now, it will not be shown again
+        <mat-icon>key</mat-icon> Token "{{ i.token.name }}" created — copy these values now, they will not be shown again
       </div>
-      <div class="sa-field">
-        <code class="sa-value sa-secret">{{ i.secret }}</code>
-        <button mat-icon-button (click)="copy(i.secret, 'Token')" matTooltip="Copy token"
-                aria-label="Copy token"><mat-icon>content_copy</mat-icon></button>
+
+      <!-- Primary: token-in-path URL for Slicer's DICOMweb Browser -->
+      <div class="sa-field-group">
+        <div class="sa-field-label-row">
+          <mat-icon class="sa-field-icon">travel_explore</mat-icon>
+          <span class="sa-field-heading">DICOMweb Browser URL</span>
+          <span class="sa-field-sub">Paste this into Slicer → DICOM → DICOMweb browser as the server address</span>
+        </div>
+        <div class="sa-field">
+          <code class="sa-value sa-secret">{{ browserUrl(i.secret) }}</code>
+          <button mat-icon-button (click)="copy(browserUrl(i.secret), 'DICOMweb Browser URL')"
+                  matTooltip="Copy DICOMweb Browser URL" aria-label="Copy DICOMweb Browser URL">
+            <mat-icon>content_copy</mat-icon>
+          </button>
+        </div>
       </div>
+
+      <!-- Secondary: raw token (for scripts / API use) -->
+      <div class="sa-field-group sa-field-group--secondary">
+        <div class="sa-field-label-row">
+          <mat-icon class="sa-field-icon">vpn_key</mat-icon>
+          <span class="sa-field-heading">Raw token</span>
+          <span class="sa-field-sub">Use as <code>Authorization: Bearer …</code> for scripts or API clients</span>
+        </div>
+        <div class="sa-field">
+          <code class="sa-value sa-secret">{{ i.secret }}</code>
+          <button mat-icon-button (click)="copy(i.secret, 'Token')" matTooltip="Copy raw token"
+                  aria-label="Copy raw token"><mat-icon>content_copy</mat-icon></button>
+        </div>
+      </div>
+
       <p class="sa-note">
-        Treat it like a password: anyone holding it can view patient images until it expires
+        Treat both like a password: anyone holding them can view patient images until this token expires
         ({{ i.token.expiresAt | date:'mediumDate' }}). Revoke it below if it is lost.
       </p>
-      <button mat-stroked-button (click)="dismissIssued()"><mat-icon>check</mat-icon> I have stored it</button>
+      <button mat-stroked-button (click)="dismissIssued()"><mat-icon>check</mat-icon> I have stored them</button>
     </section>
   }
 

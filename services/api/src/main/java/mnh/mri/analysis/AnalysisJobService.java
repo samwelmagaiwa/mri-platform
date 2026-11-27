@@ -5,8 +5,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import mnh.mri.aimodel.AiModelService;
 import mnh.mri.analysis.dto.AnalysisJobDto;
 import mnh.mri.analysis.dto.SuggestedRegionDto;
@@ -22,16 +24,20 @@ import mnh.mri.integration.inference.dto.InferRegion;
 import mnh.mri.integration.inference.dto.InferRequest;
 import mnh.mri.model.ModelVersionService;
 import mnh.mri.model.entity.ModelVersion;
+import mnh.mri.settings.SettingKey;
+import mnh.mri.settings.SystemSettings;
 import mnh.mri.study.entity.Study;
 import mnh.mri.study.entity.StudyStatus;
 import mnh.mri.study.repository.StudyRepository;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -47,7 +53,14 @@ public class AnalysisJobService {
   private final InferenceClient inferenceClient;
   private final ObjectMapper objectMapper;
   private final AiModelService aiModelService;
-  private final Duration jobTimeout;
+  /** AI job timeout (System Settings, read live). */
+  private final SystemSettings settings;
+  private final TransactionOperations tx;
+  private final MeterRegistry meterRegistry;
+
+  /** Consecutive poll cycles in which a job's result could not be processed. */
+  private final Map<UUID, Integer> saveFailures = new ConcurrentHashMap<>();
+  private static final int MAX_SAVE_FAILURES = 3;
 
   public AnalysisJobService(
       AnalysisJobRepository jobRepo,
@@ -57,15 +70,19 @@ public class AnalysisJobService {
       InferenceClient inferenceClient,
       ObjectMapper objectMapper,
       AiModelService aiModelService,
-      @Value("${inference.job-timeout-minutes:360}") long jobTimeoutMinutes) {
+      TransactionOperations tx,
+      MeterRegistry meterRegistry,
+      SystemSettings settings) {
     this.aiModelService = aiModelService;
+    this.tx = tx;
     this.jobRepo = jobRepo;
     this.regionRepo = regionRepo;
     this.studyRepo = studyRepo;
     this.modelVersionService = modelVersionService;
     this.inferenceClient = inferenceClient;
     this.objectMapper = objectMapper;
-    this.jobTimeout = Duration.ofMinutes(jobTimeoutMinutes);
+    this.meterRegistry = meterRegistry;
+    this.settings = settings;
   }
 
   /**
@@ -132,35 +149,89 @@ public class AnalysisJobService {
    * Also handles FAILED_RETRYABLE jobs with up to MAX_ATTEMPTS retries (T3-05).
    */
   @Scheduled(fixedDelay = 10_000)
-  @Transactional
   public void pollPendingJobs() {
-    List<AnalysisJob> pending = jobRepo.findByStatusIn(
-        List.of(AnalysisJobStatus.QUEUED, AnalysisJobStatus.RUNNING));
+    List<UUID> pending = tx.execute(status -> jobRepo.findByStatusIn(
+            List.of(AnalysisJobStatus.QUEUED, AnalysisJobStatus.RUNNING))
+        .stream().map(AnalysisJob::getId).toList());
 
-    Instant deadline = Instant.now().minus(jobTimeout);
-    for (AnalysisJob job : pending) {
-      if (job.getInferenceJobId() == null) continue;
+    // Each job in its own transaction: a failure (e.g. results that cannot be saved)
+    // rolls back that job only, instead of the whole cycle — previously one such job
+    // silently re-failed every 10 s until the timeout and blocked every other job's update.
+    for (UUID jobId : pending == null ? List.<UUID>of() : pending) {
       try {
-        if (job.getRequestedAt() != null && job.getRequestedAt().isBefore(deadline)) {
-          failPermanently(job, "Analysis did not finish within " + jobTimeout.toMinutes()
-              + " minutes and was stopped. It can be started again from the viewer.");
-          continue;
-        }
-        Optional<InferJobResult> result = inferenceClient.pollJob(job.getInferenceJobId());
-        if (result.isEmpty() || result.get().status() == null) {
-          markLost(job);
-        } else {
-          handlePollResult(job, result.get());
-        }
+        tx.executeWithoutResult(status -> jobRepo.findById(jobId).ifPresent(this::pollOne));
+        saveFailures.remove(jobId);
       } catch (InferenceUnavailableException ex) {
-        log.warn("Cannot poll job {} — inference unreachable: {}", job.getId(), ex.getMessage());
+        log.warn("Cannot poll job {} — inference unreachable: {}", jobId, ex.getMessage());
       } catch (RuntimeException ex) {
         // One bad job must never stop the others from being polled.
-        log.error("Unexpected error polling analysis job {}: {}", job.getId(), ex.toString());
+        log.error("Unexpected error polling analysis job {}: {}", jobId, ex.toString());
+        recordFailure(jobId, ex);
       }
     }
 
-    retryFailedJobs();
+    tx.executeWithoutResult(status -> retryFailedJobs());
+  }
+
+  private void pollOne(AnalysisJob job) {
+    if (job.getInferenceJobId() == null) {
+      return;
+    }
+    Optional<InferJobResult> result;
+    try {
+      result = inferenceClient.pollJob(job.getInferenceJobId());
+    } catch (InferenceUnavailableException ex) {
+      if (isPastDeadline(job)) {
+        failPermanently(job, timeoutMessage());
+        return;
+      }
+      throw ex;
+    }
+    if (result.isEmpty() || result.get().status() == null) {
+      markLost(job);
+      return;
+    }
+    // A finished result is accepted even after the deadline: only a job that is
+    // still queued or running when time is up gets stopped.
+    String status = result.get().status();
+    boolean finished = "DONE".equals(status) || status.startsWith("FAILED");
+    if (!finished && isPastDeadline(job)) {
+      failPermanently(job, timeoutMessage());
+      return;
+    }
+    handlePollResult(job, result.get());
+  }
+
+  private boolean isPastDeadline(AnalysisJob job) {
+    return job.getRequestedAt() != null && job.getRequestedAt().isBefore(Instant.now().minus(jobTimeout()));
+  }
+
+  private String timeoutMessage() {
+    return "Analysis did not finish within " + jobTimeout().toMinutes()
+        + " minutes and was stopped. It can be started again from the viewer.";
+  }
+
+  /**
+   * A job whose result keeps failing to save is failed visibly after a few cycles,
+   * with the reason, instead of looping silently until the timeout.
+   */
+  private void recordFailure(UUID jobId, RuntimeException ex) {
+    int failures = saveFailures.merge(jobId, 1, Integer::sum);
+    if (failures < MAX_SAVE_FAILURES) {
+      return;
+    }
+    saveFailures.remove(jobId);
+    String reason = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
+    try {
+      tx.executeWithoutResult(status -> jobRepo.findById(jobId).ifPresent(job -> failPermanently(job,
+          "The AI results could not be saved (" + truncate(reason, 300) + "). Please report this to IT.")));
+    } catch (RuntimeException inner) {
+      log.error("Could not mark analysis job {} as failed: {}", jobId, inner.toString());
+    }
+  }
+
+  private static String truncate(String s, int max) {
+    return s.length() > max ? s.substring(0, max) + "…" : s;
   }
 
   /**
@@ -251,6 +322,11 @@ public class AnalysisJobService {
     }
 
     job.setAttemptCount((short) (job.getAttemptCount() + 1));
+    Timer inferTimer = Timer.builder("mri_analysis_inference_seconds")
+        .description("Time to submit an analysis job to the MONAI inference service")
+        .publishPercentileHistogram()
+        .register(meterRegistry);
+    Timer.Sample sample = Timer.start(meterRegistry);
     try {
       InferRequest req = new InferRequest(
           job.getStudy().getOrthancId(),
@@ -260,10 +336,12 @@ public class AnalysisJobService {
           models);
 
       InferJobResult result = inferenceClient.submitJob(req);
+      sample.stop(inferTimer);
       job.setInferenceJobId(result.jobId());
       job.setStatus(AnalysisJobStatus.QUEUED);
     } catch (InferenceUnavailableException ex) {
       // T3-11: inference outage — mark as retryable if attempts remain, otherwise fail
+      sample.stop(inferTimer);
       log.warn("Inference unavailable for job {}: {}", job.getId(), ex.getMessage());
       if (job.getAttemptCount() >= MAX_ATTEMPTS) {
         job.setStatus(AnalysisJobStatus.FAILED);
@@ -297,5 +375,9 @@ public class AnalysisJobService {
       log.warn("Could not serialize geometry: {}", ex.getMessage());
       return "{}";
     }
+  }
+
+  private Duration jobTimeout() {
+    return settings.duration(SettingKey.INFERENCE_JOB_TIMEOUT_MINUTES);
   }
 }

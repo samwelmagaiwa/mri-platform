@@ -67,8 +67,10 @@ public class ModelVersionController {
   }
 
   @Operation(summary = "Update model status",
-      description = "Transitions a model: CANDIDATE→APPROVED or CANDIDATE/APPROVED→RETIRED. "
-          + "Approving a model is a clinical decision — only ML_ENGINEER or ADMIN may do so.")
+      description = "Transitions a model: CANDIDATE→APPROVED, CANDIDATE/APPROVED→RETIRED, or "
+          + "RETIRED→CANDIDATE (reinstate; the version must then be approved again before it can run). "
+          + "Approving a model is a clinical decision — only ML_ENGINEER or ADMIN may do so. "
+          + "Every change is audited.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "Status updated"),
     @ApiResponse(responseCode = "400", description = "Unknown status value"),

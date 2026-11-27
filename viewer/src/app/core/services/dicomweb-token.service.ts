@@ -34,9 +34,13 @@ export class DicomWebTokenService {
     return this.http.delete<void>(`${this.base}/${id}`);
   }
 
-  /** One-hour, read-only token limited to a single study. */
-  createLaunch(studyId: string): Observable<IssuedDicomWebToken> {
-    return this.http.post<IssuedDicomWebToken>(`${this.base}/slicer-launch`, { studyId });
+  /**
+   * One-hour, read-only token limited to a single study — or, with `seriesUids`, to
+   * those series only (Slicer then downloads nothing else).
+   */
+  createLaunch(studyId: string, seriesUids?: string[]): Observable<IssuedDicomWebToken> {
+    return this.http.post<IssuedDicomWebToken>(`${this.base}/slicer-launch`,
+      seriesUids?.length ? { studyId, seriesUids } : { studyId });
   }
 
   /**

@@ -2,11 +2,26 @@ import { Routes } from '@angular/router';
 import { authGuard, roleGuard } from './core/auth/auth.guard';
 import { SLICER_ROLES } from './core/services/dicomweb-token.service';
 
+/** Shorthand: roles that can open/work on a study record. */
+const STUDY_ROLES = ['ADMIN', 'RADIOLOGIST', 'TECHNICIAN', 'CLINICIAN'] as const;
+
 export const routes: Routes = [
   {
     path: 'login',
     loadComponent: () =>
       import('./features/login/login.component').then((m) => m.LoginComponent),
+  },
+  {
+    // Public: the clinician opens this from the emailed link (no login; the token is the authorisation)
+    path: 'critical-result/acknowledge',
+    loadComponent: () =>
+      import('./features/critical-results/acknowledge-critical.component').then((m) => m.AcknowledgeCriticalComponent),
+  },
+  {
+    // Public: opened by scanning the QR code on a printed report (no login)
+    path: 'verify/report/:reportId',
+    loadComponent: () =>
+      import('./features/verify-report/verify-report.component').then((m) => m.VerifyReportComponent),
   },
   {
     path: 'change-password',
@@ -29,9 +44,35 @@ export const routes: Routes = [
         canActivate: [roleGuard('ADMIN')],
       },
       {
+        path: 'monitoring',
+        loadComponent: () =>
+          import('./features/monitoring/monitoring.component').then((m) => m.MonitoringComponent),
+        canActivate: [roleGuard('ADMIN')],
+      },
+      // ── Worklist: all authenticated users ──────────────────────────────────
+      {
         path: 'worklist',
         loadComponent: () =>
           import('./features/worklist/worklist.component').then((m) => m.WorklistComponent),
+      },
+      // ── Study-level pages ──────────────────────────────────────────────────
+      {
+        path: 'study/:studyId',
+        loadComponent: () =>
+          import('./features/study-details/study-details.component').then((m) => m.StudyDetailsComponent),
+        canActivate: [roleGuard(...STUDY_ROLES)],
+      },
+      {
+        path: 'study/:studyId/tags',
+        loadComponent: () =>
+          import('./features/dicom-tags/dicom-tags.component').then((m) => m.DicomTagsComponent),
+        canActivate: [roleGuard(...STUDY_ROLES)],
+      },
+      {
+        path: 'viewer/:studyId',
+        loadComponent: () =>
+          import('./features/viewer/viewer.component').then((m) => m.ViewerComponent),
+        canActivate: [roleGuard(...STUDY_ROLES)],
       },
       {
         path: 'report/:studyId',
@@ -39,53 +80,79 @@ export const routes: Routes = [
           import('./features/report-editor/report-editor.component').then(
             (m) => m.ReportEditorComponent,
           ),
-      },
-      {
-        path: 'study/:studyId',
-        loadComponent: () =>
-          import('./features/study-details/study-details.component').then((m) => m.StudyDetailsComponent),
+        canActivate: [roleGuard('ADMIN', 'RADIOLOGIST')],
       },
       {
         path: 'ai-findings/:studyId',
         loadComponent: () =>
           import('./features/ai-findings/ai-findings.component').then((m) => m.AiFindingsComponent),
+        canActivate: [roleGuard('ADMIN', 'RADIOLOGIST', 'ML_ENGINEER', 'CLINICIAN')],
+      },
+      // ── Clinician portal ─────────────────────────────────────────────────
+      {
+        path: 'clinician-portal',
+        loadComponent: () =>
+          import('./features/clinician-portal/clinician-portal.component').then((m) => m.ClinicianPortalComponent),
+        canActivate: [roleGuard('CLINICIAN', 'ADMIN')],
+      },
+      // ── Peer review (double-read) ─────────────────────────────────────────
+      {
+        path: 'peer-reviews',
+        loadComponent: () =>
+          import('./features/peer-review/peer-review.component').then((m) => m.PeerReviewComponent),
+        canActivate: [roleGuard('RADIOLOGIST', 'RADIOLOGY_HOD', 'ADMIN')],
+      },
+      // ── Clinical workflow ─────────────────────────────────────────────────
+      {
+        path: 'critical-results',
+        loadComponent: () =>
+          import('./features/critical-results/critical-results.component').then((m) => m.CriticalResultsComponent),
+        canActivate: [roleGuard('ADMIN', 'RADIOLOGIST')],
       },
       {
-        path: 'viewer/:studyId',
+        path: 'scanner-worklist',
         loadComponent: () =>
-          import('./features/viewer/viewer.component').then((m) => m.ViewerComponent),
+          import('./features/scanner-worklist/scanner-worklist.component').then((m) => m.ScannerWorklistComponent),
+        canActivate: [roleGuard('ADMIN', 'TECHNICIAN', 'RADIOLOGIST')],
       },
       {
-        path: 'admin',
+        path: 'fhir-orders',
         loadComponent: () =>
-          import('./features/admin/admin.component').then((m) => m.AdminComponent),
+          import('./features/fhir-orders/fhir-orders.component').then((m) => m.FhirOrdersComponent),
+        canActivate: [roleGuard('ADMIN', 'RADIOLOGIST', 'TECHNICIAN')],
       },
       {
-        path: 'dicom-nodes',
+        path: 'report-templates',
         loadComponent: () =>
-          import('./features/dicom-nodes/dicom-nodes.component').then((m) => m.DicomNodesComponent),
+          import('./features/report-templates/report-templates.component').then((m) => m.ReportTemplatesComponent),
+        canActivate: [roleGuard('ADMIN', 'RADIOLOGIST')],
       },
       {
-        path: 'audit',
+        path: 'upload',
         loadComponent: () =>
-          import('./features/audit/audit.component').then((m) => m.AuditComponent),
+          import('./features/upload/upload.component').then((m) => m.UploadComponent),
+        canActivate: [roleGuard('ADMIN', 'TECHNICIAN')],
       },
+      // ── AI & Research ─────────────────────────────────────────────────────
       {
         path: 'models',
         loadComponent: () =>
           import('./features/models/model-versions.component').then(
             (m) => m.ModelVersionsComponent,
           ),
+        canActivate: [roleGuard('ADMIN', 'ML_ENGINEER', 'RADIOLOGIST')],
       },
       {
-        path: 'upload',
+        path: 'ai-analytics',
         loadComponent: () =>
-          import('./features/upload/upload.component').then((m) => m.UploadComponent),
+          import('./features/ai-analytics/ai-analytics.component').then((m) => m.AiAnalyticsComponent),
+        canActivate: [roleGuard('ADMIN', 'ML_ENGINEER')],
       },
       {
-        path: 'study/:studyId/tags',
+        path: 'research-exports',
         loadComponent: () =>
-          import('./features/dicom-tags/dicom-tags.component').then((m) => m.DicomTagsComponent),
+          import('./features/research-export/research-export.component').then((m) => m.ResearchExportComponent),
+        canActivate: [roleGuard('ADMIN', 'ML_ENGINEER', 'RADIOLOGIST')],
       },
       {
         path: 'slicer-access',
@@ -95,10 +162,12 @@ export const routes: Routes = [
           ),
         canActivate: [roleGuard(...SLICER_ROLES)],
       },
+      // ── Administration ────────────────────────────────────────────────────
       {
-        path: 'report-templates',
+        path: 'admin',
         loadComponent: () =>
-          import('./features/report-templates/report-templates.component').then((m) => m.ReportTemplatesComponent),
+          import('./features/admin/admin.component').then((m) => m.AdminComponent),
+        canActivate: [roleGuard('ADMIN')],
       },
       {
         path: 'departments',
@@ -107,20 +176,24 @@ export const routes: Routes = [
         canActivate: [roleGuard('ADMIN')],
       },
       {
-        path: 'fhir-orders',
+        path: 'dicom-nodes',
         loadComponent: () =>
-          import('./features/fhir-orders/fhir-orders.component').then((m) => m.FhirOrdersComponent),
+          import('./features/dicom-nodes/dicom-nodes.component').then((m) => m.DicomNodesComponent),
+        canActivate: [roleGuard('ADMIN')],
       },
       {
-        path: 'research-exports',
+        path: 'audit',
         loadComponent: () =>
-          import('./features/research-export/research-export.component').then((m) => m.ResearchExportComponent),
+          import('./features/audit/audit.component').then((m) => m.AuditComponent),
+        canActivate: [roleGuard('ADMIN')],
       },
       {
-        path: 'ai-analytics',
+        path: 'system-settings',
         loadComponent: () =>
-          import('./features/ai-analytics/ai-analytics.component').then((m) => m.AiAnalyticsComponent),
+          import('./features/system-settings/system-settings.component').then((m) => m.SystemSettingsComponent),
+        canActivate: [roleGuard('ADMIN')],
       },
+      // ── Personal ──────────────────────────────────────────────────────────
       {
         path: 'notifications',
         loadComponent: () =>
@@ -128,6 +201,11 @@ export const routes: Routes = [
       },
       { path: '', redirectTo: 'worklist', pathMatch: 'full' },
     ],
+  },
+  {
+    path: 'unauthorized',
+    loadComponent: () =>
+      import('./features/unauthorized/unauthorized.component').then((m) => m.UnauthorizedComponent),
   },
   { path: '**', redirectTo: '/worklist' },
 ];

@@ -2,6 +2,12 @@ spring:
   application:
     name: mri-platform-api
 
+  # Streamed downloads (study ZIPs, research datasets) can run for many minutes;
+  # Tomcat's default 30 s async timeout would cut them off.
+  mvc:
+    async:
+      request-timeout: 2h
+
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/mri_platform}
     username: ${SPRING_DATASOURCE_USERNAME:mri_app}
@@ -60,6 +66,7 @@ server:
   error:
     include-message: never       # Never expose internal error details to clients
     include-binding-errors: never
+    include-stacktrace: never    # Defense-in-depth: never leak stack traces to callers
   tomcat:
     # ── Large DICOM upload reliability ──────────────────────────────────────────
     # Prevent Tomcat from dropping the socket mid-stream when the proxy (Vite dev
@@ -85,7 +92,8 @@ cors:
 
 # ── Admin seed ────────────────────────────────────────────────────────────────
 admin:
-  default-password: ${ADMIN_DEFAULT_PASSWORD:12345678}
+  # Only used on a completely empty database; no admin is created if unset (no weak default)
+  default-password: ${ADMIN_DEFAULT_PASSWORD:}
 
 # ── External service URLs ──────────────────────────────────────────────────────
 orthanc:
@@ -99,6 +107,29 @@ orthanc:
     enabled: ${ORTHANC_RECONCILE_ENABLED:true}
     initial-delay-ms: 60000
     interval-ms: ${ORTHANC_RECONCILE_INTERVAL_MS:300000}
+
+# ── Modality Worklist (scanner pulls scheduled patients) ─────────────────────
+mwl:
+  enabled: ${MWL_ENABLED:true}
+  time-zone: ${MWL_TIME_ZONE:Africa/Dar_es_Salaam}
+  sync-interval-ms: ${MWL_SYNC_INTERVAL_MS:30000}
+  publish-ahead-days: ${MWL_PUBLISH_AHEAD_DAYS:7}      # entries further in the future are published later
+  expire-after-hours: ${MWL_EXPIRE_AFTER_HOURS:36}    # open entries older than this are withdrawn
+  his-default-time: "08:00"    # HIS orders carry a date only
+
+# ── Critical results (closed-loop communication) ────────────────────────────
+critical:
+  ack-minutes:                 # how fast the clinician must acknowledge
+    critical: ${CRITICAL_ACK_MINUTES:60}
+    urgent: ${URGENT_ACK_MINUTES:360}
+    unexpected: ${UNEXPECTED_ACK_MINUTES:4320}
+  escalate-every-minutes:      # repeat escalation until acknowledged
+    critical: ${CRITICAL_ESCALATE_MINUTES:15}
+    urgent: ${URGENT_ESCALATE_MINUTES:60}
+    unexpected: ${UNEXPECTED_ESCALATE_MINUTES:720}
+  # Comma-separated: duty radiologist / head of department / quality office
+  escalation-emails: ${CRITICAL_ESCALATION_EMAILS:}
+  link-valid-days: ${CRITICAL_LINK_VALID_DAYS:7}
 
 inference:
   base-url: ${INFERENCE_BASE_URL:http://inference:8000}
@@ -120,7 +151,49 @@ fhir:
 
 # ── App base URL (used in emails and QR codes) ────────────────────────────────
 app:
+  # Public address of the web app — printed in the report QR code (/verify/report/…)
   base-url: ${APP_BASE_URL:http://localhost:4200}
+
+# ── How scanners reach the PACS (DICOM Nodes → PACS-to-scanner settings) ───────
+pacs:
+  dicom-port: ${ORTHANC_DICOM_PORT:4242}       # port docker-compose publishes for DICOM
+  dicom-bind: ${ORTHANC_DICOM_BIND:127.0.0.1}  # 127.0.0.1 = scanners cannot connect
+
+# ── HIS (Hospital Information System) integration ────────────────────────────
+his:
+  # stub → StubHisOrderSource (dev default); jeeva → JeevaHisOrderSource (production)
+  source: ${HIS_SOURCE:stub}
+  api:
+    base-url: ${HIS_API_BASE_URL:}
+    username: ${DASHBOARD_API_USERNAME:}
+    password: ${DASHBOARD_API_PASSWORD:}
+  sync:
+    interval-ms: ${HIS_SYNC_INTERVAL_MS:60000}
+    initial-delay-ms: ${HIS_SYNC_INITIAL_DELAY_MS:10000}
+
+# ── Research exports (de-identified ZIPs written by ResearchExportWorker) ───────
+research:
+  export-dir: ${RESEARCH_EXPORT_DIR:/var/lib/mri/research-exports}
+
+# ── Patient disc burning (CD/DVD) ─────────────────────────────────────────────
+# none (default): burning unavailable, the UI says so and offers the DICOMDIR ZIP.
+# agent: burn station = Windows PC with the drive running scripts/burn-agent (IMAPI2).
+# xorriso: real drive on this Linux host.
+# simulated: development/tests only, writes NO disc; refused under the prod profile.
+# See docs/runbook.md "Patient disc burner".
+burner:
+  mode: ${BURNER_MODE:none}
+  drives: ${BURNER_DRIVES:}               # agent: station names (RADIOLOGY-PC1); xorriso: /dev/sr0
+  work-dir: ${BURNER_WORK_DIR:/var/lib/mri/burn}
+  viewer-dir: ${BURNER_VIEWER_DIR:}       # optional portable DICOM viewer copied onto each disc
+  command-timeout: 2h
+  disc-wait-timeout: ${BURNER_DISC_WAIT_TIMEOUT:30m}   # how long a job waits for a blank disc
+  agent:
+    key: ${BURN_AGENT_KEY:}               # shared secret of the burn stations, >= 32 characters
+  simulated:
+    write-mb-per-second: ${BURNER_SIM_WRITE_MBPS:16}
+    read-mb-per-second: ${BURNER_SIM_READ_MBPS:48}
+    fail-stage: ${BURNER_SIM_FAIL_STAGE:}  # write | verify: inject a failure to test the UI
 
 # ── Hospital identity (used in PDF letterhead) ────────────────────────────────
 hospital:
@@ -149,7 +222,13 @@ management:
     web:
       base-path: /api/v1
       exposure:
-        include: health
+        # prometheus: scraped by the monitoring stack on the internal network only
+        # (nginx blocks /api/v1/prometheus from outside)
+        include: health,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true   # API latency percentiles in Grafana
   endpoint:
     health:
       show-details: never
@@ -177,6 +256,12 @@ spring:
 logging:
   level:
     mnh.mri: DEBUG
+# Replace real patient names and MRNs with consistent fake values so no PHI
+# appears in browser dev-tools, screenshots, or logs during development.
+# Set to false only when testing with a fully de-identified dataset.
+app:
+  dev:
+    anonymize-phi: false
 
 ---
 # ── Test profile overrides ───────────────────────────────────────────────────

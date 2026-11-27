@@ -16,10 +16,9 @@ class PdfReportServiceTest {
 
   @Test
   void generate_returnsByteArrayWithPdfHeader() throws Exception {
-    PdfReportService service = new PdfReportService();
-    ReflectionTestUtils.setField(service, "hospitalName", "Muhimbili National Hospital");
-    ReflectionTestUtils.setField(service, "hospitalDept", "Radiology");
-    ReflectionTestUtils.setField(service, "hospitalAddress", "Dar es Salaam, Tanzania");
+    PdfReportService service = new PdfReportService(mnh.mri.settings.SystemSettings.fixed(java.util.Map.of(
+        mnh.mri.settings.SettingKey.HOSPITAL_DEPARTMENT, "Radiology",
+        mnh.mri.settings.SettingKey.HOSPITAL_ADDRESS, "Dar es Salaam, Tanzania")));
     ReflectionTestUtils.setField(service, "baseUrl", "http://localhost:8080");
 
     Study study = new Study();
@@ -27,14 +26,16 @@ class PdfReportServiceTest {
     study.setPatientName("MWANGI^AMINA");
     study.setPatientId("MRN-001");
     study.setModality("MR");
-    study.setStudyDate("20240115");
+    study.setStudyDate(java.time.LocalDate.of(2024, 1, 15));
 
     Report report = new Report();
     report.setId(UUID.randomUUID());
     report.setStudy(study);
     report.setContent("TECHNIQUE: Brain MRI 3T without contrast.\n\nFINDINGS: Normal brain.");
     report.setImpression("No acute intracranial abnormality.");
-    report.setAuthorUsername("dr.osei");
+    mnh.mri.auth.entity.User author = new mnh.mri.auth.entity.User();
+    author.setUsername("dr.osei");
+    report.setAuthor(author);
     report.setSignedAt(Instant.now());
     report.setPdfVersion(1);
 

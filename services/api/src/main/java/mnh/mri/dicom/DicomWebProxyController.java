@@ -5,10 +5,16 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.Set;
+import mnh.mri.dicom.token.DicomWebTokenGrant;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,6 +33,7 @@ import org.springframework.web.client.RestTemplate;
 public class DicomWebProxyController {
 
   private static final Logger log = LoggerFactory.getLogger(DicomWebProxyController.class);
+  private static final ObjectMapper JSON = new ObjectMapper();
 
   private static final List<String> PASS_THROUGH_HEADERS = List.of(
       "Accept", "Accept-Encoding", "Cache-Control", "Content-Type");
@@ -63,7 +70,13 @@ public class DicomWebProxyController {
       RequestMethod.GET, RequestMethod.POST, RequestMethod.OPTIONS
   })
   public ResponseEntity<byte[]> proxy(HttpServletRequest request) {
-    String path = request.getRequestURI().replaceFirst("/api/v1/dicomweb", "");
+    String raw = request.getRequestURI().replaceFirst("/api/v1/dicomweb", "");
+    // Reject paths that contain dot-dot sequences (URL-decoded or literal) to prevent
+    // navigating out of the /dicomweb prefix on the Orthanc server (A10 / path traversal).
+    if (raw.contains("..") || raw.contains("%2e%2e") || raw.contains("%2E%2E")) {
+      return ResponseEntity.badRequest().build();
+    }
+    String path = raw;
     String queryString = request.getQueryString();
     String targetUrl = orthancDicomWebBase + path
         + (queryString != null ? "?" + queryString : "");
@@ -119,13 +132,50 @@ public class DicomWebProxyController {
         }
       });
 
+      byte[] responseBody = response.getBody();
+      DicomWebTokenGrant grant = currentTokenGrant();
+      if (grant != null && grant.filtersSeriesList(path)
+          && response.getStatusCode().is2xxSuccessful() && responseBody != null) {
+        // Series-scoped launch token (e.g. "AI findings in 3D Slicer"): list only its series,
+        // so the client downloads those and nothing else.
+        responseBody = keepSeries(responseBody, grant.seriesUids());
+        responseHeaders.remove(HttpHeaders.CONTENT_LENGTH);
+      }
+
       return ResponseEntity.status(response.getStatusCode())
           .headers(responseHeaders)
-          .body(response.getBody());
+          .body(responseBody);
 
     } catch (Exception e) {
       log.error("DICOMweb proxy error for path {}: {}", path, e.getMessage());
       return ResponseEntity.status(502).build();
+    }
+  }
+
+  private static DicomWebTokenGrant currentTokenGrant() {
+    var auth = SecurityContextHolder.getContext().getAuthentication();
+    return auth != null && auth.getDetails() instanceof DicomWebTokenGrant g ? g : null;
+  }
+
+  /** Keeps only the QIDO-RS series entries whose SeriesInstanceUID (0020000E) is allowed. */
+  static byte[] keepSeries(byte[] qidoJson, Set<String> allowed) {
+    try {
+      JsonNode root = JSON.readTree(qidoJson);
+      if (!root.isArray()) {
+        return qidoJson;
+      }
+      ArrayNode kept = JSON.createArrayNode();
+      for (JsonNode series : root) {
+        JsonNode uid = series.path("0020000E").path("Value").path(0);
+        if (uid.isTextual() && allowed.contains(uid.asText())) {
+          kept.add(series);
+        }
+      }
+      return JSON.writeValueAsBytes(kept);
+    } catch (java.io.IOException e) {
+      // Never leak other series on a parse problem: answer with an empty list.
+      log.warn("Could not filter QIDO series list: {}", e.getMessage());
+      return "[]".getBytes(java.nio.charset.StandardCharsets.UTF_8);
     }
   }
 

@@ -2,6 +2,7 @@ package mnh.mri.model;
 
 import java.util.List;
 import java.util.UUID;
+import mnh.mri.audit.AuditService;
 import mnh.mri.model.dto.CreateModelVersionRequest;
 import mnh.mri.model.dto.ModelVersionDto;
 import mnh.mri.model.entity.ModelStatus;
@@ -16,9 +17,11 @@ import org.springframework.web.server.ResponseStatusException;
 public class ModelVersionService {
 
   private final ModelVersionRepository repo;
+  private final AuditService auditService;
 
-  public ModelVersionService(ModelVersionRepository repo) {
+  public ModelVersionService(ModelVersionRepository repo, AuditService auditService) {
     this.repo = repo;
+    this.auditService = auditService;
   }
 
   @Transactional(readOnly = true)
@@ -59,13 +62,24 @@ public class ModelVersionService {
     ModelVersion mv = repo.findById(id)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Model version not found"));
 
-    validateTransition(mv.getStatus(), targetStatus);
+    ModelStatus previous = mv.getStatus();
+    validateTransition(previous, targetStatus);
 
     mv.setStatus(targetStatus);
+    // Reinstated versions keep approvedBy (who approved it before, for the record); being a
+    // CANDIDATE is what stops them running, and the next approval overwrites it.
     if (targetStatus == ModelStatus.APPROVED) {
       mv.setApprovedBy(updatedBy);
     }
-    return ModelVersionDto.from(repo.save(mv));
+    ModelVersion saved = repo.save(mv);
+    auditService.log(auditAction(previous, targetStatus), "SUCCESS", updatedBy,
+        "model_version", id.toString(), null, null);
+    return ModelVersionDto.from(saved);
+  }
+
+  private static String auditAction(ModelStatus from, ModelStatus to) {
+    if (from == ModelStatus.RETIRED) return "MODEL_VERSION_REINSTATED";
+    return "MODEL_VERSION_" + to.name();   // MODEL_VERSION_APPROVED / _RETIRED
   }
 
   /** Returns the single APPROVED model version, or throws if none or many are approved. */
@@ -79,11 +93,16 @@ public class ModelVersionService {
     return approved.get(0);
   }
 
-  private void validateTransition(ModelStatus current, ModelStatus next) {
+  /**
+   * CANDIDATE → APPROVED | RETIRED; APPROVED → RETIRED; RETIRED → CANDIDATE (reinstate).
+   * A reinstated version is never approved directly: it goes back to CANDIDATE so that
+   * putting it into clinical use again is a separate, deliberate approval.
+   */
+  static void validateTransition(ModelStatus current, ModelStatus next) {
     boolean valid = switch (current) {
       case CANDIDATE -> next == ModelStatus.APPROVED || next == ModelStatus.RETIRED;
       case APPROVED  -> next == ModelStatus.RETIRED;
-      case RETIRED   -> false;
+      case RETIRED   -> next == ModelStatus.CANDIDATE;
     };
     if (!valid) {
       throw new ResponseStatusException(HttpStatus.CONFLICT,

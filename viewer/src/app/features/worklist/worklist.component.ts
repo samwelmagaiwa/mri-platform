@@ -6,8 +6,9 @@ import {
   signal,
   computed,
 } from '@angular/core';
+import { trigger, transition, style, animate } from '@angular/animations';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   debounceTime,
@@ -31,19 +32,42 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTableModule } from '@angular/material/table';
 import { MatPaginatorModule } from '@angular/material/paginator';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { Clipboard } from '@angular/cdk/clipboard';
 import { MatDialogModule, MatDialog } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { StudyService } from '../../core/services/study.service';
-import { StudySummary, StudyPriority, StudyWorklist } from '../../core/models/study.model';
+import { HisWorklistStateService } from '../../core/services/his-worklist-state.service';
+import { HisWorklistItem, HisWorklistPage, StudySummary, StudyPriority, StudyWorklist } from '../../core/models/study.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { AuthService } from '../../core/auth/auth.service';
+import { ReportOutputService } from '../../core/services/report-output.service';
+import { WorklistEventsService } from '../../core/services/worklist-events.service';
+import { BurnDiscDialogComponent, BurnDiscData } from '../disc-burn/burn-disc-dialog.component';
+import { HisOrderDetailDialogComponent } from './his-order-detail-dialog.component';
+
+/** 'his' = Jeeva radiology orders; 'pacs' = studies the scanners stored in Orthanc. */
+type WorklistSource = 'pacs' | 'his';
+
+/** Query-param value that opens the PACS studies tab. */
+const STUDIES_VIEW = 'studies';
 
 @Component({
   selector: 'app-worklist',
   standalone: true,
+  animations: [
+    trigger('filterSlide', [
+      transition(':enter', [
+        style({ opacity: 0, transform: 'translateY(-8px)' }),
+        animate('180ms ease-out', style({ opacity: 1, transform: 'translateY(0)' })),
+      ]),
+      transition(':leave', [
+        animate('140ms ease-in', style({ opacity: 0, transform: 'translateY(-8px)' })),
+      ]),
+    ]),
+  ],
   imports: [
     CommonModule,
     ReactiveFormsModule,
@@ -71,18 +95,26 @@ import { AuthService } from '../../core/auth/auth.service';
 })
 export class WorklistComponent implements OnInit, OnDestroy {
   private readonly studyService = inject(StudyService);
+  private readonly hisState    = inject(HisWorklistStateService);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
+  // CDK Clipboard also works over plain HTTP (navigator.clipboard needs HTTPS or localhost).
+  private readonly clipboard = inject(Clipboard);
   private readonly authService = inject(AuthService);
   private readonly destroy$ = new Subject<void>();
   private autoRefreshSub?: Subscription;
-  private sseSource?: EventSource;
+  private readonly worklistEvents = inject(WorklistEventsService);
+  private readonly activatedRoute = inject(ActivatedRoute);
+  private readonly dialog = inject(MatDialog);
 
   readonly isAdmin = this.authService.isAdmin;
+  readonly canDownloadDicom = this.authService.canDownloadDicom;
+  private readonly reportOutput = inject(ReportOutputService);
   readonly deletingStudyId = signal<string | null>(null);
   readonly studyToDelete = signal<StudySummary | null>(null);
 
   // ── Filters ──────────────────────────────────────────────────────────────
+  readonly globalFilter     = new FormControl('');
   readonly patientFilter    = new FormControl('');
   readonly mrnFilter        = new FormControl('');
   readonly startDateFilter  = new FormControl('');
@@ -131,6 +163,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
     { value: '',                label: 'All Statuses' },
     { value: 'RECEIVED',        label: 'Received' },
     { value: 'ASSIGNED',        label: 'Assigned' },
+    { value: 'IN_PROGRESS',     label: 'Scanning' },
     { value: 'IN_REVIEW',       label: 'In Review' },
     { value: 'ANALYSIS_PENDING',label: 'AI Pending' },
     { value: 'PENDING_REVIEW',  label: 'Pending Review' },
@@ -159,8 +192,71 @@ export class WorklistComponent implements OnInit, OnDestroy {
     { value: 'ROUTINE', label: 'Routine' },
   ];
 
+  // ── HIS (Jeeva) live data source ──────────────────────────────────────────
+  readonly dataSource        = signal<WorklistSource>('his');
+  readonly hisItems          = signal<HisWorklistItem[]>([]);
+  readonly hisLoading        = signal(false);
+  readonly hisError          = signal<string | null>(null);
+  readonly hisStatusFilter   = signal<string>('');
+  readonly hisModalityFilter = signal<string>('');
+
+  readonly hisFilteredItems = computed(() => {
+    const statusF   = this.hisStatusFilter();
+    const modalityF = this.hisModalityFilter();
+    const textF     = (this.globalFilter.value ?? '').trim().toLowerCase();
+    const codes     = modalityF ? modalityF.split(',') : [];
+    return this.hisItems().filter(i => {
+      if (statusF && i.orderStatus !== statusF) return false;
+      if (codes.length && !codes.includes(i.modality)) return false;
+      if (textF && !`${i.patientName} ${i.medicalRecordNumber} ${i.orderNumber} ${i.registrationNumber}`.toLowerCase().includes(textF)) return false;
+      return true;
+    });
+  });
+
+  readonly hisStat = computed(() => {
+    const items = this.hisItems();
+    return {
+      total:              items.length,
+      pending:            items.filter(i => i.orderStatus === 'P').length,
+      accepted:           items.filter(i => i.orderStatus === 'A').length,
+      reportedOrVerified: items.filter(i => i.orderStatus === 'R' || i.orderStatus === 'V').length,
+      cancelled:          items.filter(i => i.orderStatus === 'C').length,
+    };
+  });
+
+  readonly hisStatusOptions = [
+    { value: '', label: 'All' },
+    { value: 'P', label: 'Pending' },
+    { value: 'A', label: 'Accepted' },
+    { value: 'R', label: 'Reported' },
+    { value: 'V', label: 'Verified' },
+    { value: 'C', label: 'Cancelled' },
+  ];
+
+  copyOrderNumber(orderNumber: string): void {
+    this.#copy(orderNumber, `Order: ${orderNumber}`);
+  }
+
+  copyMrn(mrn: string): void {
+    this.#copy(mrn, `MRN: ${mrn}`);
+  }
+
+  copyPatientName(name: string): void {
+    this.#copy(name, `Name: ${name}`);
+  }
+
+  #copy(text: string, label: string): void {
+    this.snackBar.open(this.clipboard.copy(text) ? `Copied ${label}` : 'Copy not available in this browser',
+      undefined, { duration: 1800 });
+  }
+
+  filterHisByMrn(mrn: string): void {
+    this.globalFilter.setValue(mrn);
+  }
+
   ngOnInit(): void {
     merge(
+      this.globalFilter.valueChanges,
       this.patientFilter.valueChanges,
       this.mrnFilter.valueChanges,
       this.descriptionFilter.valueChanges,
@@ -172,36 +268,49 @@ export class WorklistComponent implements OnInit, OnDestroy {
       .pipe(debounceTime(350), distinctUntilChanged(), takeUntil(this.destroy$))
       .subscribe(() => { this.currentPage.set(0); this.load(); });
 
-    this.load();
     this.connectSse();
+
+    // Drive modality filter from shell nav query params
+    this.activatedRoute.queryParams
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(params => {
+        const modality = params['modality'] ?? '';
+        this.modalityFilter.setValue(modality, { emitEvent: false });
+        this.hisModalityFilter.set(modality);
+        this.currentPage.set(0);
+
+        const source: WorklistSource = params['view'] === STUDIES_VIEW ? 'pacs' : 'his';
+        const switched = source !== this.dataSource();
+        this.dataSource.set(source);
+        if (source === 'pacs') {
+          this.load();
+        } else if (switched) {
+          this.hisStatusFilter.set('');
+          this.loadHis();
+        }
+      });
+
+    // Auto-load HIS orders on page open (no button click required)
+    this.loadHis();
   }
 
   ngOnDestroy(): void {
     this.stopAutoRefresh();
-    this.sseSource?.close();
     this.destroy$.next();
     this.destroy$.complete();
   }
 
+  /** Live updates (new studies, priority/status changes); reconnects on its own. */
   private connectSse(): void {
-    try {
-      this.sseSource = new EventSource('/api/v1/worklist/events');
-      this.sseSource.addEventListener('worklist-updated', () => {
+    this.worklistEvents.events()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((event) => {
+        if (event.type !== 'worklist-updated') return;
         this.load(true);
-        const p = this.priorityFilter();
-        if (!p) {
-          // Flash a brief banner for STAT arrivals
+        if (!this.priorityFilter()) {
           this.snackBar.open('Worklist updated', undefined, { duration: 1500 });
         }
       });
-      this.sseSource.onerror = () => {
-        // Reconnect after 15 s on error
-        this.sseSource?.close();
-        setTimeout(() => this.connectSse(), 15_000);
-      };
-    } catch {
-      // SSE not available (e.g. in tests)
-    }
   }
 
   load(silent = false): void {
@@ -209,6 +318,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
     this.error.set(null);
 
     const queryParts = [
+      this.globalFilter.value?.trim(),
       this.patientFilter.value?.trim(),
       this.mrnFilter.value?.trim(),
       this.descriptionFilter.value?.trim(),
@@ -222,7 +332,12 @@ export class WorklistComponent implements OnInit, OnDestroy {
     const sort     = `${this.sortField()},${this.sortOrder()}`;
 
     this.studyService
-      .getWorklist({ q, status, modality, priority, page: this.currentPage(), size: this.pageSize, sort })
+      .getWorklist({
+          q, status, modality, priority,
+          fromDate: this.startDateFilter.value || undefined,
+          toDate: this.endDateFilter.value || undefined,
+          page: this.currentPage(), size: this.pageSize, sort,
+        })
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (data) => {
@@ -241,7 +356,7 @@ export class WorklistComponent implements OnInit, OnDestroy {
   }
 
   private checkAutoRefresh(data: StudyWorklist): void {
-    const hasPending = (data.content ?? []).some(s => s.status === 'PROCESSING' || !s.studyInstanceUid);
+    const hasPending = (data.content ?? []).some(s => s.status === 'PROCESSING' || s.status === 'IN_PROGRESS' || !s.studyInstanceUid);
     if (hasPending) {
       if (!this.autoRefreshSub) {
         this.autoRefreshSub = interval(5000)
@@ -313,16 +428,25 @@ export class WorklistComponent implements OnInit, OnDestroy {
 
   downloadPdf(study: StudySummary, event: Event): void {
     event.stopPropagation();
-    this.studyService.downloadReportPdf(study.id).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `report-${study.id}.pdf`;
-        a.click();
-        URL.revokeObjectURL(url);
-      },
-      error: () => this.snackBar.open('Report PDF not available', 'Dismiss', { duration: 3000 }),
+    this.reportOutput.downloadPdf(study.id);
+  }
+
+  printPdf(study: StudySummary, event: Event): void {
+    event.stopPropagation();
+    this.reportOutput.printPdf(study.id);
+  }
+
+  downloadDicom(study: StudySummary, format: 'ARCHIVE' | 'DICOMDIR', event: Event): void {
+    event.stopPropagation();
+    this.reportOutput.downloadStudy(study.id, format);
+  }
+
+  /** "Burn to CD/DVD": burns the study to a patient CD/DVD on the server's drive (dialog follows the job). */
+  burnDisc(study: StudySummary): void {
+    const label = [study.patientName?.replace(/\^/g, ' '), study.patientId].filter(Boolean).join(' · ');
+    this.dialog.open<BurnDiscDialogComponent, BurnDiscData>(BurnDiscDialogComponent, {
+      width: '600px', maxWidth: '95vw', autoFocus: false,
+      data: { studyId: study.id, patientLabel: label || undefined },
     });
   }
 
@@ -343,6 +467,15 @@ export class WorklistComponent implements OnInit, OnDestroy {
 
   openStudy(study: StudySummary): void  { this.router.navigate(['/report', study.id]); }
   openDetails(study: StudySummary): void { this.router.navigate(['/study', study.id]); }
+
+  openHisDetail(item: HisWorklistItem): void {
+    this.dialog.open(HisOrderDetailDialogComponent, {
+      data: item,
+      width: '900px',
+      maxWidth: '98vw',
+      panelClass: 'his-detail-dialog',
+    });
+  }
 
   /** Number of filters set in the filter panel (shown as a badge on its button). */
   activeFilterCount(): number {
@@ -384,6 +517,53 @@ export class WorklistComponent implements OnInit, OnDestroy {
       });
   }
 
+  loadHis(date?: string): void {
+    this.hisLoading.set(true);
+    this.hisError.set(null);
+    this.studyService.getHisWorklist(date)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (data: HisWorklistPage) => {
+          this.hisItems.set(data.content);
+          this.hisState.items.set(data.content);
+          this.hisLoading.set(false);
+          if (!data.hisAvailable) {
+            this.hisError.set('HIS connection not configured. Set HIS_SOURCE=jeeva in .env to enable.');
+          }
+        },
+        error: () => {
+          this.hisError.set('Failed to load HIS orders.');
+          this.hisLoading.set(false);
+        },
+      });
+  }
+
+  /**
+   * Shows HIS orders or the studies stored in the PACS. The choice lives in the URL
+   * (?view=studies) so a reload or a shared link opens the same tab; the queryParams
+   * subscription in ngOnInit does the switching and loading.
+   */
+  switchSource(src: WorklistSource): void {
+    if (src === this.dataSource()) return;
+    this.router.navigate([], {
+      relativeTo: this.activatedRoute,
+      queryParams: { view: src === 'pacs' ? STUDIES_VIEW : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  hisStatusPillClass(status: string): string {
+    switch (status) {
+      case 'P': return 'his-pending';
+      case 'A': return 'his-accepted';
+      case 'R': return 'his-reported';
+      case 'V': return 'his-verified';
+      case 'C': return 'his-cancelled';
+      default:  return '';
+    }
+  }
+
   trackById(_: number, s: StudySummary): string { return s.id; }
 
   formatDate(dateStr: string | null): string {
@@ -395,4 +575,5 @@ export class WorklistComponent implements OnInit, OnDestroy {
     if (this.sortField() !== field) return 'unfold_more';
     return this.sortOrder() === 'asc' ? 'arrow_upward' : 'arrow_downward';
   }
+
 }

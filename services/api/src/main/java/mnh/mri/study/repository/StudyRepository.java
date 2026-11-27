@@ -1,9 +1,13 @@
 package mnh.mri.study.repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import mnh.mri.study.entity.Study;
+import mnh.mri.study.entity.StudyPriority;
+import mnh.mri.study.entity.StudyStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -19,7 +23,32 @@ public interface StudyRepository
 
   Optional<Study> findByAccessionNumber(String accessionNumber);
 
+  Optional<Study> findFirstByStudyInstanceUid(String studyInstanceUid);
+
+  /** Live (not soft-deleted) study with this StudyInstanceUID — used to close worklist entries. */
+  Optional<Study> findFirstByStudyInstanceUidAndDeletedAtIsNull(String studyInstanceUid);
+
+  /** Live study with this accession number (fallback match for worklist entries). */
+  Optional<Study> findFirstByAccessionNumberAndDeletedAtIsNull(String accessionNumber);
+
   /** All registered Orthanc study IDs — used to diff against Orthanc during reconciliation. */
   @Query("select s.orthancId from Study s")
   Set<String> findAllOrthancIds();
+
+  /** Counts of today's pending studies (not REPORTED/CANCELLED) grouped by modality code. */
+  @Query(value = """
+      SELECT s.modality, COUNT(*) AS cnt
+      FROM studies s
+      WHERE s.deleted_at IS NULL
+        AND s.status NOT IN ('REPORTED', 'CANCELLED')
+        AND s.received_at >= CURRENT_DATE
+        AND s.received_at <  CURRENT_DATE + INTERVAL '1 day'
+      GROUP BY s.modality
+      """, nativeQuery = true)
+  List<Object[]> countPendingByModality();
+
+  long countByStatusAndDeletedAtIsNull(StudyStatus status);
+
+  long countByPriorityInAndStatusNotInAndDeletedAtIsNull(
+      Collection<StudyPriority> priorities, Collection<StudyStatus> excludedStatuses);
 }

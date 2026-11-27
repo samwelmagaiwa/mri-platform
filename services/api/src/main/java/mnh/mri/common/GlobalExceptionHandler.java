@@ -30,7 +30,9 @@ public class GlobalExceptionHandler {
   public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex) {
     Map<String, String> fieldErrors =
         ex.getBindingResult().getFieldErrors().stream()
-            .collect(Collectors.toMap(FieldError::getField, e -> "invalid", (a, b) -> a));
+            .collect(Collectors.toMap(FieldError::getField,
+                // Constraint messages are written for users (e.g. "must be M, F or O"), not internal detail
+                e -> e.getDefaultMessage() != null ? e.getDefaultMessage() : "invalid", (a, b) -> a));
     return ResponseEntity.badRequest()
         .body(Map.of(
             "status", 400,

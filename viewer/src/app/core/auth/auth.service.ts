@@ -40,6 +40,18 @@ export class AuthService {
     return roles.includes('ROLE_ADMIN') || roles.includes('ADMIN');
   });
 
+  /** May accept or reject AI findings (API: RegionReviewController). */
+  readonly canReviewAi = computed(() => {
+    const roles = this.currentUser()?.roles ?? [];
+    return ['ADMIN', 'RADIOLOGIST'].some(r => roles.includes(r) || roles.includes('ROLE_' + r));
+  });
+
+  /** May download a study's identifiable DICOM images (API: StudyDownloadController). */
+  readonly canDownloadDicom = computed(() => {
+    const roles = this.currentUser()?.roles ?? [];
+    return ['ADMIN', 'RADIOLOGIST', 'TECHNICIAN'].some(r => roles.includes(r) || roles.includes('ROLE_' + r));
+  });
+
   /** May open studies in 3D Slicer (see DicomWebTokenService.ALLOWED_ROLES in the API). */
   readonly canUseSlicer = computed(() => {
     const roles = this.currentUser()?.roles ?? [];
@@ -106,11 +118,18 @@ export class AuthService {
   }
 
   logout(): void {
+    const refreshToken = this.tokenService.getRefreshToken();
     this.tokenService.clearTokens();
     this.isLoggedIn.set(false);
     this.currentUser.set(null);
     this.mustChangePassword.set(false);
     this.router.navigate(['/login']);
+    // Best-effort: revoke the refresh token server-side. Fire-and-forget — if the
+    // request fails (network down, already expired) the token was going to expire
+    // anyway; the local session is already cleared above.
+    if (refreshToken) {
+      this.http.post(`${this.apiBase}/logout`, { refreshToken }).subscribe({ error: () => {} });
+    }
   }
 
   storeTokenForViewer(): void {

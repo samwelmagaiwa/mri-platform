@@ -1,6 +1,11 @@
 package mnh.mri.auth;
 
 import io.jsonwebtoken.Claims;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import mnh.mri.audit.AuditService;
@@ -8,7 +13,9 @@ import mnh.mri.auth.dto.ChangePasswordRequest;
 import mnh.mri.auth.dto.LoginRequest;
 import mnh.mri.auth.dto.LoginResponse;
 import mnh.mri.auth.dto.RefreshRequest;
+import mnh.mri.auth.entity.RefreshToken;
 import mnh.mri.auth.entity.User;
+import mnh.mri.auth.repository.RefreshTokenRepository;
 import mnh.mri.auth.repository.UserRepository;
 import mnh.mri.security.JwtTokenProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,6 +33,7 @@ public class AuthService {
   private static final String INVALID_CREDENTIALS = "Invalid credentials";
 
   private final UserRepository userRepo;
+  private final RefreshTokenRepository refreshTokenRepo;
   private final PasswordEncoder passwordEncoder;
   private final JwtTokenProvider jwtProvider;
   private final AuditService auditService;
@@ -33,12 +41,17 @@ public class AuthService {
   @Value("${jwt.access-expiry-minutes:30}")
   private long accessExpiryMinutes;
 
+  @Value("${jwt.refresh-expiry-hours:8}")
+  private long refreshExpiryHours;
+
   public AuthService(
       UserRepository userRepo,
+      RefreshTokenRepository refreshTokenRepo,
       PasswordEncoder passwordEncoder,
       JwtTokenProvider jwtProvider,
       AuditService auditService) {
     this.userRepo = userRepo;
+    this.refreshTokenRepo = refreshTokenRepo;
     this.passwordEncoder = passwordEncoder;
     this.jwtProvider = jwtProvider;
     this.auditService = auditService;
@@ -77,9 +90,10 @@ public class AuthService {
     userRepo.save(user);
 
     List<String> roles = user.getRoles().stream().map(r -> r.getName()).toList();
-    String accessToken = jwtProvider.generateAccessToken(user.getId(), user.getUsername(), roles);
+    String accessToken  = jwtProvider.generateAccessToken(user.getId(), user.getUsername(), roles);
     String refreshToken = jwtProvider.generateRefreshToken(user.getId());
 
+    storeRefreshToken(user.getId(), refreshToken);
     auditService.log("LOGIN_SUCCESS", "SUCCESS", user.getId(), "auth", null, ipAddress, userAgent);
 
     return LoginResponse.of(
@@ -87,7 +101,7 @@ public class AuthService {
         user.getUsername(), roles, user.isMustChangePassword());
   }
 
-  @Transactional(readOnly = true)
+  @Transactional
   public LoginResponse refresh(RefreshRequest request, String ipAddress, String userAgent) {
     Claims claims = jwtProvider.tryParse(request.refreshToken());
 
@@ -95,6 +109,20 @@ public class AuthService {
       auditService.log("TOKEN_REFRESH_FAILURE", "FAILURE", null, "auth", null, ipAddress, userAgent);
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS);
     }
+
+    String hash = sha256(request.refreshToken());
+    RefreshToken stored = refreshTokenRepo.findByTokenHash(hash).orElse(null);
+    if (stored == null) {
+      // Token was already used or revoked — potential replay; fail fast
+      auditService.log("TOKEN_REFRESH_REVOKED", "FAILURE", null, "auth", null, ipAddress, userAgent);
+      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS);
+    }
+
+    // Rotate: delete the used token before issuing a new one.
+    // deleteById flushes immediately (avoids Hibernate INSERT-before-DELETE reordering
+    // which could trigger the unique constraint on token_hash).
+    refreshTokenRepo.deleteById(stored.getId());
+    refreshTokenRepo.flush();
 
     UUID userId = UUID.fromString(claims.getSubject());
     User user = userRepo.findById(userId).orElse(null);
@@ -104,14 +132,25 @@ public class AuthService {
     }
 
     List<String> roles = user.getRoles().stream().map(r -> r.getName()).toList();
-    String newAccess = jwtProvider.generateAccessToken(user.getId(), user.getUsername(), roles);
+    String newAccess  = jwtProvider.generateAccessToken(user.getId(), user.getUsername(), roles);
     String newRefresh = jwtProvider.generateRefreshToken(user.getId());
 
+    storeRefreshToken(user.getId(), newRefresh);
     auditService.log("TOKEN_REFRESH", "SUCCESS", userId, "auth", null, ipAddress, userAgent);
 
     return LoginResponse.of(
         newAccess, newRefresh, accessExpiryMinutes * 60,
         user.getUsername(), roles, user.isMustChangePassword());
+  }
+
+  /** Revokes the refresh token identified by {@code rawToken}. Silently ignores unknown tokens. */
+  @Transactional
+  public void logout(String rawToken, String ipAddress, String userAgent) {
+    String hash = sha256(rawToken);
+    refreshTokenRepo.findByTokenHash(hash).ifPresent(t -> {
+      refreshTokenRepo.deleteById(t.getId());
+      auditService.log("LOGOUT", "SUCCESS", t.getUserId(), "auth", null, ipAddress, userAgent);
+    });
   }
 
   @Transactional
@@ -128,6 +167,30 @@ public class AuthService {
     user.setMustChangePassword(false);
     userRepo.save(user);
 
+    // Invalidate all sessions — the user must log in again with the new password.
+    refreshTokenRepo.deleteAllByUserId(userId);
+
     auditService.log("PASSWORD_CHANGED", "SUCCESS", userId, "user", userId.toString(), ipAddress, userAgent);
+  }
+
+  /** Revoke all active refresh tokens for a user — call when deactivating or deleting an account. */
+  @Transactional
+  public void revokeAllRefreshTokens(UUID userId) {
+    refreshTokenRepo.deleteAllByUserId(userId);
+  }
+
+  private void storeRefreshToken(UUID userId, String rawToken) {
+    Instant expiresAt = Instant.now().plusSeconds(refreshExpiryHours * 3600L);
+    refreshTokenRepo.save(new RefreshToken(userId, sha256(rawToken), expiresAt));
+  }
+
+  private static String sha256(String input) {
+    try {
+      MessageDigest digest = MessageDigest.getInstance("SHA-256");
+      byte[] hash = digest.digest(input.getBytes(StandardCharsets.UTF_8));
+      return HexFormat.of().formatHex(hash);
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException("SHA-256 not available", e);
+    }
   }
 }

@@ -1,0 +1,132 @@
+<div class="ss-root">
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" class="ss-loading"></mat-progress-bar>
+  }
+
+  @if (loadError()) {
+    <div class="ss-error" role="alert">
+      <mat-icon>error_outline</mat-icon> {{ loadError() }}
+      <button mat-stroked-button (click)="load()"><mat-icon>refresh</mat-icon> Retry</button>
+    </div>
+  } @else if (settings().length) {
+
+    <!-- ══ Summary tiles (two-tone, as on the dashboard) ═══════════════════════ -->
+    <section class="ss-tiles" aria-label="Summary">
+      <div class="tile">
+        <div class="tile-icon" style="background:#7986CB"><mat-icon>tune</mat-icon></div>
+        <div class="tile-body" style="background:#5C6BC0"><span class="v">{{ settings().length }}</span><span class="l">SETTINGS</span></div>
+      </div>
+      <div class="tile">
+        <div class="tile-icon" style="background:#4DB6AC"><mat-icon>edit_note</mat-icon></div>
+        <div class="tile-body" style="background:#26A69A"><span class="v">{{ customisedCount() }}</span><span class="l">CUSTOMISED</span></div>
+      </div>
+      <div class="tile">
+        <div class="tile-icon" [style.background]="dirtyKeys().length ? '#FFB74D' : '#90A4AE'"><mat-icon>pending_actions</mat-icon></div>
+        <div class="tile-body" [style.background]="dirtyKeys().length ? '#FFA726' : '#78909C'"><span class="v">{{ dirtyKeys().length }}</span><span class="l">UNSAVED</span></div>
+      </div>
+      <div class="tile">
+        <div class="tile-icon" style="background:#64B5F6"><mat-icon>history</mat-icon></div>
+        <div class="tile-body tile-body--text" style="background:#42A5F5">
+          @if (lastChange(); as c) {
+            <span class="vt">{{ c.updatedAt | date: 'd MMM, HH:mm' }}</span>
+            <span class="l">LAST CHANGE · {{ (c.updatedBy ?? 'unknown') | uppercase }}</span>
+          } @else {
+            <span class="vt">All defaults</span><span class="l">LAST CHANGE</span>
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ One card per group ═══════════════════════════════════════════════════ -->
+    <div class="ss-cols">
+      @for (col of columns(); track $index) {
+        <div class="ss-col">
+          @for (g of col; track g.category) {
+            <section class="ss-card" [attr.aria-labelledby]="'g-' + g.category">
+              <header class="ss-card__head">
+                <mat-icon>{{ g.icon }}</mat-icon>
+                <h2 [id]="'g-' + g.category">{{ g.label }}</h2>
+                <span class="spacer"></span>
+                <span class="count">{{ g.settings.length }}</span>
+              </header>
+
+              <div class="ss-rows">
+                @for (s of g.settings; track s.key) {
+                  <div class="ss-row" [class.dirty]="isDirty(s)" [class.invalid]="!!errors()[s.key]">
+                    <div class="ss-row__info">
+                      <label class="ss-label" [for]="s.key">
+                        {{ s.label }}
+                        @if (isDirty(s)) { <span class="badge badge--edit">Unsaved</span> }
+                        @else if (s.customised) { <span class="badge badge--custom">Customised</span> }
+                      </label>
+                      <p class="ss-desc">{{ s.description }}</p>
+                    </div>
+
+                    <div class="ss-row__field">
+                      <div class="ss-input" [class.ss-input--wide]="s.type === 'TEXT' || s.type === 'EMAIL_LIST'">
+                        @switch (s.type) {
+                          @case ('TEXT') {
+                            <input [id]="s.key" type="text" [value]="current(s)" [attr.maxlength]="s.max"
+                                   (input)="edit(s, $any($event.target).value)" [attr.aria-describedby]="s.key + '-hint'">
+                          }
+                          @case ('EMAIL_LIST') {
+                            <textarea [id]="s.key" rows="2" [value]="current(s)" placeholder="name@mloganzila.or.tz, …"
+                                      (input)="edit(s, $any($event.target).value)" [attr.aria-describedby]="s.key + '-hint'"></textarea>
+                          }
+                          @default {
+                            <input [id]="s.key" type="number" inputmode="numeric" [min]="s.min" [max]="s.max" step="1"
+                                   [value]="current(s)" (input)="edit(s, $any($event.target).value)"
+                                   [attr.aria-describedby]="s.key + '-hint'">
+                            <span class="unit">{{ s.unit }}</span>
+                          }
+                        }
+                      </div>
+
+                      @if (errors()[s.key]) {
+                        <p class="ss-err" role="alert"><mat-icon>error</mat-icon>{{ errors()[s.key] }}</p>
+                      } @else {
+                        <p class="ss-hint" [id]="s.key + '-hint'">
+                          @if (readable(s); as r) { <strong>{{ r }}</strong> · }
+                          {{ limits(s) }}
+                        </p>
+                      }
+                      <div class="ss-default">
+                        <span>Default: <code>{{ shownDefault(s) }}</code></span>
+                        @if (!isDefault(s)) {
+                          <button type="button" mat-button class="reset" (click)="resetToDefault(s)"
+                                  matTooltip="Use the default from .env">
+                            <mat-icon>restart_alt</mat-icon> Reset
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  </div>
+                }
+              </div>
+            </section>
+          }
+        </div>
+      }
+    </div>
+
+    <p class="ss-foot">
+      <mat-icon>info</mat-icon>
+      Changes apply immediately, without a restart, and are recorded in the audit log. Defaults come from
+      <code>.env</code>. Ports, passwords and other server settings stay there.
+    </p>
+  }
+
+  <!-- ══ Save bar: only while there are unsaved changes ═══════════════════════ -->
+  @if (dirtyKeys().length) {
+    <div class="ss-savebar" role="region" aria-label="Unsaved changes">
+      <mat-icon>pending_actions</mat-icon>
+      <span>{{ dirtyKeys().length }} unsaved change{{ dirtyKeys().length === 1 ? '' : 's' }}</span>
+      <span class="spacer"></span>
+      <button mat-stroked-button class="discard" (click)="discard()" [disabled]="saving()">Discard</button>
+      <button mat-flat-button class="save" (click)="save()" [disabled]="saving()">
+        @if (saving()) { <mat-spinner diameter="16"></mat-spinner> } @else { <mat-icon>save</mat-icon> }
+        Save changes
+      </button>
+    </div>
+  }
+</div>

@@ -3,7 +3,9 @@ package mnh.mri.worklist;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.io.IOException;
+import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import mnh.mri.mwl.dto.ScannerHealthDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
@@ -51,6 +53,11 @@ public class WorklistSseController {
       }
     }
     emitters.removeAll(dead);
+  }
+
+  /** Pushes a fresh scanner health snapshot to all subscribers. */
+  public void broadcastScannerHealth(List<ScannerHealthDto> nodes) {
+    broadcast(new WorklistEvent("scanner-health", nodes));
   }
 
   /** Heartbeat — keeps proxies from closing idle connections. */

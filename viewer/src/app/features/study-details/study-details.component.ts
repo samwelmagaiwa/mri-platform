@@ -11,14 +11,32 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatDialog } from '@angular/material/dialog';
 import { StudyService } from '../../core/services/study.service';
 import { AnalysisService } from '../../core/services/analysis.service';
 import { DicomWebTokenService } from '../../core/services/dicomweb-token.service';
+import { ReportOutputService } from '../../core/services/report-output.service';
+import { MatMenuModule } from '@angular/material/menu';
 import { AuthService } from '../../core/auth/auth.service';
 import { StudyDetail } from '../../core/models/study.model';
 import { AnalysisJob, SuggestedRegion } from '../../core/models/analysis.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { AiFinding, collectFindings } from '../report-editor/ai-report-draft';
+import { CriticalResult, dueText } from '../critical-results/critical-results.models';
+import { FlagCriticalDialogComponent } from '../critical-results/flag-critical-dialog.component';
+import { CorrectionMode, StudyCorrectionDialogComponent } from './study-correction-dialog.component';
+
+/** One entry of the study's correction history (/corrections). */
+interface CorrectionRecord {
+  id: string;
+  action: 'CORRECT_PATIENT' | 'MERGE' | 'SPLIT';
+  outcome: 'SUCCESS' | 'FAILED';
+  beforeValues: Record<string, unknown>;
+  afterValues: Record<string, unknown>;
+  reason: string;
+  errorMessage: string | null;
+  performedAt: string;
+}
 
 type DicomJson = Record<string, { vr: string; Value?: unknown[] }>;
 
@@ -39,7 +57,7 @@ interface InfoRow {
   selector: 'app-study-details',
   standalone: true,
   imports: [CommonModule, RouterLink, MatIconModule, MatButtonModule, MatToolbarModule,
-            MatTooltipModule, MatProgressBarModule, StatusBadgeComponent],
+            MatTooltipModule, MatProgressBarModule, MatMenuModule, StatusBadgeComponent],
   templateUrl: './study-details.component.html',
   styleUrl: './study-details.component.scss',
 })
@@ -52,8 +70,21 @@ export class StudyDetailsComponent implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
   private readonly slicerTokens = inject(DicomWebTokenService);
+  private readonly dialog = inject(MatDialog);
+  private readonly auth = inject(AuthService);
+
+  private readonly roles = computed(() => this.auth.currentUser()?.roles ?? []);
+  /** Radiologists and admins flag critical results. */
+  readonly canFlagCritical = computed(() => this.roles().includes('ADMIN') || this.roles().includes('RADIOLOGIST'));
+  /** Admins and technicians correct, merge and split studies. */
+  readonly canCorrect = computed(() => this.roles().includes('ADMIN') || this.roles().includes('TECHNICIAN'));
+  readonly criticalResults = signal<CriticalResult[]>([]);
+  readonly corrections = signal<CorrectionRecord[]>([]);
+  readonly dueText = (r: CriticalResult) => dueText(r);
 
   readonly canUseSlicer = inject(AuthService).canUseSlicer;
+  readonly canDownloadDicom = inject(AuthService).canDownloadDicom;
+  readonly reportOutput = inject(ReportOutputService);
   readonly launchingSlicer = signal(false);
 
   readonly studyId = signal('');
@@ -145,6 +176,14 @@ export class StudyDetailsComponent implements OnInit {
         this.loading.set(false);
       },
     });
+    this.http.get<CriticalResult[]>(`/api/v1/studies/${id}/critical-results`)
+      .pipe(catchError(() => of([] as CriticalResult[])), takeUntilDestroyed(this.destroyRef))
+      .subscribe(r => this.criticalResults.set(r));
+    if (this.canCorrect() || this.roles().includes('RADIOLOGIST')) {
+      this.http.get<CorrectionRecord[]>(`/api/v1/studies/${id}/corrections`)
+        .pipe(catchError(() => of([] as CorrectionRecord[])), takeUntilDestroyed(this.destroyRef))
+        .subscribe(c => this.corrections.set(c));
+    }
     this.analysis.getLatestJob(id).pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef))
       .subscribe(j => {
         this.job.set(j);
@@ -153,6 +192,40 @@ export class StudyDetailsComponent implements OnInit {
             .subscribe(r => this.regions.set(r));
         }
       });
+  }
+
+  // ── Critical results & corrections ─────────────────────────────────────────
+  flagCritical(): void {
+    const s = this.study();
+    if (!s) return;
+    this.dialog.open(FlagCriticalDialogComponent, {
+      maxWidth: '100vw',
+      data: { studyId: s.id, patientLabel: `${this.personName(s.patientName)} · ${s.patientId ?? ''} · ${s.accessionNumber ?? ''}` },
+    }).afterClosed().subscribe(() => this.load());
+  }
+
+  correct(mode: CorrectionMode): void {
+    const s = this.study();
+    if (!s) return;
+    this.dialog.open(StudyCorrectionDialogComponent, { maxWidth: '100vw', data: { mode, study: s } })
+      .afterClosed().subscribe(result => {
+        if (!result) return;
+        this.snackBar.open((result as { message?: string }).message ?? 'Correction applied', 'OK', { duration: 5000 });
+        this.load();
+      });
+  }
+
+  correctionLabel(c: CorrectionRecord): string {
+    return { CORRECT_PATIENT: 'Patient corrected', MERGE: 'Studies merged', SPLIT: 'Series split off' }[c.action];
+  }
+
+  correctionSummary(c: CorrectionRecord): string {
+    if (c.action === 'CORRECT_PATIENT') {
+      return `${c.beforeValues['PatientID'] ?? '—'} → ${c.afterValues['PatientID'] ?? '—'}`;
+    }
+    if (c.action === 'MERGE') return `${c.beforeValues['seriesMoved'] ?? '?'} series merged in`;
+    const moved = c.beforeValues['seriesMoved'];
+    return `${Array.isArray(moved) ? moved.length : '?'} series moved to a new study`;
   }
 
   private loadDicomMeta(uid: string | null): void {

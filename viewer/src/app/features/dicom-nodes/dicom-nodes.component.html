@@ -9,14 +9,19 @@
     <button mat-icon-button (click)="load()" matTooltip="Reload node list" aria-label="Reload node list">
       <mat-icon>refresh</mat-icon>
     </button>
+    <button mat-stroked-button class="header-btn" (click)="openPacsSettings()"
+            matTooltip="What to enter on a scanner to connect it to this PACS">
+      <mat-icon>settings_input_antenna</mat-icon>
+      <span class="btn-label">View PACS-to-scanner settings</span>
+    </button>
     <button mat-stroked-button class="header-btn" (click)="echoAll()"
             [disabled]="loading() || nodes().length === 0" matTooltip="Send C-ECHO ping to all nodes">
       <mat-icon>network_ping</mat-icon>
       <span class="btn-label">Test All</span>
     </button>
-    <button mat-stroked-button class="header-btn" (click)="showForm() ? cancelForm() : openAdd()">
-      <mat-icon>{{ showForm() ? 'close' : 'add' }}</mat-icon>
-      <span class="btn-label">{{ showForm() ? 'Cancel' : 'Add Node' }}</span>
+    <button mat-stroked-button class="header-btn" (click)="openAddDialog()">
+      <mat-icon>add</mat-icon>
+      <span class="btn-label">Add Node</span>
     </button>
   </mat-toolbar>
 
@@ -46,87 +51,13 @@
     </div>
   }
 
-  <!-- ══ Add / edit form ═════════════════════════════════════════════════════ -->
-  @if (showForm()) {
-    <form class="form-panel" [formGroup]="form" (ngSubmit)="save()" novalidate>
-      <div class="form-panel-title">
-        <mat-icon>{{ isEditing() ? 'edit' : 'add_circle' }}</mat-icon>
-        {{ isEditing() ? 'Edit node "' + editingName() + '"' : 'Add DICOM node' }}
-      </div>
-
-      <div class="form-grid node-grid">
-        <mat-form-field appearance="outline">
-          <mat-label>Node name</mat-label>
-          <mat-icon matPrefix>label</mat-icon>
-          <input matInput formControlName="name" placeholder="SIEMENS_AVANTO_1" />
-          <mat-hint>Letters, digits, hyphens and underscores only</mat-hint>
-          @if (fieldError('name')) { <mat-error>{{ fieldError('name') }}</mat-error> }
-        </mat-form-field>
-
-        <mat-form-field appearance="outline">
-          <mat-label>Node type</mat-label>
-          <mat-select formControlName="nodeType">
-            @for (t of nodeTypes; track t.value) {
-              <mat-option [value]="t.value"><mat-icon>{{ t.icon }}</mat-icon>{{ t.label }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-
-        <mat-form-field appearance="outline">
-          <mat-label>AE Title</mat-label>
-          <mat-icon matPrefix>tag</mat-icon>
-          <input matInput formControlName="aet" placeholder="SIEMENS_AET" class="upper" />
-          <mat-hint>Configured on the remote device (max 16 chars)</mat-hint>
-          @if (fieldError('aet')) { <mat-error>{{ fieldError('aet') }}</mat-error> }
-        </mat-form-field>
-
-        <mat-form-field appearance="outline">
-          <mat-label>Manufacturer</mat-label>
-          <mat-select formControlName="manufacturer">
-            @for (m of manufacturers; track m) { <mat-option [value]="m">{{ m }}</mat-option> }
-          </mat-select>
-        </mat-form-field>
-
-        <mat-form-field appearance="outline">
-          <mat-label>IP address / hostname</mat-label>
-          <mat-icon matPrefix>language</mat-icon>
-          <input matInput formControlName="host" placeholder="192.168.1.50" />
-          @if (fieldError('host')) { <mat-error>{{ fieldError('host') }}</mat-error> }
-        </mat-form-field>
-
-        <mat-form-field appearance="outline">
-          <mat-label>Port</mat-label>
-          <mat-icon matPrefix>settings_ethernet</mat-icon>
-          <input matInput formControlName="port" type="number" min="1" max="65535" placeholder="104" />
-          @if (fieldError('port')) { <mat-error>{{ fieldError('port') }}</mat-error> }
-        </mat-form-field>
-      </div>
-
-      <div class="port-hints">
-        <span>Common ports:</span>
-        <button type="button" class="port-pill" (click)="form.patchValue({port: 104})">104 · DICOM</button>
-        <button type="button" class="port-pill" (click)="form.patchValue({port: 11112})">11112 · Orthanc</button>
-        <button type="button" class="port-pill" (click)="form.patchValue({port: 4242})">4242 · Orthanc dev</button>
-      </div>
-
-      <div class="form-actions">
-        <button type="button" mat-button (click)="cancelForm()">Cancel</button>
-        <button type="submit" mat-flat-button color="primary" [disabled]="saving()">
-          @if (saving()) { <mat-spinner diameter="16"></mat-spinner> }
-          @else { <mat-icon>{{ isEditing() ? 'save' : 'add' }}</mat-icon> }
-          {{ isEditing() ? 'Save changes' : 'Add node' }}
-        </button>
-      </div>
-    </form>
-  }
-
   <!-- ══ Table ═══════════════════════════════════════════════════════════════ -->
   <div class="table-container">
     <div class="table-tools">
       <mat-button-toggle-group class="status-toggle" [value]="typeFilter()"
                                (change)="onTypeFilter($event.value)" aria-label="Filter by node type">
         <mat-button-toggle value="ALL">All <span class="tcount">{{ typeCounts()['ALL'] }}</span></mat-button-toggle>
-        @for (t of nodeTypes; track t.value) {
+        @for (t of filterTypes; track t.value) {
           <mat-button-toggle [value]="t.value">{{ t.label }} <span class="tcount">{{ typeCounts()[t.value] }}</span></mat-button-toggle>
         }
       </mat-button-toggle-group>
@@ -158,7 +89,7 @@
       </thead>
       <tbody>
         @for (ns of rows(); track ns.node.name) {
-          <tr [class.row-editing]="editingName() === ns.node.name">
+          <tr>
             <td data-label="Status" class="col-status">
               @switch (ns.status) {
                 @case ('online')  { <span class="status-pill pill-green"><span class="dot"></span>Online · {{ ns.latency }} ms</span> }
@@ -177,7 +108,10 @@
             </td>
             <td data-label="AE Title" class="col-aet"><span class="aet-tag">{{ ns.node.aet }}</span></td>
             <td data-label="Host : Port" class="col-host mono">{{ ns.node.host }}<span class="port">:{{ ns.node.port }}</span></td>
-            <td data-label="Type" class="col-type"><span class="type-badge">{{ typeLabel(ns.node.nodeType) }}</span></td>
+            <td data-label="Type" class="col-type">
+              <span class="type-badge">{{ typeLabel(ns.node.nodeType) }}</span>
+              <div class="perm-line" [matTooltip]="permissionTooltip(ns.node)">{{ permissionSummary(ns.node) }}</div>
+            </td>
             <td data-label="Manufacturer" class="col-mfr"><span class="ellipsis">{{ ns.node.manufacturer || '—' }}</span></td>
             <td data-label="Actions" class="col-actions">
               <div class="actions">
@@ -186,7 +120,13 @@
                   @if (ns.status === 'testing') { <mat-spinner diameter="14"></mat-spinner> } @else { <mat-icon>network_ping</mat-icon> }
                   C-ECHO
                 </button>
-                <button mat-icon-button (click)="openEdit(ns)" matTooltip="Edit node settings" aria-label="Edit node">
+                @if (ns.node.nodeType === 'REMOTE_PACS' || ns.node.nodeType === 'WORKSTATION') {
+                  <button mat-icon-button (click)="openRemoteSearch(ns)" matTooltip="Search and retrieve studies from this node"
+                          aria-label="Search remote node">
+                    <mat-icon>travel_explore</mat-icon>
+                  </button>
+                }
+                <button mat-icon-button (click)="openEditDialog(ns)" matTooltip="Edit node settings" aria-label="Edit node">
                   <mat-icon>edit</mat-icon>
                 </button>
                 <button mat-icon-button color="warn" (click)="delete(ns)" matTooltip="Remove this node" aria-label="Remove node">
@@ -203,7 +143,7 @@
               } @else if (nodes().length === 0) {
                 <mat-icon>wifi_off</mat-icon>
                 <div>No DICOM nodes configured.</div>
-                <button mat-flat-button color="primary" class="empty-btn" (click)="openAdd()">
+                <button mat-flat-button color="primary" class="empty-btn" (click)="openAddDialog()">
                   <mat-icon>add</mat-icon> Add first node
                 </button>
               } @else {

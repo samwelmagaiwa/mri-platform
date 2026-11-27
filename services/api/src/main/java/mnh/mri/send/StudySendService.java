@@ -52,8 +52,8 @@ public class StudySendService {
     userRepo.findById(requestingUserId).ifPresent(job::setInitiatedBy);
     job = jobRepo.save(job);
 
-    auditService.log("STUDY_SEND_QUEUED", requestingUserId,
-        "studyId=" + studyId + " node=" + nodeName + " jobId=" + job.getId(), null);
+    auditService.log("STUDY_SEND_QUEUED", "SUCCESS", requestingUserId,
+        "STUDY", studyId.toString(), null, null);
 
     executeSend(job.getId());
     return job;
