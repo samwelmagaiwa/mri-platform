@@ -191,7 +191,7 @@ services:
       context: ./infra/ohif
       args:
         NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
-    image: mnh-ohif:3.13.15-mnh.4
+    image: mnh-ohif:3.13.15-mnh.5
     container_name: mri_ohif
     volumes:
       # Runtime settings, compressed at container start: after editing, docker compose restart ohif
