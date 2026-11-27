@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, effect, inject, input, signal,
+  ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal,
 } from '@angular/core';
 
 /** Time constant of the estimate: ~40 % after 3 s, ~75 % after 10 s, ~88 % after 20 s. */
@@ -29,23 +29,20 @@ export class ScanLoaderComponent implements OnInit {
   /** True once the work has finished: the percentage completes to 100 %. */
   readonly done = input(false);
 
-  readonly percent = signal(0);
+  /** The eased estimate while the work runs. */
+  private readonly estimate = signal(0);
+  /** The percentage shown: the estimate, then 100 % once the work is done. */
+  readonly percent = computed(() => (this.done() ? 100 : this.estimate()));
 
   private readonly destroyRef = inject(DestroyRef);
   private started = 0;
-
-  constructor() {
-    effect(() => {
-      if (this.done()) this.percent.set(100);
-    });
-  }
 
   ngOnInit(): void {
     this.started = performance.now();
     const timer = setInterval(() => {
       if (this.done()) return;
       const elapsed = performance.now() - this.started;
-      this.percent.set(Math.floor(CEILING * (1 - Math.exp(-elapsed / TAU_MS))));
+      this.estimate.set(Math.floor(CEILING * (1 - Math.exp(-elapsed / TAU_MS))));
     }, 120);
     this.destroyRef.onDestroy(() => clearInterval(timer));
   }

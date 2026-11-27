@@ -11,7 +11,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
-import { interval, Subscription, switchMap, of, catchError, map } from 'rxjs';
+import { interval, Subscription, switchMap, of, catchError, map, timeout } from 'rxjs';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
@@ -26,6 +26,8 @@ import { StudyDetail } from '../../core/models/study.model';
 import { AnalysisJob, SuggestedRegion } from '../../core/models/analysis.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { ScanLoaderComponent } from '../../shared/components/scan-loader/scan-loader.component';
+import { isBrainStudy, pickPriorStudy } from './prior-study';
+import { OhifHeaderBridge } from './ohif-header-bridge';
 
 const POLL_INTERVAL_MS = 2_000;
 const IN_FLIGHT_STATUSES = new Set(['QUEUED', 'RUNNING']);
@@ -61,6 +63,12 @@ export class ViewerComponent implements OnInit, OnDestroy {
 
   readonly studyId = signal<string>('');
   readonly study = signal<StudyDetail | null>(null);
+  /**
+   * StudyInstanceUID of the prior shown beside a brain CT/MR (see prior-study.ts):
+   * undefined while it is being looked up, null when there is none or it does not apply.
+   * The viewer URL waits for it, so OHIF loads once rather than reloading when it arrives.
+   */
+  readonly priorStudyUid = signal<string | null | undefined>(undefined);
   readonly job = signal<AnalysisJob | null>(null);
   readonly regions = signal<SuggestedRegion[]>([]);
 
@@ -102,6 +110,30 @@ export class ViewerComponent implements OnInit, OnDestroy {
   /** Models that can run on this study: fit it, installed, and switched on by an administrator. */
   readonly runnableFunctions = computed(() =>
     (this.aiPlan()?.functions ?? []).filter(f => f.applicable && f.installed && f.enabled !== false));
+  /** Where the Run AI button that opened the picker is; null = the page's own bar. */
+  private readonly aiMenuAnchor = signal<DOMRect | null>(null);
+  /** The picker opens just under a Run AI button in OHIF's header, kept inside the window. */
+  readonly aiMenuPosition = computed(() => {
+    const a = this.aiMenuAnchor();
+    if (!a) return null;
+    const width = Math.min(440, window.innerWidth - 24);
+    return { top: a.bottom + 8, left: Math.max(12, Math.min(a.left, window.innerWidth - width - 12)) };
+  });
+
+  // ── Platform buttons inside OHIF's header (one top row instead of two) ────
+  private readonly headerBridge = new OhifHeaderBridge({
+    back: () => this.back(),
+    openFindings: () => this.router.navigate(['/ai-findings', this.studyId()]),
+    toggleAi: (anchor) => this.toggleAiMenu(anchor),
+  }, inject(NgZone));
+  /** True once the buttons sit in OHIF's header; until then (or if that fails) the page shows its own bar. */
+  readonly navInOhif = this.headerBridge.placed;
+  private readonly headerSync = effect(() => this.headerBridge.update({
+    findings: this.job()?.status === 'DONE',
+    ai: this.isAnalysisInFlight() || this.triggeringAnalysis() ? 'running'
+      : this.canTriggerAnalysis() ? 'ready' : 'hidden',
+    aiMenuOpen: this.aiMenuOpen(),
+  }));
 
   // ── OHIF loading state ────────────────────────────────────────────────────
   readonly ohifLoading = signal(true);
@@ -132,6 +164,8 @@ export class ViewerComponent implements OnInit, OnDestroy {
   readonly ohifUrl = computed<SafeResourceUrl | null>(() => {
     const s = this.study();
     if (!s || !s.studyInstanceUid) return null;
+    const prior = this.priorStudyUid();
+    if (prior === undefined) return null; // still looking up the prior
 
     const explicitSeries = this.selectedSeriesUid();
 
@@ -146,8 +180,9 @@ export class ViewerComponent implements OnInit, OnDestroy {
     // hiding all other series of the study from the left thumbnail panel.
     // By passing only StudyInstanceUIDs, OHIF retrieves ALL series of the study (all 7 series, 2379 images).
     // If a specific series is explicitly selected, pass 'initialSeriesInstanceUID' to guide hanging protocol.
+    // A prior (brain CT/MR only) goes second: OHIF's layout puts it beside the current study.
     const params = new URLSearchParams({
-      StudyInstanceUIDs: s.studyInstanceUid,
+      StudyInstanceUIDs: prior ? `${s.studyInstanceUid},${prior}` : s.studyInstanceUid,
     });
     if (explicitSeries) {
       params.set('initialSeriesInstanceUID', explicitSeries);
@@ -188,12 +223,14 @@ export class ViewerComponent implements OnInit, OnDestroy {
     this.auth.clearViewerToken();
     clearTimeout(this.ohifLoadTimer);
     clearTimeout(this.loaderHideTimer);
+    this.headerBridge.detach();
     if (this.ohifMessageListener) {
       window.removeEventListener('message', this.ohifMessageListener);
     }
   }
 
-  onIframeLoad(): void {
+  onIframeLoad(frame: HTMLIFrameElement): void {
+    this.headerBridge.attach(frame);
     // OHIF fires 'load' once the HTML is parsed; actual image rendering starts later.
     // Use a heuristic timeout: 10s base + 15ms per image in the selected series,
     // capped at 90s. The postMessage listener (registerOhifMessageListener) will
@@ -324,6 +361,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
       next: (s) => {
         this.study.set(s);
         this.loading.set(false);
+        this.loadPriorStudy(s);
         this.loadDicomMeta();
         this.loadSeriesUids(s.studyInstanceUid);
       },
@@ -332,6 +370,22 @@ export class ViewerComponent implements OnInit, OnDestroy {
         this.loading.set(false);
       },
     });
+  }
+
+  /**
+   * Finds the patient's previous study of the same modality for a brain CT/MR. Any failure or a
+   * slow answer just means no prior: the current study must open regardless.
+   */
+  private loadPriorStudy(s: StudyDetail): void {
+    if (!isBrainStudy(s) || !s.patientId || !s.modality) {
+      this.priorStudyUid.set(null);
+      return;
+    }
+    this.studyService.getWorklist({ patientId: s.patientId, modality: s.modality, size: 50 }).pipe(
+      timeout(5_000),
+      map(page => pickPriorStudy(s, page.content)?.studyInstanceUid ?? null),
+      catchError(() => of(null)),
+    ).subscribe(uid => this.priorStudyUid.set(uid));
   }
 
   private loadJob(id: string): void {
@@ -386,9 +440,10 @@ export class ViewerComponent implements OnInit, OnDestroy {
    * just switched on or off is reflected immediately. If the per-study list is unavailable,
    * fall back to the description estimate — still limited to switched-on models.
    */
-  toggleAiMenu(): void {
+  toggleAiMenu(anchor: DOMRect | null = null): void {
     if (this.aiMenuOpen()) { this.aiMenuOpen.set(false); return; }
     if (!this.canTriggerAnalysis()) return;
+    this.aiMenuAnchor.set(anchor);
     this.aiMenuOpen.set(true);
     this.aiPlanLoading.set(true);
     this.analysisService.getAiPlan(this.studyId()).pipe(
