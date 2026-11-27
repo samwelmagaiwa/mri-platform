@@ -1,18 +1,19 @@
 /**
  * OHIF v3 — MRI Platform, Muhimbili National Hospital
  *
- * Auth: Angular ViewerComponent writes the JWT to localStorage as
- *   'mri_viewer_token' before the iframe loads, and clears it on destroy.
- *   OHIF's own login (oidc) is disabled; all DICOMweb requests are
- *   JWT-gated by the Spring Boot proxy at /api/v1/dicomweb.
+ * Auth: the Angular app keeps the user's JWT in the 'mri_viewer_token' cookie
+ *   (and localStorage). OHIF's own login (oidc) is disabled; every DICOMweb
+ *   request goes to the Spring Boot proxy at /api/v1/dicomweb, which checks
+ *   the user's sign-in. Tokens are never taken from the URL.
  *
- * Performance notes:
- *   useSharedArrayBuffer='AUTO' — enables progressive volume streaming
- *     when the browser allows cross-origin isolation (requires COOP/COEP
- *     headers on the Nginx /ohif/ location; see infra/nginx/nginx.conf).
- *   useNorm16Texture=true — 16-bit GPU textures for precise HU windowing;
- *     disable if deploying on machines with Mesa/Intel integrated graphics.
+ * Gray/blank CT fixes (do not change without testing a CT study):
+ *   useSharedArrayBuffer=false and useNorm16Texture=false (the iframe is not
+ *   cross-origin isolated), enableStudyLazyLoad=false (W/L must come from the
+ *   DICOM tags before the viewport starts) and stackRetrieveOptions=null.
  *   maxNumRequests — raised to saturate hospital LAN bandwidth for 3D.
+ *
+ * This file is mounted into the OHIF container and compressed at container
+ * start: after editing it, run  docker compose restart ohif.
  */
 
 window.config = {
@@ -124,17 +125,10 @@ window.config = {
               } catch (e) { return true; }
             }
 
-            // 1. URL search param — highest priority, store for reuse
-            try {
-              var urlParams = new URLSearchParams(window.location.search);
-              var urlToken = urlParams.get('token');
-              if (urlToken) {
-                try { window.localStorage.setItem('mri_viewer_token', urlToken); } catch (e) {}
-                return { Authorization: 'Bearer ' + urlToken };
-              }
-            } catch (e) {}
+            // Never read a token from the URL: URLs end up in browser history, logs and shared
+            // links. The Angular app provides it through the cookie below.
 
-            // 2. Cookie — preferred over localStorage because Angular keeps it
+            // 1. Cookie — preferred over localStorage because Angular keeps it
             //    fresh on every token refresh (same domain, different port).
             var token;
             try {
@@ -145,7 +139,7 @@ window.config = {
               }
             } catch (e) {}
 
-            // 3. localStorage — set once by ViewerComponent ngOnInit; can go stale
+            // 2. localStorage — set once by ViewerComponent ngOnInit; can go stale
             //    if the Angular session outlives the initial OHIF page load.
             if (!token) {
               try {
@@ -154,7 +148,7 @@ window.config = {
               } catch (e) {}
             }
 
-            // 4. sessionStorage fallback
+            // 3. sessionStorage fallback
             if (!token) {
               try {
                 var ss = window.sessionStorage.getItem('mri_viewer_token');
@@ -437,12 +431,13 @@ window.config = {
 
   // ── Hotkeys (radiologist workflow) ─────────────────────────────────────────
   hotkeys: [
-    // Window/level presets — standard radiology shortcuts
-    { commandName: 'setWindowLevel', commandOptions: { windowWidth: 400, windowCenter: 40 },   label: 'W/L Soft Tissue', keys: ['1'] },
-    { commandName: 'setWindowLevel', commandOptions: { windowWidth: 1500, windowCenter: -600 }, label: 'W/L Lung',        keys: ['2'] },
+    // Window/level presets 1–5 (Lung, Mediastinum, Bone, Brain, Liver) — the same values as the
+    // CT right-click presets above.
+    { commandName: 'setWindowLevel', commandOptions: { windowWidth: 1500, windowCenter: -600 }, label: 'W/L Lung',        keys: ['1'] },
+    { commandName: 'setWindowLevel', commandOptions: { windowWidth: 350,  windowCenter: 25 },   label: 'W/L Mediastinum', keys: ['2'] },
     { commandName: 'setWindowLevel', commandOptions: { windowWidth: 2500, windowCenter: 480 },  label: 'W/L Bone',        keys: ['3'] },
     { commandName: 'setWindowLevel', commandOptions: { windowWidth: 80,   windowCenter: 40 },   label: 'W/L Brain',       keys: ['4'] },
-    { commandName: 'setWindowLevel', commandOptions: { windowWidth: 350,  windowCenter: 40 },   label: 'W/L Abdomen',     keys: ['5'] },
+    { commandName: 'setWindowLevel', commandOptions: { windowWidth: 150,  windowCenter: 30 },   label: 'W/L Liver',       keys: ['5'] },
 
     // Navigation
     { commandName: 'flipViewportHorizontal', label: 'Flip H',           keys: ['h'] },
