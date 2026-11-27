@@ -12,6 +12,8 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { DicomWebTokenService } from '../../core/services/dicomweb-token.service';
 import { DicomWebToken, IssuedDicomWebToken } from '../../core/models/dicomweb-token.model';
 
@@ -24,7 +26,7 @@ import { DicomWebToken, IssuedDicomWebToken } from '../../core/models/dicomweb-t
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, MatButtonModule, MatIconModule, MatInputModule,
             MatFormFieldModule, MatSelectModule, MatToolbarModule, MatTooltipModule,
-            MatProgressBarModule],
+            MatProgressBarModule, MatDialogModule],
   templateUrl: './slicer-access.component.html',
   styleUrl: './slicer-access.component.scss',
 })
@@ -32,8 +34,15 @@ export class SlicerAccessComponent implements OnInit {
   private readonly tokens = inject(DicomWebTokenService);
   private readonly clipboard = inject(Clipboard);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
 
+  /** Generic endpoint used by the slicer:// protocol handler (passes token as query param). */
   readonly endpoint = this.tokens.dicomWebEndpoint;
+
+  /** Full token-in-path URL for Slicer's DICOMweb Browser (no header support there). */
+  browserUrl(secret: string): string {
+    return `${window.location.origin}/api/v1/dicomweb-token/${secret}`;
+  }
   readonly lifetimes = [7, 30, 90];
 
   readonly list = signal<DicomWebToken[]>([]);
@@ -82,14 +91,19 @@ export class SlicerAccessComponent implements OnInit {
   }
 
   revoke(t: DicomWebToken): void {
-    if (!confirm(`Revoke "${t.name}"? 3D Slicer using it will lose access immediately.`)) return;
-    this.tokens.revoke(t.id).subscribe({
-      next: () => {
-        if (this.issued()?.token.id === t.id) this.issued.set(null);
-        this.snackBar.open('Token revoked', undefined, { duration: 2000 });
-        this.load();
-      },
-      error: (e: HttpErrorResponse) => this.snackBar.open(this.message(e), 'Dismiss', { duration: 5000 }),
+    this.dialog.open(ConfirmDialogComponent, {
+      data: { message: `Revoke "${t.name}"? 3D Slicer using it will lose access immediately.`, danger: true },
+      width: '420px',
+    }).afterClosed().subscribe(ok => {
+      if (!ok) return;
+      this.tokens.revoke(t.id).subscribe({
+        next: () => {
+          if (this.issued()?.token.id === t.id) this.issued.set(null);
+          this.snackBar.open('Token revoked', undefined, { duration: 2000 });
+          this.load();
+        },
+        error: (e: HttpErrorResponse) => this.snackBar.open(this.message(e), 'Dismiss', { duration: 5000 }),
+      });
     });
   }
 

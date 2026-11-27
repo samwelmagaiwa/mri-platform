@@ -1,0 +1,21 @@
+# Gitleaks configuration — MRI Platform
+# Allowlist entries are for known dev/test values that are not real secrets.
+# All production secrets must be injected via environment variables or a secrets manager.
+# See .env.example for the generation + rotation guide.
+
+[allowlist]
+  description = "dev-only test credentials and example placeholders"
+  paths = [
+    # Dev seed data — never deployed to production
+    '''^services/api/src/main/resources/db/migration/''',
+    # Documentation and examples
+    '''^\.env\.example$''',
+    '''^README\.md$''',
+    '''^CONTRIBUTING\.md$''',
+  ]
+  regexes = [
+    # Placeholder value used in .env.example generation docs
+    '''ci-only-secret-not-used-in-production-replace-before-deploy''',
+    # BCrypt hashes embedded in Flyway seed migrations (they are hashes, not passwords)
+    '''\$2[ab]\$\d+\$[A-Za-z0-9./]{53}''',
+  ]

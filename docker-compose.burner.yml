@@ -1,0 +1,17 @@
+# Real optical drive for patient disc burning (Linux production host only).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.burner.yml up -d api
+#
+# Needs in .env: BURNER_MODE=xorriso, BURNER_DRIVES=/dev/sr0 (comma-separated for more
+# drives; add one `devices` line per drive) and BURNER_DEVICE_GID (getent group cdrom).
+# Docker Desktop on Windows/macOS cannot pass an optical drive into a container: use
+# BURNER_MODE=simulated there. See docs/runbook.md "Disc burner".
+services:
+  api:
+    devices:
+      - /dev/sr0:/dev/sr0
+    group_add:
+      - "${BURNER_DEVICE_GID:-24}"   # lets the non-root API user open the drive
+    # Optional portable viewer copied onto each disc (set BURNER_VIEWER_DIR=/opt/disc-viewer):
+    # volumes:
+    #   - /opt/mnh/disc-viewer:/opt/disc-viewer:ro

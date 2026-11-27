@@ -1,0 +1,33 @@
+modules:
+
+  # HTTP/HTTPS probe — checks the platform responds and the TLS cert is valid.
+  http_2xx:
+    prober: http
+    timeout: 10s
+    http:
+      valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+      valid_status_codes: []        # defaults to 2xx
+      method: GET
+      follow_redirects: true
+      tls_config:
+        insecure_skip_verify: false   # cert validation on — alerts if cert expired/self-signed
+
+  # HTTPS with self-signed certs (dev/staging where we generate our own CA).
+  # Cert expiry is still checked via probe_ssl_earliest_cert_expiry.
+  https_selfsigned:
+    prober: http
+    timeout: 10s
+    http:
+      valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+      valid_status_codes: [200, 301, 302, 401, 403]
+      method: GET
+      follow_redirects: false
+      tls_config:
+        insecure_skip_verify: true    # cert chain may be self-signed; expiry still checked
+
+  # TCP probe used for DICOM C-ECHO reachability.
+  # (blackbox_exporter has no native DICOM module; TCP dial is a reliable proxy for
+  # scanner availability — if the port is closed, C-ECHO will fail too.)
+  tcp_connect:
+    prober: tcp
+    timeout: 5s

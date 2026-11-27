@@ -1,18 +1,26 @@
+# syntax=docker/dockerfile:1
 # ── Stage 1: Build Angular app ────────────────────────────────────────────────
 FROM node:20-alpine AS build
 WORKDIR /app
 
-# lmdb (transitive dep via @angular-devkit) requires native compilation
+# lmdb (transitive dep via @angular-devkit) may need native compilation on musl
 RUN apk add --no-cache python3 make g++
 
-COPY package*.json ./
-# Delete the Windows-generated lock file so npm re-resolves for linux/musl
-# (fixes missing @rollup/rollup-linux-x64-musl optional dependency)
-RUN npm config set fetch-timeout 300000 \
+# Registry to download from. The lock file's checksums are verified whatever the source, so a
+# mirror of the official registry is safe where registry.npmjs.org is blocked, e.g.
+# NPM_REGISTRY=https://registry.yarnpkg.com/ in .env.
+ARG NPM_REGISTRY=https://registry.npmjs.org/
+
+COPY package.json package-lock.json ./
+# Reproducible install of exactly the lock file's versions. The lock lists the native builds for
+# every platform (linux/musl included), so nothing is re-resolved here. The cache mount keeps
+# downloaded packages between builds, so a rebuild does not fetch them again.
+RUN --mount=type=cache,target=/root/.npm \
+    npm config set fetch-retries 5 \
  && npm config set fetch-retry-mintimeout 20000 \
  && npm config set fetch-retry-maxtimeout 120000 \
- && rm -f package-lock.json \
- && npm install --no-audit --no-fund
+ && npm config set fetch-timeout 300000 \
+ && npm ci --registry="$NPM_REGISTRY" --no-audit --no-fund
 
 COPY . .
 RUN npm run build
@@ -39,6 +47,7 @@ RUN printf '%s\n' \
     '    index index.html;' \
     '    location = /index.html { add_header Cache-Control "no-cache" always; }' \
     '    location ~* "-[A-Z0-9]{8}\.(js|css)$" { add_header Cache-Control "public, max-age=31536000, immutable" always; }' \
+    '    location /assets/ { try_files $uri =404; }' \
     '    location / { try_files $uri $uri/ /index.html; }' \
     '    location /health { return 200 "ok"; add_header Content-Type text/plain; }' \
     '}' \

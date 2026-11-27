@@ -1,41 +1,46 @@
-:host { display: block; max-width: 1200px; margin: 0 auto; }
-
-.rt-toolbar {
-  gap: 10px;
-  background: var(--surface, #fff);
-  color: var(--brand-accent, #5c6bc0);
-  border-radius: 6px 6px 0 0;
-  margin-bottom: 16px;
-  h1 { font-size: 1.1rem; font-weight: 600; }
-  .spacer { flex: 1; }
-}
-
-.rt-form-card { margin-bottom: 20px; }
-.rt-form { display: grid; grid-template-columns: 1fr 220px; gap: 12px; }
-.rt-name { grid-column: 1; }
-.rt-body { grid-column: 1 / -1; }
+@use '../../shared/styles/responsive-table';
 
 .rt-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  // min(…, 100%): a single full-width column on phones narrower than 340 px
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
   gap: 16px;
 }
 
-.rt-card .rt-preview {
-  font-size: .78rem;
-  white-space: pre-wrap;
-  max-height: 120px;
-  overflow: hidden;
-  color: #546e7a;
+.rt-card {
+  border: 1px solid #dde3ee;
+  border-radius: 6px;
+  padding: 14px 16px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  &__head {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  &__name  { font-weight: 600; color: #263238; font-size: .92rem; flex: 1; }
+  &__preview {
+    font-family: 'Cascadia Mono', Consolas, monospace;
+    font-size: .78rem;
+    color: #546e7a;
+    background: #f5f7fb;
+    border: 1px solid #e3e8f0;
+    border-radius: 4px;
+    padding: 10px 12px;
+    margin: 0;
+    max-height: 120px;
+    overflow: hidden;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  &__actions { justify-content: flex-end; }
 }
 
-.modality-chip {
-  background: #e8eaf6;
-  color: #3f51b5;
-  padding: 2px 8px;
-  border-radius: 10px;
-  font-size: .75rem;
-  font-weight: 600;
+.rt-empty {
+  grid-column: 1 / -1;
+  display: flex; flex-direction: column; align-items: center;
+  padding: 48px 16px; color: #90a4ae;
+  mat-icon { font-size: 40px; width: 40px; height: 40px; opacity: .45; margin-bottom: 8px; }
+  p { margin: 0; }
 }
-
-.empty-msg { color: #90a4ae; text-align: center; padding: 32px; }

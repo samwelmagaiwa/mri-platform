@@ -14,7 +14,6 @@ import mnh.mri.study.entity.StudyStatus;
 import mnh.mri.study.repository.StudyRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.server.ResponseStatusException;
@@ -34,14 +33,22 @@ class StudyPriorityTest {
   @Mock mnh.mri.fhir.FhirService fhirService;
   @Mock mnh.mri.webhook.OrthancClient orthancClient;
 
-  @InjectMocks StudyService studyService;
+  StudyService studyService;
+
+  // Built explicitly: @InjectMocks would pass null for the Optional<PhiMasker> parameter.
+  @org.junit.jupiter.api.BeforeEach
+  void setUp() {
+    studyService = new StudyService(studyRepo, seriesRepo, clinicianAccessRepo, fhirService,
+        analysisJobRepo, suggestedRegionRepo, assignmentRepo, reportRepo, orthancClient,
+        worklistSse, notificationService, java.util.Optional.empty());
+  }
 
   @Test
   void setPriority_updatesStudyAndSavesIt() {
     UUID studyId = UUID.randomUUID();
     Study study = new Study();
     study.setId(studyId);
-    study.setStatus(StudyStatus.NEW);
+    study.setStatus(StudyStatus.RECEIVED);
     study.setPriority(StudyPriority.ROUTINE);
     given(studyRepo.findById(studyId)).willReturn(Optional.of(study));
     given(studyRepo.save(any())).willAnswer(inv -> inv.getArgument(0));
@@ -67,7 +74,7 @@ class StudyPriorityTest {
     UUID studyId = UUID.randomUUID();
     Study study = new Study();
     study.setId(studyId);
-    study.setStatus(StudyStatus.NEW);
+    study.setStatus(StudyStatus.RECEIVED);
     given(studyRepo.findById(studyId)).willReturn(Optional.of(study));
     given(studyRepo.save(any())).willAnswer(inv -> inv.getArgument(0));
 

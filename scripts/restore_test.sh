@@ -7,57 +7,62 @@
 
 set -euo pipefail
 
+# Same settings as backup.sh (POSTGRES_USER etc.), also when run from cron.
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ -f "$REPO_ROOT/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$REPO_ROOT/.env"
+  set +a
+fi
+
 BACKUP_PATH="${1:?Usage: $0 <backup_directory>}"
-TEST_DB="mri_platform_restore_test"
 START_TIME=$(date +%s)
 
 echo "[$(date -u)] Starting restore drill from: $BACKUP_PATH"
 
-# ── PostgreSQL restore ─────────────────────────────────────────────────────────
-DUMP_FILE="$BACKUP_PATH/postgres.dump"
-GPG_FILE="$BACKUP_PATH/postgres.dump.gpg"
+# ── PostgreSQL restore (application database + Orthanc index) ────────────────
+# restore_dump <dump name> <test database> <verification SQL>
+restore_dump() {
+  local name="$1" test_db="$2" verify_sql="$3"
+  local dump_file="$BACKUP_PATH/$name"
+  local gpg_file="$BACKUP_PATH/$name.gpg"
+  local decrypted="$BACKUP_PATH/${name%.dump}_decrypted.dump"
 
-if [[ -f "$GPG_FILE" ]]; then
-  echo "  Decrypting PostgreSQL backup..."
-  gpg --decrypt "$GPG_FILE" > "$BACKUP_PATH/postgres_decrypted.dump"
-  DUMP_FILE="$BACKUP_PATH/postgres_decrypted.dump"
+  if [[ -f "$gpg_file" ]]; then
+    echo "  Decrypting $name..."
+    gpg --decrypt "$gpg_file" > "$decrypted"
+    dump_file="$decrypted"
+  fi
+  if [[ ! -f "$dump_file" ]]; then
+    echo "ERROR: $name not found in $BACKUP_PATH" >&2
+    exit 1
+  fi
+
+  echo "  Restoring $name to test database: $test_db"
+  docker exec mri_postgres psql -U "${POSTGRES_USER:-mri_app}"     -c "DROP DATABASE IF EXISTS $test_db;" postgres
+  docker exec mri_postgres psql -U "${POSTGRES_USER:-mri_app}"     -c "CREATE DATABASE $test_db;" postgres
+  docker cp "$dump_file" mri_postgres:/tmp/restore_test.dump
+  docker exec mri_postgres pg_restore     -U "${POSTGRES_USER:-mri_app}"     -d "$test_db"     --no-owner     /tmp/restore_test.dump
+
+  echo "  Verifying $test_db..."
+  docker exec mri_postgres psql -U "${POSTGRES_USER:-mri_app}" -d "$test_db" -c "$verify_sql"
+
+  docker exec mri_postgres psql -U "${POSTGRES_USER:-mri_app}"     -c "DROP DATABASE $test_db;" postgres
+  docker exec mri_postgres rm -f /tmp/restore_test.dump
+  [[ -f "$decrypted" ]] && rm "$decrypted"
+  return 0
+}
+
+restore_dump postgres.dump mri_platform_restore_test   "ANALYZE; SELECT relname AS table_name, n_live_tup AS rows FROM pg_stat_user_tables WHERE n_live_tup > 0 ORDER BY relname;"
+
+# Orthanc index: resource counts per level (0 patient, 1 study, 2 series, 3 instance)
+# should match the live Orthanc's /statistics at backup time.
+if [[ -f "$BACKUP_PATH/orthanc_index.dump" || -f "$BACKUP_PATH/orthanc_index.dump.gpg" ]]; then
+  restore_dump orthanc_index.dump orthanc_restore_test     "SELECT resourcetype, count(*) FROM resources GROUP BY resourcetype ORDER BY resourcetype;"
+else
+  echo "  WARNING: no orthanc_index.dump in this backup (taken before the PostgreSQL index)."
 fi
-
-if [[ ! -f "$DUMP_FILE" ]]; then
-  echo "ERROR: No PostgreSQL dump found in $BACKUP_PATH" >&2
-  exit 1
-fi
-
-echo "  Restoring PostgreSQL to test database: $TEST_DB"
-
-docker exec mri_postgres psql \
-  -U "${POSTGRES_USER:-mri_app}" \
-  -c "DROP DATABASE IF EXISTS $TEST_DB;" postgres
-
-docker exec mri_postgres psql \
-  -U "${POSTGRES_USER:-mri_app}" \
-  -c "CREATE DATABASE $TEST_DB;" postgres
-
-docker cp "$DUMP_FILE" mri_postgres:/tmp/restore_test.dump
-
-docker exec mri_postgres pg_restore \
-  -U "${POSTGRES_USER:-mri_app}" \
-  -d "$TEST_DB" \
-  --no-owner \
-  /tmp/restore_test.dump
-
-# Verify row counts match production
-echo "  Verifying row counts..."
-docker exec mri_postgres psql -U "${POSTGRES_USER:-mri_app}" -d "$TEST_DB" \
-  -c "SELECT schemaname, tablename, n_live_tup FROM pg_stat_user_tables ORDER BY tablename;"
-
-# Clean up test database
-docker exec mri_postgres psql \
-  -U "${POSTGRES_USER:-mri_app}" \
-  -c "DROP DATABASE $TEST_DB;" postgres
-
-docker exec mri_postgres rm -f /tmp/restore_test.dump
-[[ -f "$BACKUP_PATH/postgres_decrypted.dump" ]] && rm "$BACKUP_PATH/postgres_decrypted.dump"
 
 # ── Elapsed time check (RTO = 4 hours) ────────────────────────────────────────
 END_TIME=$(date +%s)

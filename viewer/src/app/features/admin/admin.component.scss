@@ -107,7 +107,7 @@
   .role-picker-label {
     display: block;
     font-size: .75rem;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: .06em;
     text-transform: uppercase;
     color: #5f6578;
@@ -187,7 +187,166 @@
 
   &.role-admin       { background: rgba(239, 83, 80, .14);   color: #c62828; }
   &.role-radiologist { background: rgba(92, 107, 192, .16);  color: #3949ab; }
+  &.role-hod         { background: rgba(2, 136, 209, .16);   color: #01579b; }
   &.role-technician  { background: rgba(38, 166, 154, .16);  color: #00796b; }
   &.role-ml          { background: rgba(171, 71, 188, .14);  color: #7b1fa2; }
   &.role-other       { background: rgba(255, 167, 38, .18);  color: #e65100; }
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+// ── Toolbar button active state (Access Rights toggle) ────────────────────
+.header-btn.btn-active {
+  background: rgba(50, 126, 189, .15);
+  border-color: #327ebd;
+  color: #327ebd;
+}
+
+// ── Role Permissions Panel (inline, inside .table-holder) ─────────────────
+.perm-panel {
+  border-top: 1px solid #dde4f0;
+  background: #f9fafc;
+}
+
+.perm-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 6px 16px;
+  background: #f0f4fb;
+  border-bottom: 1px solid #dde4f0;
+}
+
+.perm-save-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .8rem;
+  height: 32px;
+  line-height: 32px;
+  padding: 0 14px;
+  border-color: #327ebd;
+  color: #327ebd;
+
+  mat-spinner { display: inline-block; }
+}
+
+// "Saved" flash inside the panel toolbar
+.saved-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #2e7d32;
+  font-size: .82rem;
+  animation: fade-in-out 3s ease forwards;
+
+  mat-icon { font-size: 18px; width: 18px; height: 18px; color: #66bb6a; }
+}
+
+.perm-scroll {
+  overflow-x: auto;
+  overflow-y: auto;
+  max-height: calc(100vh - 200px);
+  -webkit-overflow-scrolling: touch;
+
+  // Sticky column header — stays visible while body rows scroll
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #f5f7fb;
+    box-shadow: 0 1px 0 #dde3ee;
+  }
+}
+
+// The perm matrix re-uses .rtable but with custom column widths and cell styles.
+.perm-table {
+  table-layout: auto;
+
+  .col-module {
+    min-width: 240px;
+  }
+
+  .col-role {
+    width: 110px;
+    text-align: center;
+
+    &.col-role-locked { background: rgba(50, 126, 189, .04); }
+  }
+
+  .perm-section-row td.perm-section {
+    padding: 7px 12px 4px;
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: #90a4ae;
+    background: #f9fafb;
+    border-top: 1px solid #eceff1;
+    text-align: left;
+  }
+
+  .perm-row {
+    .col-module {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-align: left;
+    }
+  }
+}
+
+.perm-row-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  color: #90a4ae;
+  flex-shrink: 0;
+}
+
+// Toggleable permission cell button
+.perm-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: background .15s, transform .1s;
+
+  mat-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    color: #cfd8dc;
+    transition: color .15s;
+  }
+
+  &.perm-on mat-icon { color: #2e7d32; }
+
+  &:not(.perm-locked):hover {
+    background: rgba(50, 126, 189, .1);
+    mat-icon { color: #327ebd; }
+    &.perm-on mat-icon { color: #ef5350; }
+  }
+
+  &.perm-locked {
+    cursor: default;
+    mat-icon { color: #2e7d32 !important; }
+  }
+}
+
+@keyframes fade-in-out {
+  0%   { opacity: 0; }
+  10%  { opacity: 1; }
+  80%  { opacity: 1; }
+  100% { opacity: 0; }
 }

@@ -1,9 +1,13 @@
-import { Component, DestroyRef, inject, computed, signal, ViewChild } from '@angular/core';
+import { Component, DestroyRef, effect, inject, computed, signal, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { NavigationEnd, Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
-import { filter } from 'rxjs';
+import { filter, interval } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
+import { StudyService } from '../../../core/services/study.service';
+import { HisWorklistStateService } from '../../../core/services/his-worklist-state.service';
+import { ModalityCount } from '../../../core/models/study.model';
 import { MatSidenavModule, MatSidenav } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatIconModule } from '@angular/material/icon';
@@ -12,6 +16,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../../core/auth/auth.service';
+import { PermissionsService } from '../../../core/services/permissions.service';
 
 interface NavItem {
   label: string;
@@ -19,10 +24,36 @@ interface NavItem {
   route: string;
   /** Section heading shown above this item (expanded sidebar only). */
   section?: string;
+  /** Count shown on the item (e.g. open critical results); hidden when 0. */
+  badge?: number;
+  /** Red badge when something is overdue. */
+  badgeAlert?: boolean;
 }
 
 /** Below this width the sidebar collapses to the icon-only rail. */
 const COMPACT_QUERY = '(max-width: 960px)';
+
+/** Routes that map 1-to-1 to a permission feature key.
+ *  When a user is already on one of these pages and the permission is revoked,
+ *  the shell redirects them away immediately. */
+const GUARDED_ROUTES: { prefix: string; feature: string }[] = [
+  { prefix: '/dashboard',        feature: 'statistics_dashboard' },
+  { prefix: '/monitoring',       feature: 'platform_monitoring'  },
+  { prefix: '/critical-results', feature: 'critical_results'     },
+  { prefix: '/scanner-worklist', feature: 'scanner_worklist'     },
+  { prefix: '/report-templates', feature: 'report_templates'     },
+  { prefix: '/fhir-orders',      feature: 'fhir_orders'          },
+  { prefix: '/research-exports', feature: 'research_export'      },
+  { prefix: '/models',           feature: 'ai_models'            },
+  { prefix: '/ai-analytics',     feature: 'ai_analytics'         },
+  { prefix: '/upload',           feature: 'upload_studies'       },
+  { prefix: '/admin',            feature: 'user_management'      },
+  { prefix: '/departments',      feature: 'departments'          },
+  { prefix: '/dicom-nodes',      feature: 'dicom_nodes'          },
+  { prefix: '/audit',            feature: 'audit_log'            },
+  { prefix: '/clinician-portal', feature: 'clinician_portal'    },
+  { prefix: '/peer-reviews',     feature: 'peer_review'         },
+];
 
 @Component({
   selector: 'app-shell',
@@ -45,12 +76,36 @@ const COMPACT_QUERY = '(max-width: 960px)';
 })
 export class ShellComponent {
   private readonly auth = inject(AuthService);
+  private readonly permSvc = inject(PermissionsService);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly studyService = inject(StudyService);
+  private readonly hisState = inject(HisWorklistStateService);
+  private readonly http = inject(HttpClient);
+
+  /** Open / overdue critical results, for the sidebar badge (radiologists and admins). */
+  readonly criticalSummary = signal<{ open: number; overdue: number }>({ open: 0, overdue: 0 });
 
   /** Pages that take over the whole window (the OHIF viewer) — hide the sidebar there. */
   readonly fullscreen = signal(isFullscreenUrl(this.router.url));
+
+  readonly isOnWorklist = signal(this.router.url.startsWith('/worklist'));
+  readonly worklistExpanded = signal(false);
+  readonly modalityCounts = signal<ModalityCount[]>([]);
+  readonly currentModality = signal('ALL');
+
+  /** Map: modality group name → count of pending/accepted HIS orders for that group. */
+  readonly hisCountsByGroup = computed(() => {
+    const byCode = this.hisState.pendingByCode();
+    const counts = new Map<string, number>();
+    for (const m of this.modalityCounts()) {
+      if (!m.dicomCodes?.length) continue;
+      const n = m.dicomCodes.reduce((s, c) => s + (byCode.get(c) ?? 0), 0);
+      if (n > 0) counts.set(m.group, n);
+    }
+    return counts;
+  });
 
   @ViewChild('sidenav') sidenav!: MatSidenav;
 
@@ -65,7 +120,7 @@ export class ShellComponent {
   /** Main role shown under the avatar. */
   readonly primaryRole = computed<string>(() => {
     const roles = this.userRoles();
-    const order = ['ADMIN', 'RADIOLOGIST', 'ML_ENGINEER', 'TECHNICIAN', 'CLINICIAN'];
+    const order = ['ADMIN', 'RADIOLOGY_HOD', 'RADIOLOGIST', 'ML_ENGINEER', 'TECHNICIAN', 'CLINICIAN'];
     return order.find(r => roles.includes(r)) ?? roles[0] ?? '';
   });
 
@@ -81,7 +136,82 @@ export class ShellComponent {
         filter((e): e is NavigationEnd => e instanceof NavigationEnd),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(e => this.fullscreen.set(isFullscreenUrl(e.urlAfterRedirects)));
+      .subscribe(e => {
+        this.fullscreen.set(isFullscreenUrl(e.urlAfterRedirects));
+        const onWorklist = e.urlAfterRedirects.startsWith('/worklist');
+        this.isOnWorklist.set(onWorklist);
+        if (onWorklist) {
+          this.worklistExpanded.set(true);
+          this.loadModalityCounts();
+        }
+      });
+
+    if (this.router.url.startsWith('/worklist')) {
+      this.worklistExpanded.set(true);
+      this.loadModalityCounts();
+    }
+
+    interval(30000).pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (this.worklistExpanded()) this.loadModalityCounts();
+        this.loadCriticalSummary();
+      });
+    this.loadCriticalSummary();
+    // Load stored permissions so sidebar reacts to admin-configured access
+    this.permSvc.load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+
+    // Redirect away from the current page if its permission is revoked after a save.
+    // Runs every time _permissions updates (tracked through the canAccess closure).
+    effect(() => {
+      const can = this.permSvc.canAccess();
+      if (!this.permSvc.loaded()) return;
+      const url = this.router.url;
+      const match = GUARDED_ROUTES.find(r => url.startsWith(r.prefix));
+      if (match && !can(match.feature)) {
+        // Fall back to the first accessible nav item, or /worklist as a safe default.
+        const fallback = this.navItems()[0]?.route ?? '/worklist';
+        this.router.navigate([fallback]);
+      }
+    });
+  }
+
+  private loadCriticalSummary(): void {
+    const roles = this.userRoles();
+    if (!roles.includes('ADMIN') && !roles.includes('RADIOLOGIST')) return;
+    this.http.get<{ open: number; overdue: number }>('/api/v1/critical-results/summary')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: s => this.criticalSummary.set(s), error: () => { /* badge keeps last value */ } });
+  }
+
+  private loadModalityCounts(): void {
+    this.studyService.getModalityCounts()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: (counts) => this.modalityCounts.set(counts) });
+  }
+
+  toggleWorklistExpand(): void {
+    this.worklistExpanded.update(v => !v);
+  }
+
+  navigateWorklist(): void {
+    if (!this.sidenavOpen()) {
+      // Rail mode: expand the sidebar so the sub-menu becomes visible
+      this.sidenavOpen.set(true);
+      this.worklistExpanded.set(true);
+      return;
+    }
+    this.currentModality.set('ALL');
+    this.router.navigate(['/worklist']);
+  }
+
+  selectModality(m: ModalityCount): void {
+    this.currentModality.set(m.group);
+    const codes = m.dicomCodes?.join(',') ?? '';
+    if (codes) {
+      this.router.navigate(['/worklist'], { queryParams: { modality: codes } });
+    } else {
+      this.router.navigate(['/worklist']);
+    }
   }
 
   toggleSidenav(): void {
@@ -97,35 +227,64 @@ export class ShellComponent {
   }
 
   readonly navItems = computed<NavItem[]>(() => {
-    const roles = this.userRoles();
+    const can = this.permSvc.canAccess();
+    const c = this.criticalSummary();
+    const isAdmin = this.userRoles().includes('ADMIN');
     const items: NavItem[] = [];
-    if (roles.includes('ADMIN')) {
-      items.push({ label: 'Dashboard', icon: 'dashboard', route: '/dashboard', section: 'Overview' });
-    }
-    items.push({ label: 'Worklist',    icon: 'list',          route: '/worklist',
-                 section: roles.includes('ADMIN') ? undefined : 'Clinical' });
-    // Clinical workflow items (all authenticated users)
-    items.push(
-      { label: 'Report Templates', icon: 'description',    route: '/report-templates', section: 'Clinical' },
-      { label: 'FHIR Orders',      icon: 'medication',     route: '/fhir-orders' },
-      { label: 'Research Export',  icon: 'science',        route: '/research-exports' },
-      { label: 'Notifications',    icon: 'notifications',  route: '/notifications' },
-    );
-    if (roles.includes('ADMIN') || roles.includes('ML_ENGINEER')) {
-      items.push({ label: 'AI Models',    icon: 'memory',      route: '/models',       section: 'AI' });
-      items.push({ label: 'AI Analytics', icon: 'analytics',   route: '/ai-analytics' });
-    }
-    if (roles.includes('ADMIN') || roles.includes('TECHNICIAN')) {
-      items.push({ label: 'Upload',       icon: 'cloud_upload', route: '/upload' });
-    }
-    if (roles.includes('ADMIN')) {
-      items.push(
-        { label: 'User Admin',  icon: 'people',       route: '/admin',        section: 'Administration' },
-        { label: 'Departments', icon: 'business',     route: '/departments' },
-        { label: 'DICOM Nodes', icon: 'wifi',         route: '/dicom-nodes' },
-        { label: 'Audit Log',   icon: 'assignment',   route: '/audit' },
-      );
-    }
+
+    if (can('statistics_dashboard'))
+      items.push({ label: 'Statistics', icon: 'insights',      route: '/dashboard',  section: 'Overview' });
+    if (can('platform_monitoring'))
+      items.push({ label: 'Monitoring', icon: 'monitor_heart', route: '/monitoring' });
+
+    if (can('worklist'))
+      items.push({ label: 'Worklist', icon: 'list', route: '/worklist',
+                   section: isAdmin ? undefined : 'Clinical' });
+
+    if (can('critical_results'))
+      items.push({ label: 'Critical Results', icon: 'priority_high', route: '/critical-results',
+                   section: isAdmin ? undefined : 'Clinical',
+                   badge: c.open, badgeAlert: c.overdue > 0 });
+
+    if (can('scanner_worklist'))
+      items.push({ label: 'Scanner Worklist', icon: 'event_note', route: '/scanner-worklist' });
+
+    if (can('report_templates'))
+      items.push({ label: 'Report Templates', icon: 'description', route: '/report-templates',
+                   section: isAdmin ? undefined : 'Clinical' });
+
+    if (can('fhir_orders'))
+      items.push({ label: 'FHIR Orders', icon: 'medication', route: '/fhir-orders' });
+
+    if (can('research_export'))
+      items.push({ label: 'Research Export', icon: 'science', route: '/research-exports' });
+
+    if (can('ai_models'))
+      items.push({ label: 'AI Models',    icon: 'memory',    route: '/models',       section: 'AI' });
+    if (can('ai_analytics'))
+      items.push({ label: 'AI Analytics', icon: 'analytics', route: '/ai-analytics' });
+
+    if (can('upload_studies'))
+      items.push({ label: 'Upload', icon: 'cloud_upload', route: '/upload' });
+
+    if (can('clinician_portal'))
+      items.push({ label: 'My Patients', icon: 'people_outline', route: '/clinician-portal',
+                   section: isAdmin ? undefined : 'Clinical' });
+
+    if (can('peer_review'))
+      items.push({ label: 'Peer Reviews', icon: 'rate_review', route: '/peer-reviews',
+                   section: isAdmin ? undefined : 'Clinical' });
+
+    if (can('user_management'))
+      items.push({ label: 'User Admin',  icon: 'people',     route: '/admin',        section: 'Administration' });
+    if (can('departments'))
+      items.push({ label: 'Departments', icon: 'business',   route: '/departments' });
+    if (can('dicom_nodes'))
+      items.push({ label: 'DICOM Nodes', icon: 'wifi',       route: '/dicom-nodes' });
+    if (can('audit_log'))
+      items.push({ label: 'Audit Log',   icon: 'assignment', route: '/audit' });
+      items.push({ label: 'System Settings', icon: 'tune', route: '/system-settings' });
+
     return items;
   });
 }

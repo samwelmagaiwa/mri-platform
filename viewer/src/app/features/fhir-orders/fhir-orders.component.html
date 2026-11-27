@@ -1,58 +1,76 @@
-<div class="fhir-page">
-  <mat-toolbar class="fhir-toolbar">
-    <mat-icon>medication</mat-icon>
-    <h1>FHIR Orders</h1>
+<div class="table-holder">
+
+  <mat-toolbar class="table-header">
+    <mat-icon class="header-icon">medication</mat-icon>
+    <h1 class="header-title">FHIR Orders</h1>
     <span class="spacer"></span>
-    <mat-button-toggle-group [value]="viewMode()" (change)="onModeChange($event.value)">
+    <mat-button-toggle-group [value]="viewMode()" (change)="onModeChange($event.value)" class="fhir-toggle">
       <mat-button-toggle value="all">All</mat-button-toggle>
       <mat-button-toggle value="pending">Pending</mat-button-toggle>
     </mat-button-toggle-group>
-    <button mat-icon-button (click)="load()" matTooltip="Refresh"><mat-icon>refresh</mat-icon></button>
+    <button mat-icon-button class="header-btn" (click)="load()" matTooltip="Refresh">
+      <mat-icon>refresh</mat-icon>
+    </button>
   </mat-toolbar>
 
-  @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+  @if (loading()) { <mat-progress-bar class="loading-bar" mode="indeterminate"></mat-progress-bar> }
 
-  <table class="fhir-table mat-elevation-z2">
-    <thead>
-      <tr>
-        <th>Accession #</th>
-        <th>Patient</th>
-        <th>Modality</th>
-        <th>Received</th>
-        <th>Status</th>
-        <th>Match Study</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (o of orders(); track o.id) {
+  <div class="table-container">
+    <table class="rtable">
+      <thead>
         <tr>
-          <td class="mono">{{ o.accessionNumber || '—' }}</td>
-          <td>{{ o.patientName || o.patientId || '—' }}</td>
-          <td>{{ o.modality || '—' }}</td>
-          <td class="date-col">{{ formatDate(o.receivedAt) }}</td>
-          <td><span class="fhir-status" [ngClass]="statusClass(o.status)">{{ o.status }}</span></td>
-          <td class="match-col">
-            @if (o.status === 'PENDING') {
-              <div class="match-row">
-                <mat-form-field appearance="outline" class="match-field">
-                  <input matInput [formControl]="matchStudyId" placeholder="Study UUID">
-                </mat-form-field>
-                <button mat-flat-button color="accent" [disabled]="matchingOrderId() === o.id"
-                        (click)="match(o.id)">
-                  {{ matchingOrderId() === o.id ? '…' : 'Match' }}
-                </button>
-              </div>
-            } @else {
-              <span class="muted">{{ o.matchedStudyId ? 'Matched' : '—' }}</span>
-            }
-          </td>
+          <th class="col-num">#</th>
+          <th class="cell-left">Accession #</th>
+          <th class="cell-left">Patient</th>
+          <th>Modality</th>
+          <th class="col-date">Received</th>
+          <th>Status</th>
+          <th class="col-match">Match Study</th>
         </tr>
-      }
-      @empty {
-        @if (!loading()) {
-          <tr><td colspan="6" class="empty-cell">No orders found.</td></tr>
+      </thead>
+      <tbody>
+        @for (o of orders(); track o.id; let i = $index) {
+          <tr>
+            <td class="col-num" data-label="#">{{ i + 1 }}</td>
+            <td class="cell-left mono" data-label="Accession #">{{ o.accessionNumber || '—' }}</td>
+            <td class="cell-left cell-strong" data-label="Patient">{{ o.patientName || o.patientId || '—' }}</td>
+            <td data-label="Modality">
+              @if (o.modality) { <span class="mod-chip">{{ o.modality }}</span> }
+              @else { <span class="muted">—</span> }
+            </td>
+            <td class="col-date" data-label="Received">{{ formatDate(o.receivedAt) }}</td>
+            <td data-label="Status">
+              <span class="status-pill" [ngClass]="statusClass(o.status)">
+                <span class="dot"></span>{{ o.status }}
+              </span>
+            </td>
+            <td class="col-match" data-label="Match">
+              @if (o.status === 'PENDING') {
+                <div class="match-row">
+                  <mat-form-field appearance="outline" class="match-field">
+                    <input matInput [formControl]="matchStudyId" placeholder="Study UUID">
+                  </mat-form-field>
+                  <button mat-flat-button color="primary" [disabled]="matchingOrderId() === o.id"
+                          (click)="match(o.id)">
+                    {{ matchingOrderId() === o.id ? '…' : 'Match' }}
+                  </button>
+                </div>
+              } @else {
+                <span class="muted">{{ o.matchedStudyId ? 'Matched' : '—' }}</span>
+              }
+            </td>
+          </tr>
         }
-      }
-    </tbody>
-  </table>
+        @empty {
+          <tr class="empty-row">
+            <td colspan="7">
+              <mat-icon>medication</mat-icon>
+              <p>No orders found.</p>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
 </div>

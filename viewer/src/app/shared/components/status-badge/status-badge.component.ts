@@ -13,6 +13,7 @@ const STATUS_CONFIG: Record<StudyStatus, StatusMeta> = {
   PROCESSING:       { label: 'Retrieving…',   color: '#ff9800', bg: 'rgba(255,152,0,.12)',  pulsing: true },
   RECEIVED:         { label: 'Received',       color: '#42a5f5', bg: 'rgba(66,165,245,.12)' },
   ASSIGNED:         { label: 'Assigned',       color: '#ffa726', bg: 'rgba(255,167,38,.12)' },
+  IN_PROGRESS:      { label: 'Scanning…',     color: '#ff6f00', bg: 'rgba(255,111,0,.12)',  pulsing: true },
   IN_REVIEW:        { label: 'In Review',      color: '#5c6bc0', bg: 'rgba(92,107,192,.12)' },
   ANALYSIS_PENDING: { label: 'AI Pending',     color: '#ab47bc', bg: 'rgba(171,71,188,.12)' },
   PENDING_REVIEW:   { label: 'Pending Review', color: '#26a69a', bg: 'rgba(38,166,154,.12)' },

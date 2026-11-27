@@ -132,6 +132,9 @@ async def _write_overlays(by_series: dict[str, overlay.SeriesOverlay], work, reg
                 "overlay_series_uid": info["overlay_series_uid"],
                 "source_series_uid": info["source_series_uid"],
                 "legend": public,
+                # Grey-level window the overlay was drawn with, so viewers can show the
+                # original slice the same way: [centre, width], or None (MR percentile window).
+                "overlay_window": list(ov.window) if ov.window else None,
             })
             if linked:
                 r.geometry["color"] = linked[0]["color"]

@@ -90,6 +90,16 @@
             <artifactId>spring-boot-starter-webflux</artifactId>
         </dependency>
 
+        <!-- ── Apache HttpClient5 — pooled connections for OrthancClient ──────
+             RestTemplateBuilder auto-detects httpclient5 on the classpath and
+             switches from SimpleClientHttpRequestFactory to the pooled
+             HttpComponentsClientHttpRequestFactory. -->
+        <dependency>
+            <groupId>org.apache.httpcomponents.client5</groupId>
+            <artifactId>httpclient5</artifactId>
+            <!-- version managed by Spring Boot BOM -->
+        </dependency>
+
         <!-- ── FHIR client (HAPI FHIR R4) ──────────────────────────────────── -->
         <dependency>
             <groupId>ca.uhn.hapi.fhir</groupId>
@@ -111,6 +121,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <!-- Prometheus metrics at /api/v1/prometheus (internal only; blocked at nginx) -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
         </dependency>
 
         <!-- ── OpenAPI / Swagger UI (springdoc) ────────────────────────────── -->
@@ -180,6 +195,20 @@
 
     <build>
         <plugins>
+            <!-- Explicit Lombok annotation processor path — required for Maven 3.9+ / Java 21 in Docker -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

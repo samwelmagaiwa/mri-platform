@@ -7,6 +7,64 @@
     <div class="error-banner"><mat-icon>error_outline</mat-icon>{{ e }}</div>
   }
 
+  <!-- ══ HIS · Radiology Orders Today ════════════════════════════════════════ -->
+  <div class="dash-section-header">
+    <mat-icon class="dash-section-icon">local_hospital</mat-icon>
+    <span class="dash-section-title">RADIOLOGY ORDERS TODAY</span>
+    <span class="dash-section-sub">Live from Jeeva HIS · {{ hisStat().total }} orders</span>
+    @if (hisLoading()) { <mat-progress-bar mode="indeterminate" class="his-inline-progress"></mat-progress-bar> }
+  </div>
+
+  <div class="row row-cards">
+    <a class="dashcard mat-elevation-z4" routerLink="/worklist" aria-label="Orders Today">
+      <div class="dc-icon" style="background:#f4511e"><mat-icon>assignment</mat-icon></div>
+      <div class="dc-body" style="background:#e64a19">
+        <div class="dc-num">{{ hisStat().total }}</div>
+        <div class="dc-title">ORDERS TODAY</div>
+      </div>
+    </a>
+    <a class="dashcard mat-elevation-z4" routerLink="/worklist" aria-label="Pending">
+      <div class="dc-icon" style="background:#ffa726"><mat-icon>pending_actions</mat-icon></div>
+      <div class="dc-body" style="background:#fb8c00">
+        <div class="dc-num">{{ hisStat().pending }}</div>
+        <div class="dc-title">PENDING</div>
+      </div>
+    </a>
+    <a class="dashcard mat-elevation-z4" routerLink="/worklist" aria-label="Accepted">
+      <div class="dc-icon" style="background:#4db6ac"><mat-icon>assignment_turned_in</mat-icon></div>
+      <div class="dc-body" style="background:#00897b">
+        <div class="dc-num">{{ hisStat().accepted }}</div>
+        <div class="dc-title">ACCEPTED</div>
+      </div>
+    </a>
+    <a class="dashcard mat-elevation-z4" routerLink="/worklist" aria-label="Reported or Verified">
+      <div class="dc-icon" style="background:#66bb6a"><mat-icon>task_alt</mat-icon></div>
+      <div class="dc-body" style="background:#43a047">
+        <div class="dc-num">{{ hisStat().reportedOrVerified }}</div>
+        <div class="dc-title">REPORTED / VERIFIED</div>
+      </div>
+    </a>
+  </div>
+
+  <!-- HIS modality breakdown pills -->
+  @if (hisByModality().length) {
+    <div class="his-mod-row">
+      @for (m of hisByModality(); track m.code) {
+        <a class="his-mod-pill mat-elevation-z2" routerLink="/worklist" [queryParams]="{modality: m.code}">
+          <span class="his-mod-code">{{ m.code }}</span>
+          <span class="his-mod-count">{{ m.count }}</span>
+        </a>
+      }
+    </div>
+  }
+
+  <!-- ══ PACS section header ═════════════════════════════════════════════════ -->
+  <div class="dash-section-header dash-section-header--pacs">
+    <mat-icon class="dash-section-icon">photo_library</mat-icon>
+    <span class="dash-section-title">PACS STUDIES</span>
+    <span class="dash-section-sub">Diagnostic imaging archive · {{ (total() ?? 0) | number }} studies</span>
+  </div>
+
   <!-- ══ Row 1 · KPI cards ═══════════════════════════════════════════════════ -->
   <div class="row row-cards">
     @for (c of cards(); track c.title) {
@@ -125,6 +183,12 @@
           </button>
         } @empty {
           <div class="empty small"><mat-icon>inbox</mat-icon>Nothing received yet</div>
+        }
+        @if (hasMoreStudies()) {
+          <a routerLink="/worklist" class="recent-view-all">
+            View all {{ (total() ?? 0) | number }} studies
+            <mat-icon>arrow_forward</mat-icon>
+          </a>
         }
       </div>
     </div>

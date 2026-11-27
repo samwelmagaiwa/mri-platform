@@ -96,6 +96,16 @@ public class DicomWebTokenService {
   /** One-hour, read-only token for a single study, used by "Open in 3D Slicer". */
   @Transactional
   public IssuedDicomWebTokenDto createLaunch(UUID userId, UUID studyId, String ip, String userAgent) {
+    return createLaunch(userId, studyId, List.of(), ip, userAgent);
+  }
+
+  /**
+   * Launch token limited to some series of the study (e.g. the analysed series plus
+   * the AI segmentation), so Slicer downloads only those. Empty list = whole study.
+   */
+  @Transactional
+  public IssuedDicomWebTokenDto createLaunch(
+      UUID userId, UUID studyId, List<String> seriesUids, String ip, String userAgent) {
     Study study = studyRepo.findById(studyId)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Study not found"));
     String studyUid = study.getStudyInstanceUid();
@@ -103,8 +113,11 @@ public class DicomWebTokenService {
       throw new ResponseStatusException(HttpStatus.CONFLICT,
           "The study's DICOM identity has not been read from the PACS yet; try again shortly");
     }
-    IssuedDicomWebTokenDto issued =
-        issue(userId, "3D Slicer launch", studyUid, Instant.now().plus(LAUNCH_TOKEN_LIFETIME));
+    List<String> series = seriesUids == null ? List.of()
+        : seriesUids.stream().map(String::trim).filter(s -> !s.isEmpty()).distinct().toList();
+    IssuedDicomWebTokenDto issued = issue(userId,
+        series.isEmpty() ? "3D Slicer launch" : "3D Slicer launch (" + series.size() + " series)",
+        studyUid, series, Instant.now().plus(LAUNCH_TOKEN_LIFETIME));
     auditService.log("SLICER_LAUNCH", "SUCCESS", userId, "study", studyId.toString(), ip, userAgent);
     return issued;
   }
@@ -129,6 +142,11 @@ public class DicomWebTokenService {
   }
 
   private IssuedDicomWebTokenDto issue(UUID userId, String name, String studyUid, Instant expires) {
+    return issue(userId, name, studyUid, List.of(), expires);
+  }
+
+  private IssuedDicomWebTokenDto issue(
+      UUID userId, String name, String studyUid, List<String> seriesUids, Instant expires) {
     byte[] bytes = new byte[32];
     random.nextBytes(bytes);
     String secret = TOKEN_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -139,6 +157,7 @@ public class DicomWebTokenService {
     token.setTokenHash(sha256(secret));
     token.setTokenHint(secret.substring(secret.length() - 4));
     token.setStudyUid(studyUid);
+    token.setSeriesUids(seriesUids.isEmpty() ? null : String.join(",", seriesUids));
     token.setExpiresAt(expires);
     tokenRepo.save(token);
     return new IssuedDicomWebTokenDto(DicomWebTokenDto.from(token), secret, studyUid);
@@ -158,7 +177,8 @@ public class DicomWebTokenService {
         .flatMap(t -> userRepo.findById(t.getUserId())
             .filter(u -> u.isActive() && !u.isLocked())
             .map(u -> new DicomWebTokenGrant(
-                t.getId(), u.getId(), roleNames(u), t.getStudyUid(), t.getLastUsedAt())))
+                t.getId(), u.getId(), roleNames(u), t.getStudyUid(),
+                splitSeries(t.getSeriesUids()), t.getLastUsedAt())))
         .filter(g -> g.roles().stream().anyMatch(ALLOWED_ROLES::contains));
   }
 
@@ -215,6 +235,10 @@ public class DicomWebTokenService {
     if (removed > 0) {
       log.info("Purged {} expired DICOMweb tokens", removed);
     }
+  }
+
+  private static Set<String> splitSeries(String csv) {
+    return csv == null || csv.isBlank() ? Set.of() : Set.of(csv.split(","));
   }
 
   private static List<String> roleNames(User user) {

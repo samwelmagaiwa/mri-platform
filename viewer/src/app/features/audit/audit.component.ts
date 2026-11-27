@@ -76,6 +76,7 @@ export class AuditComponent implements OnInit {
   /** Server-side sort; only the timestamp is sortable. */
   readonly sortDir = signal<'asc' | 'desc'>('desc');
   readonly showFilters = signal(true);
+  readonly exporting = signal(false);
 
   readonly activeFilterCount = () =>
     Object.values(this.filters.value).filter((v) => typeof v === 'string' && v.trim() !== '').length;
@@ -142,19 +143,48 @@ export class AuditComponent implements OnInit {
     return 'pill-grey';
   }
 
-  private load(page: number): void {
-    this.loading.set(true);
-    const v = this.filters.value;
-    let params = new HttpParams()
-      .set('page', page)
-      .set('size', this.pageSize())
-      .set('sort', `createdAt,${this.sortDir()}`);
+  /** Downloads the entries matching the current filters as CSV (max 100 000 rows, newest first). */
+  exportCsv(): void {
+    this.exporting.set(true);
+    this.http
+      .get('/api/v1/admin/audit/export', { params: this.filterParams(), responseType: 'blob' })
+      .subscribe({
+        next: (blob) => {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 10_000);
+          this.exporting.set(false);
+        },
+        error: () => {
+          this.snackBar.open('Audit export failed', 'Dismiss', { panelClass: 'snack-error' });
+          this.exporting.set(false);
+        },
+      });
+  }
 
+  /** Filter form → query parameters shared by the list and the CSV export. */
+  private filterParams(): HttpParams {
+    const v = this.filters.value;
+    let params = new HttpParams();
     if (v.userId?.trim()) params = params.set('userId', v.userId.trim());
     if (v.action?.trim()) params = params.set('action', v.action.trim());
     if (v.resourceType?.trim()) params = params.set('resourceType', v.resourceType.trim());
     if (v.dateFrom) params = params.set('from', new Date(v.dateFrom).toISOString());
     if (v.dateTo) params = params.set('to', new Date(v.dateTo + 'T23:59:59').toISOString());
+    return params;
+  }
+
+  private load(page: number): void {
+    this.loading.set(true);
+    const params = this.filterParams()
+      .set('page', page)
+      .set('size', this.pageSize())
+      .set('sort', `createdAt,${this.sortDir()}`);
 
     this.http
       .get<PageResponse<AuditLogDto>>('/api/v1/admin/audit', { params })

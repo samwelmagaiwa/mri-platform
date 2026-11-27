@@ -7,7 +7,6 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { environment } from '../../../environments/environment';
 
 interface JobStat {
   model: string;
@@ -55,7 +54,7 @@ export class AiAnalyticsComponent implements OnInit {
 
   load(): void {
     this.loading.set(true);
-    this.http.get<AiAnalytics>(`${environment.apiBaseUrl}/api/v1/analysis-jobs/analytics`).subscribe({
+    this.http.get<AiAnalytics>('/api/v1/analysis-jobs/analytics').subscribe({
       next: (d) => { this.analytics.set(d); this.loading.set(false); },
       error: () => this.loading.set(false),
     });

@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.Collection;
 import java.util.UUID;
+import mnh.mri.study.dto.ScanStartedRequest;
 import mnh.mri.study.dto.StudyCreateDto;
 import mnh.mri.study.dto.StudyDetailDto;
 import mnh.mri.study.dto.StudySummaryDto;
@@ -38,7 +39,8 @@ public class StudyController {
   @Operation(
       summary = "Get worklist",
       description =
-          "Paginated, filterable list of studies. CLINICIAN role sees only their assigned patients.")
+          "Paginated, filterable list of studies. CLINICIAN role sees only their assigned patients. "
+          + "fromDate/toDate are ISO-8601 dates (YYYY-MM-DD, UTC inclusive range).")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "Worklist page"),
     @ApiResponse(responseCode = "401", description = "Unauthenticated"),
@@ -51,6 +53,8 @@ public class StudyController {
       @RequestParam(required = false) String priority,
       @RequestParam(required = false) UUID departmentId,
       @RequestParam(required = false) String patientId,
+      @RequestParam(required = false) String fromDate,
+      @RequestParam(required = false) String toDate,
       @PageableDefault(size = 25, sort = "receivedAt", direction = Sort.Direction.DESC) Pageable pageable,
       Authentication authentication) {
 
@@ -61,7 +65,7 @@ public class StudyController {
         && !hasRole(authentication.getAuthorities(), "ROLE_TECHNICIAN");
 
     return ResponseEntity.ok(
-        studyService.getWorklist(status, modality, q, priority, departmentId, patientId, userId, clinicianOnly, pageable));
+        studyService.getWorklist(status, modality, q, priority, departmentId, patientId, fromDate, toDate, userId, clinicianOnly, pageable));
   }
 
   @Operation(summary = "Get study detail", description = "Full study with series list and FHIR status")
@@ -85,15 +89,6 @@ public class StudyController {
     return ResponseEntity.status(HttpStatus.CREATED).body(studyService.createStudy(dto));
   }
 
-  @Operation(
-      summary = "Delete study",
-      description = "Permanently deletes a study, its series, analysis jobs, reports, and Orthanc DICOM images. Admin only.")
-  @ApiResponses({
-    @ApiResponse(responseCode = "204", description = "Study and DICOM images deleted"),
-    @ApiResponse(responseCode = "401", description = "Unauthenticated"),
-    @ApiResponse(responseCode = "403", description = "Forbidden (Admin role required)"),
-    @ApiResponse(responseCode = "404", description = "Study not found"),
-  })
   @Operation(summary = "Set study priority", description = "STAT/URGENT/ROUTINE — broadcasts SSE event to connected clients")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "Priority updated"),
@@ -138,6 +133,22 @@ public class StudyController {
   public ResponseEntity<Void> deleteStudy(@PathVariable UUID id) {
     studyService.deleteStudy(id);
     return ResponseEntity.noContent().build();
+  }
+
+  @Operation(
+      summary = "Scanner scan-started notification",
+      description = "Called by the modality (or MPPS adapter) when scanning begins. "
+          + "Flips the study status to IN_PROGRESS only for the matching modality, "
+          + "without blocking other modalities' workflows.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Status updated to IN_PROGRESS"),
+    @ApiResponse(responseCode = "404", description = "Study not found for given accession number"),
+    @ApiResponse(responseCode = "409", description = "Modality mismatch or status transition not allowed"),
+  })
+  @PostMapping("/scan-started")
+  @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN')")
+  public ResponseEntity<StudySummaryDto> scanStarted(@Valid @RequestBody ScanStartedRequest request) {
+    return ResponseEntity.ok(studyService.markScanStarted(request.accessionNumber(), request.modality()));
   }
 
   private boolean hasRole(Collection<? extends GrantedAuthority> authorities, String role) {

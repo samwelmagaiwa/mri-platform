@@ -191,7 +191,7 @@ class DicomWebTokenServiceTest {
   @Test
   void studyAccessIsAuditedOncePerWindowButStoresAlways() {
     DicomWebTokenGrant grant = new DicomWebTokenGrant(
-        UUID.randomUUID(), radiologist.getId(), List.of("RADIOLOGIST"), null, Instant.now());
+        UUID.randomUUID(), radiologist.getId(), List.of("RADIOLOGIST"), null, Set.of(), Instant.now());
     String path = "/studies/" + STUDY_UID + "/series";
 
     service.recordUse(grant, "GET", path, null, null);
@@ -205,5 +205,23 @@ class DicomWebTokenServiceTest {
         eq("study"), eq(STUDY_UID), any(), any());
     // last_used_at was just set: no extra write
     verify(tokenRepo, never()).touch(any(), any());
+  }
+
+  @Test
+  void seriesScopedLaunchTokenCarriesItsSeriesIntoTheGrant() {
+    Study study = new Study();
+    study.setStudyInstanceUid(STUDY_UID);
+    UUID studyId = UUID.randomUUID();
+    when(studyRepo.findById(studyId)).thenReturn(Optional.of(study));
+
+    IssuedDicomWebTokenDto issued = service.createLaunch(
+        radiologist.getId(), studyId, List.of("1.2.3.4", " 1.2.3.9 ", "1.2.3.4"), null, null);
+    ArgumentCaptor<DicomWebToken> saved = ArgumentCaptor.forClass(DicomWebToken.class);
+    verify(tokenRepo).save(saved.capture());
+    when(tokenRepo.findByTokenHash(saved.getValue().getTokenHash())).thenReturn(Optional.of(saved.getValue()));
+
+    assertThat(saved.getValue().getSeriesUids()).isEqualTo("1.2.3.4,1.2.3.9");
+    assertThat(service.authenticate(issued.secret()).orElseThrow().seriesUids())
+        .containsExactlyInAnyOrder("1.2.3.4", "1.2.3.9");
   }
 }

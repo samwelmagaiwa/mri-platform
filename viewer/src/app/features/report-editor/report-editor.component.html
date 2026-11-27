@@ -198,6 +198,17 @@
                 </div>
               }
             </div>
+          } @else {
+            <div class="re-form__actions">
+              <button type="button" mat-flat-button class="re-btn-sign" (click)="downloadPdf()"
+                      matTooltip="Save the signed report as PDF (with verification QR code)">
+                <mat-icon>picture_as_pdf</mat-icon> Download PDF
+              </button>
+              <button type="button" mat-stroked-button class="re-btn-save" (click)="printPdf()"
+                      matTooltip="Open the signed report for printing">
+                <mat-icon>print</mat-icon> Print
+              </button>
+            </div>
           }
         </form>
 

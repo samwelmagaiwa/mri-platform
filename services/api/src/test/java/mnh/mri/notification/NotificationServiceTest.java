@@ -35,7 +35,7 @@ class NotificationServiceTest {
     User u = new User();
     u.setId(UUID.randomUUID());
     u.setEmail(email);
-    u.setEnabled(true);
+    u.setActive(true);
     return u;
   }
 
@@ -95,7 +95,9 @@ class NotificationServiceTest {
 
     Report report = new Report();
     report.setStudy(study);
-    report.setAuthorUsername("dr.osei");
+    User author = new User();
+    author.setUsername("dr.osei");
+    report.setAuthor(author);
 
     User user = enabledUser("clinician@mnh.go.tz");
 
