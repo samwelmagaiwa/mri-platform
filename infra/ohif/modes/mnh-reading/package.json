@@ -1,0 +1,18 @@
+{
+  "name": "@mnh/mode-reading",
+  "version": "3.13.15",
+  "description": "MNH Reading: OHIF viewer mode for MNH radiologists (layouts by modality and body part, DICOM Tags panel, cine player, window presets)",
+  "author": "MNH",
+  "license": "MIT",
+  "private": true,
+  "main": "src/index.js",
+  "module": "src/index.js",
+  "engines": {
+    "node": ">=24"
+  },
+  "peerDependencies": {
+    "@mnh/extension-mnh": "workspace:*",
+    "@ohif/core": "workspace:*",
+    "@ohif/mode-longitudinal": "workspace:*"
+  }
+}
