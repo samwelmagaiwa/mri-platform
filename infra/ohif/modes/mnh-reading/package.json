@@ -1,7 +1,7 @@
 {
   "name": "@mnh/mode-reading",
   "version": "3.13.15",
-  "description": "MNH Reading: OHIF viewer mode for MNH radiologists (layouts by modality and body part, labelled toolbar, window presets)",
+  "description": "MNH Reading: OHIF viewer mode for MNH radiologists (layouts by modality and body part, DICOM Tags panel, cine player, window presets)",
   "author": "MNH",
   "license": "MIT",
   "private": true,

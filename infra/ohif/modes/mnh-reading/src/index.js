@@ -3,6 +3,7 @@ import longitudinalMode, {
   extensionDependencies as viewerDependencies,
   longitudinalRoute,
 } from '@ohif/mode-longitudinal';
+import { startMnhCine } from '@mnh/extension-mnh';
 import { id } from './id';
 
 /**
@@ -12,7 +13,8 @@ import { id } from './id';
  * page customisations — toolbar groups, Blend, Export, Help, W/L menu, About card — still apply),
  * plus the MNH hanging protocols: chest CT 2×2 with 3D, brain with prior, X-ray, cine and PET/CT
  * fusion, falling back to OHIF's default layout when none matches; and a DICOM Tags panel at the
- * right, after OHIF's segmentation and measurement panels.
+ * right, after OHIF's segmentation and measurement panels; and the MNH cine player (frame stepping,
+ * 1–60 FPS, loop), opening by itself for ultrasound, angiography and multi-frame clips.
  * OHIF's plain viewer stays available as the fallback at /ohif/basic.
  */
 
@@ -38,6 +40,9 @@ const readingRoute = {
   },
 };
 
+// Undoes the cine set-up of the current visit to the mode (see onModeEnter).
+let stopMnhCine = null;
+
 const MNH_PROTOCOLS = [
   '@mnh/hp-chest-ct',
   '@mnh/hp-brain',
@@ -57,6 +62,15 @@ export const modeInstance = {
   extensions: extensionDependencies,
   hangingProtocol: MNH_PROTOCOLS,
   routes: [readingRoute],
+  onModeEnter(args) {
+    viewerInstance.onModeEnter.call(this, args);
+    stopMnhCine = startMnhCine(args.servicesManager);
+  },
+  onModeExit(args) {
+    stopMnhCine?.();
+    stopMnhCine = null;
+    viewerInstance.onModeExit.call(this, args);
+  },
 };
 
 const mode = {

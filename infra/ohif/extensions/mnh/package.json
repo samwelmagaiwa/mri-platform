@@ -1,7 +1,7 @@
 {
   "name": "@mnh/extension-mnh",
   "version": "3.13.15",
-  "description": "MNH (Muhimbili National Hospital) OHIF extension: hanging protocols and the DICOM Tags panel",
+  "description": "MNH (Muhimbili National Hospital) OHIF extension: hanging protocols, DICOM Tags panel and cine player",
   "author": "MNH",
   "license": "MIT",
   "private": true,
@@ -17,6 +17,8 @@
     "i18next": "19.9.2",
     "@cornerstonejs/core": "5.6.8",
     "dcmjs": "0.52.0",
-    "react": "18.3.1"
+    "react": "18.3.1",
+    "@cornerstonejs/tools": "5.6.8",
+    "@ohif/ui-next": "workspace:*"
   }
 }
