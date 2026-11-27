@@ -8,11 +8,11 @@ const HEADER_HTML = `
     <div class="absolute" style="position:absolute;left:0;display:flex">
       <div data-cy="return-to-work-list" style="width:60px">logo</div>
     </div>
-    <div class="left-1/2" style="position:absolute;left:600px;width:300px">tools</div>
+    <div class="left-1/2" style="position:absolute;left:600px;width:300px;margin-left:0 !important">tools</div>
   </div>`;
 
-/** Lets MutationObserver callbacks run. */
-const flush = () => new Promise<void>((resolve) => setTimeout(resolve));
+/** Lets MutationObserver callbacks and the frame the bridge batches them into run. */
+const flush = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
 
 describe('OhifHeaderBridge', () => {
   let iframe: HTMLIFrameElement;
@@ -128,6 +128,41 @@ describe('OhifHeaderBridge', () => {
     bridge.update({ findings: true, ai: 'ready', aiMenuOpen: false });
 
     expect(nav()!.classList).toContain('mnh-nav--compact');
+  });
+
+  it('moves OHIF\'s tools right when dropping the labels is not enough', () => {
+    doc.body.innerHTML = HEADER_HTML.replace('left:600px', 'left:70px');
+    bridge.attach(iframe);
+    bridge.update({ findings: true, ai: 'ready', aiMenuOpen: false });
+
+    const tools = doc.querySelector<HTMLElement>('.left-1\\/2')!;
+    expect(nav()!.classList).toContain('mnh-nav--compact');
+    expect(parseFloat(tools.style.getPropertyValue('translate'))).toBeGreaterThan(0);
+    expect(nav()!.getBoundingClientRect().right).toBeLessThanOrEqual(tools.getBoundingClientRect().left);
+  });
+
+  it('fits again when OHIF\'s tools appear after the buttons', async () => {
+    doc.body.innerHTML = HEADER_HTML.replace(/<div class="left-1\/2"[^>]*>tools<\/div>/, '');
+    bridge.attach(iframe);
+    bridge.update({ findings: true, ai: 'ready', aiMenuOpen: false });
+    expect(nav()!.classList).not.toContain('mnh-nav--compact');
+
+    const tools = doc.createElement('div');
+    tools.className = 'left-1/2';
+    tools.style.cssText = 'position:absolute;left:150px;width:300px';
+    doc.querySelector('.relative')!.append(tools);
+    await flush();
+
+    expect(nav()!.classList).toContain('mnh-nav--compact');
+  });
+
+  it('puts OHIF\'s tools back on detach', () => {
+    doc.body.innerHTML = HEADER_HTML.replace('left:600px', 'left:70px');
+    bridge.attach(iframe);
+    bridge.update({ findings: true, ai: 'ready', aiMenuOpen: false });
+    bridge.detach();
+
+    expect(doc.querySelector<HTMLElement>('.left-1\\/2')!.style.getPropertyValue('translate')).toBe('');
   });
 
   it('keeps the labels when there is room', () => {

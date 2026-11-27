@@ -24,8 +24,13 @@ const ANCHOR_SELECTOR = '[data-cy="return-to-work-list"]';
 const TOOLBAR_SELECTOR = '.left-1\\/2';
 const ROOT_ID = 'mnh-platform-nav';
 const STYLE_ID = 'mnh-platform-nav-style';
-/** Space kept between our buttons and OHIF's centred tools before labels are dropped. */
+/** Space kept between our buttons and OHIF's centred tools. */
 const MIN_GAP_PX = 16;
+/**
+ * Set on OHIF's tools when they had to move right to clear our buttons. `translate` adds to the
+ * transform that centres them; margin-left would not work, the MNH OHIF page styles pin it to 0.
+ */
+const SHIFT_PROPERTY = 'translate';
 
 const ICONS = {
   back: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3L5 8L10 13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -79,6 +84,10 @@ export class OhifHeaderBridge {
   private observer: MutationObserver | null = null;
   private resizeTarget: Window | null = null;
   private readonly onResize = () => this.fit();
+  /** Watches OHIF's tool row, which changes width as OHIF renders and shows or hides buttons. */
+  private toolsObserver: ResizeObserver | null = null;
+  private observedTools: Element | null = null;
+  private frame = 0;
   private state: OhifHeaderState = { findings: false, ai: 'hidden', aiMenuOpen: false };
   private root: HTMLElement | null = null;
   private findingsBtn: HTMLButtonElement | null = null;
@@ -101,8 +110,9 @@ export class OhifHeaderBridge {
     this.root = this.build(doc);
     this.ensureStyle(doc);
 
-    // OHIF renders its header after loading the study, and may re-render it later.
-    this.observer = new MutationObserver(() => this.place());
+    // OHIF renders its header after loading the study, and may re-render it later. Batched to
+    // one check per frame, since OHIF changes its DOM often while a study loads.
+    this.observer = new MutationObserver(() => this.schedule());
     this.observer.observe(doc.body, { childList: true, subtree: true });
     this.resizeTarget = doc.defaultView;
     this.resizeTarget?.addEventListener('resize', this.onResize);
@@ -117,12 +127,26 @@ export class OhifHeaderBridge {
   detach(): void {
     this.observer?.disconnect();
     this.observer = null;
+    this.toolsObserver?.disconnect();
+    this.toolsObserver = this.observedTools = null;
+    if (this.frame) this.doc?.defaultView?.cancelAnimationFrame(this.frame);
+    this.frame = 0;
+    this.toolsElement()?.style.removeProperty(SHIFT_PROPERTY);
     this.resizeTarget?.removeEventListener('resize', this.onResize);
     this.resizeTarget = null;
     this.root?.remove();
     this.root = this.findingsBtn = this.aiBtn = null;
     this.doc = null;
     this.placed.set(false);
+  }
+
+  private schedule(): void {
+    const win = this.doc?.defaultView;
+    if (!win || this.frame) return;
+    this.frame = win.requestAnimationFrame(() => {
+      this.frame = 0;
+      this.place();
+    });
   }
 
   /** Inserts the buttons after OHIF's logo block, if the header is there and they are not. */
@@ -139,8 +163,9 @@ export class OhifHeaderBridge {
       }
       anchor.after(root);
       this.ensureStyle(doc);
-      this.fit();
     }
+    this.watchTools();
+    this.fit();
     this.setPlaced(true);
   }
 
@@ -213,15 +238,40 @@ export class OhifHeaderBridge {
     this.fit();
   }
 
-  /** Drops the labels when the buttons would run into OHIF's centred tools. */
+  /** OHIF's centred tool row in the header holding our buttons. */
+  private toolsElement(): HTMLElement | null {
+    return this.root?.closest('.relative')?.querySelector<HTMLElement>(TOOLBAR_SELECTOR) ?? null;
+  }
+
+  /** Re-fits whenever OHIF's tool row changes size (it renders after the header, and changes). */
+  private watchTools(): void {
+    const tools = this.toolsElement();
+    const win = this.doc?.defaultView as (Window & typeof globalThis) | null | undefined;
+    if (!tools || tools === this.observedTools || !win?.ResizeObserver) return;
+    this.toolsObserver?.disconnect();
+    this.toolsObserver = new win.ResizeObserver(() => this.fit());
+    this.toolsObserver.observe(tools);
+    this.observedTools = tools;
+  }
+
+  /**
+   * Keeps our buttons clear of OHIF's centred tools: first by dropping their labels, then, if the
+   * header is still too narrow, by moving the tools right just enough (they are centred, so there is
+   * room on their right until the window is very narrow).
+   */
   private fit(): void {
     const root = this.root;
     if (!root?.isConnected) return;
+    const tools = this.toolsElement();
+    tools?.style.removeProperty(SHIFT_PROPERTY);
     root.classList.remove('mnh-nav--compact');
-    const tools = root.closest('.relative')?.querySelector(TOOLBAR_SELECTOR);
     if (!tools) return;
-    const overlaps = root.getBoundingClientRect().right + MIN_GAP_PX > tools.getBoundingClientRect().left;
-    root.classList.toggle('mnh-nav--compact', overlaps);
+
+    const overlap = () => root.getBoundingClientRect().right + MIN_GAP_PX - tools.getBoundingClientRect().left;
+    if (overlap() <= 0) return;
+    root.classList.add('mnh-nav--compact');
+    const remaining = overlap();
+    if (remaining > 0) tools.style.setProperty(SHIFT_PROPERTY, `${Math.ceil(remaining)}px 0`);
   }
 
   /** The element's box in the parent page: its box inside OHIF moved by the iframe's offset. */
