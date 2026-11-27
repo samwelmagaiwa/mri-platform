@@ -14,7 +14,8 @@ import { id } from './id';
  * plus the MNH hanging protocols: chest CT 2×2 with 3D, brain with prior, X-ray, cine and PET/CT
  * fusion, falling back to OHIF's default layout when none matches; and a DICOM Tags panel at the
  * right, after OHIF's segmentation and measurement panels; and the MNH cine player (frame stepping,
- * 1–60 FPS, loop), opening by itself for ultrasound, angiography and multi-frame clips.
+ * 1–60 FPS, loop), opening by itself for ultrasound, angiography and multi-frame clips; and fusion
+ * controls (colormap, opacity) at the top of any viewport showing PET on CT.
  * OHIF's plain viewer stays available as the fallback at /ohif/basic.
  */
 
@@ -43,6 +44,14 @@ const readingRoute = {
 // Undoes the cine set-up of the current visit to the mode (see onModeEnter).
 let stopMnhCine = null;
 
+// Fusion controls in the viewport corner toolbar (top middle, empty in OHIF), next to OHIF's own
+// corner buttons; the evaluator hides them except on fused viewports.
+const FUSION_BUTTON = {
+  id: 'mnhFusionControls',
+  uiType: 'mnh.fusionControls',
+  props: { evaluate: { name: 'evaluate.mnh.fusionControls', hideWhenDisabled: true } },
+};
+
 const MNH_PROTOCOLS = [
   '@mnh/hp-chest-ct',
   '@mnh/hp-brain',
@@ -62,6 +71,8 @@ export const modeInstance = {
   extensions: extensionDependencies,
   hangingProtocol: MNH_PROTOCOLS,
   routes: [readingRoute],
+  toolbarButtons: [...viewerInstance.toolbarButtons, FUSION_BUTTON],
+  toolbarSections: [...viewerInstance.toolbarSections, { 'viewportActionMenu.topMiddle': [FUSION_BUTTON.id] }],
   onModeEnter(args) {
     viewerInstance.onModeEnter.call(this, args);
     stopMnhCine = startMnhCine(args.servicesManager);
