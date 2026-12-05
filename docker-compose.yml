@@ -25,6 +25,7 @@ services:
 
   # ── Angular frontend — static files served by Nginx ──────────────────────────
   web:
+    image: samwelmagaiwa/mri-platform:web-latest
     build:
       context: ./viewer
       dockerfile: Dockerfile
@@ -38,6 +39,7 @@ services:
 
   # ── Spring Boot API — business logic, auth, orchestration ────────────────────
   api:
+    image: samwelmagaiwa/mri-platform:api-latest
     build:
       context: ./services/api
       dockerfile: Dockerfile
@@ -191,7 +193,7 @@ services:
       context: ./infra/ohif
       args:
         NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
-    image: mnh-ohif:3.13.15-mnh.6
+    image: samwelmagaiwa/mri-platform:ohif-latest
     container_name: mri_ohif
     volumes:
       # Runtime settings, compressed at container start: after editing, docker compose restart ohif
@@ -205,6 +207,7 @@ services:
 
   # ── MONAI inference — Python FastAPI + MONAI + PyTorch (internal only) ────────
   inference:
+    image: samwelmagaiwa/mri-platform:inference-latest
     build:
       context: ./services/inference
       dockerfile: Dockerfile
@@ -383,6 +386,32 @@ services:
       - /sys:/sys:ro
       - /var/lib/docker:/var/lib/docker:ro
       - /dev/disk:/dev/disk:ro
+    networks:
+      - internal
+    restart: unless-stopped
+
+  # ── Watchtower — watches Docker Hub and restarts containers on new images ───────
+  # Triggered by GitHub Actions via HTTP API immediately after a push to Docker Hub.
+  # No periodic polling: updates happen only when a deploy completes on CI.
+  watchtower:
+    image: containrrr/watchtower:1.7.1
+    container_name: mri_watchtower
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Docker Hub credentials for pulling the private mri-platform repository.
+      # Create on the host with: docker login -u samwelmagaiwa
+      - /root/.docker/config.json:/config.json:ro
+    environment:
+      WATCHTOWER_HTTP_API_UPDATE: "true"
+      WATCHTOWER_HTTP_API_TOKEN: ${WATCHTOWER_TOKEN:?WATCHTOWER_TOKEN must be set in secrets.env}
+      # Disable background polling — updates are triggered by GitHub Actions only.
+      WATCHTOWER_HTTP_API_PERIODIC_POLLS: "false"
+      # Remove the replaced image layer after each update to keep disk usage low.
+      WATCHTOWER_CLEANUP: "true"
+      # Restart containers one at a time so the platform is never fully down.
+      WATCHTOWER_ROLLING_RESTART: "true"
+      # Give each container up to 60 s to stop gracefully before a forced kill.
+      WATCHTOWER_TIMEOUT: 60s
     networks:
       - internal
     restart: unless-stopped
