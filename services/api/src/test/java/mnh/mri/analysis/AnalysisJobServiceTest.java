@@ -49,7 +49,7 @@ class AnalysisJobServiceTest {
     service = new AnalysisJobService(jobRepo, mock(SuggestedRegionRepository.class), studyRepo,
         mock(ModelVersionService.class), inferenceClient, new ObjectMapper(), aiModelService,
         TransactionOperations.withoutTransaction(), new SimpleMeterRegistry(), mnh.mri.settings.SystemSettings.defaults());
-    when(jobRepo.findByStatusInAndAttemptCountLessThan(anyList(), anyShort())).thenReturn(List.of());
+    when(jobRepo.findRetryableNow(anyList(), anyShort(), any())).thenReturn(List.of());
     when(jobRepo.findByStatusInAndAttemptCountGreaterThanEqual(anyList(), anyShort()))
         .thenReturn(List.of());
     when(jobRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -171,7 +171,7 @@ class AnalysisJobServiceTest {
     job.setStatus(AnalysisJobStatus.FAILED_RETRYABLE);
     job.setRequestedModelList(List.of("lung-nodule-detection", "abdominal-organ-volumetry"));
     pending();
-    when(jobRepo.findByStatusInAndAttemptCountLessThan(anyList(), anyShort())).thenReturn(List.of(job));
+    when(jobRepo.findRetryableNow(anyList(), anyShort(), any())).thenReturn(List.of(job));
     when(aiModelService.stillEnabled(job.getRequestedModelList()))
         .thenReturn(List.of("lung-nodule-detection"));
     when(inferenceClient.submitJob(any())).thenReturn(
@@ -191,7 +191,7 @@ class AnalysisJobServiceTest {
     job.setStatus(AnalysisJobStatus.FAILED_RETRYABLE);
     job.setRequestedModelList(List.of("abdominal-organ-volumetry"));
     pending();
-    when(jobRepo.findByStatusInAndAttemptCountLessThan(anyList(), anyShort())).thenReturn(List.of(job));
+    when(jobRepo.findRetryableNow(anyList(), anyShort(), any())).thenReturn(List.of(job));
     when(aiModelService.stillEnabled(any())).thenReturn(List.of());
 
     service.pollPendingJobs();
