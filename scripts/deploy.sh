@@ -18,7 +18,9 @@ set -euo pipefail
 # ── Config ────────────────────────────────────────────────────────────────────
 SSH_HOST="mri-server"
 REPO_DIR="/www/wwwroot/mri-platform"
-COMPOSE_FILES="-f docker-compose.yml -f docker-compose.prod.yml"
+SECRETS_FILE="/etc/mri-platform/secrets.env"
+# --env-file loads secrets.env for compose variable substitution (distinct from env_file in compose)
+COMPOSE="docker compose --env-file $SECRETS_FILE -f docker-compose.yml -f docker-compose.prod.yml"
 DOCKER_HUB_USER="samwelmagaiwa"
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -50,8 +52,6 @@ cmd_release() {
 cmd_deploy() {
   step "Deploy: first-time server setup"
 
-  SECRETS_FILE="${SECRETS_FILE:-/etc/mri-platform/secrets.env}"
-
   log "Checking SSH connection to $SSH_HOST..."
   remote "echo 'SSH OK'" || err "Cannot reach $SSH_HOST — check ~/.ssh/config"
 
@@ -66,10 +66,10 @@ cmd_deploy() {
   remote "docker login -u $DOCKER_HUB_USER"
 
   log "Pulling all images from Docker Hub..."
-  remote "cd $REPO_DIR && docker compose $COMPOSE_FILES pull"
+  remote "cd $REPO_DIR && $COMPOSE pull"
 
   log "Starting the stack..."
-  remote "cd $REPO_DIR && docker compose $COMPOSE_FILES up -d"
+  remote "cd $REPO_DIR && $COMPOSE up -d"
 
   sleep 5
   cmd_status
@@ -92,8 +92,8 @@ cmd_update() {
     ok "Watchtower update triggered — containers will restart with new images"
   else
     log "WATCHTOWER_TOKEN not set — falling back to SSH pull + restart..."
-    remote "cd $REPO_DIR && docker compose $COMPOSE_FILES pull --quiet"
-    remote "cd $REPO_DIR && docker compose $COMPOSE_FILES up -d --remove-orphans"
+    remote "cd $REPO_DIR && $COMPOSE pull --quiet"
+    remote "cd $REPO_DIR && $COMPOSE up -d --remove-orphans"
     ok "Stack updated via SSH"
   fi
 }
@@ -101,14 +101,14 @@ cmd_update() {
 # ── status ────────────────────────────────────────────────────────────────────
 cmd_status() {
   step "Status: pilot server containers"
-  remote "cd $REPO_DIR && docker compose $COMPOSE_FILES ps"
+  remote "cd $REPO_DIR && $COMPOSE ps"
 }
 
 # ── logs ─────────────────────────────────────────────────────────────────────
 cmd_logs() {
   SERVICE="${2:-}"
   step "Logs${SERVICE:+: $SERVICE}"
-  remote "cd $REPO_DIR && docker compose $COMPOSE_FILES logs --tail=100 --follow ${SERVICE}"
+  remote "cd $REPO_DIR && $COMPOSE logs --tail=100 --follow ${SERVICE}"
 }
 
 # ── Entry point ───────────────────────────────────────────────────────────────
