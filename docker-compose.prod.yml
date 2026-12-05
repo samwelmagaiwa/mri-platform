@@ -1,0 +1,123 @@
+# Production override — use with:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# What this file adds over docker-compose.yml:
+#   • Secrets loaded from /etc/mri-platform/secrets.env (outside the repo, never committed)
+#   • Debug ports (API :8080, Postgres :5432, Orthanc :8042, Prometheus :9090, Alertmanager :9093) are removed
+#   • Resource limits (memory + CPU) on every service
+#   • restart: always (not unless-stopped) so services survive a reboot
+#   • SPRING_PROFILES_ACTIVE=prod (turns off Swagger UI, disables dev seeds)
+#
+# BEFORE FIRST RUN:
+#   sudo mkdir -p /etc/mri-platform
+#   sudo cp infra/secrets/secrets.env.template /etc/mri-platform/secrets.env
+#   sudo nano /etc/mri-platform/secrets.env   # fill in real passwords
+#   sudo chmod 600 /etc/mri-platform/secrets.env
+#   sudo chown root:root /etc/mri-platform/secrets.env
+
+services:
+
+  nginx:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
+
+  web:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.25"
+
+  api:
+    restart: always
+    env_file:
+      - /etc/mri-platform/secrets.env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    # Remove the loopback debug port — not needed in production
+    ports: !reset []
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+          cpus: "2.0"
+
+  orthanc:
+    restart: always
+    env_file:
+      - /etc/mri-platform/secrets.env
+    # Keep the DICOM port for scanners (binding controlled by ORTHANC_DICOM_BIND in secrets.env)
+    # Remove the Orthanc HTTP debug port
+    ports:
+      - "${ORTHANC_DICOM_BIND:-0.0.0.0}:${ORTHANC_DICOM_PORT:-4242}:4242"
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+          cpus: "1.5"
+
+  ohif:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
+
+  inference:
+    restart: always
+    env_file:
+      - /etc/mri-platform/secrets.env
+    deploy:
+      resources:
+        limits:
+          memory: 4g    # MONAI model needs ~3 GB at inference time
+          cpus: "2.0"
+
+  postgres:
+    restart: always
+    env_file:
+      - /etc/mri-platform/secrets.env
+    # Remove the loopback debug port — use a bastion/SSH tunnel for DBA access in prod
+    ports: !reset []
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+          cpus: "1.0"
+
+  prometheus:
+    restart: always
+    # Prometheus is monitoring-stack internal only — no host port in prod
+    ports: !reset []
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "0.5"
+
+  alertmanager:
+    restart: always
+    env_file:
+      - /etc/mri-platform/secrets.env
+    ports: !reset []
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.25"
+
+  grafana:
+    restart: always
+    env_file:
+      - /etc/mri-platform/secrets.env
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "0.5"

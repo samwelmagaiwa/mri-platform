@@ -160,6 +160,13 @@
             <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
 
+        <!-- ── API rate limiting — per-authenticated-user token bucket ─────────── -->
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j-core</artifactId>
+            <version>8.14.0</version>
+        </dependency>
+
         <!-- ── Utilities ────────────────────────────────────────────────────── -->
         <dependency>
             <groupId>org.projectlombok</groupId>

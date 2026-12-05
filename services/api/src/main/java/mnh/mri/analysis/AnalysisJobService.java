@@ -243,6 +243,7 @@ public class AnalysisJobService {
     job.setStatus(AnalysisJobStatus.FAILED_RETRYABLE);
     job.setErrorMessage("The AI service restarted during the analysis; it is being resubmitted.");
     job.setCompletedAt(Instant.now());
+    job.setNextRetryAt(backoffAt(job.getAttemptCount()));
     jobRepo.save(job);
   }
 
@@ -256,9 +257,14 @@ public class AnalysisJobService {
     jobRepo.save(job);
   }
 
+  private Instant backoffAt(short completedAttempts) {
+    long delaySec = Math.min(30L * (1L << Math.max(completedAttempts - 1, 0)), 300L);
+    return Instant.now().plusSeconds(delaySec);
+  }
+
   private void retryFailedJobs() {
-    List<AnalysisJob> retryable = jobRepo.findByStatusInAndAttemptCountLessThan(
-        List.of(AnalysisJobStatus.FAILED_RETRYABLE), MAX_ATTEMPTS);
+    List<AnalysisJob> retryable = jobRepo.findRetryableNow(
+        List.of(AnalysisJobStatus.FAILED_RETRYABLE), MAX_ATTEMPTS, Instant.now());
 
     for (AnalysisJob job : retryable) {
       log.info("Retrying analysis job {} (attempt {})", job.getId(), job.getAttemptCount() + 1);
@@ -294,6 +300,7 @@ public class AnalysisJobService {
         job.setStatus(AnalysisJobStatus.FAILED_RETRYABLE);
         job.setErrorMessage(result.errorMessage());
         job.setCompletedAt(Instant.now());
+        job.setNextRetryAt(backoffAt(job.getAttemptCount()));
       }
       case "FAILED" -> {
         job.setStatus(AnalysisJobStatus.FAILED);
@@ -339,6 +346,7 @@ public class AnalysisJobService {
       sample.stop(inferTimer);
       job.setInferenceJobId(result.jobId());
       job.setStatus(AnalysisJobStatus.QUEUED);
+      job.setNextRetryAt(null);
     } catch (InferenceUnavailableException ex) {
       // T3-11: inference outage — mark as retryable if attempts remain, otherwise fail
       sample.stop(inferTimer);
@@ -352,6 +360,7 @@ public class AnalysisJobService {
       } else {
         job.setStatus(AnalysisJobStatus.FAILED_RETRYABLE);
         job.setErrorMessage("Inference service unavailable: " + ex.getMessage());
+        job.setNextRetryAt(backoffAt(job.getAttemptCount()));
       }
     }
   }

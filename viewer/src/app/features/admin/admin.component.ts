@@ -41,6 +41,7 @@ export const FEATURES: FeatureMeta[] = [
   { featureKey: 'report_editor',                              label: 'Report Editor',             icon: 'edit_note'          },
   { featureKey: 'critical_results',                           label: 'Critical Results',          icon: 'priority_high'      },
   { featureKey: 'scanner_worklist',                           label: 'Scanner Worklist',          icon: 'event_note'         },
+  { featureKey: 'intake',                                     label: 'Intake (24 h View)',         icon: 'inbox'              },
   { featureKey: 'fhir_orders',                                label: 'FHIR Orders',               icon: 'medication'         },
   { featureKey: 'report_templates',                           label: 'Report Templates',          icon: 'description'        },
   { featureKey: 'upload_studies',                             label: 'Upload Studies',            icon: 'cloud_upload'       },

@@ -14,6 +14,10 @@ data/sample/*.dcm
 infra/nginx/certs/*.crt
 infra/nginx/certs/*.key
 infra/nginx/certs/*.pem
+# Actual secrets files (template is tracked; real files must NOT be committed)
+infra/secrets/secrets.env
+infra/secrets/*.env
+!infra/secrets/secrets.env.template
 
 # ── Build output ──────────────────────────────────────────────────────────────
 services/api/target/

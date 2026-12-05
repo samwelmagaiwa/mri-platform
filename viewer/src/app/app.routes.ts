@@ -116,6 +116,12 @@ export const routes: Routes = [
         canActivate: [roleGuard('ADMIN', 'TECHNICIAN', 'RADIOLOGIST')],
       },
       {
+        path: 'intake',
+        loadComponent: () =>
+          import('./features/intake/intake.component').then((m) => m.IntakeComponent),
+        canActivate: [roleGuard('ADMIN', 'TECHNICIAN')],
+      },
+      {
         path: 'fhir-orders',
         loadComponent: () =>
           import('./features/fhir-orders/fhir-orders.component').then((m) => m.FhirOrdersComponent),
