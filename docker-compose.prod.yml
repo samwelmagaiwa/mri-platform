@@ -121,3 +121,13 @@ services:
         limits:
           memory: 512m
           cpus: "0.5"
+
+  watchtower:
+    restart: always
+    env_file:
+      - /etc/mri-platform/secrets.env
+    deploy:
+      resources:
+        limits:
+          memory: 64m
+          cpus: "0.1"
