@@ -14,13 +14,20 @@ spring:
     password: ${SPRING_DATASOURCE_PASSWORD}
     driver-class-name: org.postgresql.Driver
     hikari:
-      maximum-pool-size: 20
-      minimum-idle: 5
-      connection-timeout: 30000
+      # 50+ concurrent users: pool sized at ~40 so bursts are served without queuing.
+      # HikariCP recommendation: pool = (cores × 2) + spindles. On a 4-core host that
+      # gives ~9 "ideal" connections, but 40 covers the hospital's peak concurrency with
+      # headroom for background jobs (AI scheduler, reconcile, burn worker).
+      maximum-pool-size: 40
+      minimum-idle: 10
+      # Fail fast (10 s) if the pool is exhausted; 30 s queues stack requests visibly.
+      connection-timeout: 10000
       idle-timeout: 300000        # evict idle connections after 5 min
       max-lifetime: 600000        # retire connections after 10 min (before Postgres kills them)
       keepalive-time: 60000       # send keepalive every 60 s to prevent server-side close
       connection-test-query: SELECT 1  # validate before handing out from pool
+      # Surface slow connection leaks in logs (> 60 s without return = likely leak).
+      leak-detection-threshold: 60000
 
   jpa:
     hibernate:
@@ -61,6 +68,11 @@ spring:
 
 server:
   port: ${API_PORT:8080}
+  # Trust X-Forwarded-For / X-Forwarded-Proto set by the Nginx reverse proxy so
+  # the audit log records the real browser IP, not the nginx container address.
+  # Nginx overwrites (not appends) X-Forwarded-For with $remote_addr, so there
+  # is no IP-spoofing risk from client-supplied headers.
+  forward-headers-strategy: FRAMEWORK
   servlet:
     context-path: /
   error:

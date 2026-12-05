@@ -95,6 +95,59 @@ jobs:
           name: viewer-coverage
           path: viewer/coverage/
 
+  dice-eval:
+    name: Dice evaluation smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install evaluation dependencies
+        run: pip install numpy nibabel
+
+      - name: Create synthetic test fixtures
+        run: |
+          python - <<'EOF'
+          import numpy as np
+          import nibabel as nib
+          from pathlib import Path
+
+          Path('/tmp/dice-test/studies/study001').mkdir(parents=True, exist_ok=True)
+          Path('/tmp/dice-test/predictions').mkdir(parents=True, exist_ok=True)
+
+          # Identical pred and ref → Dice = 1.0 for every class → passes 0.70 threshold
+          data = np.zeros((10, 10, 10), dtype=np.int32)
+          data[3:7, 3:7, 3:7] = 2   # peritumoral_oedema
+          data[4:6, 4:6, 4:6] = 3   # enhancing_tumour (subset)
+          data[4:5, 4:5, 4:5] = 1   # necrotic_core (single voxel cube)
+
+          affine = np.eye(4)
+          img = nib.Nifti1Image(data, affine)
+          nib.save(img, '/tmp/dice-test/studies/study001/reference.nii.gz')
+          nib.save(img, '/tmp/dice-test/predictions/study001.nii.gz')
+          print('Synthetic NIfTI fixtures written')
+          EOF
+
+      - name: Run Dice evaluation
+        run: |
+          python scripts/evaluate.py \
+            --study-dir  /tmp/dice-test/studies \
+            --pred-dir   /tmp/dice-test/predictions \
+            --output     /tmp/dice-test/dice_scores.json \
+            --verbose
+
+      - name: Upload Dice report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dice-scores
+          path: /tmp/dice-test/dice_scores.json
+
   compose-build:
     name: Docker Compose — image build check
     runs-on: ubuntu-latest

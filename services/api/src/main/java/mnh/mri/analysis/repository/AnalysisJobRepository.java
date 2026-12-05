@@ -24,6 +24,18 @@ public interface AnalysisJobRepository extends JpaRepository<AnalysisJob, UUID> 
   List<AnalysisJob> findByStatusInAndAttemptCountGreaterThanEqual(
       List<AnalysisJobStatus> statuses, short maxAttempts);
 
+  /** Jobs that are retryable AND whose back-off delay has elapsed (T3-05). */
+  @Query("""
+      SELECT aj FROM AnalysisJob aj
+       WHERE aj.status IN :statuses
+         AND aj.attemptCount < :maxAttempts
+         AND (aj.nextRetryAt IS NULL OR aj.nextRetryAt <= :now)
+      """)
+  List<AnalysisJob> findRetryableNow(
+      @Param("statuses") List<AnalysisJobStatus> statuses,
+      @Param("maxAttempts") short maxAttempts,
+      @Param("now") java.time.Instant now);
+
   @Modifying
   @Query("DELETE FROM AnalysisJob aj WHERE aj.study.id = :studyId")
   int deleteByStudyId(@Param("studyId") UUID studyId);

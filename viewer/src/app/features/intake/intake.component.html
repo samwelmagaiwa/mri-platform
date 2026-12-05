@@ -1,0 +1,96 @@
+<mat-toolbar>
+  <mat-icon class="toolbar-icon">inbox</mat-icon>
+  <span>Intake — Last 24 Hours</span>
+  <span class="spacer"></span>
+
+  @if (counts().breach > 0) {
+    <span class="chip breach" matTooltip="Studies awaiting assignment > 2 hours">
+      <mat-icon>warning</mat-icon> {{ counts().breach }} overdue
+    </span>
+  }
+  @if (counts().warn > 0) {
+    <span class="chip warn" matTooltip="Studies approaching 2-hour SLA">
+      <mat-icon>schedule</mat-icon> {{ counts().warn }} due soon
+    </span>
+  }
+  <span class="chip ok">{{ counts().ok }} new</span>
+
+  <button mat-icon-button (click)="load()" matTooltip="Refresh">
+    <mat-icon>refresh</mat-icon>
+  </button>
+</mat-toolbar>
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+}
+
+@if (studies().length === 0 && !loading()) {
+  <div class="empty-state">
+    <mat-icon>check_circle_outline</mat-icon>
+    <p>No unassigned studies in the last 24 hours.</p>
+  </div>
+} @else {
+  <div class="table-container">
+    <table mat-table [dataSource]="studies()">
+
+      <!-- SLA column -->
+      <ng-container matColumnDef="sla">
+        <th mat-header-cell *matHeaderCellDef>Age</th>
+        <td mat-cell *matCellDef="let s">
+          <span class="sla-badge {{ slaClass(s) }}" [matTooltip]="slaClass(s) === 'breach' ? 'Overdue — assign immediately' : slaClass(s) === 'warn' ? 'Approaching 2-hour SLA' : 'Within SLA'">
+            {{ slaLabel(s) }}
+          </span>
+        </td>
+      </ng-container>
+
+      <!-- Patient name -->
+      <ng-container matColumnDef="patientName">
+        <th mat-header-cell *matHeaderCellDef>Patient</th>
+        <td mat-cell *matCellDef="let s">{{ s.patientName || '—' }}</td>
+      </ng-container>
+
+      <!-- Patient ID -->
+      <ng-container matColumnDef="patientId">
+        <th mat-header-cell *matHeaderCellDef>MRN</th>
+        <td mat-cell *matCellDef="let s">{{ s.patientId || '—' }}</td>
+      </ng-container>
+
+      <!-- Modality -->
+      <ng-container matColumnDef="modality">
+        <th mat-header-cell *matHeaderCellDef>Modality</th>
+        <td mat-cell *matCellDef="let s">{{ s.modality || '—' }}</td>
+      </ng-container>
+
+      <!-- Received at -->
+      <ng-container matColumnDef="receivedAt">
+        <th mat-header-cell *matHeaderCellDef>Received</th>
+        <td mat-cell *matCellDef="let s">{{ s.receivedAt | date:'HH:mm' }}</td>
+      </ng-container>
+
+      <!-- Priority -->
+      <ng-container matColumnDef="priority">
+        <th mat-header-cell *matHeaderCellDef>Priority</th>
+        <td mat-cell *matCellDef="let s">
+          <app-status-badge [status]="s.priority"></app-status-badge>
+        </td>
+      </ng-container>
+
+      <!-- Actions -->
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef></th>
+        <td mat-cell *matCellDef="let s">
+          <a mat-button color="primary" [routerLink]="['/study', s.id]">
+            Assign
+          </a>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns;" [class]="'row-' + slaClass(row)"></tr>
+    </table>
+  </div>
+}
+
+@if (lastLoad()) {
+  <div class="footer-hint">Last refreshed {{ lastLoad() | date:'HH:mm:ss' }} · auto-refreshes every 30 s</div>
+}

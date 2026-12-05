@@ -60,6 +60,10 @@ public class AnalysisJob {
   @Column(name = "accepted")
   private Boolean accepted;
 
+  /** Earliest time the scheduler may resubmit this job (T3-05 exponential back-off). Null = immediately retryable. */
+  @Column(name = "next_retry_at")
+  private java.time.Instant nextRetryAt;
+
   public java.util.List<String> getRequestedModelList() {
     if (requestedModels == null || requestedModels.isBlank()) {
       return java.util.List.of();

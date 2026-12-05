@@ -44,7 +44,7 @@ public class OpenApiConfig {
                 .description(
                     """
                     REST API for the MRI Image Review and Analysis Platform at \
-                    Muhimbili National Hospital, Tanzania.
+                    Muhimbili-Mloganzila National Hospital, Tanzania.
 
                     **Authentication**: obtain a JWT from `POST /api/v1/auth/login`, \
                     then pass it as `Authorization: Bearer <token>` on every protected endpoint.

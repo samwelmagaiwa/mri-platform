@@ -30,6 +30,7 @@ public class SecurityConfig {
   private final JwtAuthFilter jwtAuthFilter;
   private final DicomWebTokenFilter dicomWebTokenFilter;
   private final JwtAuthEntryPoint jwtAuthEntryPoint;
+  private final RateLimitFilter rateLimitFilter;
 
   @Value("${cors.allowed-origins:http://localhost:4200}")
   private List<String> allowedOrigins;
@@ -37,10 +38,12 @@ public class SecurityConfig {
   public SecurityConfig(
       JwtAuthFilter jwtAuthFilter,
       DicomWebTokenFilter dicomWebTokenFilter,
-      JwtAuthEntryPoint jwtAuthEntryPoint) {
+      JwtAuthEntryPoint jwtAuthEntryPoint,
+      RateLimitFilter rateLimitFilter) {
     this.jwtAuthFilter = jwtAuthFilter;
     this.dicomWebTokenFilter = dicomWebTokenFilter;
     this.jwtAuthEntryPoint = jwtAuthEntryPoint;
+    this.rateLimitFilter = rateLimitFilter;
   }
 
   @Bean
@@ -100,7 +103,10 @@ public class SecurityConfig {
         .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
 
         // ── Desktop-viewer tokens (3D Slicer), honoured on /api/v1/dicomweb/** only ──
-        .addFilterBefore(dicomWebTokenFilter, JwtAuthFilter.class);
+        .addFilterBefore(dicomWebTokenFilter, JwtAuthFilter.class)
+
+        // ── Per-user rate limiting (Bucket4j): runs after JWT so we know who the user is ──
+        .addFilterAfter(rateLimitFilter, JwtAuthFilter.class);
 
     return http.build();
   }

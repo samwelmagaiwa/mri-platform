@@ -41,6 +41,7 @@ const GUARDED_ROUTES: { prefix: string; feature: string }[] = [
   { prefix: '/monitoring',       feature: 'platform_monitoring'  },
   { prefix: '/critical-results', feature: 'critical_results'     },
   { prefix: '/scanner-worklist', feature: 'scanner_worklist'     },
+  { prefix: '/intake',           feature: 'intake'               },
   { prefix: '/report-templates', feature: 'report_templates'     },
   { prefix: '/fhir-orders',      feature: 'fhir_orders'          },
   { prefix: '/research-exports', feature: 'research_export'      },
@@ -248,6 +249,9 @@ export class ShellComponent {
 
     if (can('scanner_worklist'))
       items.push({ label: 'Scanner Worklist', icon: 'event_note', route: '/scanner-worklist' });
+
+    if (can('intake'))
+      items.push({ label: 'Intake', icon: 'inbox', route: '/intake' });
 
     if (can('report_templates'))
       items.push({ label: 'Report Templates', icon: 'description', route: '/report-templates',
