@@ -69,13 +69,19 @@ $muted:       #78849e;
   &--green  { background: linear-gradient(135deg, #66bb6a 0%, #2e7d32 100%); }
 }
 
-// Controls card: flush against tiles, allows filter popup to overflow below
-.table-holder--head {
+// Loading bar + filter popup anchor (replaces old table-holder--head)
+.wl-controls-bar {
   flex-shrink: 0;
-  margin-bottom: 0 !important;
-  border-bottom: none !important;
-  overflow: visible !important;
   position: relative;
+  overflow: visible;
+}
+
+// Status toggles row (between stat cards and scrollable body)
+.table-container--tools {
+  flex-shrink: 0;
+  padding: 6px 12px 0;
+  border-bottom: 1px solid #e8eaf0;
+  background: #fff;
 }
 
 // Zero-height anchor: filter popup floats from here without shifting layout
@@ -124,180 +130,131 @@ $muted:       #78849e;
   border-top: none !important;
 }
 
-// ── Toolbar extras ─────────────────────────────────────────────────────────
-.table-header {
-  .facility {
-    font-size: .78rem;
-    opacity: .85;
-    white-space: nowrap;
-    @media (max-width: 1100px) { display: none; }
-  }
-  .filter-badge {
-    display: inline-grid;
-    place-items: center;
-    min-width: 18px;
-    height: 18px;
-    margin-left: 6px;
-    padding: 0 5px;
-    border-radius: 9px;
-    font-size: .7rem;
-    font-weight: 600;
-    color: $header-blue;
-    background: #fff;
-  }
+// ── Worklist toolbar controls (rendered in shell's white top bar) ────────────
+
+.wl-header-icon {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+  margin-right: 4px;
+  color: $header-blue;
 }
 
-// ── HIS date picker pill (white-on-blue, same visual language as search) ──────
-.his-date-pill {
+.wl-header-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary, #212121);
+  white-space: nowrap;
+  margin: 0 12px 0 0;
+}
+
+.wl-filter-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font-size: .7rem;
+  font-weight: 600;
+  color: #fff;
+  background: $header-blue;
+}
+
+// Date picker pill — outlined style for white toolbar
+.wl-date-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 36px;
+  height: 34px;
   padding: 0 12px;
-  margin-right: 8px;
+  margin-right: 6px;
   border-radius: 20px;
-  background: rgba(255, 255, 255, .18);
-  border: 1px solid rgba(255, 255, 255, .3);
-  color: #fff;
+  background: #f0f4f8;
+  border: 1px solid #c8d4e0;
+  color: var(--text-primary, #212121);
   font-size: 13px;
   cursor: pointer;
-  transition: background .15s;
+  transition: background .15s, border-color .15s;
 
-  &:hover { background: rgba(255, 255, 255, .28); }
+  &:hover { background: #e3ecf5; border-color: $header-blue; }
 
-  .his-date-icon { font-size: 16px; width: 16px; height: 16px; opacity: .85; }
-  .his-date-label { white-space: nowrap; }
-  .his-date-hidden-input {
+  .wl-date-icon { font-size: 16px; width: 16px; height: 16px; color: $header-blue; }
+  .wl-date-label { white-space: nowrap; }
+  .wl-date-hidden-input {
     position: absolute;
-    width: 0;
-    height: 0;
+    width: 0; height: 0;
     opacity: 0;
     pointer-events: none;
   }
 }
 
-.pacs-date-clear {
-  color: #fff !important;
-  opacity: .75;
+.wl-date-clear {
+  color: var(--text-secondary, #757575) !important;
   margin-left: -4px;
-  &:hover { opacity: 1; }
+  &:hover { color: var(--text-primary, #212121) !important; }
 }
 
-// ── Worklist integrated top-bar elements ─────────────────────────────────────
-.wl-menu-btn {
-  color: #fff !important;
-  margin-right: 4px;
-  flex-shrink: 0;
-}
-
-.wl-header-logo {
-  height: 30px;
-  width: auto;
-  object-fit: contain;
-  margin-right: 10px;
-  flex-shrink: 0;
-}
-
-.wl-user-btn {
-  margin-left: 4px;
-  height: 40px;
-  padding: 0 6px 0 4px;
-  border-radius: 20px;
-  color: #fff;
-  flex-shrink: 0;
-
-  ::ng-deep .mdc-button__label { display: flex; align-items: center; gap: 8px; }
-
-  .wl-user-name {
-    font-size: 13px;
-    font-weight: 500;
-    white-space: nowrap;
-    @media (max-width: 700px) { display: none; }
-  }
-  .wl-user-caret { color: rgba(255,255,255,.75); font-size: 18px; width: 18px; height: 18px; }
-}
-
-.wl-user-avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: rgba(255,255,255,.25);
-  border: 1.5px solid rgba(255,255,255,.5);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.wl-user-menu-header {
-  padding: 10px 16px 8px;
-  font-size: 12px;
-  color: var(--text-secondary);
-  strong { color: var(--text-primary); display: block; font-size: 14px; }
-}
-
-// ── Toolbar search (white-on-blue pill inside the blue mat-toolbar) ──────────
-.toolbar-search {
+// Search pill — outlined style for white toolbar
+.wl-toolbar-search {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 36px;
+  height: 34px;
   padding: 0 12px;
   margin-right: 8px;
   border-radius: 20px;
-  background: rgba(255, 255, 255, .18);
-  border: 1px solid rgba(255, 255, 255, .3);
-  transition: background .15s;
+  background: #f0f4f8;
+  border: 1px solid #c8d4e0;
+  transition: background .15s, border-color .15s;
 
-  &:focus-within { background: rgba(255, 255, 255, .28); }
+  &:focus-within { background: #fff; border-color: $header-blue; }
 
-  mat-icon { color: rgba(255, 255, 255, .85); font-size: 18px; width: 18px; height: 18px; }
+  mat-icon { color: rgba(0,0,0,.45); font-size: 18px; width: 18px; height: 18px; }
 
   input {
     border: 0;
     outline: none;
     background: transparent;
-    color: #fff;
+    color: var(--text-primary, #212121);
     font: inherit;
     font-size: .88rem;
-    width: 180px;
+    width: 160px;
     min-width: 0;
-    &::placeholder { color: rgba(255, 255, 255, .6); }
+    &::placeholder { color: rgba(0,0,0,.38); }
     &::-webkit-search-cancel-button { display: none; }
   }
 
-  .clear-btn {
+  .wl-clear-btn {
     border: 0; background: none; cursor: pointer; padding: 0; display: flex;
-    mat-icon { font-size: 16px; width: 16px; height: 16px; color: rgba(255, 255, 255, .7); }
+    mat-icon { font-size: 16px; width: 16px; height: 16px; color: rgba(0,0,0,.45); }
   }
 
   @media (max-width: 700px) { display: none; }
 }
 
-// ── Orders (HIS) | Studies (PACS) tabs, white-on-blue like the search pill ────
-.source-tabs {
+// Source (HIS / PACS) tab switcher — outlined pill for white toolbar
+.wl-source-tabs {
   display: flex;
   gap: 2px;
   padding: 3px;
   margin-right: 10px;
   border-radius: 20px;
-  background: rgba(255, 255, 255, .14);
-  border: 1px solid rgba(255, 255, 255, .3);
+  background: #f0f4f8;
+  border: 1px solid #c8d4e0;
 }
 
-.source-tab {
+.wl-source-tab {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
-  padding: 0 14px;
+  height: 28px;
+  padding: 0 12px;
   border: 0;
   border-radius: 16px;
   background: transparent;
-  color: rgba(255, 255, 255, .85);
+  color: var(--text-secondary, #757575);
   font: inherit;
   font-size: .84rem;
   font-weight: 500;
@@ -306,20 +263,27 @@ $muted:       #78849e;
 
   mat-icon { font-size: 18px; width: 18px; height: 18px; }
 
-  &:hover { background: rgba(255, 255, 255, .16); }
-  &:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+  &:hover { background: rgba(0,0,0,.06); }
+  &:focus-visible { outline: 2px solid $header-blue; outline-offset: 1px; }
 
   &--active,
   &--active:hover {
-    background: #fff;
-    color: $header-blue;
+    background: $header-blue;
+    color: #fff;
   }
 
-  // Icon-only on narrow screens; the tooltip still names the tab.
   @media (max-width: 900px) {
-    padding: 0 10px;
+    padding: 0 8px;
     .btn-label { display: none; }
   }
+}
+
+// Filter stroked button in the white toolbar
+.wl-filter-btn {
+  margin-left: 2px;
+  font-size: .84rem;
+  height: 34px;
+  line-height: 34px;
 }
 
 // ── Table tools: status left · priority right ─────────────────────────────────

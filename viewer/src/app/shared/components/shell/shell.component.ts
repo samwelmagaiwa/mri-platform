@@ -1,4 +1,5 @@
 import { Component, DestroyRef, effect, inject, computed, signal, ViewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { NavigationEnd, Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
@@ -17,7 +18,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../../core/auth/auth.service';
 import { PermissionsService } from '../../../core/services/permissions.service';
-import { LayoutService } from '../../../core/services/layout.service';
+import { ToolbarSlotService } from '../../../core/services/toolbar-slot.service';
 
 interface NavItem {
   label: string;
@@ -62,6 +63,7 @@ const GUARDED_ROUTES: { prefix: string; feature: string }[] = [
   standalone: true,
   imports: [
     CommonModule,
+    NgTemplateOutlet,
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
@@ -79,13 +81,13 @@ const GUARDED_ROUTES: { prefix: string; feature: string }[] = [
 export class ShellComponent {
   private readonly auth = inject(AuthService);
   private readonly permSvc = inject(PermissionsService);
+  readonly toolbarSlot = inject(ToolbarSlotService);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly studyService = inject(StudyService);
   private readonly hisState = inject(HisWorklistStateService);
   private readonly http = inject(HttpClient);
-  private readonly layoutSvc = inject(LayoutService);
 
   /** Open / overdue critical results, for the sidebar badge (radiologists and admins). */
   readonly criticalSummary = signal<{ open: number; overdue: number }>({ open: 0, overdue: 0 });
@@ -153,10 +155,6 @@ export class ShellComponent {
       this.worklistExpanded.set(true);
       this.loadModalityCounts();
     }
-
-    this.layoutSvc.sidenavToggle$
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.toggleSidenav());
 
     interval(30000).pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
