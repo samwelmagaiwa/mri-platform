@@ -106,6 +106,25 @@
         <mat-datepicker #hisPicker panelClass="his-calendar-panel"></mat-datepicker>
       </button>
     }
+    @if (dataSource() === 'pacs') {
+      <button type="button" class="his-date-pill" (click)="pacsPicker.open()"
+              [matTooltip]="pacsDate() ? ('Date: ' + pacsDate()) : 'Filter by date'"
+              aria-label="Select study date">
+        <mat-icon class="his-date-icon">calendar_today</mat-icon>
+        <span class="his-date-label">{{ pacsDateObj() ? (pacsDateObj() | date:'dd MMM yyyy') : 'All dates' }}</span>
+        <input [matDatepicker]="pacsPicker" [value]="pacsDateObj()"
+               (dateChange)="onPacsDateChange($event.value)"
+               class="his-date-hidden-input" readonly aria-hidden="true">
+        <mat-datepicker #pacsPicker panelClass="his-calendar-panel"></mat-datepicker>
+      </button>
+      @if (pacsDate()) {
+        <button type="button" mat-icon-button class="pacs-date-clear"
+                (click)="onPacsDateChange(null)"
+                matTooltip="Clear date filter" aria-label="Clear date filter">
+          <mat-icon>close</mat-icon>
+        </button>
+      }
+    }
     <button mat-icon-button (click)="dataSource() === 'his' ? loadHis(hisDate()) : load()"
             matTooltip="Refresh" aria-label="Refresh list">
       <mat-icon>refresh</mat-icon>

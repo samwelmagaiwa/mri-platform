@@ -176,6 +176,13 @@ $muted:       #78849e;
   }
 }
 
+.pacs-date-clear {
+  color: #fff !important;
+  opacity: .75;
+  margin-left: -4px;
+  &:hover { opacity: 1; }
+}
+
 // ── Toolbar search (white-on-blue pill inside the blue mat-toolbar) ──────────
 .toolbar-search {
   display: flex;
