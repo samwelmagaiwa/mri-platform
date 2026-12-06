@@ -2,16 +2,15 @@
 # MNH MRI Platform — deployment script
 #
 # Usage:
-#   ./scripts/deploy.sh release   Build images and push to Docker Hub
-#   ./scripts/deploy.sh deploy    First-time server setup (SSH → server)
-#   ./scripts/deploy.sh update    Pull latest images and restart containers
+#   ./scripts/deploy.sh release   Git push + build images + push to Docker Hub
+#   ./scripts/deploy.sh deploy    SSH → git pull + pull images + restart stack
+#   ./scripts/deploy.sh cleanup   Remove dangling images on the server
 #   ./scripts/deploy.sh status    Show running container status
 #   ./scripts/deploy.sh logs      Tail all container logs
 #
 # Prerequisites:
 #   - Docker Desktop running (for release)
-#   - SSH alias "mri-server" in ~/.ssh/config (created by setup)
-#   - WATCHTOWER_TOKEN exported or in .env.deploy (for update via HTTP)
+#   - SSH alias "mri-server" in ~/.ssh/config
 
 set -euo pipefail
 
@@ -19,7 +18,6 @@ set -euo pipefail
 SSH_HOST="mri-server"
 REPO_DIR="/www/wwwroot/mri-platform"
 SECRETS_FILE="$REPO_DIR/env/secrets.env"
-# --env-file loads secrets.env for compose variable substitution (distinct from env_file in compose)
 COMPOSE="docker compose --env-file $SECRETS_FILE -f docker-compose.yml -f docker-compose.prod.yml"
 DOCKER_HUB_USER="samwelmagaiwa"
 
@@ -32,74 +30,65 @@ step() { echo; echo "── $* ────────────────�
 remote() { ssh "$SSH_HOST" "$@"; }
 
 # ── release ───────────────────────────────────────────────────────────────────
+# Pushes code to git, builds Docker images, and pushes them to Docker Hub.
+# Run this from your local PC after committing your changes.
 cmd_release() {
-  step "Release: build and push to Docker Hub"
+  step "Release: git push → build → Docker Hub"
 
+  # 1. Push code to GitHub
+  log "Pushing code to GitHub..."
+  git push origin main
+  ok "Code pushed to GitHub"
+
+  # 2. Build Docker images locally
   log "Logging in to Docker Hub..."
   docker login -u "$DOCKER_HUB_USER"
 
-  log "Building all custom images in parallel..."
+  log "Building all custom images..."
   docker compose build --parallel \
     --build-arg BUILDKIT_INLINE_CACHE=1
 
-  log "Pushing web, api, ohif, inference to Docker Hub..."
+  # 3. Push images to Docker Hub
+  log "Pushing images to Docker Hub..."
   docker compose push web api ohif inference
 
-  ok "Images pushed — tags: web-latest, api-latest, ohif-latest, inference-latest"
+  ok "Done — images on Docker Hub: web-latest, api-latest, ohif-latest, inference-latest"
+  echo
+  echo "  Next step: ./scripts/deploy.sh deploy"
 }
 
 # ── deploy ────────────────────────────────────────────────────────────────────
+# SSHs into the server, updates docker-compose.yml via git pull, pulls the
+# latest images from Docker Hub, and restarts all containers.
+# No need to log into the server manually.
 cmd_deploy() {
-  step "Deploy: first-time server setup"
+  step "Deploy: SSH → git pull → pull images → restart stack"
 
   log "Checking SSH connection to $SSH_HOST..."
   remote "echo 'SSH OK'" || err "Cannot reach $SSH_HOST — check ~/.ssh/config"
 
-  log "Checking secrets file on server..."
-  if ! remote "test -f $SECRETS_FILE"; then
-    err "Secrets file not found on server: $SECRETS_FILE
-  Run: mkdir -p $REPO_DIR/env
-       scp /path/to/secrets.env $SSH_HOST:$SECRETS_FILE
-       chmod 600 $SECRETS_FILE"
-  fi
+  # Update docker-compose.yml and other config files on the server
+  log "Updating config files on server (git pull)..."
+  remote "cd $REPO_DIR && git pull origin main"
+  ok "Server config updated"
 
-  log "Logging Docker Hub in on server (Watchtower needs this)..."
-  remote "docker login -u $DOCKER_HUB_USER"
+  # Pull latest custom images from Docker Hub
+  log "Pulling latest images from Docker Hub..."
+  remote "cd $REPO_DIR && $COMPOSE pull web api ohif inference"
+  ok "Images pulled"
 
-  log "Pulling all images from Docker Hub..."
-  remote "cd $REPO_DIR && $COMPOSE pull"
+  # Restart all containers with new images
+  log "Restarting containers..."
+  remote "cd $REPO_DIR && $COMPOSE up -d --remove-orphans"
+  ok "Stack restarted"
 
-  log "Starting the stack..."
-  remote "cd $REPO_DIR && $COMPOSE up -d"
+  # Remove old dangling images
+  cmd_cleanup
 
-  sleep 5
+  sleep 3
   cmd_status
 
-  ok "Pilot server is live at http://pacs.mloganzila.or.tz"
-}
-
-# ── update ────────────────────────────────────────────────────────────────────
-cmd_update() {
-  step "Update: rolling container restart with latest images"
-
-  # Prefer HTTP trigger (matches GitHub Actions flow); fall back to SSH pull
-  if [[ -n "${WATCHTOWER_TOKEN:-}" ]]; then
-    DEPLOY_URL="${DEPLOY_SERVER_URL:-http://197.250.15.164:8888}"
-    log "Triggering Watchtower HTTP API at $DEPLOY_URL..."
-    curl --fail --silent --show-error \
-      --request POST \
-      --header "Authorization: Bearer $WATCHTOWER_TOKEN" \
-      "$DEPLOY_URL/watchtower/v1/update"
-    ok "Watchtower update triggered — containers will restart with new images"
-  else
-    log "WATCHTOWER_TOKEN not set — falling back to SSH pull + restart..."
-    remote "cd $REPO_DIR && $COMPOSE pull --quiet"
-    remote "cd $REPO_DIR && $COMPOSE up -d --remove-orphans"
-    ok "Stack updated via SSH"
-  fi
-
-  # Always prune dangling images left by the new pull
-  cmd_cleanup
+  ok "Server updated → http://pacs.mloganzila.or.tz"
 }
 
 # ── cleanup ───────────────────────────────────────────────────────────────────
@@ -139,31 +128,28 @@ cmd_logs() {
 case "${1:-help}" in
   release) cmd_release ;;
   deploy)  cmd_deploy ;;
-  update)  cmd_update ;;
   cleanup) cmd_cleanup ;;
   status)  cmd_status ;;
   logs)    cmd_logs "$@" ;;
   help|*)
     cat <<EOF
-Usage: $0 <command> [options]
+Usage: $0 <command>
 
 Commands:
-  release          Build custom images and push to Docker Hub
-  deploy           First-time setup on the pilot server
-  update           Pull latest images, restart containers, prune old images
-  cleanup          Check for dangling images and remove them
-  status           Show live container status on the server
-  logs [service]   Tail logs (all services, or one — e.g. logs api)
+  release    Git push + build Docker images + push to Docker Hub
+  deploy     SSH to server: git pull + pull images + restart containers
+  cleanup    Remove dangling (<none>) images on the server
+  status     Show live container status on the server
+  logs [svc] Tail logs (all services, or one — e.g. logs api)
 
-Environment variables (for 'update' via HTTP):
-  WATCHTOWER_TOKEN    Token matching the GitHub Secret
-  DEPLOY_SERVER_URL   Server base URL (default: http://197.250.15.164:8888)
+Workflow:
+  1. Make your changes and git commit
+  2. ./scripts/deploy.sh release   ← builds & pushes code + images
+  3. ./scripts/deploy.sh deploy    ← updates server automatically
 
-Examples:
-  ./scripts/deploy.sh release
-  ./scripts/deploy.sh deploy
-  WATCHTOWER_TOKEN=abc123 ./scripts/deploy.sh update
-  ./scripts/deploy.sh logs api
+Prerequisites:
+  - Docker Desktop running (for release)
+  - SSH alias "mri-server" configured in ~/.ssh/config
 EOF
     exit 1
     ;;
