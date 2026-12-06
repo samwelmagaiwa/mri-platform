@@ -160,7 +160,6 @@ $muted:       #78849e;
   outline: none;
   cursor: pointer;
   transition: background .15s;
-  color-scheme: dark;
 
   &::-webkit-calendar-picker-indicator { filter: invert(1); opacity: .8; cursor: pointer; }
   &:focus, &:hover { background: rgba(255, 255, 255, .28); }
