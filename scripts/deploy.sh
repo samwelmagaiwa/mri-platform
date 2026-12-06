@@ -97,6 +97,29 @@ cmd_update() {
     remote "cd $REPO_DIR && $COMPOSE up -d --remove-orphans"
     ok "Stack updated via SSH"
   fi
+
+  # Always prune dangling images left by the new pull
+  cmd_cleanup
+}
+
+# ── cleanup ───────────────────────────────────────────────────────────────────
+cmd_cleanup() {
+  step "Cleanup: remove dangling images on the server"
+
+  log "Checking for dangling (<none>) images..."
+  DANGLING=$(remote "docker images -f dangling=true -q")
+
+  if [[ -z "$DANGLING" ]]; then
+    ok "No dangling images found — server is clean"
+    return
+  fi
+
+  log "Found dangling images:"
+  remote "docker images -f dangling=true"
+
+  log "Removing dangling images..."
+  remote "docker image prune -f"
+  ok "Dangling images removed"
 }
 
 # ── status ────────────────────────────────────────────────────────────────────
@@ -117,6 +140,7 @@ case "${1:-help}" in
   release) cmd_release ;;
   deploy)  cmd_deploy ;;
   update)  cmd_update ;;
+  cleanup) cmd_cleanup ;;
   status)  cmd_status ;;
   logs)    cmd_logs "$@" ;;
   help|*)
@@ -126,7 +150,8 @@ Usage: $0 <command> [options]
 Commands:
   release          Build custom images and push to Docker Hub
   deploy           First-time setup on the pilot server
-  update           Pull latest images and restart containers
+  update           Pull latest images, restart containers, prune old images
+  cleanup          Check for dangling images and remove them
   status           Show live container status on the server
   logs [service]   Tail logs (all services, or one — e.g. logs api)
 
