@@ -24,6 +24,8 @@ import { MatCardModule } from '@angular/material/card';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatNativeDateModule } from '@angular/material/core';
 import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -89,6 +91,8 @@ const STUDIES_VIEW = 'studies';
     MatButtonToggleModule,
     MatProgressBarModule,
     MatChipsModule,
+    MatDatepickerModule,
+    MatNativeDateModule,
   ],
   templateUrl: './worklist.component.html',
   styleUrl: './worklist.component.scss',
@@ -201,6 +205,11 @@ export class WorklistComponent implements OnInit, OnDestroy {
   readonly hisModalityFilter = signal<string>('');
   readonly hisDate           = signal<string>(new Date().toISOString().slice(0, 10));
   readonly today             = new Date().toISOString().slice(0, 10);
+  readonly maxDate           = new Date();
+  readonly hisDateObj        = computed(() => {
+    const s = this.hisDate();
+    return s ? new Date(s + 'T00:00:00') : null;
+  });
 
   readonly hisFilteredItems = computed(() => {
     const statusF   = this.hisStatusFilter();
@@ -519,7 +528,8 @@ export class WorklistComponent implements OnInit, OnDestroy {
       });
   }
 
-  onHisDateChange(value: string): void {
+  onHisDateChange(date: Date | null): void {
+    const value = date ? date.toISOString().slice(0, 10) : '';
     this.hisDate.set(value);
     this.loadHis(value || undefined);
   }
