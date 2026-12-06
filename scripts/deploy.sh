@@ -18,7 +18,7 @@ set -euo pipefail
 # ── Config ────────────────────────────────────────────────────────────────────
 SSH_HOST="mri-server"
 REPO_DIR="/www/wwwroot/mri-platform"
-SECRETS_FILE="/etc/mri-platform/secrets.env"
+SECRETS_FILE="$REPO_DIR/env/secrets.env"
 # --env-file loads secrets.env for compose variable substitution (distinct from env_file in compose)
 COMPOSE="docker compose --env-file $SECRETS_FILE -f docker-compose.yml -f docker-compose.prod.yml"
 DOCKER_HUB_USER="samwelmagaiwa"
@@ -56,10 +56,11 @@ cmd_deploy() {
   remote "echo 'SSH OK'" || err "Cannot reach $SSH_HOST — check ~/.ssh/config"
 
   log "Checking secrets file on server..."
-  if ! remote "sudo test -f $SECRETS_FILE"; then
+  if ! remote "test -f $SECRETS_FILE"; then
     err "Secrets file not found on server: $SECRETS_FILE
-  Run: scp /path/to/secrets.env $SSH_HOST:/tmp/secrets.env
-  Then: ssh $SSH_HOST 'sudo install -m600 -o root -g root /tmp/secrets.env $SECRETS_FILE'"
+  Run: mkdir -p $REPO_DIR/env
+       scp /path/to/secrets.env $SSH_HOST:$SECRETS_FILE
+       chmod 600 $SECRETS_FILE"
   fi
 
   log "Logging Docker Hub in on server (Watchtower needs this)..."

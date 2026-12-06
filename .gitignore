@@ -18,6 +18,8 @@ infra/nginx/certs/*.pem
 infra/secrets/secrets.env
 infra/secrets/*.env
 !infra/secrets/secrets.env.template
+# Production secrets dir (never commit)
+env/
 
 # ── Build output ──────────────────────────────────────────────────────────────
 services/api/target/
