@@ -95,7 +95,14 @@
         </button>
       }
     </div>
-    <button mat-icon-button (click)="dataSource() === 'his' ? loadHis() : load()"
+    @if (dataSource() === 'his') {
+      <input type="date" class="his-date-input"
+             [value]="hisDate()" [max]="today"
+             (change)="onHisDateChange($any($event.target).value)"
+             aria-label="Filter orders by date"
+             matTooltip="Select date">
+    }
+    <button mat-icon-button (click)="dataSource() === 'his' ? loadHis(hisDate()) : load()"
             matTooltip="Refresh" aria-label="Refresh list">
       <mat-icon>refresh</mat-icon>
     </button>
