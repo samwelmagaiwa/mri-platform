@@ -17,6 +17,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../../core/auth/auth.service';
 import { PermissionsService } from '../../../core/services/permissions.service';
+import { LayoutService } from '../../../core/services/layout.service';
 
 interface NavItem {
   label: string;
@@ -84,6 +85,7 @@ export class ShellComponent {
   private readonly studyService = inject(StudyService);
   private readonly hisState = inject(HisWorklistStateService);
   private readonly http = inject(HttpClient);
+  private readonly layoutSvc = inject(LayoutService);
 
   /** Open / overdue critical results, for the sidebar badge (radiologists and admins). */
   readonly criticalSummary = signal<{ open: number; overdue: number }>({ open: 0, overdue: 0 });
@@ -151,6 +153,10 @@ export class ShellComponent {
       this.worklistExpanded.set(true);
       this.loadModalityCounts();
     }
+
+    this.layoutSvc.sidenavToggle$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.toggleSidenav());
 
     interval(30000).pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {

@@ -183,6 +183,62 @@ $muted:       #78849e;
   &:hover { opacity: 1; }
 }
 
+// ── Worklist integrated top-bar elements ─────────────────────────────────────
+.wl-menu-btn {
+  color: #fff !important;
+  margin-right: 4px;
+  flex-shrink: 0;
+}
+
+.wl-header-logo {
+  height: 30px;
+  width: auto;
+  object-fit: contain;
+  margin-right: 10px;
+  flex-shrink: 0;
+}
+
+.wl-user-btn {
+  margin-left: 4px;
+  height: 40px;
+  padding: 0 6px 0 4px;
+  border-radius: 20px;
+  color: #fff;
+  flex-shrink: 0;
+
+  ::ng-deep .mdc-button__label { display: flex; align-items: center; gap: 8px; }
+
+  .wl-user-name {
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    @media (max-width: 700px) { display: none; }
+  }
+  .wl-user-caret { color: rgba(255,255,255,.75); font-size: 18px; width: 18px; height: 18px; }
+}
+
+.wl-user-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.25);
+  border: 1.5px solid rgba(255,255,255,.5);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.wl-user-menu-header {
+  padding: 10px 16px 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  strong { color: var(--text-primary); display: block; font-size: 14px; }
+}
+
 // ── Toolbar search (white-on-blue pill inside the blue mat-toolbar) ──────────
 .toolbar-search {
   display: flex;
