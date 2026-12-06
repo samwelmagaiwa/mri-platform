@@ -63,7 +63,7 @@ export class StudyService {
    */
   getHisWorklist(date?: string): Observable<HisWorklistPage> {
     let params = new HttpParams();
-    if (date) params = params.set('date', date);
+    if (date) params = params.set('date', date.replace(/-/g, ''));
     return this.http.get<HisWorklistPage>('/api/v1/worklist/external', { params });
   }
 
