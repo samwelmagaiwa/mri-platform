@@ -80,7 +80,7 @@
   "PostgreSQL": {
     "EnableIndex": true,
     "EnableStorage": false,
-    "Host": "postgres",
+    "Host": "${ORTHANC_DB_HOST:-postgres}",
     "Port": 5432,
     "Database": "${ORTHANC_DB_NAME}",
     "Username": "${ORTHANC_DB_USER}",
