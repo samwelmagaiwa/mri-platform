@@ -169,9 +169,37 @@ a:hover { text-decoration: underline; }
   .mat-datepicker-content {
     border-radius: 12px !important;
     overflow: hidden;
+    max-width: 296px !important;
+    width: 296px !important;
+    // Shrink to content — prevents white area below year/multi-year view
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  .mat-calendar {
+    width: 296px !important;
+    max-width: 296px !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  .mat-calendar-content {
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  mat-year-view,
+  mat-multi-year-view {
+    height: auto !important;
+    min-height: 0 !important;
   }
 
-  .mat-calendar-header { background: #1a5e9a !important; }
+  // Header: dark blue, no bottom border/divider
+  .mat-calendar-header,
+  mat-calendar-header {
+    background: #1a5e9a !important;
+    border-bottom: none !important;
+  }
+  .mat-calendar-header::after,
+  .mat-calendar-header::before { display: none !important; }
+
   .mat-calendar-arrow { fill: #fff !important; }
   .mat-calendar-table-header-divider,
   .mat-calendar-table-header-divider::after { background: transparent !important; }
