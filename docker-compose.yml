@@ -391,8 +391,8 @@ services:
     restart: unless-stopped
 
   # ── Watchtower — watches Docker Hub and restarts containers on new images ───────
-  # Triggered by GitHub Actions via HTTP API immediately after a push to Docker Hub.
-  # No periodic polling: updates happen only when a deploy completes on CI.
+  # Primary trigger: GitHub Actions HTTP API immediately after a Docker Hub push.
+  # Fallback: periodic poll every 5 minutes catches any deploy where the curl failed.
   watchtower:
     image: containrrr/watchtower:1.7.1
     container_name: mri_watchtower
@@ -404,8 +404,9 @@ services:
     environment:
       WATCHTOWER_HTTP_API_UPDATE: "true"
       WATCHTOWER_HTTP_API_TOKEN: ${WATCHTOWER_TOKEN:?WATCHTOWER_TOKEN must be set in secrets.env}
-      # Disable background polling — updates are triggered by GitHub Actions only.
-      WATCHTOWER_HTTP_API_PERIODIC_POLLS: "false"
+      # Also poll every 5 min as a fallback in case the GitHub Actions curl fails.
+      WATCHTOWER_HTTP_API_PERIODIC_POLLS: "true"
+      WATCHTOWER_POLL_INTERVAL: 300
       # Remove the replaced image layer after each update to keep disk usage low.
       WATCHTOWER_CLEANUP: "true"
       # Restart containers one at a time so the platform is never fully down.

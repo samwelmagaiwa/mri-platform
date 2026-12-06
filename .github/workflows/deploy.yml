@@ -70,6 +70,9 @@ jobs:
       # POST to the Watchtower HTTP API exposed through nginx on the pilot server.
       # Watchtower pulls the new images from Docker Hub and restarts each container.
       - name: Trigger Watchtower update
+        # Non-fatal: if the HTTP trigger fails Watchtower's 5-min fallback poll catches up.
+        # The step is marked as a warning (not a failure) so the deploy job still succeeds.
+        continue-on-error: true
         run: |
           curl --fail --silent --show-error \
             --request POST \
@@ -78,7 +81,7 @@ jobs:
 
       - name: Deployment summary
         run: |
-          echo "Deployment triggered"
+          echo "Images pushed and Watchtower notified (or will poll within 5 min)"
           echo "Server : ${{ secrets.DEPLOY_SERVER_URL }}"
           echo "Commit : ${{ github.event.workflow_run.head_sha }}"
           echo "Time   : $(date -u +%Y-%m-%dT%H:%M:%SZ)"
