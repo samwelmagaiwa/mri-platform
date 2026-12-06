@@ -35,22 +35,18 @@ jobs:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_TOKEN }}
 
-      # Build all four custom services in parallel.
-      # docker compose reads the image: tags we added in docker-compose.yml so it
-      # knows what to name each image before pushing.
-      - name: Build all custom images
-        run: docker compose build --parallel
-        env:
-          POSTGRES_PASSWORD: build-placeholder
-          JWT_SECRET: build-placeholder-not-embedded-in-image
-          ORTHANC_PASSWORD: build-placeholder
-          ORTHANC_DB_PASSWORD: build-placeholder
-          ORTHANC_WEBHOOK_SECRET: build-placeholder
-          GRAFANA_ADMIN_PASSWORD: build-placeholder
-          WATCHTOWER_TOKEN: build-placeholder
-
-      - name: Push images to Docker Hub
-        run: docker compose push web api ohif inference
+      # Build all four custom services and push in one step.
+      # cache-from/cache-to reuse GHA layer cache so only changed layers rebuild.
+      # Unchanged images (e.g. inference) finish in seconds instead of minutes.
+      - name: Build and push images (with layer cache)
+        uses: docker/bake-action@v5
+        with:
+          files: ./docker-compose.yml
+          targets: web,api,ohif,inference
+          push: true
+          set: |
+            *.cache-from=type=gha
+            *.cache-to=type=gha,mode=max
         env:
           POSTGRES_PASSWORD: build-placeholder
           JWT_SECRET: build-placeholder-not-embedded-in-image
