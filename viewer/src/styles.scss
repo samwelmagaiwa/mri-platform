@@ -141,7 +141,10 @@ a:hover { text-decoration: underline; }
   .mat-calendar,
   .mat-calendar-content,
   .mat-calendar-table,
-  .mat-calendar-body {
+  .mat-calendar-body,
+  mat-month-view,
+  mat-year-view,
+  mat-multi-year-view {
     background-color: #327ebd !important;
     color: #fff;
   }
@@ -162,7 +165,8 @@ a:hover { text-decoration: underline; }
 
   // Week-day headers, divider, and row labels
   .mat-calendar-table-header th { color: rgba(255,255,255,.7) !important; }
-  .mat-calendar-table-header-divider::after { background: rgba(255,255,255,.2) !important; }
+  .mat-calendar-table-header-divider,
+  .mat-calendar-table-header-divider::after { background: transparent !important; }
   .mat-calendar-body-label { color: rgba(255,255,255,.7) !important; }
 
   // All day / month / year cells — white text on blue
