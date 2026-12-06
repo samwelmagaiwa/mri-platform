@@ -1,14 +1,17 @@
 import {
+  AfterViewInit,
   Component,
   OnInit,
   OnDestroy,
+  TemplateRef,
+  ViewChild,
   inject,
   signal,
   computed,
 } from '@angular/core';
 import { trigger, transition, style, animate } from '@angular/animations';
 import { CommonModule } from '@angular/common';
-import { Router, ActivatedRoute, RouterLink } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   debounceTime,
@@ -42,7 +45,7 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { StudyService } from '../../core/services/study.service';
 import { HisWorklistStateService } from '../../core/services/his-worklist-state.service';
-import { LayoutService } from '../../core/services/layout.service';
+import { ToolbarSlotService } from '../../core/services/toolbar-slot.service';
 import { HisWorklistItem, HisWorklistPage, StudySummary, StudyPriority, StudyWorklist } from '../../core/models/study.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { AuthService } from '../../core/auth/auth.service';
@@ -74,7 +77,6 @@ const STUDIES_VIEW = 'studies';
   imports: [
     CommonModule,
     ReactiveFormsModule,
-    RouterLink,
     StatusBadgeComponent,
     MatCardModule,
     MatInputModule,
@@ -99,10 +101,12 @@ const STUDIES_VIEW = 'studies';
   templateUrl: './worklist.component.html',
   styleUrl: './worklist.component.scss',
 })
-export class WorklistComponent implements OnInit, OnDestroy {
+export class WorklistComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly studyService = inject(StudyService);
   private readonly hisState    = inject(HisWorklistStateService);
-  readonly layoutSvc            = inject(LayoutService);
+  private readonly toolbarSlot  = inject(ToolbarSlotService);
+
+  @ViewChild('wlToolbar') private wlToolbarTmpl?: TemplateRef<unknown>;
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
   // CDK Clipboard also works over plain HTTP (navigator.clipboard needs HTTPS or localhost).
@@ -116,8 +120,6 @@ export class WorklistComponent implements OnInit, OnDestroy {
 
   readonly isAdmin = this.authService.isAdmin;
   readonly canDownloadDicom = this.authService.canDownloadDicom;
-  readonly username    = computed(() => this.authService.currentUser()?.username ?? 'User');
-  readonly userInitial = computed(() => (this.authService.currentUser()?.username?.[0] ?? 'U').toUpperCase());
   private readonly reportOutput = inject(ReportOutputService);
   readonly deletingStudyId = signal<string | null>(null);
   readonly studyToDelete = signal<StudySummary | null>(null);
@@ -316,7 +318,12 @@ export class WorklistComponent implements OnInit, OnDestroy {
     this.loadHis(this.hisDate());
   }
 
+  ngAfterViewInit(): void {
+    if (this.wlToolbarTmpl) this.toolbarSlot.content.set(this.wlToolbarTmpl);
+  }
+
   ngOnDestroy(): void {
+    this.toolbarSlot.content.set(null);
     this.stopAutoRefresh();
     this.destroy$.next();
     this.destroy$.complete();
@@ -550,11 +557,6 @@ export class WorklistComponent implements OnInit, OnDestroy {
     this.pacsDate.set(value);
     this.startDateFilter.setValue(value);
     this.endDateFilter.setValue(value);
-  }
-
-  logout(): void {
-    this.authService.logout();
-    this.router.navigate(['/login']);
   }
 
   loadHis(date?: string): void {

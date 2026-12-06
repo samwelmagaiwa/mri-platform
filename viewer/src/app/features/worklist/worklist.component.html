@@ -61,113 +61,87 @@
   }
 </section>
 
-<!-- List controls card -->
-<div class="table-holder table-holder--head mat-elevation-z4">
+<!-- Toolbar controls projected into the shell's top bar -->
+<ng-template #wlToolbar>
+  <mat-icon class="wl-header-icon">{{ dataSource() === 'his' ? 'local_hospital' : 'perm_media' }}</mat-icon>
+  <h1 class="wl-header-title">{{ dataSource() === 'his' ? 'Radiology Orders' : 'Studies' }}</h1>
+  <div class="wl-source-tabs" role="tablist" aria-label="What to list">
+    <button type="button" role="tab" class="wl-source-tab"
+            [class.wl-source-tab--active]="dataSource() === 'his'"
+            [attr.aria-selected]="dataSource() === 'his'"
+            (click)="switchSource('his')"
+            matTooltip="Today's radiology orders from Jeeva HIS">
+      <mat-icon>local_hospital</mat-icon><span class="btn-label">Orders (HIS)</span>
+    </button>
+    <button type="button" role="tab" class="wl-source-tab"
+            [class.wl-source-tab--active]="dataSource() === 'pacs'"
+            [attr.aria-selected]="dataSource() === 'pacs'"
+            (click)="switchSource('pacs')"
+            matTooltip="Studies the scanners stored in the PACS (Orthanc)">
+      <mat-icon>perm_media</mat-icon><span class="btn-label">Studies (PACS)</span>
+    </button>
+  </div>
+  <div class="wl-toolbar-search">
+    <mat-icon>search</mat-icon>
+    <input type="search" placeholder="Search name, MRN…"
+           [formControl]="globalFilter" aria-label="Search" />
+    @if (globalFilter.value) {
+      <button type="button" class="wl-clear-btn" (click)="globalFilter.setValue('')" aria-label="Clear search">
+        <mat-icon>close</mat-icon>
+      </button>
+    }
+  </div>
+  @if (dataSource() === 'his') {
+    <button type="button" class="wl-date-pill" (click)="hisPicker.open()"
+            [matTooltip]="'Date: ' + hisDate()" aria-label="Select orders date">
+      <mat-icon class="wl-date-icon">calendar_today</mat-icon>
+      <span class="wl-date-label">{{ hisDateObj() | date:'dd MMM yyyy' }}</span>
+      <input [matDatepicker]="hisPicker" [value]="hisDateObj()" [max]="maxDate"
+             (dateChange)="onHisDateChange($event.value)"
+             class="wl-date-hidden-input" readonly aria-hidden="true">
+      <mat-datepicker #hisPicker panelClass="his-calendar-panel"></mat-datepicker>
+    </button>
+  }
+  @if (dataSource() === 'pacs') {
+    <button type="button" class="wl-date-pill" (click)="pacsPicker.open()"
+            [matTooltip]="pacsDate() ? ('Date: ' + pacsDate()) : 'Filter by date'"
+            aria-label="Select study date">
+      <mat-icon class="wl-date-icon">calendar_today</mat-icon>
+      <span class="wl-date-label">{{ pacsDateObj() ? (pacsDateObj() | date:'dd MMM yyyy') : 'All dates' }}</span>
+      <input [matDatepicker]="pacsPicker" [value]="pacsDateObj()"
+             (dateChange)="onPacsDateChange($event.value)"
+             class="wl-date-hidden-input" readonly aria-hidden="true">
+      <mat-datepicker #pacsPicker panelClass="his-calendar-panel"></mat-datepicker>
+    </button>
+    @if (pacsDate()) {
+      <button type="button" mat-icon-button class="wl-date-clear"
+              (click)="onPacsDateChange(null)"
+              matTooltip="Clear date filter" aria-label="Clear date filter">
+        <mat-icon>close</mat-icon>
+      </button>
+    }
+  }
+  <button mat-icon-button (click)="dataSource() === 'his' ? loadHis(hisDate()) : load()"
+          matTooltip="Refresh" aria-label="Refresh list">
+    <mat-icon>refresh</mat-icon>
+  </button>
+  @if (dataSource() === 'pacs') {
+    <button mat-stroked-button class="wl-filter-btn" (click)="showFilters.set(!showFilters())"
+            [attr.aria-expanded]="showFilters()">
+      <mat-icon>{{ showFilters() ? 'filter_list_off' : 'filter_list' }}</mat-icon>
+      <span class="btn-label">{{ showFilters() ? 'Hide' : 'Filters' }}</span>
+      @if (activeFilterCount()) { <span class="wl-filter-badge">{{ activeFilterCount() }}</span> }
+    </button>
+  }
+</ng-template>
 
-  <mat-toolbar class="table-header">
-    <button mat-icon-button class="wl-menu-btn" (click)="layoutSvc.triggerSidenavToggle()"
-            aria-label="Toggle sidebar" matTooltip="Toggle menu">
-      <mat-icon>menu</mat-icon>
-    </button>
-    <img src="assets/mnh-logo.png" alt="MNH" class="wl-header-logo">
-    <mat-icon class="header-icon">{{ dataSource() === 'his' ? 'local_hospital' : 'perm_media' }}</mat-icon>
-    <h1 class="header-title">{{ dataSource() === 'his' ? 'Radiology Orders' : 'Studies' }}</h1>
-    <span class="spacer"></span>
-    <div class="source-tabs" role="tablist" aria-label="What to list">
-      <button type="button" role="tab" class="source-tab"
-              [class.source-tab--active]="dataSource() === 'his'"
-              [attr.aria-selected]="dataSource() === 'his'"
-              (click)="switchSource('his')"
-              matTooltip="Today's radiology orders from Jeeva HIS">
-        <mat-icon>local_hospital</mat-icon><span class="btn-label">Orders (HIS)</span>
-      </button>
-      <button type="button" role="tab" class="source-tab"
-              [class.source-tab--active]="dataSource() === 'pacs'"
-              [attr.aria-selected]="dataSource() === 'pacs'"
-              (click)="switchSource('pacs')"
-              matTooltip="Studies the scanners stored in the PACS (Orthanc)">
-        <mat-icon>perm_media</mat-icon><span class="btn-label">Studies (PACS)</span>
-      </button>
-    </div>
-    <div class="toolbar-search">
-      <mat-icon>search</mat-icon>
-      <input type="search" placeholder="Search name, MRN…"
-             [formControl]="globalFilter" aria-label="Search" />
-      @if (globalFilter.value) {
-        <button type="button" class="clear-btn" (click)="globalFilter.setValue('')" aria-label="Clear search">
-          <mat-icon>close</mat-icon>
-        </button>
-      }
-    </div>
-    @if (dataSource() === 'his') {
-      <button type="button" class="his-date-pill" (click)="hisPicker.open()"
-              [matTooltip]="'Date: ' + hisDate()" aria-label="Select orders date">
-        <mat-icon class="his-date-icon">calendar_today</mat-icon>
-        <span class="his-date-label">{{ hisDateObj() | date:'dd MMM yyyy' }}</span>
-        <input [matDatepicker]="hisPicker" [value]="hisDateObj()" [max]="maxDate"
-               (dateChange)="onHisDateChange($event.value)"
-               class="his-date-hidden-input" readonly aria-hidden="true">
-        <mat-datepicker #hisPicker panelClass="his-calendar-panel"></mat-datepicker>
-      </button>
-    }
-    @if (dataSource() === 'pacs') {
-      <button type="button" class="his-date-pill" (click)="pacsPicker.open()"
-              [matTooltip]="pacsDate() ? ('Date: ' + pacsDate()) : 'Filter by date'"
-              aria-label="Select study date">
-        <mat-icon class="his-date-icon">calendar_today</mat-icon>
-        <span class="his-date-label">{{ pacsDateObj() ? (pacsDateObj() | date:'dd MMM yyyy') : 'All dates' }}</span>
-        <input [matDatepicker]="pacsPicker" [value]="pacsDateObj()"
-               (dateChange)="onPacsDateChange($event.value)"
-               class="his-date-hidden-input" readonly aria-hidden="true">
-        <mat-datepicker #pacsPicker panelClass="his-calendar-panel"></mat-datepicker>
-      </button>
-      @if (pacsDate()) {
-        <button type="button" mat-icon-button class="pacs-date-clear"
-                (click)="onPacsDateChange(null)"
-                matTooltip="Clear date filter" aria-label="Clear date filter">
-          <mat-icon>close</mat-icon>
-        </button>
-      }
-    }
-    <button mat-icon-button (click)="dataSource() === 'his' ? loadHis(hisDate()) : load()"
-            matTooltip="Refresh" aria-label="Refresh list">
-      <mat-icon>refresh</mat-icon>
-    </button>
-    @if (dataSource() === 'pacs') {
-      <button mat-stroked-button class="header-btn" (click)="showFilters.set(!showFilters())"
-              [attr.aria-expanded]="showFilters()">
-        <mat-icon>{{ showFilters() ? 'filter_list_off' : 'filter_list' }}</mat-icon>
-        <span class="btn-label">{{ showFilters() ? 'Hide filters' : 'Filters' }}</span>
-        @if (activeFilterCount()) { <span class="filter-badge">{{ activeFilterCount() }}</span> }
-      </button>
-    }
-    <!-- User profile — lives here on the worklist since the shell toolbar is hidden -->
-    <button mat-button [matMenuTriggerFor]="wlUserMenu" class="wl-user-btn" [attr.aria-label]="'User menu for ' + username()">
-      <span class="wl-user-avatar">{{ userInitial() }}</span>
-      <span class="wl-user-name">{{ username() }}</span>
-      <mat-icon class="wl-user-caret">expand_more</mat-icon>
-    </button>
-    <mat-menu #wlUserMenu="matMenu" xPosition="before">
-      <div class="wl-user-menu-header">
-        <strong>{{ username() }}</strong>
-      </div>
-      <mat-divider></mat-divider>
-      <a mat-menu-item routerLink="/change-password">
-        <mat-icon>lock</mat-icon>
-        <span>Change Password</span>
-      </a>
-      <button mat-menu-item (click)="logout()">
-        <mat-icon>logout</mat-icon>
-        <span>Sign Out</span>
-      </button>
-    </mat-menu>
-  </mat-toolbar>
-
+<!-- Loading + filter popup anchor -->
+<div class="wl-controls-bar">
   @if (dataSource() === 'his' ? hisLoading() : loading()) {
     <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar>
   }
 
-  <!-- ══ Study filter panel — zero-height anchor so the panel floats over the table ══ -->
+  <!-- ══ Study filter panel ══ -->
   <div class="filter-anchor">
     @if (dataSource() === 'pacs' && showFilters()) {
       <div class="filter-popup" @filterSlide>
@@ -208,11 +182,12 @@
       </div>
     }
   </div>
+</div><!-- /wl-controls-bar -->
 
-  <div class="table-container">
+<div class="table-container table-container--tools">
 
-    <!-- ══ Status filter (HIS) | status left · priority right (studies) ══════ -->
-    <div class="table-tools">
+  <!-- ══ Status filter (HIS) | status left · priority right (studies) ══════ -->
+  <div class="table-tools">
       @if (dataSource() === 'his') {
         <mat-button-toggle-group class="status-toggle" [value]="hisStatusFilter()"
                                  (change)="hisStatusFilter.set($event.value)" aria-label="Filter by status">
@@ -241,10 +216,8 @@
           }
         </mat-button-toggle-group>
       }
-    </div>
-
-  </div><!-- /table-container (head) -->
-</div><!-- /table-holder--head -->
+  </div><!-- /table-tools -->
+</div><!-- /table-container--tools -->
 
 <!-- ══ Scrollable table body ══════════════════════════════════════════════════ -->
 <div class="table-holder table-holder--body mat-elevation-z4">
