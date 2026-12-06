@@ -62,7 +62,12 @@ cmd_release() {
 # latest images from Docker Hub, and restarts all containers.
 # No need to log into the server manually.
 cmd_deploy() {
-  step "Deploy: SSH → git pull → pull images → restart stack"
+  step "Deploy: git push → SSH → git pull → pull images → restart stack"
+
+  # Push local commits to GitHub first
+  log "Pushing local commits to GitHub..."
+  git push origin main
+  ok "Code pushed to GitHub"
 
   log "Checking SSH connection to $SSH_HOST..."
   remote "echo 'SSH OK'" || err "Cannot reach $SSH_HOST — check ~/.ssh/config"
@@ -137,15 +142,15 @@ Usage: $0 <command>
 
 Commands:
   release    Git push + build Docker images + push to Docker Hub
-  deploy     SSH to server: git pull + pull images + restart containers
+  deploy     git push + SSH: git pull + pull images + restart containers
   cleanup    Remove dangling (<none>) images on the server
   status     Show live container status on the server
   logs [svc] Tail logs (all services, or one — e.g. logs api)
 
 Workflow:
   1. Make your changes and git commit
-  2. ./scripts/deploy.sh release   ← builds & pushes code + images
-  3. ./scripts/deploy.sh deploy    ← updates server automatically
+  2. ./scripts/deploy.sh deploy    ← git push + updates server automatically
+     (if Dockerfile changed: run release first, then deploy)
 
 Prerequisites:
   - Docker Desktop running (for release)
