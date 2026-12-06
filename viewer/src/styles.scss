@@ -201,8 +201,35 @@ a:hover { text-decoration: underline; }
   .mat-calendar-header::before { display: none !important; }
 
   .mat-calendar-arrow { fill: #fff !important; }
-  .mat-calendar-table-header-divider,
-  .mat-calendar-table-header-divider::after { background: transparent !important; }
+
+  // Completely remove the white divider strip between header and date grid
+  .mat-calendar-table-header-divider {
+    display: none !important;
+    height: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+  }
+  .mat-calendar-table-header-divider::after,
+  .mat-calendar-table-header-divider::before {
+    display: none !important;
+    content: none !important;
+    height: 0 !important;
+    background: transparent !important;
+  }
+
+  // Remove all borders from every table element that could create a white line
+  .mat-calendar-table,
+  .mat-calendar-table-header,
+  .mat-calendar-table-header tr,
+  .mat-calendar-table-header th,
+  .mat-calendar-body,
+  .mat-calendar-body tr,
+  .mat-calendar-body td {
+    border: none !important;
+    border-bottom: none !important;
+    border-top: none !important;
+  }
 
   .mat-calendar-body-selected {
     background-color: #fff !important;
