@@ -2,18 +2,17 @@
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 #
 # What this file adds over docker-compose.yml:
-#   • Secrets loaded from /etc/mri-platform/secrets.env (outside the repo, never committed)
+#   • Secrets loaded from env/secrets.env (gitignored, never committed)
 #   • Debug ports (API :8080, Postgres :5432, Orthanc :8042, Prometheus :9090, Alertmanager :9093) are removed
 #   • Resource limits (memory + CPU) on every service
 #   • restart: always (not unless-stopped) so services survive a reboot
 #   • SPRING_PROFILES_ACTIVE=prod (turns off Swagger UI, disables dev seeds)
 #
 # BEFORE FIRST RUN:
-#   sudo mkdir -p /etc/mri-platform
-#   sudo cp infra/secrets/secrets.env.template /etc/mri-platform/secrets.env
-#   sudo nano /etc/mri-platform/secrets.env   # fill in real passwords
-#   sudo chmod 600 /etc/mri-platform/secrets.env
-#   sudo chown root:root /etc/mri-platform/secrets.env
+#   mkdir -p env
+#   cp infra/secrets/secrets.env.template env/secrets.env
+#   nano env/secrets.env   # fill in real passwords
+#   chmod 600 env/secrets.env
 
 services:
 
@@ -36,7 +35,7 @@ services:
   api:
     restart: always
     env_file:
-      - /etc/mri-platform/secrets.env
+      - ./env/secrets.env
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_URL: "jdbc:postgresql://host.docker.internal:5432/${POSTGRES_DB:-mri_platform}"
@@ -53,7 +52,7 @@ services:
   orthanc:
     restart: always
     env_file:
-      - /etc/mri-platform/secrets.env
+      - ./env/secrets.env
     environment:
       ORTHANC_DB_HOST: host.docker.internal
     extra_hosts:
@@ -79,7 +78,7 @@ services:
   inference:
     restart: always
     env_file:
-      - /etc/mri-platform/secrets.env
+      - ./env/secrets.env
     deploy:
       resources:
         limits:
@@ -125,7 +124,7 @@ services:
   alertmanager:
     restart: always
     env_file:
-      - /etc/mri-platform/secrets.env
+      - ./env/secrets.env
     ports: !reset []
     deploy:
       resources:
@@ -136,7 +135,7 @@ services:
   grafana:
     restart: always
     env_file:
-      - /etc/mri-platform/secrets.env
+      - ./env/secrets.env
     deploy:
       resources:
         limits:
@@ -146,7 +145,7 @@ services:
   watchtower:
     restart: always
     env_file:
-      - /etc/mri-platform/secrets.env
+      - ./env/secrets.env
     deploy:
       resources:
         limits:
