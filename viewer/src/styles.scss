@@ -135,16 +135,23 @@ a:hover { text-decoration: underline; }
 
 // ── HIS date-picker calendar panel (blue theme to match the toolbar) ─────────
 .his-calendar-panel {
-  // The root overlay content element — must set bg here, .mat-calendar alone is not enough
-  .mat-datepicker-content {
+  // Force blue background on every inner layer Angular Material may add
+  .mat-datepicker-content,
+  .mat-datepicker-content-container,
+  .mat-calendar,
+  .mat-calendar-content,
+  .mat-calendar-table,
+  .mat-calendar-body {
     background-color: #327ebd !important;
+    color: #fff;
+  }
+  .mat-datepicker-content {
     border-radius: 12px !important;
     overflow: hidden;
-    color: #fff;
   }
 
   // Header strip (darker blue)
-  .mat-calendar-header { background: #1a5e9a; }
+  .mat-calendar-header { background: #1a5e9a !important; }
 
   // All nav buttons and period button white
   .mat-calendar-arrow { fill: #fff !important; }
@@ -153,12 +160,13 @@ a:hover { text-decoration: underline; }
   .mat-calendar-previous-button,
   .mat-calendar-next-button { color: #fff !important; }
 
-  // Week-day headers and row labels
-  .mat-calendar-table-header th,
+  // Week-day headers, divider, and row labels
+  .mat-calendar-table-header th { color: rgba(255,255,255,.7) !important; }
+  .mat-calendar-table-header-divider::after { background: rgba(255,255,255,.2) !important; }
   .mat-calendar-body-label { color: rgba(255,255,255,.7) !important; }
 
   // All day / month / year cells — white text on blue
-  .mat-calendar-body-cell-content { color: #fff !important; }
+  .mat-calendar-body-cell-content { color: #fff !important; background: transparent !important; }
 
   // Hover
   .mat-calendar-body-cell:not(.mat-calendar-body-disabled):hover
