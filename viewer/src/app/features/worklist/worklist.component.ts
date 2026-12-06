@@ -211,6 +211,12 @@ export class WorklistComponent implements OnInit, OnDestroy {
     return s ? new Date(s + 'T00:00:00') : null;
   });
 
+  readonly pacsDate          = signal<string>('');
+  readonly pacsDateObj       = computed(() => {
+    const s = this.pacsDate();
+    return s ? new Date(s + 'T00:00:00') : null;
+  });
+
   readonly hisFilteredItems = computed(() => {
     const statusF   = this.hisStatusFilter();
     const modalityF = this.hisModalityFilter();
@@ -532,6 +538,13 @@ export class WorklistComponent implements OnInit, OnDestroy {
     const value = date ? date.toISOString().slice(0, 10) : '';
     this.hisDate.set(value);
     this.loadHis(value || undefined);
+  }
+
+  onPacsDateChange(date: Date | null): void {
+    const value = date ? date.toISOString().slice(0, 10) : '';
+    this.pacsDate.set(value);
+    this.startDateFilter.setValue(value);
+    this.endDateFilter.setValue(value);
   }
 
   loadHis(date?: string): void {
