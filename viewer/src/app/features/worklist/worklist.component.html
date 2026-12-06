@@ -65,9 +65,13 @@
 <div class="table-holder table-holder--head mat-elevation-z4">
 
   <mat-toolbar class="table-header">
+    <button mat-icon-button class="wl-menu-btn" (click)="layoutSvc.triggerSidenavToggle()"
+            aria-label="Toggle sidebar" matTooltip="Toggle menu">
+      <mat-icon>menu</mat-icon>
+    </button>
+    <img src="assets/mnh-logo.png" alt="MNH" class="wl-header-logo">
     <mat-icon class="header-icon">{{ dataSource() === 'his' ? 'local_hospital' : 'perm_media' }}</mat-icon>
     <h1 class="header-title">{{ dataSource() === 'his' ? 'Radiology Orders' : 'Studies' }}</h1>
-    <span class="facility">Muhimbili National Hospital – Mloganzila</span>
     <span class="spacer"></span>
     <div class="source-tabs" role="tablist" aria-label="What to list">
       <button type="button" role="tab" class="source-tab"
@@ -137,6 +141,26 @@
         @if (activeFilterCount()) { <span class="filter-badge">{{ activeFilterCount() }}</span> }
       </button>
     }
+    <!-- User profile — lives here on the worklist since the shell toolbar is hidden -->
+    <button mat-button [matMenuTriggerFor]="wlUserMenu" class="wl-user-btn" [attr.aria-label]="'User menu for ' + username()">
+      <span class="wl-user-avatar">{{ userInitial() }}</span>
+      <span class="wl-user-name">{{ username() }}</span>
+      <mat-icon class="wl-user-caret">expand_more</mat-icon>
+    </button>
+    <mat-menu #wlUserMenu="matMenu" xPosition="before">
+      <div class="wl-user-menu-header">
+        <strong>{{ username() }}</strong>
+      </div>
+      <mat-divider></mat-divider>
+      <a mat-menu-item routerLink="/change-password">
+        <mat-icon>lock</mat-icon>
+        <span>Change Password</span>
+      </a>
+      <button mat-menu-item (click)="logout()">
+        <mat-icon>logout</mat-icon>
+        <span>Sign Out</span>
+      </button>
+    </mat-menu>
   </mat-toolbar>
 
   @if (dataSource() === 'his' ? hisLoading() : loading()) {

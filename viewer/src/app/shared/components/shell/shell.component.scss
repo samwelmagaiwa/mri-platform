@@ -351,14 +351,11 @@ $rail-width:     80px;
   top: 0;
   z-index: 100;
 
-  .toolbar-title {
+  .toolbar-logo {
     margin-left: 8px;
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text-secondary);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    height: 36px;
+    width: auto;
+    object-fit: contain;
   }
 
   .spacer { flex: 1 1 auto; }
@@ -428,7 +425,7 @@ $rail-width:     80px;
   // Worklist handles its own internal scroll — disable page-level overflow
   &:has(app-worklist) {
     overflow: hidden;
-    padding: 10px 0 0;
+    padding: 0;
     display: flex;
     flex-direction: column;
   }

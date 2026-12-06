@@ -19,17 +19,6 @@
       }
     </div>
 
-    <!-- Hospital identity (the signed-in user is in the top-right menu) -->
-    <div class="sidenav-logo">
-      <div class="logo-medallion" [matTooltip]="sidenavOpen() ? '' : 'Muhimbili National Hospital'"
-           matTooltipPosition="right">
-        <img src="assets/mnh-logo.png" alt="Muhimbili National Hospital logo" width="282" height="292">
-      </div>
-      @if (sidenavOpen()) {
-        <div class="logo-name">Muhimbili-Mloganzila National Hospital</div>
-        
-      }
-    </div>
 
     <!-- Nav items -->
     <nav class="sidenav-nav" aria-label="Main navigation">
@@ -114,7 +103,8 @@
   <!-- ── Main content area ─────────────────────────────────────────────── -->
   <mat-sidenav-content class="shell-content">
 
-    <!-- Top toolbar -->
+    <!-- Top toolbar — hidden on the worklist which provides its own full-width header -->
+    @if (!isOnWorklist()) {
     <mat-toolbar class="app-toolbar">
       <button mat-icon-button (click)="toggleSidenav()"
               [attr.aria-label]="sidenavOpen() ? 'Collapse sidebar' : 'Expand sidebar'"
@@ -122,7 +112,7 @@
         <mat-icon>{{ sidenavOpen() ? 'menu_open' : 'menu' }}</mat-icon>
       </button>
 
-      <span class="toolbar-title">Muhimbili National Hospital · MRI Platform</span>
+      <img src="assets/mnh-logo.png" alt="MNH" class="toolbar-logo">
 
       <span class="spacer"></span>
 
@@ -159,6 +149,7 @@
         </button>
       </mat-menu>
     </mat-toolbar>
+    }
 
     <!-- Page content -->
     <div class="page-content">
