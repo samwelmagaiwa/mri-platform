@@ -147,6 +147,25 @@ $muted:       #78849e;
   }
 }
 
+// ── HIS date picker (white-on-blue pill, same visual language as search) ──────
+.his-date-input {
+  height: 36px;
+  padding: 0 12px;
+  margin-right: 8px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, .18);
+  border: 1px solid rgba(255, 255, 255, .3);
+  color: #fff;
+  font-size: 13px;
+  outline: none;
+  cursor: pointer;
+  transition: background .15s;
+  color-scheme: dark;
+
+  &::-webkit-calendar-picker-indicator { filter: invert(1); opacity: .8; cursor: pointer; }
+  &:focus, &:hover { background: rgba(255, 255, 255, .28); }
+}
+
 // ── Toolbar search (white-on-blue pill inside the blue mat-toolbar) ──────────
 .toolbar-search {
   display: flex;

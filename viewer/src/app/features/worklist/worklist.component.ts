@@ -199,6 +199,8 @@ export class WorklistComponent implements OnInit, OnDestroy {
   readonly hisError          = signal<string | null>(null);
   readonly hisStatusFilter   = signal<string>('');
   readonly hisModalityFilter = signal<string>('');
+  readonly hisDate           = signal<string>(new Date().toISOString().slice(0, 10));
+  readonly today             = new Date().toISOString().slice(0, 10);
 
   readonly hisFilteredItems = computed(() => {
     const statusF   = this.hisStatusFilter();
@@ -286,12 +288,12 @@ export class WorklistComponent implements OnInit, OnDestroy {
           this.load();
         } else if (switched) {
           this.hisStatusFilter.set('');
-          this.loadHis();
+          this.loadHis(this.hisDate());
         }
       });
 
     // Auto-load HIS orders on page open (no button click required)
-    this.loadHis();
+    this.loadHis(this.hisDate());
   }
 
   ngOnDestroy(): void {
@@ -515,6 +517,11 @@ export class WorklistComponent implements OnInit, OnDestroy {
           this.studyToDelete.set(null);
         },
       });
+  }
+
+  onHisDateChange(value: string): void {
+    this.hisDate.set(value);
+    this.loadHis(value || undefined);
   }
 
   loadHis(date?: string): void {
