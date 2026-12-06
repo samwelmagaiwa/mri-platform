@@ -15,6 +15,35 @@
   margin-bottom: 0;
 }
 
+.toolbar-select {
+  width: 130px;
+  margin-right: 8px;
+  font-size: 13px;
+
+  // Match the white-on-primary-colour toolbar look
+  ::ng-deep .mat-mdc-select-value,
+  ::ng-deep .mat-mdc-select-arrow {
+    color: white;
+  }
+
+  ::ng-deep .mdc-line-ripple::before,
+  ::ng-deep .mdc-line-ripple::after {
+    border-bottom-color: rgba(255, 255, 255, 0.5);
+  }
+}
+
+.refresh-select {
+  width: 90px;
+}
+
+.refresh-icon {
+  font-size: 16px;
+  height: 16px;
+  width: 16px;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
 .frame {
   flex: 1;
   width: 100%;
