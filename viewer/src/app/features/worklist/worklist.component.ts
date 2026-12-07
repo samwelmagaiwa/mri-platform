@@ -279,6 +279,9 @@ export class WorklistComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    // Refresh to today each activation so a tab open overnight loads the right date.
+    this.hisDate.set(new Date().toISOString().slice(0, 10));
+
     merge(
       this.globalFilter.valueChanges,
       this.patientFilter.valueChanges,
