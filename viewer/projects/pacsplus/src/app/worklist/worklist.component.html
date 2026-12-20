@@ -1,0 +1,210 @@
+<pp-titlebar [title]="title()" />
+
+<div class="tabrow">
+  <button type="button" class="maintab" [class.active]="tab() === 'db'" (click)="tab.set('db')"><pp-icon name="series" /> Database</button>
+  <button type="button" class="maintab" [class.active]="tab() === 'cdr'" (click)="tab.set('cdr')"><pp-icon name="cd" /> DICOM CD-R Open</button>
+  <span class="spacer"></span>
+  @if (tab() === 'db') {
+    <div class="icons" role="toolbar" aria-label="Exam actions">
+      <button type="button" class="ico" title="Refresh (F5)" (click)="run('refresh')"><pp-icon name="refresh" /></button>
+      <button type="button" class="ico" title="Open Exam (Enter)" [disabled]="!focused()" (click)="run('open')"><pp-icon name="folder" /></button>
+      <button type="button" class="ico" title="Open Exam ( Compare Exams )" [disabled]="!focused()" (click)="run('compare')"><pp-icon name="compare" /></button>
+      <button type="button" class="ico" title="Report... (F2)" [disabled]="!focused()" (click)="run('report')"><pp-icon name="report" /></button>
+      <button type="button" class="ico" title="Report Print" [disabled]="!focused()" (click)="run('pdf')"><pp-icon name="print" /></button>
+      <button type="button" class="ico" title="Send To DICOM Storage SCP..." [disabled]="!focused()" (click)="run('scp')"><pp-icon name="send" /></button>
+      <button type="button" class="ico" title="Send To Local/Conference Folder..." [disabled]="!focused()" (click)="run('folder')"><pp-icon name="export" /></button>
+      <button type="button" class="ico" title="Modify Exam..." [disabled]="!focused()" (click)="run('modify')"><pp-icon name="edit" /></button>
+      <button type="button" class="ico" title="Merge Exam..." [disabled]="!focused()" (click)="run('merge')"><pp-icon name="merge" /></button>
+      <button type="button" class="ico" title="Split Exam..." [disabled]="!focused()" (click)="run('split')"><pp-icon name="split" /></button>
+      <button type="button" class="ico" title="Refer To..." [disabled]="!focused()" (click)="run('refer')"><pp-icon name="user" /></button>
+      <button type="button" class="ico" title="Preferences" (click)="run('prefs')"><pp-icon name="settings" /></button>
+      <button type="button" class="ico" title="Help" (click)="run('help')"><pp-icon name="info" /></button>
+      <button type="button" class="ico" title="Log off" (click)="logout()"><pp-icon name="lock" /></button>
+    </div>
+  }
+  <button type="button" class="pp-btn closebtn" (click)="close()">Close</button>
+</div>
+
+@if (tab() === 'cdr') {
+  <pp-cdr-tab class="cdr" />
+} @else {
+  <section class="filters" aria-label="Search filters">
+    <div class="frow">
+      <div class="cell">
+        <input class="fin" placeholder="* Patient ID" [ngModel]="filters().patientId" (ngModelChange)="setFilter('patientId', $event)" aria-label="Patient ID" />
+        <button type="button" class="arrow" tabindex="-1" aria-label="History" (click)="showHistory('patientId', $event)">▾</button>
+      </div>
+      <div class="cell">
+        <input class="fin" placeholder="* Patient Name" [ngModel]="filters().patientName" (ngModelChange)="setFilter('patientName', $event)" aria-label="Patient Name" />
+        <button type="button" class="arrow" tabindex="-1" aria-label="History" (click)="showHistory('patientName', $event)">▾</button>
+      </div>
+      <div class="cell">
+        <input class="fin" placeholder="* Modality" readonly [value]="filters().modality" aria-label="Modality" (click)="choice('modality', $event)" />
+        <button type="button" class="arrow" tabindex="-1" aria-label="Choose modality" (click)="choice('modality', $event)">▾</button>
+      </div>
+      <div class="cell">
+        <input class="fin" placeholder="* Study Desc" [ngModel]="filters().studyDesc" (ngModelChange)="setFilter('studyDesc', $event)" aria-label="Study Desc" />
+        <button type="button" class="arrow" tabindex="-1" aria-label="History" (click)="showHistory('studyDesc', $event)">▾</button>
+      </div>
+      <div class="cell">
+        <input class="fin" placeholder="* Report" readonly [value]="choiceLabel('report')" aria-label="Report" (click)="choice('report', $event)" />
+        <button type="button" class="arrow" tabindex="-1" aria-label="Choose report state" (click)="choice('report', $event)">▾</button>
+      </div>
+      <div class="cell">
+        <input class="fin" placeholder="* Priority" readonly [value]="filters().priority" aria-label="Priority" (click)="choice('priority', $event)" />
+        <button type="button" class="arrow" tabindex="-1" aria-label="Choose priority" (click)="choice('priority', $event)">▾</button>
+      </div>
+      <div class="cell">
+        <input class="fin" placeholder="* Accession" [ngModel]="filters().accession" (ngModelChange)="setFilter('accession', $event)" aria-label="Accession number" />
+        <button type="button" class="arrow" tabindex="-1" aria-label="History" (click)="showHistory('accession', $event)">▾</button>
+      </div>
+      <div class="cell">
+        <input class="fin" placeholder="* Dept" readonly [value]="choiceLabel('dept')" aria-label="Department" (click)="choice('dept', $event)" />
+        <button type="button" class="arrow" tabindex="-1" aria-label="Choose department" (click)="choice('dept', $event)">▾</button>
+      </div>
+    </div>
+    <div class="frow dates">
+      <label class="radio"><input type="radio" [checked]="filters().dateOn" (click)="setFilter('dateOn', !filters().dateOn, true)" /> Study Date</label>
+      <label class="datebox"><input type="checkbox" [checked]="filters().fromOn" (change)="setFilter('fromOn', $any($event.target).checked, true)" />
+        <input class="pp-input date" type="date" [ngModel]="filters().from" (ngModelChange)="setFilter('from', $event, true)" [disabled]="!filters().dateOn || !filters().fromOn" aria-label="From date" /></label>
+      <label class="datebox"><input type="checkbox" [checked]="filters().toOn" (change)="setFilter('toOn', $any($event.target).checked, true)" />
+        <input class="pp-input date" type="date" [ngModel]="filters().to" (ngModelChange)="setFilter('to', $event, true)" [disabled]="!filters().dateOn || !filters().toOn" aria-label="To date" /></label>
+      <span class="spacer"></span>
+      <button type="button" class="sideico" title="Report... (F2)" [disabled]="!focused()" (click)="run('report')"><pp-icon name="report" /></button>
+      <button type="button" class="sideico" title="Search" (click)="reload()"><pp-icon name="search" /></button>
+      <button type="button" class="sideico" title="Clear filters" (click)="clearFilters()"><pp-icon name="reset" /></button>
+    </div>
+  </section>
+
+  <div class="searchbar">
+    <input class="wide" placeholder="Search patient name, ID, accession or description" [ngModel]="filters().search" (ngModelChange)="setFilter('search', $event)" (keydown.enter)="reload()" aria-label="Search" />
+    <button type="button" class="pp-btn" (click)="reload()">* Search</button>
+  </div>
+
+  <div class="sourcebar">
+    <div class="srctabs" role="tablist">
+      <button type="button" role="tab" class="srctab" [class.active]="source() === 'his'" [attr.aria-selected]="source() === 'his'" (click)="setSource('his')"><pp-icon name="series" /> HIS</button>
+      <button type="button" role="tab" class="srctab" [class.active]="source() === 'local'" [attr.aria-selected]="source() === 'local'" (click)="setSource('local')"><pp-icon name="series" /> Local</button>
+      <button type="button" role="tab" class="srctab" (click)="setSource('backup')"><pp-icon name="cd" /> Backup CD</button>
+      <button type="button" role="tab" class="srctab" [class.active]="source() === 'orders'" [attr.aria-selected]="source() === 'orders'" (click)="setSource('orders')"><pp-icon name="report" /> Orders</button>
+    </div>
+    <span class="spacer"></span>
+    @if (error()) { <span class="err" role="alert">{{ error() }}</span> }
+    @if (loading()) { <span class="busy">Loading…</span> }
+    @for (s of sorts(); track $index; let i = $index) {
+      <select class="pp-select sortsel" [ngModel]="s.field" (ngModelChange)="setSortField(i, $event)" [attr.aria-label]="'Sort key ' + (i + 1)" [disabled]="source() === 'orders'">
+        @for (f of sortFields; track f.field) { <option [value]="f.field">{{ f.label }}</option> }
+      </select>
+      <button type="button" class="pp-btn dir" (click)="toggleSortDir(i)" [attr.aria-label]="'Sort direction ' + (i + 1)" [disabled]="source() === 'orders'">{{ s.dir === 'asc' ? 'ASC' : 'DESC' }}</button>
+    }
+  </div>
+
+  <div class="grid" role="grid" [attr.aria-rowcount]="total()">
+    @if (source() !== 'orders') {
+      <div class="gh gcols">
+        <span></span>
+        <span (click)="headerSort('patientId')">Patient ID{{ sortMark('patientId') }}</span>
+        <span (click)="headerSort('patientName')">Patient Name{{ sortMark('patientName') }}</span>
+        <span class="c">Sex</span>
+        <span class="c">PatAge</span>
+        <span class="c" (click)="headerSort('modality')">Modality{{ sortMark('modality') }}</span>
+        <span (click)="headerSort('description')">Study Desc{{ sortMark('description') }}</span>
+        <span class="c" (click)="headerSort('receivedAt')">Study Date{{ sortMark('receivedAt') }}</span>
+        <span class="c" (click)="headerSort('status')">Report{{ sortMark('status') }}</span>
+        <span class="c" (click)="headerSort('seriesCount')">#Series{{ sortMark('seriesCount') }}</span>
+      </div>
+      <cdk-virtual-scroll-viewport #viewport class="vp" [itemSize]="rowHeight" minBufferPx="400" maxBufferPx="800" (scrolledIndexChange)="onScrolled()">
+        <div *cdkVirtualFor="let r of rows(); let i = index; trackBy: trackRow" class="gr gcols" role="row"
+             [class.sel]="selectedIds().has(r.id)" [class.focus]="focused()?.id === r.id" [class.stat]="r.priority === 'STAT'" [class.urgent]="r.priority === 'URGENT'"
+             (click)="select(r, i, $event)" (dblclick)="open('normal')" (contextmenu)="rowMenu($event, r, i)">
+          <span class="ic"><pp-icon name="image" /></span>
+          <span class="t">{{ r.patientId }}</span>
+          <span class="t">{{ name(r) }}</span>
+          <span class="c">{{ sex(r) }}</span>
+          <span class="c">{{ age(r) }}</span>
+          <span class="c">{{ r.modality }}</span>
+          <span class="t">{{ r.description }}</span>
+          <span class="c">{{ when(r.receivedAt) }}</span>
+          <span class="c rep" [attr.data-state]="stateOf(r.status)">{{ stateOf(r.status) }}</span>
+          <span class="c">{{ r.seriesCount }}</span>
+        </div>
+      </cdk-virtual-scroll-viewport>
+      @if (!rows().length && !loading()) { <div class="empty">{{ source() === 'local' ? 'No exam has been opened on this computer yet.' : 'No exams match the filters.' }}</div> }
+    } @else {
+      <div class="gh ocols">
+        <span></span><span>Patient ID</span><span>Patient Name</span><span class="c">Sex</span><span class="c">PatAge</span>
+        <span class="c">Modality</span><span>Service</span><span class="c">Order Date</span><span class="c">Status</span><span class="c">Seq</span>
+      </div>
+      <div class="vp plain">
+        @for (o of orders(); track trackOrder($index, o)) {
+          <div class="gr ocols" role="row">
+            <span class="ic"><pp-icon name="report" /></span>
+            <span class="t">{{ o.medicalRecordNumber }}</span><span class="t">{{ o.patientName }}</span>
+            <span class="c">{{ o.sex }}</span><span class="c">{{ o.ageDisplay }}</span><span class="c">{{ o.modality }}</span>
+            <span class="t">{{ o.serviceName }}</span><span class="c">{{ o.orderDate }} {{ o.orderTime }}</span>
+            <span class="c rep" [attr.data-state]="o.orderStatusLabel">{{ o.orderStatusLabel }}</span><span class="c">{{ o.sequenceNumber }}</span>
+          </div>
+        }
+        @if (!orders().length && !loading()) { <div class="empty">No radiology orders for the selected date.</div> }
+      </div>
+    }
+  </div>
+
+  <div class="bottom">
+    <div class="hist" aria-label="Patient's exams">
+      <div class="gh hcols"><span></span><span>Patient ID</span><span class="c">Modality</span><span>Study Desc</span></div>
+      <div class="hbody">
+        @for (h of history(); track h.id) {
+          <div class="gr hcols" [class.sel]="focused()?.id === h.id" (click)="selectHistory(h)" (dblclick)="open('normal')">
+            <span class="ic"><pp-icon name="image" /></span><span class="t">{{ h.patientId }}</span><span class="c">{{ h.modality }}</span><span class="t">{{ h.description }}</span>
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="rpt">
+      <div class="rhead">{{ focused() ? header(focused()!) : '' }}</div>
+      <div class="rimpression"><input class="imp" placeholder="Impression" [ngModel]="impression()" (ngModelChange)="impression.set($event); reportDirty.set(true)" [disabled]="!canEditReport()" aria-label="Impression" /></div>
+      <div class="rbar">
+        <button type="button" class="pp-btn" [disabled]="!focused()" (click)="run('pdf')">Print</button>
+        <button type="button" class="pp-btn" [disabled]="!focused()" (click)="preview.set(!preview())">{{ preview() ? 'Edit' : 'Preview' }}</button>
+        <span class="rtitle">&lt; REPORT &gt;</span>
+        <span class="rmsg">{{ reportMsg() }}</span>
+        <button type="button" class="pp-btn" [disabled]="!canEditReport() || !reportDirty() || reportBusy()" (click)="saveReport()">Comments Save</button>
+        <button type="button" class="pp-btn" [disabled]="!canEditReport()" (click)="clearReport()">Comments Clear</button>
+        <button type="button" class="pp-btn" [disabled]="!canEditReport()" (click)="reportText.set(report()?.content ?? ''); impression.set(report()?.impression ?? ''); reportDirty.set(false)">Reading Clear</button>
+      </div>
+      @if (preview()) {
+        <pre class="rtext preview">{{ focused() ? header(focused()!) : '' }}
+
+{{ impression() ? 'IMPRESSION: ' + impression() + '\n\n' : '' }}{{ reportText() }}</pre>
+      } @else {
+        <textarea #reportBox class="rtext" [ngModel]="reportText()" (ngModelChange)="reportText.set($event); reportDirty.set(true)"
+                  [readonly]="!canEditReport()" [placeholder]="focused() ? (canEditReport() ? 'Type the report, or pick a template →' : 'No report can be edited here.') : 'Select an exam'" aria-label="Report text"></textarea>
+      }
+    </div>
+
+    <div class="rside">
+      <label class="rf">Category
+        <select class="pp-select" [ngModel]="tplCategory()" (ngModelChange)="tplCategory.set($event)">
+          <option value="*">Common</option>
+          @for (m of modalities; track m) { <option [value]="m">{{ m }}</option> }
+        </select></label>
+      <label class="rf">Reading Code
+        <select class="pp-select" [ngModel]="tplChoice()" (ngModelChange)="insertTemplateChoice($event)" [disabled]="!canEditReport()">
+          <option value="">NONE</option>
+          @for (t of visibleTemplates(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+        </select></label>
+      <label class="rf">Keyword
+        <input class="pp-input" [ngModel]="tplKeyword()" (ngModelChange)="tplKeyword.set($event)" aria-label="Template keyword" /></label>
+      <label class="rf">Reading Dr1<input class="pp-input" readonly [value]="report()?.authorUsername ?? ''" /></label>
+      <label class="rf">Signed<input class="pp-input" readonly [value]="report()?.signedAt ? when(report()!.signedAt) : ''" /></label>
+      <div class="rbtns">
+        <button type="button" class="pp-btn" [disabled]="!canEditReport() || reportBusy()" (click)="confirmReport()">Confirm</button>
+        <button type="button" class="pp-btn" [disabled]="report()?.status !== 'SIGNED' || !auth.hasRole('ADMIN', 'RADIOLOGIST')" (click)="addAddendum()">Addendum</button>
+      </div>
+    </div>
+  </div>
+}
+
+<div class="status">{{ tab() === 'db' ? statusText() : '' }}</div>

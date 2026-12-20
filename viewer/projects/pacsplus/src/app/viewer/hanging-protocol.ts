@@ -1,0 +1,91 @@
+import { SINGLE, LayoutSpec } from './layout';
+import { ViewExam, ViewSeries } from './exam.model';
+
+/**
+ * The layout an exam opens in, chosen by modality and body part — the same rules as the MNH OHIF
+ * hanging protocols (`infra/ohif/extensions/mnh/src/hangingProtocols.js`) so a study looks alike in the
+ * web viewer and on the desktop.
+ *
+ * OHIF scores the protocols against the study and falls back to its built-in `default` (one viewport).
+ * Here that fallback is `null`: the caller uses the user's own hanging presets, which default to 1×1.
+ *
+ * Differences from OHIF, because this viewer has no volume rendering yet:
+ *  - chest CT: OHIF shows axial / sagittal / coronal / 3D (2×2); here one axial stack in the lung window
+ *    (OHIF's own fallback stage for studies that cannot be reformatted);
+ *  - PET/CT: OHIF shows CT | fusion | PET; here CT | PET side by side, without fusion.
+ * Priors are not looked up automatically, as in OHIF, where a prior appears only when it is in the URL.
+ */
+
+export interface OpeningSlot { series: ViewSeries; first: number }
+
+export interface Opening {
+  protocol: 'pet-ct' | 'chest-ct' | 'brain' | 'xray' | 'cine';
+  layout: LayoutSpec;
+  slots: OpeningSlot[];
+  /** Apply the lung window to the first slot. */
+  lungWindow: boolean;
+}
+
+const CHEST = /chest|thorax|thoracic|lung|pulmo/i;
+const BRAIN = /brain|head|cranial|cranium|skull|neuro/i;
+const LUNG_SERIES = /lung|pulmo/i;
+const AXIAL = /(^|[^a-z])(ax|axial|tra|transverse)([^a-z]|$)/i;
+
+const ROW2: LayoutSpec = { seriesRows: 1, seriesCols: 2, imageRows: 1, imageCols: 1 };
+
+function modalitiesOf(exam: ViewExam): Set<string> {
+  const out = new Set<string>();
+  for (const m of exam.modality.split(/[\\/,\s]+/)) if (m) out.add(m.toUpperCase());
+  for (const s of exam.series) if (s.modality) out.add(s.modality.toUpperCase());
+  return out;
+}
+
+const withImages = (exam: ViewExam, ...modalities: string[]): ViewSeries[] =>
+  exam.series.filter((s) => s.images.length > 0 && modalities.includes(s.modality.toUpperCase()));
+
+/** The series with the most images (the volume, not a scout), keeping the study order on ties. */
+function largest(list: ViewSeries[]): ViewSeries | undefined {
+  return list.reduce<ViewSeries | undefined>((best, s) => (!best || s.images.length > best.images.length ? s : best), undefined);
+}
+
+const middle = (s: ViewSeries): number => Math.floor(s.images.length / 2);
+
+/** Chooses the opening arrangement of a single exam, or `null` when no protocol applies. */
+export function chooseOpening(exam: ViewExam): Opening | null {
+  const mods = modalitiesOf(exam);
+  const text = exam.description ?? '';
+
+  if (mods.has('PT') && mods.has('CT')) {
+    const ct = largest(withImages(exam, 'CT'));
+    const pets = withImages(exam, 'PT');
+    const pet = largest(pets.filter((s) => !/uncorrected/i.test(s.description))) ?? largest(pets);
+    if (ct && pet) {
+      return { protocol: 'pet-ct', layout: ROW2, slots: [{ series: ct, first: middle(ct) }, { series: pet, first: middle(pet) }], lungWindow: false };
+    }
+  }
+
+  if (mods.has('CT') && CHEST.test(text)) {
+    const cts = withImages(exam, 'CT');
+    const s = largest(cts.filter((x) => LUNG_SERIES.test(x.description))) ?? largest(cts);
+    if (s) return { protocol: 'chest-ct', layout: SINGLE, slots: [{ series: s, first: middle(s) }], lungWindow: true };
+  }
+
+  if ((mods.has('CT') || mods.has('MR')) && BRAIN.test(text)) {
+    const list = withImages(exam, 'CT', 'MR');
+    const s = largest(list.filter((x) => AXIAL.test(x.description))) ?? largest(list);
+    if (s) return { protocol: 'brain', layout: SINGLE, slots: [{ series: s, first: middle(s) }], lungWindow: false };
+  }
+
+  if (mods.has('CR') || mods.has('DX')) {
+    const views = withImages(exam, 'CR', 'DX');
+    if (views.length >= 2) return { protocol: 'xray', layout: ROW2, slots: views.slice(0, 2).map((series) => ({ series, first: 0 })), lungWindow: false };
+    if (views.length === 1) return { protocol: 'xray', layout: SINGLE, slots: [{ series: views[0], first: 0 }], lungWindow: false };
+  }
+
+  if (mods.has('US') || mods.has('XA') || mods.has('IVUS')) {
+    const s = largest(withImages(exam, 'US', 'XA', 'IVUS'));
+    if (s) return { protocol: 'cine', layout: SINGLE, slots: [{ series: s, first: 0 }], lungWindow: false };
+  }
+
+  return null;
+}

@@ -1,0 +1,85 @@
+/* PACSPLUS-style dark theme. Colours are sampled from the reference client. */
+:root {
+  --pp-bg-window: #2b2b2d;       /* title bar, menu bar, toolbars */
+  --pp-bg-panel: #5a5c61;        /* large list / panel areas */
+  --pp-bg-panel-alt: #55575c;    /* alternate grid row */
+  --pp-bg-input: #3b3c3f;
+  --pp-bg-header: #1b1b1c;       /* grid header */
+  --pp-bg-button: #6a6c71;
+  --pp-bg-button-hover: #7b7d83;
+  --pp-bg-selected: #b4b5b8;     /* selected grid row */
+  --pp-bg-hover: #6c6e74;
+  --pp-bg-menu: #2f2f31;
+  --pp-bg-viewer: #000;
+  --pp-border: #17171a;
+  --pp-border-light: #7a7c82;
+  --pp-text: #e1e2e4;
+  --pp-text-dim: #a9abb0;
+  --pp-text-dark: #101012;
+  --pp-accent: #3d8fd8;          /* active tab / focus */
+  --pp-accent-light: #66b0f0;
+  --pp-danger: #d9534f;
+  --pp-warn: #e0a030;
+  --pp-ok: #4cae4c;
+  --pp-font: 12px/1.35 "Segoe UI", Tahoma, "Helvetica Neue", Arial, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--pp-bg-window);
+  color: var(--pp-text);
+  font: var(--pp-font);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+input, select, textarea, button { font: inherit; color: inherit; }
+input, textarea { user-select: text; -webkit-user-select: text; }
+
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: #2a2b2d; }
+::-webkit-scrollbar-thumb { background: #7d7f85; border-radius: 6px; border: 2px solid #2a2b2d; }
+::-webkit-scrollbar-thumb:hover { background: #9a9ca2; }
+::-webkit-scrollbar-corner { background: #2a2b2d; }
+
+:focus-visible { outline: 1px solid var(--pp-accent-light); outline-offset: -1px; }
+
+/* ── Shared controls (reference client look) ───────────────────────────────── */
+.pp-btn {
+  background: var(--pp-bg-button);
+  border: 1px solid var(--pp-border-light);
+  border-top-color: #8f9197;
+  border-bottom-color: #4b4d52;
+  color: var(--pp-text);
+  min-height: 21px;
+  padding: 1px 12px;
+  cursor: default;
+  &:hover:not(:disabled) { background: var(--pp-bg-button-hover); }
+  &:active:not(:disabled) { background: #5a5c61; }
+  &:disabled { color: #8b8d92; opacity: .7; }
+  &.primary { background: #3d78b0; border-color: #6aa4d6; }
+  &.primary:hover:not(:disabled) { background: #4a8bc9; }
+  &.danger { background: #a83a36; border-color: #d9726e; }
+}
+
+.pp-input, .pp-select {
+  background: var(--pp-bg-input);
+  border: 1px solid #1c1c1e;
+  border-bottom-color: #7a7c82;
+  color: var(--pp-text);
+  height: 21px;
+  padding: 0 5px;
+  &:focus { border-color: var(--pp-accent-light); outline: none; }
+  &:disabled { opacity: .6; }
+}
+.pp-select { padding-right: 2px; }
+.pp-select option { background: #3b3c3f; color: var(--pp-text); }
+
+.pp-check { display: inline-flex; align-items: center; gap: 5px; }
+
+.cdk-overlay-container { z-index: 2000; }
+.cdk-overlay-dark-backdrop { background: rgba(0, 0, 0, .45); }

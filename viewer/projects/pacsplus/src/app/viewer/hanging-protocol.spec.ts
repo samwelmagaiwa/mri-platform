@@ -1,0 +1,78 @@
+import { ViewExam, ViewSeries } from './exam.model';
+import { chooseOpening } from './hanging-protocol';
+
+function series(modality: string, description: string, images: number): ViewSeries {
+  return {
+    key: `e/${description}`, examKey: 'e', seriesUid: description, number: 1, modality, description,
+    images: Array.from({ length: images }, (_, i) => ({ imageId: `i${i}` }) as never),
+    frameOfReferenceUid: '', orientation: null, rows: 512, columns: 512, pixelSpacing: null,
+  };
+}
+
+function exam(modality: string, description: string, list: ViewSeries[]): ViewExam {
+  return {
+    key: 'e', studyId: '1', studyUid: '1.2', patientId: 'P', patientName: 'N', sex: 'O', birthDate: '', studyDate: '',
+    studyTime: '', description, accession: '', institution: '', modality, series: list, local: false,
+  };
+}
+
+describe('chooseOpening', () => {
+  it('opens a chest CT as one lung-window stack, preferring the lung series, at the middle image', () => {
+    const o = chooseOpening(exam('CT', 'CT CHEST', [series('CT', 'Scout', 2), series('CT', 'Mediastinum 5mm', 80), series('CT', 'Lung 1.25mm', 40)]));
+    expect(o?.protocol).toBe('chest-ct');
+    expect(o?.layout).toEqual({ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 });
+    expect(o?.slots[0].series.description).toBe('Lung 1.25mm');
+    expect(o?.slots[0].first).toBe(20);
+    expect(o?.lungWindow).toBeTrue();
+  });
+
+  it('falls back to the biggest CT series when no series is a lung series', () => {
+    const o = chooseOpening(exam('CT', 'Thorax', [series('CT', 'Scout', 2), series('CT', 'Body 3mm', 90)]));
+    expect(o?.slots[0].series.description).toBe('Body 3mm');
+  });
+
+  it('leaves other CT and MR studies to the default (null)', () => {
+    expect(chooseOpening(exam('CT', 'ABDOMEN PELVIS', [series('CT', 'Portal', 100)]))).toBeNull();
+    expect(chooseOpening(exam('MR', 'KNEE', [series('MR', 'PD fs', 30), series('MR', 'T1', 30)]))).toBeNull();
+  });
+
+  it('opens a brain study on its axial series, not on a longer sagittal one', () => {
+    const o = chooseOpening(exam('MR', 'MRI BRAIN', [series('MR', 'Sag T1', 40), series('MR', 'Ax T2 FLAIR', 24)]));
+    expect(o?.protocol).toBe('brain');
+    expect(o?.slots[0].series.description).toBe('Ax T2 FLAIR');
+  });
+
+  it('does not mistake "max" or "relax" for an axial series', () => {
+    const o = chooseOpening(exam('MR', 'HEAD', [series('MR', 'Sag MAX', 40), series('MR', 'Cor relax', 30)]));
+    expect(o?.slots[0].series.description).toBe('Sag MAX'); // none axial → the largest
+  });
+
+  it('shows two X-ray views side by side and a single view alone', () => {
+    const two = chooseOpening(exam('DX', 'CHEST PA LAT', [series('DX', 'PA', 1), series('DX', 'LAT', 1)]));
+    expect(two?.layout.seriesCols).toBe(2);
+    expect(two?.slots.length).toBe(2);
+    const one = chooseOpening(exam('CR', 'HAND', [series('CR', 'AP', 1)]));
+    expect(one?.layout.seriesCols).toBe(1);
+  });
+
+  it('treats a chest X-ray as an X-ray, not as a chest CT', () => {
+    expect(chooseOpening(exam('DX', 'CHEST', [series('DX', 'PA', 1)]))?.protocol).toBe('xray');
+  });
+
+  it('opens ultrasound on one viewport at the first image', () => {
+    const o = chooseOpening(exam('US', 'ABDOMEN', [series('US', 'cine', 120)]));
+    expect(o?.protocol).toBe('cine');
+    expect(o?.slots[0].first).toBe(0);
+  });
+
+  it('puts CT beside the corrected PET for a PET/CT', () => {
+    const o = chooseOpening(exam('PT\\CT', 'WHOLE BODY', [series('CT', 'CT 3mm', 300), series('PT', 'Uncorrected', 300), series('PT', 'AC PET', 280)]));
+    expect(o?.protocol).toBe('pet-ct');
+    expect(o?.slots.map((s) => s.series.description)).toEqual(['CT 3mm', 'AC PET']);
+  });
+
+  it('ignores series without images and exams without a matching series', () => {
+    expect(chooseOpening(exam('CT', 'CHEST', [series('CT', 'Lung', 0)]))).toBeNull();
+    expect(chooseOpening(exam('', '', []))).toBeNull();
+  });
+});

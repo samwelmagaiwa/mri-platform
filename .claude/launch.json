@@ -5,9 +5,66 @@
       "name": "angular-dev",
       "cwd": "viewer",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "start", "--", "--host", "localhost", "--port", "4201", "--proxy-config", "proxy.conf.json"],
+      "runtimeArgs": [
+        "run",
+        "start",
+        "--",
+        "--host",
+        "localhost",
+        "--port",
+        "4201",
+        "--proxy-config",
+        "proxy.conf.json"
+      ],
       "port": 4201,
       "url": "http://localhost:4201"
+    },
+    {
+      "name": "mock-pacs",
+      "cwd": "viewer",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "projects/pacsplus/dev/mock-pacs.mjs"
+      ],
+      "port": 3999
+    },
+    {
+      "name": "pacsplus-dev",
+      "cwd": "viewer",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "pacsplus:serve",
+        "--",
+        "--host",
+        "localhost",
+        "--port",
+        "4300"
+      ],
+      "port": 4300,
+      "url": "http://localhost:4300",
+      "env": {
+        "PACS_API": "http://127.0.0.1:3999"
+      }
+    },
+    {
+      "name": "pacsplus-dev-real",
+      "cwd": "viewer",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "pacsplus:serve",
+        "--",
+        "--host",
+        "localhost",
+        "--port",
+        "4301"
+      ],
+      "port": 4301,
+      "url": "http://localhost:4301",
+      "env": {
+        "PACS_API": "http://127.0.0.1:8080"
+      }
     }
   ]
 }

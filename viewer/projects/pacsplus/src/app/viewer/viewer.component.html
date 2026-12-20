@@ -1,0 +1,125 @@
+<pp-titlebar [title]="title()" />
+<pp-menubar [menus]="menus" />
+
+<div class="body">
+  @if (prefs().overlay.toolbar) {
+    <nav class="toolbox" aria-label="Tools">
+      @for (t of toolbox(); track t.id) {
+        <button type="button" class="tool" [class.on]="toolActive(t)" [title]="t.label" [attr.aria-label]="t.label" [attr.aria-pressed]="t.kind !== 'action' ? toolActive(t) : null" (click)="toolClick(t)">
+          <pp-icon [name]="t.icon" />
+          <span class="tl">{{ t.label }}</span>
+        </button>
+      }
+    </nav>
+  }
+
+  @if (prefs().overlay.examListBar) {
+    <aside class="examlist" aria-label="Exam list">
+      <ng-container *ngTemplateOutlet="examListTpl" />
+    </aside>
+  }
+
+  <main class="stage" #stage>
+    @if (prefs().overlay.caption && engine.activeExam(); as ex) {
+      <div class="caption">{{ ex.patientId }} · {{ ex.patientName }} · {{ date(ex) }} {{ time(ex) }} · {{ ex.description }}{{ engine.exams().length > 1 ? '  (exam ' + (engine.examIndex() + 1) + ' / ' + engine.exams().length + ')' : '' }}</div>
+    }
+    <div class="slots" [style.grid-template-rows]="slotRows()" [style.grid-template-columns]="slotCols()">
+      @for (slot of engine.slots(); track $index; let si = $index) {
+        <section class="slot" [class.activeslot]="engine.activeSlot() === si">
+          <div class="tiles" [style.grid-template-rows]="tileRows()" [style.grid-template-columns]="tileCols()">
+            @for (t of tilesOf(si); track t.id) {
+              <div class="tilebox" [class.active]="engine.activeTile() === t.id" (dblclick)="run('maximize', t.id)">
+                <div class="cs" #tile [attr.data-id]="t.id"></div>
+                @if (info(t.id); as inf) {
+                  @if (prefs().overlay.dicomOverlay && !inf.empty && inf.exam) {
+                    <div class="ov" aria-hidden="true">
+                      <div class="c tl">
+                        <div>{{ inf.exam.patientName }}</div>
+                        <div>{{ inf.exam.patientId }}</div>
+                        <div>{{ patientLine(inf.exam) }}</div>
+                        <div>{{ inf.exam.accession }}</div>
+                      </div>
+                      <div class="c tr">
+                        <div>{{ inf.exam.institution }}</div>
+                        <div>{{ inf.exam.description }}</div>
+                        <div>{{ date(inf.exam) }} {{ time(inf.exam) }}</div>
+                        <div>Se {{ inf.seriesNo }} {{ inf.seriesDesc }}</div>
+                      </div>
+                      <div class="c bl">
+                        <div>Im: {{ inf.imageNo }} / {{ inf.imageCount }}</div>
+                        @if (inf.ww !== null) { <div>W: {{ inf.ww | number: '1.0-0' }} L: {{ inf.wc | number: '1.0-0' }}</div> }
+                        @if (prefs().overlay.zoomScale && inf.zoomPct) { <div>Zoom: {{ inf.zoomPct }} %</div> }
+                      </div>
+                      <div class="c br">
+                        @if (inf.location) { <div>Loc: {{ inf.location }}</div> }
+                        @if (inf.thickness) { <div>Thk: {{ inf.thickness }}</div> }
+                        @if (inf.instance) { <div>Inst: {{ inf.instance }}</div> }
+                      </div>
+                      @if (inf.labels.top) { <span class="ori t">{{ inf.labels.top }}</span> }
+                      @if (inf.labels.bottom) { <span class="ori b">{{ inf.labels.bottom }}</span> }
+                      @if (inf.labels.left) { <span class="ori l">{{ inf.labels.left }}</span> }
+                      @if (inf.labels.right) { <span class="ori r">{{ inf.labels.right }}</span> }
+                      @if (prefs().overlay.ruler && ruler(inf); as r) {
+                        <div class="ruler" [style.height.px]="r.px"><span>{{ r.label }}</span></div>
+                      }
+                      @if (prefs().overlay.keyImages && inf.key) { <span class="star" title="Key image">★</span> }
+                    </div>
+                  }
+                  @if (inf.empty && inf.imageCount === 0) { <div class="blank">No image</div> }
+                }
+              </div>
+            }
+          </div>
+        </section>
+      }
+    </div>
+    @if (cmd.loading()) { <div class="busy">Loading exam…</div> }
+    @if (cmd.error()) { <div class="fail" role="alert">{{ cmd.error() }}</div> }
+  </main>
+</div>
+
+@if (cmd.floatingList()) {
+  <div class="floating" cdkDrag cdkDragBoundary="body" role="dialog" aria-label="Floating exam list">
+    <div class="fhead" cdkDragHandle>Exam List <button type="button" class="fx" aria-label="Close" (click)="run('view.floating')">×</button></div>
+    <div class="fbody"><ng-container *ngTemplateOutlet="examListTpl" /></div>
+  </div>
+}
+
+@if (prefs().overlay.statusBar) {
+  <div class="status">
+    <span>{{ layoutText() }}</span>
+    <span class="sep">|</span>
+    <span>Tool: {{ activeToolLabel() }}</span>
+    @if (engine.wlScope() !== 'single') { <span class="sep">|</span><span>W/L: {{ engine.wlScope() }}</span> }
+    @if (engine.syncMode() !== 'none') { <span class="sep">|</span><span>Sync: {{ engine.syncMode() }}</span> }
+    @if (engine.recording()) { <span class="sep">|</span><span class="rec">● Recording macro</span><button type="button" class="stop" (click)="run('macro.stop')">Stop</button> }
+    @if (engine.playing()) { <span class="sep">|</span><span>Playing</span> }
+    @if (pixelHint()) { <span class="sep">|</span><span class="dim">{{ pixelHint() }}</span> }
+    <span class="grow"></span>
+    @if (reading.saving()) { <span class="dim">Saving…</span> }
+    @else if (reading.dirty()) { <span class="warn" title="Press Ctrl+S to save annotations and key images to the server">● Unsaved changes</span> }
+    @else if (reading.status()) { <span class="dim">{{ reading.status() }}</span> }
+    @if (engine.message()) { <span class="warn">{{ engine.message() }}</span> }
+    @if (activeInfo(); as a) { <span>Image {{ a.imageNo }} / {{ a.imageCount }}</span> }
+  </div>
+}
+
+<ng-template #examListTpl>
+  @for (ex of engine.exams(); track ex.key; let ei = $index) {
+    <div class="exam" [class.cur]="engine.examIndex() === ei" (click)="pickExam(ei)">
+      <div class="en">{{ ex.patientName }}</div>
+      <div class="ed">{{ ex.patientId }} · {{ date(ex) }}</div>
+      <div class="ed">{{ ex.modality }} {{ ex.description }}</div>
+    </div>
+    @if (engine.examIndex() === ei) {
+      @for (s of ex.series; track s.key) {
+        <button type="button" class="series" [class.shown]="isShown(s)" (click)="showSeries(s, false)" (dblclick)="showSeries(s, true)"
+                [title]="'Click: show in the active tile. Double-click: fill the layout from this series.'">
+          <span class="sn">{{ s.number }}</span>
+          <span class="sd">{{ s.modality }} {{ s.description || '(no description)' }}</span>
+          <span class="sc">{{ s.images.length }}</span>
+        </button>
+      }
+    }
+  }
+</ng-template>

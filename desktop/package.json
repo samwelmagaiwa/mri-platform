@@ -1,0 +1,24 @@
+{
+  "name": "mnh-pacs-desktop",
+  "productName": "MNH PACS",
+  "version": "1.0.0",
+  "description": "Windows desktop client of the Muhimbili-Mloganzila MRI/PACS platform",
+  "author": "Muhimbili National Hospital - Mloganzila",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "dist/main/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "renderer": "node scripts/copy-renderer.mjs",
+    "start": "npm run build && electron .",
+    "test": "npm run build && node --test \"dist/test/*.test.js\"",
+    "pack": "npm run build && npm run renderer && electron-builder --dir",
+    "dist": "npm run build && npm run renderer && electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.0.0",
+    "typescript": "~5.6.3"
+  }
+}

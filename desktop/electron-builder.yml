@@ -1,0 +1,39 @@
+appId: tz.or.mloganzila.pacs
+productName: MNH PACS
+copyright: Muhimbili National Hospital - Mloganzila
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/main/**
+  - dist/preload/**
+  - dist/shared/**
+  - renderer/**
+  - package.json
+asar: true
+compression: normal
+extraMetadata:
+  main: dist/main/main.js
+win:
+  target:
+    - target: nsis
+      arch: x64
+  icon: build/icon.png
+  # Sign with the hospital's code-signing certificate to avoid the SmartScreen warning
+  # (set CSC_LINK / CSC_KEY_PASSWORD in the build environment; never commit them).
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: MNH PACS
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
