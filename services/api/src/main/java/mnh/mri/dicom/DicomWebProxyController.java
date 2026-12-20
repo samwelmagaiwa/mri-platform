@@ -13,6 +13,9 @@ import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
+import mnh.mri.audit.AuditService;
+import mnh.mri.common.ClientInfo;
 import mnh.mri.dicom.token.DicomWebTokenGrant;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.slf4j.Logger;
@@ -40,12 +43,15 @@ public class DicomWebProxyController {
 
   private final RestTemplate restTemplate;
   private final String orthancDicomWebBase;
+  private final AuditService auditService;
 
   public DicomWebProxyController(
+      AuditService auditService,
       RestTemplateBuilder builder,
       @Value("${orthanc.base-url:http://orthanc:8042}") String orthancBaseUrl,
       @Value("${orthanc.username:orthanc}") String username,
       @Value("${orthanc.password:}") String password) {
+    this.auditService = auditService;
     this.orthancDicomWebBase = orthancBaseUrl + "/dicomweb";
     this.restTemplate = builder
         .basicAuthentication(username, password)
@@ -63,7 +69,9 @@ public class DicomWebProxyController {
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "Response from Orthanc forwarded"),
     @ApiResponse(responseCode = "401", description = "Missing or invalid JWT / DICOMweb token"),
-    @ApiResponse(responseCode = "403", description = "DICOMweb token does not cover this study or method"),
+    @ApiResponse(responseCode = "403", description = "DICOMweb token does not cover this study or method, or the login role may not store DICOM"),
+    @ApiResponse(responseCode = "413", description = "STOW-RS request larger than 64 MiB"),
+    @ApiResponse(responseCode = "415", description = "STOW-RS request is not multipart/related"),
     @ApiResponse(responseCode = "502", description = "Orthanc unreachable or returned an error"),
   })
   @RequestMapping(value = "/**", method = {
@@ -103,10 +111,38 @@ public class DicomWebProxyController {
 
     HttpMethod method = HttpMethod.valueOf(request.getMethod());
 
+    // A login session may store DICOM only as STOW-RS into one study, only with a write role, and
+    // only a bounded amount (the viewer's annotations and key images). Personal DICOMweb tokens
+    // are checked against their own grant by DicomWebTokenFilter.
+    boolean loginWrite = method == HttpMethod.POST && currentTokenGrant() == null;
+    String stowStudy = null;
+    if (loginWrite) {
+      var auth = SecurityContextHolder.getContext().getAuthentication();
+      stowStudy = StowPolicy.studyUid(path);
+      if (auth == null || !StowPolicy.mayWrite(auth.getAuthorities()) || stowStudy == null) {
+        return ResponseEntity.status(403).build();
+      }
+      if (!StowPolicy.isMultipartRelated(request.getContentType())) {
+        return ResponseEntity.status(415).build();
+      }
+      if (request.getContentLengthLong() > StowPolicy.MAX_BYTES) {
+        return ResponseEntity.status(413).build();
+      }
+    }
+
     try {
       // STOW-RS (e.g. a segmentation edited in 3D Slicer) carries the DICOM instances
       // as a multipart body; GET/OPTIONS have none.
-      byte[] body = method == HttpMethod.POST ? request.getInputStream().readAllBytes() : null;
+      byte[] body = null;
+      if (method == HttpMethod.POST) {
+        // Login sessions are read with a hard cap, whatever Content-Length claims (or omits).
+        body = loginWrite
+            ? request.getInputStream().readNBytes((int) StowPolicy.MAX_BYTES + 1)
+            : request.getInputStream().readAllBytes();
+        if (loginWrite && body.length > StowPolicy.MAX_BYTES) {
+          return ResponseEntity.status(413).build();
+        }
+      }
       HttpEntity<byte[]> entity = new HttpEntity<>(body, headers);
 
       ResponseEntity<byte[]> response =
@@ -132,6 +168,10 @@ public class DicomWebProxyController {
         }
       });
 
+      if (loginWrite) {
+        recordStow(request, stowStudy, response.getStatusCode().is2xxSuccessful());
+      }
+
       byte[] responseBody = response.getBody();
       DicomWebTokenGrant grant = currentTokenGrant();
       if (grant != null && grant.filtersSeriesList(path)
@@ -150,6 +190,15 @@ public class DicomWebProxyController {
       log.error("DICOMweb proxy error for path {}: {}", path, e.getMessage());
       return ResponseEntity.status(502).build();
     }
+  }
+
+  /** Audit trail of every DICOM write made through a login session. */
+  private void recordStow(HttpServletRequest request, String studyUid, boolean ok) {
+    var auth = SecurityContextHolder.getContext().getAuthentication();
+    UUID userId = auth != null && auth.getPrincipal() instanceof UUID id ? id : null;
+    auditService.log(
+        "DICOM_STOW", ok ? "SUCCESS" : "FAILURE", userId, "study", studyUid,
+        ClientInfo.ip(request), ClientInfo.userAgent(request));
   }
 
   private static DicomWebTokenGrant currentTokenGrant() {
