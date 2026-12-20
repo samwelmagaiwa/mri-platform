@@ -119,3 +119,25 @@ describe('logout', () => {
     assert.equal(t.calls.length, 0);
   });
 });
+
+describe('an unreachable server', () => {
+  const hang = (_url: string, init: RequestInit) => new Promise<Response>((_res, rej) => init.signal?.addEventListener('abort', () => rej(new Error('aborted'))));
+
+  it('fails the sign-in at the short auth limit, not the long one', async () => {
+    const vault = new SessionVault({ origin: () => 'http://pacs.test', fetcher: hang, now: () => 0, onExpired: () => undefined });
+    const proxy = createApiProxy({ vault, origin: () => 'http://pacs.test', fetcher: hang, authTimeoutMs: 30, headerTimeoutMs: 60_000 });
+    const started = Date.now();
+    const res = await proxy(req('/api/v1/auth/login', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } }));
+    assert.equal(res.status, 502);
+    assert.ok(Date.now() - started < 2_000);
+  });
+
+  it('keeps the long limit for ordinary requests', async () => {
+    const vault = new SessionVault({ origin: () => 'http://pacs.test', fetcher: hang, now: () => 0, onExpired: () => undefined });
+    const proxy = createApiProxy({ vault, origin: () => 'http://pacs.test', fetcher: hang, authTimeoutMs: 10, headerTimeoutMs: 60 });
+    const started = Date.now();
+    const res = await proxy(req('/api/v1/studies'));
+    assert.equal(res.status, 502);
+    assert.ok(Date.now() - started >= 50);
+  });
+});

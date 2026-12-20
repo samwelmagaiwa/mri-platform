@@ -36,7 +36,8 @@ import { IconComponent } from '../ui/icon.component';
             <input class="pp-input" name="password" type="password" [(ngModel)]="password" autocomplete="current-password" required />
           </label>
           @if (error()) { <div class="error" role="alert">{{ error() }}</div> }
-          <button class="pp-btn primary" type="submit" [disabled]="busy() || !login || !password">Sign in</button>
+          @if (busy()) { <div class="hint" role="status">Contacting {{ bridge.info()?.serverUrl ?? 'the server' }}…</div> }
+          <button class="pp-btn primary" type="submit" [disabled]="busy() || !login || !password">{{ busy() ? 'Signing in…' : 'Sign in' }}</button>
           @if (bridge.isDesktop) {
             <button class="link" type="button" (click)="changeServer()">Server: {{ bridge.info()?.serverUrl }} (change)</button>
           }
@@ -95,7 +96,7 @@ export class LoginComponent implements OnInit {
         this.password = '';
         this.busy.set(false);
         this.error.set(e.status === 401 || e.status === 403 ? 'Wrong user name or password.'
-          : e.status === 0 || e.status >= 502 ? 'The PACS server cannot be reached.'
+          : e.status === 0 || e.status >= 502 ? `The PACS server cannot be reached${this.bridge.info()?.serverUrl ? ` (${this.bridge.info()?.serverUrl})` : ''}. Check the server address below.`
           : e.status === 429 ? 'Too many attempts. Wait a moment and try again.'
           : 'Sign in failed.');
       },
