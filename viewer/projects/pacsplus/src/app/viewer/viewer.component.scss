@@ -1,0 +1,81 @@
+:host { display: flex; flex-direction: column; height: 100vh; background: var(--pp-bg-window); overflow: hidden; }
+
+.body { flex: 1; display: flex; min-height: 0; }
+
+/* ── Toolbox ─────────────────────────────────────────────────────────────── */
+.toolbox {
+  width: 112px; flex: none; display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 2px; padding: 3px;
+  background: #3a3b3e; border-right: 1px solid #000; overflow-y: auto;
+}
+.tool {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px; padding: 3px 1px 2px; min-height: 44px;
+  background: #4b4c51; border: 1px solid #1e1e20; border-radius: 2px; color: #cfd0d4; cursor: default; font-size: 16px;
+}
+.tool:hover { background: #5d5f65; }
+.tool.on { background: var(--pp-accent); border-color: #78b6ea; color: #fff; }
+.tl { font-size: 9px; line-height: 1.1; text-align: center; max-height: 22px; overflow: hidden; word-break: break-word; }
+
+/* ── Exam list ───────────────────────────────────────────────────────────── */
+.examlist { width: 190px; flex: none; background: #4a4b50; border-right: 1px solid #000; overflow-y: auto; }
+.exam { padding: 4px 6px; border-bottom: 1px solid #2a2a2c; background: #55575c; }
+.exam.cur { background: #62656b; }
+.en { font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed { color: #cfd0d4; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.series { display: flex; width: 100%; gap: 6px; align-items: center; padding: 3px 6px; background: #4a4b50; border: 0; border-bottom: 1px solid #38393c; color: var(--pp-text); text-align: left; cursor: default; }
+.series:hover { background: #5a5c61; }
+.series.shown { background: #3d6e9e; color: #fff; }
+.sn { width: 22px; text-align: right; color: #ffd27a; }
+.sd { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc { color: #c8c9cd; font-size: 10px; }
+
+/* ── Stage ───────────────────────────────────────────────────────────────── */
+.stage { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #000; position: relative; }
+.caption { background: #1d1d1f; color: #cfd0d4; font-size: 11px; padding: 1px 8px; border-bottom: 1px solid #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slots { flex: 1; min-height: 0; display: grid; gap: 2px; background: #1a1a1c; }
+.slot { min-width: 0; min-height: 0; background: #000; outline: 1px solid #000; }
+.slot.activeslot { outline: 1px solid #3d8fd8; }
+.tiles { width: 100%; height: 100%; display: grid; gap: 1px; background: #2a2a2c; }
+.tilebox { position: relative; min-width: 0; min-height: 0; background: #000; overflow: hidden; container-type: size; container-name: tile; }
+.tilebox.active { box-shadow: inset 0 0 0 1px #e8d44d; z-index: 1; }
+.cs { position: absolute; inset: 0; }
+.busy, .fail { position: absolute; left: 50%; top: 45%; transform: translateX(-50%); padding: 8px 16px; background: rgba(0, 0, 0, .75); border: 1px solid #555; color: #fff; }
+.fail { color: #ffb0ac; border-color: #a33; max-width: 70%; }
+.blank { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #666; }
+
+/* ── DICOM overlay (kept simple and readable; never intercepts the mouse) ─ */
+.ov { position: absolute; inset: 0; pointer-events: none; color: #f0e68c; font: 11px/1.25 "Segoe UI", Tahoma, Arial, sans-serif; text-shadow: 1px 1px 1px #000, -1px -1px 1px #000; }
+.c { position: absolute; padding: 3px 6px; max-width: 48%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.c.tl { left: 0; top: 0; } .c.tr { right: 0; top: 0; text-align: right; } .c.bl { left: 0; bottom: 0; } .c.br { right: 0; bottom: 0; text-align: right; }
+.ori { position: absolute; font-size: 16px; font-weight: 700; color: #7fe3ff; }
+.ori.t { top: 40%; left: 50%; transform: translateX(-50%); top: 22px; } .ori.b { bottom: 22px; left: 50%; transform: translateX(-50%); }
+.ori.l { left: 8px; top: 50%; transform: translateY(-50%); } .ori.r { right: 8px; top: 50%; transform: translateY(-50%); }
+.ruler { position: absolute; right: 34px; top: 50%; transform: translateY(-50%); width: 6px; border: 1px solid #f0e68c; border-right: 0; }
+.ruler span { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); white-space: nowrap; font-size: 10px; }
+.star { position: absolute; right: 8px; top: 62px; color: #ffd24a; font-size: 18px; }
+
+/* Overlay density follows the tile size (container queries) so multi-image layouts stay legible. */
+@container tile (max-width: 380px) {
+  .ov { font-size: 10px; }
+  .c.tr > div:nth-child(1), .c.tr > div:nth-child(2), .c.tl > div:nth-child(4), .ruler { display: none; }
+  .ori { font-size: 12px; }
+}
+@container tile (max-width: 250px) {
+  .ov { font-size: 9px; }
+  .c.tr, .c.br, .c.tl > div:nth-child(n+3), .ori.t, .ori.b, .star { display: none; }
+  .c { max-width: 100%; padding: 1px 3px; }
+}
+@container tile (max-width: 170px), (max-height: 110px) {
+  .c.tl, .ori { display: none; }
+  .c.bl > div:nth-child(n+2) { display: none; }
+}
+
+/* ── Floating exam list ──────────────────────────────────────────────────── */
+.floating { position: fixed; left: 140px; top: 90px; width: 240px; max-height: 60vh; background: #4a4b50; border: 1px solid #000; box-shadow: 0 6px 24px rgba(0, 0, 0, .6); z-index: 3000; display: flex; flex-direction: column; }
+.fhead { background: linear-gradient(#55565b, #3c3d41); padding: 2px 6px; cursor: move; display: flex; justify-content: space-between; }
+.fx { background: none; border: 0; color: #ddd; font-size: 14px; line-height: 1; }
+.fbody { overflow-y: auto; }
+
+/* ── Status bar ──────────────────────────────────────────────────────────── */
+.status { height: 22px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--pp-bg-window); border-top: 1px solid #000; font-size: 11px; color: #d6d7da; }
+.status .sep { color: #666; } .status .dim { color: var(--pp-text-dim); } .status .grow { flex: 1; } .status .warn { color: var(--pp-warn); }
+.status .rec { color: #ff6b6b; } .stop { height: 16px; font-size: 10px; padding: 0 6px; background: #6a6c71; border: 1px solid #888; color: #fff; }

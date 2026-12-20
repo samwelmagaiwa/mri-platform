@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "outDir": "../../out-tsc/pacsplus-spec",
+    "types": ["jasmine"],
+    "paths": {
+      "@mri/*": ["../../src/app/*"],
+      "@desktop/*": ["../../../desktop/src/shared/*"]
+    }
+  },
+  "include": ["src/**/*.spec.ts", "src/**/*.d.ts"]
+}
