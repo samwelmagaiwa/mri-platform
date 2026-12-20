@@ -8,6 +8,8 @@ import type { FetchLike, SessionVault } from './session';
 
 export const MAX_REQUEST_BYTES = 64 * 1024 * 1024;
 const HEADER_TIMEOUT_MS = 60_000;
+/** Sign-in, refresh and sign-out are small requests: an unreachable server must not keep the login form waiting for a minute. */
+const AUTH_TIMEOUT_MS = 15_000;
 
 const LOGIN = '/api/v1/auth/login';
 const REFRESH = '/api/v1/auth/refresh';
@@ -21,17 +23,20 @@ export interface ProxyDeps {
   vault: SessionVault;
   origin: () => string | null;
   fetcher: FetchLike;
+  /** Overrides for tests. */
+  headerTimeoutMs?: number;
+  authTimeoutMs?: number;
 }
 
 /** Builds the request handler. Pure with respect to Electron: the network is injected. */
 export function createApiProxy(deps: ProxyDeps): (req: Request) => Promise<Response> {
   const { vault } = deps;
 
-  async function forward(method: string, target: string, headers: [string, string][], body: ArrayBuffer | undefined, token: string | null): Promise<Response> {
+  async function forward(method: string, target: string, headers: [string, string][], body: ArrayBuffer | undefined, token: string | null, timeoutMs: number): Promise<Response> {
     const h = new Headers(headers);
     if (token) h.set('authorization', `Bearer ${token}`);
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), HEADER_TIMEOUT_MS);
+    const timer = setTimeout(() => ctl.abort(), timeoutMs);
     try {
       return await deps.fetcher(target, { method, headers: h, body, redirect: 'error', signal: ctl.signal });
     } finally {
@@ -67,17 +72,18 @@ export function createApiProxy(deps: ProxyDeps): (req: Request) => Promise<Respo
       body = new TextEncoder().encode(JSON.stringify({ refreshToken: stored ?? '' })).buffer as ArrayBuffer;
     }
 
+    const timeoutMs = isAuth ? deps.authTimeoutMs ?? AUTH_TIMEOUT_MS : deps.headerTimeoutMs ?? HEADER_TIMEOUT_MS;
     const target = origin + pathAndQuery;
     const token = route === LOGIN ? null : await vault.accessToken();
 
     let upstream: Response;
     try {
-      upstream = await forward(method, target, headers, body, token);
+      upstream = await forward(method, target, headers, body, token, timeoutMs);
       if (upstream.status === 401 && !isAuth && vault.hasSession()) {
         // Access token rejected (clock skew, revoked key): one refresh attempt, then replay once.
         if (await vault.refresh()) {
           await upstream.body?.cancel();
-          upstream = await forward(method, target, headers, body, await vault.accessToken());
+          upstream = await forward(method, target, headers, body, await vault.accessToken(), timeoutMs);
         }
       }
     } catch {
