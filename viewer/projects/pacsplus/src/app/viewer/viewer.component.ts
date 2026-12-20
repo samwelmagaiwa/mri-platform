@@ -1,4 +1,4 @@
-import { cache } from '@cornerstonejs/core';
+import { cache, metaData } from '@cornerstonejs/core';
 import {
   ChangeDetectionStrategy, Component, ElementRef, HostListener, isDevMode, OnDestroy, OnInit, computed, effect, inject, viewChild, viewChildren,
 } from '@angular/core';
@@ -85,7 +85,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
       profile: (p) => this.cmd.showProfile(p),
     };
     await this.engine.init(this.stage().nativeElement);
-    if (isDevMode()) (window as unknown as { __pp?: unknown }).__pp = { engine: this.engine, cmd: this.cmd, cache };
+    if (isDevMode()) (window as unknown as { __pp?: unknown }).__pp = { engine: this.engine, cmd: this.cmd, cache, metaData };
     const q = this.route.snapshot.queryParamMap;
     const mode = (q.get('mode') ?? 'normal') as ViewerMode;
     const handle = q.get('h');

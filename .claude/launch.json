@@ -58,10 +58,10 @@
         "--host",
         "localhost",
         "--port",
-        "4301"
+        "4202"
       ],
-      "port": 4301,
-      "url": "http://localhost:4301",
+      "port": 4202,
+      "url": "http://localhost:4202",
       "env": {
         "PACS_API": "http://127.0.0.1:8080"
       }
