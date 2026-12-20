@@ -43,8 +43,11 @@ export function isReadingSeries(modality: string, description: string): boolean 
   return (modality === 'SR' && description.startsWith(SERIES_PREFIX.sr)) || (modality === 'KO' && description.startsWith(SERIES_PREFIX.ko));
 }
 
-/** Modalities that carry no pixels and so never open as an image series. */
-export const NON_IMAGE_MODALITIES = new Set(['SR', 'KO', 'PR', 'DOC']);
+/**
+ * Objects that are not plain images: documents and plans without pixels, and segmentations and registrations,
+ * which need an overlay renderer (a segmentation's frames are label masks, meaningless as an image stack).
+ */
+export const NON_IMAGE_MODALITIES = new Set(['SR', 'KO', 'PR', 'DOC', 'SEG', 'RTSTRUCT', 'RTPLAN', 'REG']);
 
 /** User name reduced to a conservative charset: it ends up in DICOM LO / PN values. */
 export function safeUser(username: string): string {

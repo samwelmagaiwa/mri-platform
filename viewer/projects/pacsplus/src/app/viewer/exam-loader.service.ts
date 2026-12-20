@@ -3,7 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { utilities as metadataUtils } from '@cornerstonejs/metadata';
 import { StudyService } from '@mri/core/services/study.service';
 import { DicomWebService } from '../core/dicomweb.service';
-import { DicomJson, Tag, formatPersonName, isValidUid, num, nums, str } from '../core/dicom-json';
+import { DicomJson, Tag, formatPersonName, isValidUid, num, nums, str, withNumericValues } from '../core/dicom-json';
 import { CdPatient, CdStudy } from '../core/dicomdir';
 import { sliceNormal, signedDistance } from './sync';
 import { ViewExam, ViewImage, ViewSeries } from './exam.model';
@@ -53,7 +53,8 @@ export class ExamLoader {
       }
       const images: ViewImage[] = [];
       const pending: Promise<unknown>[] = [];
-      for (const inst of meta) {
+      for (const raw of meta) {
+        const inst = withNumericValues(raw);
         const sop = str(inst, Tag.SopInstanceUid);
         if (!isValidUid(sop)) continue;
         const frames = Math.max(1, num(inst, Tag.NumberOfFrames) ?? 1);

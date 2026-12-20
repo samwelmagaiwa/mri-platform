@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
+import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { MonoTypeOperatorFunction, firstValueFrom, retry, timer } from 'rxjs';
 import { Tag, isValidUid, num, str } from '../core/dicom-json';
 import { DicomWebService } from '../core/dicomweb.service';
 import { buildStowRequest, parseMultipart, stowSucceeded } from '../core/stow';
@@ -11,6 +11,18 @@ export interface StoredDocument {
   seriesUid: string;
   sopUid: string;
   version: number;
+}
+
+/**
+ * Reads are retried twice (0.4 s, 0.8 s) when the server could not be reached or answered 5xx: Orthanc sometimes
+ * drops a connection while it is busy streaming the exam's frames, which is exactly when the viewer opens.
+ * Writes are not retried here: a failed save is reported, and the user decides.
+ */
+function retryTransient<T>(): MonoTypeOperatorFunction<T> {
+  return retry({
+    count: 2,
+    delay: (err, attempt) => (err instanceof HttpErrorResponse && (err.status === 0 || err.status >= 500) ? timer(400 * attempt) : Promise.reject(err)),
+  });
 }
 
 /**
@@ -32,7 +44,7 @@ export class ReadingStore {
     const mine = await this.userSeries(studyUid, kind, username);
     let best: StoredDocument | null = null;
     for (const seriesUid of mine) {
-      const meta = await firstValueFrom(this.dicomweb.getSeriesMetadata(studyUid, seriesUid));
+      const meta = await firstValueFrom(this.dicomweb.getSeriesMetadata(studyUid, seriesUid).pipe(retryTransient()));
       for (const inst of meta) {
         const sopUid = str(inst, Tag.SopInstanceUid);
         const version = num(inst, Tag.InstanceNumber) ?? 0;
@@ -70,7 +82,7 @@ export class ReadingStore {
   private async userSeries(studyUid: string, kind: DocKind, username: string): Promise<string[]> {
     const want = seriesDescription(kind, username);
     const modality = kind === 'sr' ? 'SR' : 'KO';
-    const all = await firstValueFrom(this.dicomweb.listSeries(studyUid));
+    const all = await firstValueFrom(this.dicomweb.listSeries(studyUid).pipe(retryTransient()));
     return all.filter((s) => s.modality === modality && s.description === want).map((s) => s.seriesUid);
   }
 
@@ -79,7 +91,7 @@ export class ReadingStore {
       headers: new HttpHeaders({ Accept: 'multipart/related; type="application/dicom"' }),
       responseType: 'arraybuffer',
       observe: 'response',
-    }));
+    }).pipe(retryTransient()));
     const body = res.body;
     if (!body || body.byteLength > MAX_DOC_BYTES * 2) throw new Error('The stored document is missing or too large.');
     const parts = parseMultipart(new Uint8Array(body), res.headers.get('Content-Type'), MAX_DOC_BYTES);

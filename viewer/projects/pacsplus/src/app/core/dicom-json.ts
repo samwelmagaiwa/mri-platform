@@ -21,6 +21,29 @@ export const Tag = {
   Laterality: '00200060', ViewPosition: '00185101', ProtocolName: '00181030', SeriesTime: '00080031',
 } as const;
 
+const MAX_SEQUENCE_DEPTH = 8;
+
+/**
+ * Orthanc returns decimal (DS) and integer (IS) strings as JSON *strings* ("-1024"); the DICOM JSON standard
+ * allows numbers and most servers send them. Cornerstone reads these values as they come, and `"1" * px + "-1024"`
+ * is string concatenation, so rescale, window and geometry would be wrong. Returns a copy with every DS/IS value
+ * that is a finite number converted to a number; anything else (empty, malformed) is left untouched.
+ */
+export function withNumericValues(json: DicomJson, depth = 0): DicomJson {
+  const out: DicomJson = {};
+  for (const [tag, el] of Object.entries(json)) {
+    if (!el || !Array.isArray(el.Value)) { out[tag] = el; continue; }
+    if (el.vr === 'DS' || el.vr === 'IS') {
+      out[tag] = { ...el, Value: el.Value.map((v) => (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : v)) };
+    } else if (el.vr === 'SQ' && depth < MAX_SEQUENCE_DEPTH) {
+      out[tag] = { ...el, Value: el.Value.map((item) => (item && typeof item === 'object' ? withNumericValues(item as DicomJson, depth + 1) : item)) };
+    } else {
+      out[tag] = el;
+    }
+  }
+  return out;
+}
+
 export function first(json: DicomJson | undefined, tag: string): unknown {
   return json?.[tag]?.Value?.[0];
 }
