@@ -13,6 +13,7 @@ import { ViewSeries } from '../exam.model';
 import { AiFindings } from '../ai/ai-findings.service';
 import { MaskLayer, MaskSource, PlaneViewport } from '../ai/mask-layer';
 import { DEFAULT_FUSION_COLORMAP, DEFAULT_FUSION_OPACITY, FUSION_COLORMAPS, FUSION_CONFIRM_MB, checkFusion, rangeToWindow } from './fusion';
+import { DEFAULT_VR_QUALITY, VrQuality, isVrQuality } from './vr-quality';
 import { MPR_PLANES, MprBlend, MprController, MprPlane, OverlayReady, PLANE_COLORS, VR_PRESETS } from './mpr-controller';
 
 const SLABS: readonly { mm: number; label: TranslationKey | string }[] = [
@@ -62,6 +63,13 @@ const BLENDS: readonly { id: MprBlend; label: TranslationKey | string; hint: Tra
         <span class="gl">3D</span>
         <select (change)="setPreset($event)" [attr.aria-label]="'mpr.3dAria' | t">
           @for (p of presets(); track p.id) { <option [value]="p.id" [selected]="p.id === preset()">{{ p.labelKey | t }}</option> }
+        </select>
+      </label>
+
+      <label class="grp sel" [title]="'mpr.vqHint' | t">
+        <span class="gl">{{ 'mpr.vq' | t }}</span>
+        <select (change)="setQuality($event)" [attr.aria-label]="'mpr.vqAria' | t">
+          @for (q of qualities; track q.id) { <option [value]="q.id" [selected]="q.id === quality()">{{ q.key | t }}</option> }
         </select>
       </label>
 
@@ -238,6 +246,10 @@ export class MprComponent implements OnDestroy {
   readonly progress = signal(0);
   readonly error = signal('');
   readonly preset = signal('');
+  readonly qualities: readonly { id: VrQuality; key: TranslationKey }[] = [
+    { id: 'standard', key: 'mpr.vqStandard' }, { id: 'high', key: 'mpr.vqHigh' }, { id: 'ultra', key: 'mpr.vqUltra' },
+  ];
+  readonly quality = computed<VrQuality>(() => { const q = this.prefs.prefs().vrQuality; return isVrQuality(q) ? q : DEFAULT_VR_QUALITY; });
   readonly presets = computed(() => VR_PRESETS.filter((p) => p.modalities.includes(this.series().modality)));
   readonly presetLabel = computed(() => {
     const p = this.presets().find((x) => x.id === this.preset()) ?? this.presets()[0];
@@ -279,6 +291,7 @@ export class MprComponent implements OnDestroy {
     try {
       await c.start(this.series(), (done, total) => this.progress.set(total ? Math.round((done / total) * 100) : 0));
       this.state.set('ready');
+      c.setVolumeQuality(this.quality());
       this.attachMasks(panes);
       if (this.fuse() && this.overlays().length) await this.enableFusion(this.overlays()[0]);
     } catch (e) {
@@ -339,6 +352,13 @@ export class MprComponent implements OnDestroy {
     if (!this.presets().some((p) => p.id === id)) return;
     this.preset.set(id);
     this.controller?.setPreset(id);
+  }
+
+  setQuality(e: Event): void {
+    const q = (e.target as HTMLSelectElement).value;
+    if (!isVrQuality(q)) return;
+    this.prefs.patch({ vrQuality: q });
+    this.controller?.setVolumeQuality(q);
   }
 
   setWindow(e: Event): void {

@@ -36,6 +36,11 @@ describe('PrefsService stored values', () => {
     expect(p.wheelForward).toBeTrue();
   });
 
+  it('keeps a known 3D quality and drops anything else', () => {
+    expect(load({ vrQuality: 'ultra' }).vrQuality).toBe('ultra');
+    for (const bad of ['max', '', null, 3, { a: 1 }, '<b>x</b>']) expect(load({ vrQuality: bad }).vrQuality).withContext(String(bad)).toBeUndefined();
+  });
+
   it('falls back to the defaults when the entry is not even JSON', () => {
     localStorage.setItem('pp.prefs.reader2', '{not json');
     TestBed.resetTestingModule();

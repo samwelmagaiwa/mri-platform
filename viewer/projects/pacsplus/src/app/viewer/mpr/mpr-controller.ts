@@ -7,6 +7,7 @@ import type { TranslationKey } from '../../core/i18n/en';
 import { I18nError } from '../../core/i18n/i18n.service';
 import { ViewSeries } from '../exam.model';
 import { VoxelGrid, clampIntoGrid } from './volume-bounds';
+import { DEFAULT_VR_QUALITY, VrQuality, sampleMultiplier } from './vr-quality';
 import { Range, colormapName, clampOpacity, overlayOpacityMapping, suggestOverlayRange, valueRange, windowToRange } from './fusion';
 
 export type MprPlane = 'axial' | 'coronal' | 'sagittal';
@@ -109,6 +110,7 @@ export class MprController {
   private disposed = false;
   private voi: { lower: number; upper: number } | null = null;
   private viewportIds: string[] = [];
+  private quality: VrQuality = DEFAULT_VR_QUALITY;
 
   // Fusion overlay (PET over CT): a second volume added to the three planes.
   private readonly overlayId = `cornerstoneStreamingImageVolume:pp-mpr-fusion-${Date.now().toString(36)}`;
@@ -379,7 +381,22 @@ export class MprController {
   setPreset(id: string): void {
     const vp = this.viewport(VOLUME_VIEWPORT_ID);
     vp?.setProperties({ preset: id });
+    this.applyQuality();
     vp?.render();
+  }
+
+  /** How finely the 3D view samples the volume. Sharper levels cost more graphics work; the finest are capped so a ray never runs out of samples. */
+  setVolumeQuality(quality: VrQuality): void {
+    this.quality = quality;
+    this.applyQuality();
+  }
+
+  private applyQuality(): void {
+    const vp = this.viewport(VOLUME_VIEWPORT_ID) as unknown as { setSampleDistanceMultiplier?(m: number): void } | undefined;
+    const image = (this.volume as unknown as { imageData?: { getSpacing?(): number[]; getBounds?(): number[] } } | null)?.imageData;
+    const b = image?.getBounds?.();
+    const diagonal = b && b.length >= 6 ? Math.hypot(b[1] - b[0], b[3] - b[2], b[5] - b[4]) : 0;
+    vp?.setSampleDistanceMultiplier?.(sampleMultiplier(this.quality, image?.getSpacing?.(), diagonal));
   }
 
   setWindow(center: number, width: number): void {
