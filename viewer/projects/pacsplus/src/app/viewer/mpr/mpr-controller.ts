@@ -1,11 +1,12 @@
 import {
-  Enums, RenderingEngine, addVolumesToViewports, cache, getRenderingEngine, metaData, setVolumesForViewports, volumeLoader,
+  Enums, RenderingEngine, addVolumesToViewports, cache, eventTarget, getRenderingEngine, metaData, setVolumesForViewports, volumeLoader,
 } from '@cornerstonejs/core';
 import * as csTools from '@cornerstonejs/tools';
 import { ToolGroupManager } from '@cornerstonejs/tools';
 import type { TranslationKey } from '../../core/i18n/en';
 import { I18nError } from '../../core/i18n/i18n.service';
 import { ViewSeries } from '../exam.model';
+import { VoxelGrid, clampIntoGrid } from './volume-bounds';
 import { Range, colormapName, clampOpacity, overlayOpacityMapping, suggestOverlayRange, valueRange, windowToRange } from './fusion';
 
 export type MprPlane = 'axial' | 'coronal' | 'sagittal';
@@ -119,6 +120,29 @@ export class MprController {
 
   constructor(private readonly els: MprElements) {}
 
+  /**
+   * Keeps the crosshair centre inside the volume. Dragging a reference line past the picture would otherwise leave the
+   * centre in empty space, and the plane through it (sagittal, say) renders black with no way to see why.
+   */
+  private readonly keepCentreInside = (evt: Event): void => {
+    const detail = (evt as CustomEvent<{ toolGroupId?: string; toolCenter?: number[] }>).detail;
+    if (this.disposed || detail?.toolGroupId !== TG_MPR) return;
+    const inside = clampIntoGrid(detail.toolCenter, this.voxelGrid());
+    if (inside) this.crosshairs()?.setToolCenter?.(inside);
+  };
+
+  /** The main volume's voxel grid, or null before it exists. */
+  private voxelGrid(): VoxelGrid | null {
+    const v = this.volume as unknown as { dimensions?: ArrayLike<number>; imageData?: { worldToIndex?(w: number[]): number[]; indexToWorld?(i: number[]): number[] } } | null;
+    const image = v?.imageData;
+    if (!v?.dimensions || !image?.worldToIndex || !image.indexToWorld) return null;
+    return {
+      dimensions: v.dimensions,
+      worldToIndex: (w) => Array.from(image.worldToIndex!(w)),
+      indexToWorld: (i) => Array.from(image.indexToWorld!(i)),
+    };
+  }
+
   /** Creates the viewports and starts streaming the volume. Resolves when the planes are showing. */
   async start(series: ViewSeries, onProgress: (done: number, total: number) => void): Promise<void> {
     const imageIds = series.images.map((i) => i.imageId);
@@ -133,6 +157,7 @@ export class MprController {
     ]);
     this.viewportIds = [...MPR_PLANES.map((p) => PLANE_IDS[p]), VOLUME_VIEWPORT_ID];
     this.setupTools(re.id);
+    eventTarget.addEventListener(csTools.Enums.Events.CROSSHAIR_TOOL_CENTER_CHANGED, this.keepCentreInside);
 
     const volume = await volumeLoader.createAndCacheVolume(this.volumeId, { imageIds });
     if (this.disposed) { this.freeVolume(); return; }
@@ -387,6 +412,7 @@ export class MprController {
   dispose(): void {
     this.disposed = true;
     this.overlayToken++;
+    eventTarget.removeEventListener(csTools.Enums.Events.CROSSHAIR_TOOL_CENTER_CHANGED, this.keepCentreInside);
     this.destroyToolGroups();
     try { getRenderingEngine(RE_ID)?.destroy(); } catch { /* already gone */ }
     this.freeOverlay();
