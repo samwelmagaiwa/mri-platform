@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import java.time.Instant;
@@ -108,5 +109,46 @@ class StudyShareLinkServiceTest {
 
     assertThat(link.getRevokedAt()).isNotNull();
     verify(auditService).log(any(), any(), any(), any(), any(), any(), any());
+  }
+
+  @Test
+  void resolve_returnsTheStudyAndAuditsWhoOpenedIt() {
+    UUID studyId = UUID.randomUUID();
+    UUID userId = UUID.randomUUID();
+    StudyShareLink link = new StudyShareLink();
+    Study study = new Study();
+    study.setId(studyId);
+    link.setStudy(study);
+    link.setExpiresAt(Instant.now().plus(72, ChronoUnit.HOURS));
+    given(shareRepo.findByTokenHash(any())).willReturn(Optional.of(link));
+
+    assertThat(service.resolve("a_valid_token-123", userId)).isEqualTo(studyId);
+
+    verify(auditService).log("SHARE_LINK_OPENED", "SUCCESS", userId, "STUDY", studyId.toString(), null, null);
+  }
+
+  @Test
+  void resolve_refusesAnUnknownLinkWithoutAuditingAnOpening() {
+    given(shareRepo.findByTokenHash(any())).willReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.resolve("nobody_issued_this", UUID.randomUUID()))
+        .isInstanceOfSatisfying(ResponseStatusException.class,
+            e -> assertThat(e.getStatusCode().value()).isEqualTo(404));
+    verify(auditService, never()).log(any(), any(), any(), any(), any(), any(), any());
+  }
+
+  @Test
+  void resolve_refusesAnExpiredLinkWith410() {
+    StudyShareLink link = new StudyShareLink();
+    Study study = new Study();
+    study.setId(UUID.randomUUID());
+    link.setStudy(study);
+    link.setExpiresAt(Instant.now().minus(1, ChronoUnit.HOURS));
+    given(shareRepo.findByTokenHash(any())).willReturn(Optional.of(link));
+
+    assertThatThrownBy(() -> service.resolve("an_expired_token", UUID.randomUUID()))
+        .isInstanceOfSatisfying(ResponseStatusException.class,
+            e -> assertThat(e.getStatusCode().value()).isEqualTo(410));
+    verify(auditService, never()).log(any(), any(), any(), any(), any(), any(), any());
   }
 }

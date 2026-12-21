@@ -90,6 +90,18 @@ public class StudyShareLinkService {
     return link;
   }
 
+  /**
+   * Opens a share link for a signed-in user: the study it points to. An unknown token is a 404 and an expired or
+   * revoked one a 410 (see {@link #validateToken}). The link grants nothing by itself: the study is then read through
+   * the normal, authorised study API, so this only saves the recipient from having to find it.
+   */
+  @Transactional
+  public UUID resolve(String rawToken, UUID openedBy) {
+    UUID studyId = validateToken(rawToken).getStudy().getId();
+    auditService.log("SHARE_LINK_OPENED", "SUCCESS", openedBy, "STUDY", studyId.toString(), null, null);
+    return studyId;
+  }
+
   private static String sha256Hex(String input) {
     try {
       MessageDigest md = MessageDigest.getInstance("SHA-256");
