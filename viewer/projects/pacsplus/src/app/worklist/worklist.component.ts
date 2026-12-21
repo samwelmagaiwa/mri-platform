@@ -375,7 +375,7 @@ export class WorklistComponent implements OnInit {
   setSource(s: Source | 'backup'): void {
     if (s === 'backup') { this.tab.set('cdr'); return; }
     this.source.set(s);
-    this.focused.set(null);
+    this.focus(null); // also clears the previous exam's report and patient history, which would otherwise stay on screen
     this.selectedIds.set(new Set());
     void this.reload();
   }
