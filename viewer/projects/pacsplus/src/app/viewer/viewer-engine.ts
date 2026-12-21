@@ -15,6 +15,8 @@ import { OrientationLabels, canPositionSync, nearestIndex, orientationLabels, si
 import {
   PixelFrame, Profile, cardiothoracicRatio, dist3, profileAlong, roiStats, solveAxisScales, spacingScale, windowFromRoi, isPlausibleSpacing } from './measure-tools';
 import { ANNOTATION_TOOLS, CS_TOOL_CLASSES, TOOL_BY_ID, VIEW_TOOLS } from './tools';
+import { MaskLayer, MaskSource, MaskStyle, PlaneViewport } from './ai/mask-layer';
+import { SegMask } from './ai/seg-parse';
 
 const RE_ID = 'pp-engine';
 const TG_ID = 'pp-tools';
@@ -76,6 +78,8 @@ export interface TileInfo {
 
 export type WlScope = 'single' | 'series' | 'all';
 export type SyncMode = 'none' | 'number' | 'position';
+
+const NO_MASK: MaskStyle = { visible: false, opacity: 0, fill: false, outline: false, hidden: new Set(), colors: new Map() };
 
 const EMPTY_LABELS: OrientationLabels = { top: '', bottom: '', left: '', right: '' };
 
@@ -139,9 +143,18 @@ export class ViewerEngine {
   private mounting: Promise<void> = Promise.resolve();
   private maximizedFrom: { layout: LayoutSpec; slots: Slot[]; tile: string } | null = null;
   private readonly hidden = new Map<string, Set<string>>();
+  private readonly maskLayers = new Map<string, MaskLayer>();
   private resizeObs: ResizeObserver | null = null;
   private rafInfo = 0;
   private readonly dirtyInfo = new Set<string>();
+
+  /** Supplies the AI mask and its style for the series shown in a tile (set by the AI findings service). */
+  maskProvider: (series: ViewSeries | null) => { mask: SegMask | null; style: MaskStyle } = () => ({ mask: null, style: NO_MASK });
+
+  /** Repaints the AI mask of every tile (after its data or style changed). */
+  redrawMasks(): void {
+    for (const layer of this.maskLayers.values()) layer.redraw();
+  }
 
   /** Hook set by the component: handlers that need dialogs (prompts) or windows. */
   ui: {
@@ -300,7 +313,12 @@ export class ViewerEngine {
   }
 
   private bindElement(id: string, el: HTMLElement): void {
-    const mark = () => this.markInfo(id);
+    const layer = new MaskLayer(el, (): MaskSource => {
+      const slot = this.slots()[Number(id.slice(1).split('_')[0])];
+      return { viewport: (this.viewport(id) as unknown as PlaneViewport | null), ...this.maskProvider(slot?.series ?? null) };
+    });
+    this.maskLayers.set(id, layer);
+    const mark = () => { this.markInfo(id); layer.redraw(); };
     const names = [Events.IMAGE_RENDERED, Events.CAMERA_MODIFIED, Events.STACK_NEW_IMAGE];
     const onVoi = (ev: Event) => { mark(); this.propagateVoi(id, ev as CustomEvent); };
     names.forEach((n) => el.addEventListener(n, mark));
@@ -316,6 +334,8 @@ export class ViewerEngine {
     const onDown = () => this.activeTile.set(id);
     el.addEventListener('pointerdown', onDown, true);
     this.listeners.set(id, () => {
+      layer.dispose();
+      this.maskLayers.delete(id);
       names.forEach((n) => el.removeEventListener(n, mark));
       el.removeEventListener(Events.VOI_MODIFIED, onVoi);
       el.removeEventListener('wheel', onWheel);

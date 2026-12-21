@@ -19,6 +19,8 @@ import { chooseOpening } from './hanging-protocol';
 import { LayoutSpec, SINGLE, clampLayout, compareLayout, slotCount } from './layout';
 import { Slot, ViewerEngine } from './viewer-engine';
 import { TOOL_BY_ID } from './tools';
+import { checkMpr } from './mpr/mpr-eligibility';
+import { PrintDialogComponent } from './print-dialog.component';
 import {
   DicomHeaderDialogComponent, HangingEditorDialogComponent, MacroDialogComponent, PresetEditorDialogComponent,
   RealSizeDialogComponent, ToolbarConfigDialogComponent, ProfileDialogComponent, ProfileData,
@@ -53,6 +55,8 @@ export class ViewerCommands {
   readonly hangingRow = signal(0);
   /** Toggles that exist only for this window (not remembered). */
   readonly floatingList = signal(false);
+  /** The series shown reformatted (MPR / 3D) over the stage, or null. */
+  readonly mprSeries = signal<ViewSeries | null>(null);
   private conferenceFolder: string | null = null;
 
   // ── Opening exams ─────────────────────────────────────────────────────────
@@ -79,6 +83,16 @@ export class ViewerCommands {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  /** Reformats the series of the active tile, after checking that it can be and that the memory it needs is acceptable. */
+  private async openMpr(): Promise<void> {
+    const series = this.engine.slots()[this.engine.activeSlot()]?.series ?? null;
+    const check = checkMpr(series);
+    if (!check.ok || !series) { await this.messages.alert(check.message, 'MPR / 3D'); return; }
+    if (check.sizeMb > 600 && !(await this.messages.confirm(`This series needs about ${check.sizeMb} MB of memory as a volume. Continue?`, 'MPR / 3D', 'Continue'))) return;
+    if (check.message) this.engine.message.set(check.message);
+    this.mprSeries.set(series);
   }
 
   async openLocal(handleId: string, studyUids: string[]): Promise<void> {
@@ -267,6 +281,8 @@ export class ViewerCommands {
       case 'view.examlist': this.toggleOverlay('examListBar'); break;
       case 'view.toolbar': this.toggleOverlay('toolbar'); break;
       case 'view.status': this.toggleOverlay('statusBar'); break;
+      case 'mpr.open': await this.openMpr(); break;
+      case 'mpr.close': this.mprSeries.set(null); break;
       case 'view.floating': this.floatingList.update((v) => !v); break;
       case 'view.fullscreen': this.fullscreen.set(await this.bridge.setFullScreen(!this.fullscreen())); break;
       case 'view.resetwindow': await this.bridge.setFullScreen(false); this.fullscreen.set(false); break;
@@ -291,7 +307,7 @@ export class ViewerCommands {
       case 'file.save-image': await this.saveImage(); break;
       case 'file.export-exam': await this.exportExam(); break;
       case 'file.send-scp': this.sendScp(); break;
-      case 'file.print': await this.bridge.print(); break;
+      case 'file.print': this.print(); break;
       case 'file.save-reading': await this.reading.save(); break;
       case 'file.close':
       case 'exam.close': if (await this.reading.confirmClose()) await this.bridge.closeWindow(); break;
@@ -359,6 +375,13 @@ export class ViewerCommands {
     const ks = exam ? this.engine.keyImageSeries(exam) : null;
     if (!ks) { void this.messages.alert('This exam has no key images yet.'); return; }
     this.engine.setCustom(SINGLE, [{ series: ks, first: 0 }]);
+  }
+
+  /** Print preview of the stage (the tiles are drawn onto a sheet; WebGL canvases do not print as a page). */
+  private print(): void {
+    const stage = document.querySelector<HTMLElement>('main.stage');
+    if (!stage) return;
+    this.dialog.open(PrintDialogComponent, { data: { stage }, hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop' });
   }
 
   private async copyImage(): Promise<void> {

@@ -10,6 +10,14 @@
           <span class="tl">{{ t.label }}</span>
         </button>
       }
+      <span class="tsep" aria-hidden="true"></span>
+      <button type="button" class="tool pro" [class.on]="!!cmd.mprSeries()" title="MPR / 3D (Ctrl+M)" aria-label="MPR / 3D" [attr.aria-pressed]="!!cmd.mprSeries()" (click)="run(cmd.mprSeries() ? 'mpr.close' : 'mpr.open')">
+        <pp-icon name="mpr" /><span class="tl">MPR / 3D</span>
+      </button>
+      <button type="button" class="tool pro" [class.on]="ai.panelOpen()" [disabled]="!ai.available()" title="AI Findings" aria-label="AI Findings" [attr.aria-pressed]="ai.panelOpen()" (click)="ai.panelOpen.set(!ai.panelOpen())">
+        <pp-icon name="ai" /><span class="tl">AI Findings</span>
+        @if (ai.available()) { <span class="dotbadge"></span> }
+      </button>
     </nav>
   }
 
@@ -73,9 +81,11 @@
         </section>
       }
     </div>
+    @if (cmd.mprSeries(); as ms) { <pp-mpr [series]="ms" (closed)="run('mpr.close')" /> }
     @if (cmd.loading()) { <div class="busy">Loading exam…</div> }
     @if (cmd.error()) { <div class="fail" role="alert">{{ cmd.error() }}</div> }
   </main>
+  @if (ai.panelOpen() && ai.available()) { <pp-ai-panel /> }
 </div>
 
 @if (cmd.floatingList()) {
@@ -99,6 +109,7 @@
     @if (reading.saving()) { <span class="dim">Saving…</span> }
     @else if (reading.dirty()) { <span class="warn" title="Press Ctrl+S to save annotations and key images to the server">● Unsaved changes</span> }
     @else if (reading.status()) { <span class="dim">{{ reading.status() }}</span> }
+    @if (ai.status()) { <span class="ai-chip" [class.err]="ai.status().includes('could not')"><pp-icon name="ai" /> {{ ai.status() }}</span> }
     @if (engine.message()) { <span class="warn">{{ engine.message() }}</span> }
     @if (activeInfo(); as a) { <span>Image {{ a.imageNo }} / {{ a.imageCount }}</span> }
   </div>

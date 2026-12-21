@@ -1,4 +1,4 @@
-import { getWebWorkerManager, init as coreInit } from '@cornerstonejs/core';
+import { cornerstoneStreamingImageVolumeLoader, getWebWorkerManager, init as coreInit, volumeLoader } from '@cornerstonejs/core';
 import * as tools from '@cornerstonejs/tools';
 import dicomImageLoader from '@cornerstonejs/dicom-image-loader';
 import * as dicomParser from 'dicom-parser';
@@ -36,6 +36,8 @@ export function initCornerstone(authHeader: () => string | null): Promise<void> 
       () => new Worker(new URL('workers/decode.js', document.baseURI), { type: 'module' }),
       { maxWorkerInstances: maxWorkers },
     );
+    // Reformatted (MPR / 3D) views stream a volume from the same slice images the stacks use.
+    volumeLoader.registerVolumeLoader('cornerstoneStreamingImageVolume', cornerstoneStreamingImageVolumeLoader as never);
     tools.init();
   })();
   return initPromise;

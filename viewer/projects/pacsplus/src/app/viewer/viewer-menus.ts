@@ -76,6 +76,8 @@ export function buildMenus(c: ViewerCommands, e: ViewerEngine, prefsSvc: PrefsSe
     item('DICOM Header...', 'view.header'),
     SEP,
     item('Floating Exam List', 'view.floating', undefined, { checked: c.floatingList() }),
+    SEP,
+    item('MPR / 3D...', 'mpr.open', undefined, { shortcut: 'Ctrl+M', checked: !!c.mprSeries() }),
     item('Caption', 'view.caption', undefined, { checked: o().caption }),
     item('ExamList Bar', 'view.examlist', undefined, { checked: o().examListBar }),
     item('Toolbar', 'view.toolbar', undefined, { shortcut: 'Ctrl+B', checked: o().toolbar }),

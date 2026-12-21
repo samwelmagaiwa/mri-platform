@@ -88,6 +88,8 @@ export interface DesktopApi {
   saveFile(suggestedName: string, data: ArrayBuffer, filters: FileFilter[]): Promise<boolean>;
 
   print(): Promise<boolean>;
+  /** Prints a PNG sheet (data URL) through the system print dialog. Resolves false when cancelled. */
+  printImage(pngDataUrl: string, landscape: boolean): Promise<boolean>;
   clipboardWriteImage(pngDataUrl: string): Promise<void>;
   checkForUpdates(): Promise<UpdateCheckResult>;
 }
