@@ -35,6 +35,22 @@ describe('authGuard', () => {
     expect(result).toBeTrue();
   });
 
+  it('remembers where the user was heading when it sends them to /login', () => {
+    authSvc.isLoggedIn.and.returnValue(false);
+    runInInjectionContext(injector, () =>
+      authGuard({} as never, { url: '/share/abc123' } as never),
+    );
+    expect(router.createUrlTree).toHaveBeenCalledWith(['/login'], { queryParams: { returnUrl: '/share/abc123' } });
+  });
+
+  it('does not carry an address that is not a path inside the app', () => {
+    authSvc.isLoggedIn.and.returnValue(false);
+    runInInjectionContext(injector, () =>
+      authGuard({} as never, { url: '//evil.example/x' } as never),
+    );
+    expect(router.createUrlTree).toHaveBeenCalledWith(['/login'], undefined);
+  });
+
   it('redirects to /login when not logged in', () => {
     authSvc.isLoggedIn.and.returnValue(false);
     const result = runInInjectionContext(injector, () =>

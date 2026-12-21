@@ -24,6 +24,14 @@ export const routes: Routes = [
       import('./features/verify-report/verify-report.component').then((m) => m.VerifyReportComponent),
   },
   {
+    // A study share link. Signing in is required (the guard keeps the link through the sign-in page); the page then
+    // looks up which study the token is for and opens it.
+    path: 'share/:token',
+    loadComponent: () =>
+      import('./features/share-links/share-link-open.component').then((m) => m.ShareLinkOpenComponent),
+    canActivate: [authGuard],
+  },
+  {
     path: 'change-password',
     loadComponent: () =>
       import('./features/change-password/change-password.component').then(

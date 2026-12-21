@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, tap, catchError, throwError, finalize, shareReplay } from 'rxjs';
 import { Router } from '@angular/router';
 import { TokenService } from './token.service';
+import { safeReturnUrl } from './return-url';
 
 export interface LoginRequest {
   login: string;
@@ -73,14 +74,17 @@ export class AuthService {
     }
   }
 
-  login(credentials: LoginRequest): Observable<AuthResponse> {
+  /** @param returnUrl where to go afterwards instead of the worklist; re-checked here, whoever supplied it. */
+  login(credentials: LoginRequest, returnUrl?: string | null): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(`${this.apiBase}/login`, credentials).pipe(
       tap((res) => {
         this.handleAuthSuccess(res);
         if (res.mustChangePassword) {
           this.router.navigate(['/change-password']);
         } else {
-          this.router.navigate(['/worklist']);
+          const target = safeReturnUrl(returnUrl);
+          if (target) this.router.navigateByUrl(target);
+          else this.router.navigate(['/worklist']);
         }
       }),
       catchError((err) => throwError(() => err)),

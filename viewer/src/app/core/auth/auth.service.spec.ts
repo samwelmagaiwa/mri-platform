@@ -22,7 +22,7 @@ describe('AuthService', () => {
   let tokenSvc: jasmine.SpyObj<TokenService>;
 
   beforeEach(() => {
-    router = jasmine.createSpyObj('Router', ['navigate', 'createUrlTree']);
+    router = jasmine.createSpyObj('Router', ['navigate', 'navigateByUrl', 'createUrlTree']);
     tokenSvc = jasmine.createSpyObj('TokenService', [
       'storeTokens', 'storeUser', 'getStoredUser', 'getAccessToken',
       'getRefreshToken', 'clearTokens', 'hasTokens',
@@ -73,6 +73,24 @@ describe('AuthService', () => {
     expect(svc.isLoggedIn()).toBeTrue();
     expect(svc.currentUser()?.username).toBe('radiologist');
     expect(router.navigate).toHaveBeenCalledWith(['/worklist']);
+  });
+
+  it('login returns to the page the user was heading for when it is inside the app', () => {
+    svc.login({ login: 'u', password: 'p' }, '/share/abc_DEF-123').subscribe();
+    http.expectOne('/api/v1/auth/login').flush(MOCK_AUTH_RESPONSE);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/share/abc_DEF-123');
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('login ignores a return address that points outside the app', () => {
+    for (const evil of ['https://evil.example/x', '//evil.example', '/\\evil.example', 'javascript:alert(1)']) {
+      router.navigate.calls.reset();
+      router.navigateByUrl.calls.reset();
+      svc.login({ login: 'u', password: 'p' }, evil).subscribe();
+      http.expectOne('/api/v1/auth/login').flush(MOCK_AUTH_RESPONSE);
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+      expect(router.navigate).toHaveBeenCalledWith(['/worklist']);
+    }
   });
 
   it('login redirects to /change-password when mustChangePassword', () => {
