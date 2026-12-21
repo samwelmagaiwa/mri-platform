@@ -422,8 +422,22 @@ export class MprController {
     getRenderingEngine(RE_ID)?.renderViewports(this.viewportIds);
   }
 
-  resize(): void {
-    getRenderingEngine(RE_ID)?.resize(true, false);
+  /**
+   * Fits every view to its element again and refits the picture. Cornerstone ignores the call while one of its own
+   * frames is pending (it does so silently, and often during streaming), so this says whether all views now match;
+   * when it returns false, call it again a moment later.
+   */
+  resize(): boolean {
+    const re = getRenderingEngine(RE_ID);
+    if (!re) return true;
+    re.resize(true, false);
+    const ratio = window.devicePixelRatio || 1;
+    return this.viewportIds.every((id) => {
+      const el = re.getViewport(id)?.element;
+      const canvas = el?.querySelector('canvas');
+      if (!el || !canvas || !el.clientWidth || !el.clientHeight) return true;
+      return Math.abs(canvas.width - Math.round(el.clientWidth * ratio)) <= 1 && Math.abs(canvas.height - Math.round(el.clientHeight * ratio)) <= 1;
+    });
   }
 
   dispose(): void {

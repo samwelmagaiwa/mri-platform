@@ -6,6 +6,7 @@ import { MenuItem, SEP } from '../ui/menu.model';
 import { ViewerCommands } from './viewer-commands';
 import { ViewerEngine } from './viewer-engine';
 import { toolLabel } from './tools';
+import { MPR_LAYOUTS, mprLayout } from './mpr/mpr-layout';
 
 /**
  * The menu bar of the reference viewer: File, Edit, View, Layout, Image Process, Annotation, Tool, presets, Macro, Option.
@@ -99,13 +100,31 @@ export function buildMenus(c: ViewerCommands, e: ViewerEngine, prefsSvc: PrefsSe
     item('v.popupKey', 'view.popup-key'),
   ];
 
-  const layout = (): MenuItem[] => [
+  /** While the MPR window is open the series grids do not apply: the menu offers the arrangements of its views instead. */
+  const mprLayouts = (): MenuItem[] => {
+    const current = mprLayout(prefsSvc.prefs().mprLayout).id;
+    return MPR_LAYOUTS.map((l) => ({ label: t(l.label), checked: current === l.id, run: run('mpr.layout', l.id) }));
+  };
+
+  const layout = (): MenuItem[] => c.mprSeries() ? mprLayouts() : [
     lay(1, 1, 1, '1x1'),
     lay(2, 2, 1, '2x1'),
     lay(2, 1, 2, '1x2'),
     lay(4, 2, 2, '2x2'),
     lay(6, 2, 3, '2x3'),
     lay(9, 3, 3, '3x3'),
+    {
+      label: t('l.more'),
+      children: [
+        lay(3, 1, 3, '1x3'),
+        lay(3, 3, 1, '3x1'),
+        lay(8, 2, 4, '2x4'),
+        lay(8, 4, 2, '4x2'),
+        lay(12, 3, 4, '3x4'),
+        lay(12, 4, 3, '4x3'),
+        lay(16, 4, 4, '4x4'),
+      ],
+    },
     SEP,
     {
       label: t('l.compare'),

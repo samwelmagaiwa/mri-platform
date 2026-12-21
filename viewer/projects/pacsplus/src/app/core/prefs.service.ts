@@ -7,6 +7,7 @@ import { isLang } from './i18n/translate';
 import { sanitizeSectionOrder } from '../worklist/section-order';
 import { sanitizeExamListWidth, sanitizeLayout } from '../worklist/split-layout';
 import { isVrQuality } from '../viewer/mpr/vr-quality';
+import { isMprLayout } from '../viewer/mpr/mpr-layout';
 import { sanitizeIdleMinutes, sanitizePixelPitch, sanitizeWheelForward } from './prefs-limits';
 
 /** Loads/saves per-user preferences in localStorage and keeps every open window in sync. */
@@ -78,6 +79,7 @@ export class PrefsService {
       merged.wheelForward = sanitizeWheelForward(merged.wheelForward);
       merged.realSizePitchMm = sanitizePixelPitch(merged.realSizePitchMm);
       if (merged.vrQuality !== undefined && !isVrQuality(merged.vrQuality)) delete merged.vrQuality;
+      if (merged.mprLayout !== undefined && !isMprLayout(merged.mprLayout)) delete merged.mprLayout;
       if (!isLang(merged.language)) delete merged.language; // stored values are untrusted: only a known language is kept
       // Hanging presets that were never edited still hold the first release's defaults: move them to the current ones.
       if (JSON.stringify(stored.hanging) === LEGACY_HANGING_JSON) merged.hanging = base.hanging;

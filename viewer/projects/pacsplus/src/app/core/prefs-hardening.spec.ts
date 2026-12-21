@@ -41,6 +41,11 @@ describe('PrefsService stored values', () => {
     for (const bad of ['max', '', null, 3, { a: 1 }, '<b>x</b>']) expect(load({ vrQuality: bad }).vrQuality).withContext(String(bad)).toBeUndefined();
   });
 
+  it('keeps a known MPR layout and drops anything else', () => {
+    expect(load({ mprLayout: 'three-d' }).mprLayout).toBe('three-d');
+    for (const bad of ['four_up', '', 'x; color:red', null, 1, [], '__proto__']) expect(load({ mprLayout: bad }).mprLayout).withContext(String(bad)).toBeUndefined();
+  });
+
   it('falls back to the defaults when the entry is not even JSON', () => {
     localStorage.setItem('pp.prefs.reader2', '{not json');
     TestBed.resetTestingModule();

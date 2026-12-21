@@ -22,6 +22,7 @@ import { Slot, ViewerEngine } from './viewer-engine';
 import { TOOL_BY_ID } from './tools';
 import { baseFor, overlayCandidates } from './mpr/fusion';
 import { checkMpr } from './mpr/mpr-eligibility';
+import { isMprLayout } from './mpr/mpr-layout';
 import { PrintDialogComponent } from './print-dialog.component';
 import {
   DicomHeaderDialogComponent, HangingEditorDialogComponent, MacroDialogComponent, PresetEditorDialogComponent,
@@ -31,7 +32,7 @@ import {
 /** Commands that must not be recorded into a macro (they open dialogs, windows or the recorder itself). */
 const NOT_RECORDABLE = new Set([
   'macro.record', 'macro.stop', 'macro.edit', 'macro.run', 'exam.close', 'exam.worklist', 'file.save-reading', 'file.logoff', 'file.exit', 'file.close',
-  'edit.wl', 'edit.lut', 'edit.hanging', 'opt.prefs', 'opt.toolbar', 'opt.conference', 'opt.about', 'view.header', 'view.realsize-setup',
+  'edit.wl', 'edit.lut', 'edit.hanging', 'opt.prefs', 'opt.toolbar', 'opt.conference', 'opt.about', 'view.header', 'view.realsize-setup', 'mpr.layout',
 ]);
 
 const MAX_MACRO_STEPS = 200;
@@ -315,6 +316,7 @@ export class ViewerCommands {
       case 'view.panels': this.togglePanels(); break;
       case 'view.status': this.toggleOverlay('statusBar'); break;
       case 'mpr.open': await this.openMpr(); break;
+      case 'mpr.layout': if (isMprLayout(arg)) this.prefs.patch({ mprLayout: arg }); break;
       case 'mpr.close': this.mprSeries.set(null); this.mprOverlays.set([]); this.mprFuse.set(false); break;
       case 'view.floating': this.floatingList.update((v) => !v); break;
       case 'view.fullscreen': this.fullscreen.set(await this.bridge.setFullScreen(!this.fullscreen())); break;

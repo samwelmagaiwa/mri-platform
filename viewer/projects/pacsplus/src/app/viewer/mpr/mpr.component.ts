@@ -14,6 +14,7 @@ import { AiFindings } from '../ai/ai-findings.service';
 import { MaskLayer, MaskSource, PlaneViewport } from '../ai/mask-layer';
 import { DEFAULT_FUSION_COLORMAP, DEFAULT_FUSION_OPACITY, FUSION_COLORMAPS, FUSION_CONFIRM_MB, checkFusion, rangeToWindow } from './fusion';
 import { DEFAULT_VR_QUALITY, VrQuality, isVrQuality } from './vr-quality';
+import { MPR_LAYOUTS, PaneId, isMprLayout, mprLayout, shownPanes, templateAreas } from './mpr-layout';
 import { MPR_PLANES, MprBlend, MprController, MprPlane, OverlayReady, PLANE_COLORS, VR_PRESETS } from './mpr-controller';
 
 const SLABS: readonly { mm: number; label: TranslationKey | string }[] = [
@@ -24,6 +25,9 @@ const BLENDS: readonly { id: MprBlend; label: TranslationKey | string; hint: Tra
   { id: 'mip', label: 'MIP', hint: 'mpr.mipHint' },
   { id: 'minip', label: 'MinIP', hint: 'mpr.minipHint' },
 ];
+
+/** Attempts (60 ms apart, so about six seconds) to get the views to the new size before giving up; a slow frame on a weak graphics card can hold Cornerstone up that long. */
+const MAX_REFIT_TRIES = 100;
 
 /** Full-stage reformatted view: axial / coronal / sagittal planes with linked crosshairs and a 3D volume rendering. */
 @Component({
@@ -70,6 +74,13 @@ const BLENDS: readonly { id: MprBlend; label: TranslationKey | string; hint: Tra
         <span class="gl">{{ 'mpr.vq' | t }}</span>
         <select (change)="setQuality($event)" [attr.aria-label]="'mpr.vqAria' | t">
           @for (q of qualities; track q.id) { <option [value]="q.id" [selected]="q.id === quality()">{{ q.key | t }}</option> }
+        </select>
+      </label>
+
+      <label class="grp sel">
+        <span class="gl">{{ 'mpr.layout' | t }}</span>
+        <select (change)="setLayout($event)" [attr.aria-label]="'mpr.layoutAria' | t">
+          @for (l of layouts; track l.id) { <option [value]="l.id" [selected]="l.id === layout().id">{{ l.label | t }}</option> }
         </select>
       </label>
 
@@ -135,14 +146,14 @@ const BLENDS: readonly { id: MprBlend; label: TranslationKey | string; hint: Tra
         <span class="dim">{{ 'mpr.streamHint' | t }}</span>
       </div>
     }
-    <div class="grid" [class.busy]="state() !== 'ready'">
+    <div class="grid" [class.busy]="state() !== 'ready'" [style.grid-template-columns]="layout().columns" [style.grid-template-rows]="layout().rows" [style.grid-template-areas]="areas()">
       @for (p of planes; track p) {
-        <div class="pane" [style.--pc]="colors[p]">
+        <div class="pane" [class.off]="!shown().has(p)" [attr.aria-hidden]="shown().has(p) ? null : 'true'" [style.grid-area]="p" [style.--pc]="colors[p]">
           <div class="cs" #pane [attr.data-plane]="p"></div>
           <span class="tag"><i></i>{{ p }}</span>
         </div>
       }
-      <div class="pane vol">
+      <div class="pane vol" [class.off]="!shown().has('volume')" [attr.aria-hidden]="shown().has('volume') ? null : 'true'" [style.grid-area]="'volume'">
         <div class="cs" #vol></div>
         <span class="tag"><i class="v"></i>3D · {{ presetLabel() }}</span>
       </div>
@@ -195,10 +206,12 @@ const BLENDS: readonly { id: MprBlend; label: TranslationKey | string; hint: Tra
     .ferr { display: inline-flex; align-items: center; gap: 6px; color: #ffd0ce; }
     .ferr pp-icon { color: var(--pp-danger); }
     .fload { color: #b9d6f2; }
-    .grid { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 2px; background: #1a1a1c; }
+    .grid { position: relative; flex: 1; min-height: 0; display: grid; gap: 2px; background: #1a1a1c; overflow: hidden; }
     .grid.busy .pane { opacity: .35; }
     .pane { position: relative; min-width: 0; min-height: 0; background: #000; overflow: hidden; border-top: 2px solid var(--pc, #3d8fd8); transition: opacity .2s; }
     .pane.vol { --pc: #7a5cff; }
+    /* A view the layout leaves out keeps its viewport (never zero-sized) but is out of sight and out of the way. */
+    .pane.off { position: absolute; left: -9999px; top: 0; width: 64px; height: 64px; visibility: hidden; pointer-events: none; }
     .cs { position: absolute; inset: 0; }
     .tag { position: absolute; left: 8px; top: 6px; z-index: 3; display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 7px; border-radius: 10px; background: rgba(27, 27, 28, .78); border: 1px solid rgba(255, 255, 255, .12); color: #f0e68c; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; pointer-events: none; backdrop-filter: blur(2px); }
     .tag i { width: 8px; height: 8px; border-radius: 50%; background: var(--pc); box-shadow: 0 0 6px var(--pc); }
@@ -246,6 +259,10 @@ export class MprComponent implements OnDestroy {
   readonly progress = signal(0);
   readonly error = signal('');
   readonly preset = signal('');
+  readonly layouts = MPR_LAYOUTS;
+  readonly layout = computed(() => mprLayout(this.prefs.prefs().mprLayout));
+  readonly areas = computed(() => templateAreas(this.layout()));
+  readonly shown = computed<ReadonlySet<PaneId>>(() => shownPanes(this.layout()));
   readonly qualities: readonly { id: VrQuality; key: TranslationKey }[] = [
     { id: 'standard', key: 'mpr.vqStandard' }, { id: 'high', key: 'mpr.vqHigh' }, { id: 'ultra', key: 'mpr.vqUltra' },
   ];
@@ -273,6 +290,9 @@ export class MprComponent implements OnDestroy {
   });
 
   private controller: MprController | null = null;
+  private sizeObserver: ResizeObserver | null = null;
+  private sizeFrame = 0;
+  private sizeTimer = 0;
   private layers: { layer: MaskLayer; el: HTMLElement; off: () => void }[] = [];
 
   constructor() {
@@ -287,6 +307,7 @@ export class MprComponent implements OnDestroy {
     if (panes.size !== 3) { this.fail(this.i18n.t('mpr.errViews')); return; }
     const c = new MprController({ axial: panes.get('axial') as HTMLElement, coronal: panes.get('coronal') as HTMLElement, sagittal: panes.get('sagittal') as HTMLElement, volume: this.volEl().nativeElement });
     this.controller = c;
+    if (host) this.watchSize(host);
     this.preset.set(this.presets()[0]?.id ?? '');
     try {
       await c.start(this.series(), (done, total) => this.progress.set(total ? Math.round((done / total) * 100) : 0));
@@ -297,6 +318,27 @@ export class MprComponent implements OnDestroy {
     } catch (e) {
       this.fail(this.reason(e, 'mpr.errVolume'));
     }
+  }
+
+  /**
+   * The views follow the size of the grid: a new layout, a resized window or a hidden side panel all change it.
+   * Cornerstone does not notice by itself, so without this the pictures stay at the old size and are stretched.
+   */
+  private watchSize(grid: HTMLElement): void {
+    if (typeof ResizeObserver === 'undefined') return;
+    this.sizeObserver = new ResizeObserver(() => this.refit(0));
+    this.sizeObserver.observe(grid);
+    for (const pane of Array.from(grid.querySelectorAll('.pane'))) this.sizeObserver.observe(pane);
+  }
+
+  /** Resizes the views, trying again shortly while Cornerstone has not taken the new size. */
+  private refit(attempt: number): void {
+    window.clearTimeout(this.sizeTimer);
+    cancelAnimationFrame(this.sizeFrame);
+    this.sizeFrame = requestAnimationFrame(() => {
+      if (this.controller?.resize() !== false || attempt >= MAX_REFIT_TRIES) return;
+      this.sizeTimer = window.setTimeout(() => this.refit(attempt + 1), 60);
+    });
   }
 
   /** Text for a failure: our own translated errors say what went wrong; anything else is logged and gets the generic message. */
@@ -352,6 +394,11 @@ export class MprComponent implements OnDestroy {
     if (!this.presets().some((p) => p.id === id)) return;
     this.preset.set(id);
     this.controller?.setPreset(id);
+  }
+
+  setLayout(e: Event): void {
+    const id = (e.target as HTMLSelectElement).value;
+    if (isMprLayout(id)) this.prefs.patch({ mprLayout: id });
   }
 
   setQuality(e: Event): void {
@@ -479,6 +526,9 @@ export class MprComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.sizeObserver?.disconnect();
+    cancelAnimationFrame(this.sizeFrame);
+    window.clearTimeout(this.sizeTimer);
     for (const l of this.layers) { l.off(); l.layer.dispose(); }
     this.layers = [];
     this.controller?.dispose();

@@ -1,5 +1,6 @@
 import type { Lang } from './i18n/translate';
 import type { VrQuality } from '../viewer/mpr/vr-quality';
+import type { MprLayoutId } from '../viewer/mpr/mpr-layout';
 
 /** Per-user viewer preferences. None of this is patient data; it is stored locally per username. */
 
@@ -85,6 +86,8 @@ export interface Prefs {
   realSizePitchMm: number | null;
   /** Scroll direction: true = wheel down goes to the next image. */
   wheelForward: boolean;
+  /** Arrangement of the MPR window's views; unset = four-up. Always checked with `isMprLayout`. */
+  mprLayout?: MprLayoutId;
   /** Sharpness of the MPR 3D view; unset = the default. Always checked with `isVrQuality`. */
   vrQuality?: VrQuality;
   /** Interface language; unset until the user picks one, which keeps the language chosen on the sign-in screen (English by default). */
