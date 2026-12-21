@@ -80,6 +80,11 @@ export class StudyService {
     return this.http.post<ShareLink>(`${this.base}/${studyId}/share-links`, null);
   }
 
+  /** Which study a share-link token (from `/share/<token>`) was issued for. Needs a signed-in user. */
+  resolveShareLink(token: string): Observable<{ studyId: string }> {
+    return this.http.post<{ studyId: string }>('/api/v1/share-links/resolve', { token });
+  }
+
   listShareLinks(studyId: string): Observable<ShareLink[]> {
     return this.http.get<ShareLink[]>(`${this.base}/${studyId}/share-links`);
   }
