@@ -2,21 +2,23 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { IconComponent } from '../../ui/icon.component';
 import { AiFindings, AiSegmentView, ExamFindings } from './ai-findings.service';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { TPipe } from '../../core/i18n/t.pipe';
 
 /** Right-hand panel listing the AI findings of the exam with per-finding visibility, locate and overlay style. */
 @Component({
   selector: 'pp-ai-panel',
   standalone: true,
-  imports: [IconComponent, DecimalPipe],
+  imports: [IconComponent, DecimalPipe, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header>
       <span class="badge"><pp-icon name="ai" /></span>
       <div class="ht">
-        <strong>AI Findings</strong>
+        <strong>{{ 'ai.title' | t }}</strong>
         @if (ai.current(); as f) { <span class="sub">{{ subtitle(f) }}</span> }
       </div>
-      <button type="button" class="x" aria-label="Close panel" title="Close" (click)="ai.panelOpen.set(false)"><pp-icon name="close" /></button>
+      <button type="button" class="x" [attr.aria-label]="'ai.closePanel' | t" [title]="'common.close' | t" (click)="ai.panelOpen.set(false)"><pp-icon name="close" /></button>
     </header>
 
     @if (ai.current(); as f) {
@@ -24,9 +26,9 @@ import { AiFindings, AiSegmentView, ExamFindings } from './ai-findings.service';
         <label class="sw" [class.on]="ai.visible()">
           <input type="checkbox" [checked]="ai.visible()" (change)="ai.visible.set(!ai.visible())" />
           <span class="knob"></span>
-          <span>Show overlay</span>
+          <span>{{ 'ai.showOverlay' | t }}</span>
         </label>
-        <span class="count">{{ f.segments.length }} finding{{ f.segments.length === 1 ? '' : 's' }}</span>
+        <span class="count">{{ (f.segments.length === 1 ? 'ai.findingOne' : 'ai.findingMany') | t: { n: f.segments.length } }}</span>
       </div>
 
       <ul class="list">
@@ -37,10 +39,10 @@ import { AiFindings, AiSegmentView, ExamFindings } from './ai-findings.service';
               <span class="name" [title]="s.label">{{ s.label }}</span>
               <span class="det">{{ detail(s) }}</span>
             </div>
-            <button type="button" class="ib" [title]="ai.hidden().has(s.number) ? 'Show' : 'Hide'" [attr.aria-label]="(ai.hidden().has(s.number) ? 'Show ' : 'Hide ') + s.label" (click)="ai.toggleSegment(s.number)">
+            <button type="button" class="ib" [title]="(ai.hidden().has(s.number) ? 'ai.show' : 'ai.hide') | t" [attr.aria-label]="(ai.hidden().has(s.number) ? 'ai.showNamed' : 'ai.hideNamed') | t: { name: s.label }" (click)="ai.toggleSegment(s.number)">
               <pp-icon [name]="ai.hidden().has(s.number) ? 'eye-off' : 'eye'" />
             </button>
-            <button type="button" class="ib go" title="Go to this finding" [attr.aria-label]="'Go to ' + s.label" [disabled]="!s.sopUids.length" (click)="locate(s)">
+            <button type="button" class="ib go" [title]="'ai.goTo' | t" [attr.aria-label]="'ai.goToNamed' | t: { name: s.label }" [disabled]="!s.sopUids.length" (click)="locate(s)">
               <pp-icon name="locate" />
             </button>
           </li>
@@ -49,29 +51,29 @@ import { AiFindings, AiSegmentView, ExamFindings } from './ai-findings.service';
 
       <section class="ctl">
         <div class="row">
-          <span class="lbl">Opacity</span>
-          <input type="range" min="10" max="90" step="5" [value]="ai.opacity() * 100" (input)="setOpacity($event)" aria-label="Overlay opacity" />
+          <span class="lbl">{{ 'ai.opacity' | t }}</span>
+          <input type="range" min="10" max="90" step="5" [value]="ai.opacity() * 100" (input)="setOpacity($event)" [attr.aria-label]="'ai.opacityAria' | t" />
           <span class="val">{{ ai.opacity() * 100 | number: '1.0-0' }}%</span>
         </div>
         <div class="row">
-          <span class="lbl">Style</span>
-          <div class="seg" role="group" aria-label="Overlay style">
-            <button type="button" [class.on]="ai.fill() && !ai.outline()" (click)="style(true, false)">Fill</button>
-            <button type="button" [class.on]="ai.fill() && ai.outline()" (click)="style(true, true)">Both</button>
-            <button type="button" [class.on]="!ai.fill() && ai.outline()" (click)="style(false, true)">Outline</button>
+          <span class="lbl">{{ 'ai.style' | t }}</span>
+          <div class="seg" role="group" [attr.aria-label]="'ai.styleAria' | t">
+            <button type="button" [class.on]="ai.fill() && !ai.outline()" (click)="style(true, false)">{{ 'ai.fill' | t }}</button>
+            <button type="button" [class.on]="ai.fill() && ai.outline()" (click)="style(true, true)">{{ 'ai.both' | t }}</button>
+            <button type="button" [class.on]="!ai.fill() && ai.outline()" (click)="style(false, true)">{{ 'ai.outline' | t }}</button>
           </div>
         </div>
       </section>
       @if (note()) { <div class="note">{{ note() }}</div> }
     } @else if (ai.loading()) {
-      <div class="empty">Reading AI findings…</div>
+      <div class="empty">{{ 'ai.reading' | t }}</div>
     } @else {
-      <div class="empty">This exam has no AI findings.</div>
+      <div class="empty">{{ 'ai.none' | t }}</div>
     }
 
     <footer>
       <pp-icon name="warning" />
-      <span>Computer-generated. A radiologist must confirm every finding.</span>
+      <span>{{ 'ai.disclaimer' | t }}</span>
     </footer>
   `,
   styles: [`
@@ -126,6 +128,7 @@ import { AiFindings, AiSegmentView, ExamFindings } from './ai-findings.service';
 })
 export class AiPanelComponent {
   readonly ai = inject(AiFindings);
+  private readonly i18n = inject(I18nService);
 
   subtitle(f: ExamFindings): string {
     return f.segments.length ? f.segments[0].algorithm || f.title : f.title;
@@ -133,13 +136,13 @@ export class AiPanelComponent {
 
   detail(s: AiSegmentView): string {
     const parts: string[] = [];
-    if (s.sopUids.length) parts.push(`${s.sopUids.length} slice${s.sopUids.length === 1 ? '' : 's'}`);
+    if (s.sopUids.length) parts.push(this.i18n.t(s.sopUids.length === 1 ? 'ai.sliceOne' : 'ai.sliceMany', { n: s.sopUids.length }));
     if (s.volumeMm3 > 0) parts.push(s.volumeMm3 >= 1000 ? `${(s.volumeMm3 / 1000).toFixed(1)} mL` : `${Math.round(s.volumeMm3)} mm³`);
     if (s.origin) parts.push(s.origin.toLowerCase());
     return parts.join(' · ');
   }
 
-  readonly note = (): string => this.ai.status().startsWith('AI findings could not') ? this.ai.status() : '';
+  readonly note = (): string => (this.ai.failed() ? this.ai.status() : '');
 
   setOpacity(e: Event): void {
     const v = Number((e.target as HTMLInputElement).value);

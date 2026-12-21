@@ -4,6 +4,8 @@ import { Dialog, DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
 import { Injectable } from '@angular/core';
 import { DialogFrameComponent } from './dialog-frame.component';
+import { I18nService } from '../core/i18n/i18n.service';
+import { TPipe } from '../core/i18n/t.pipe';
 
 interface MessageData {
   title: string;
@@ -19,7 +21,7 @@ interface MessageData {
 @Component({
   selector: 'pp-message-dialog',
   standalone: true,
-  imports: [DialogFrameComponent, FormsModule],
+  imports: [DialogFrameComponent, FormsModule, TPipe],
   changeDetection: ChangeDetectionStrategy.Default,
   template: `
     <pp-dialog-frame [title]="data.title" (closed)="ref.close(null)">
@@ -29,9 +31,9 @@ interface MessageData {
                (keydown.enter)="ref.close(value)" #field />
       }
       <ng-container footer>
-        @if (data.kind !== 'alert') { <button type="button" class="pp-btn" (click)="ref.close(null)">Cancel</button> }
+        @if (data.kind !== 'alert') { <button type="button" class="pp-btn" (click)="ref.close(null)">{{ 'common.cancel' | t }}</button> }
         <button type="button" class="pp-btn primary" [class.danger]="data.danger"
-                (click)="ref.close(data.kind === 'prompt' ? value : true)">{{ data.okLabel ?? 'OK' }}</button>
+                (click)="ref.close(data.kind === 'prompt' ? value : true)">{{ data.okLabel ?? ('common.ok' | t) }}</button>
       </ng-container>
     </pp-dialog-frame>`,
   styles: [`.text { max-width: 420px; line-height: 1.5; white-space: pre-wrap; margin-bottom: 8px; } .wide { width: 100%; }`],
@@ -52,11 +54,14 @@ export class MessageDialogComponent {
 export class MessageService {
   private readonly dialog = inject(Dialog);
 
+  private readonly i18n = inject(I18nService);
+
+  /** Titles and button labels default to the product name / the current language's OK and Confirm. */
   alert(text: string, title = 'MNH PACS'): Promise<void> {
     return this.show({ title, text, kind: 'alert' }).then(() => undefined);
   }
 
-  async confirm(text: string, title = 'Confirm', okLabel = 'OK', danger = false): Promise<boolean> {
+  async confirm(text: string, title = this.i18n.t('common.confirm'), okLabel = this.i18n.t('common.ok'), danger = false): Promise<boolean> {
     return (await this.show({ title, text, kind: 'confirm', okLabel, danger })) === true;
   }
 

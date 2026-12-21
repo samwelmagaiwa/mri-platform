@@ -58,7 +58,7 @@
 .busy { color: var(--pp-text-dim); font-size: 11px; margin-right: 8px; }
 
 /* ── Exam grid ──────────────────────────────────────────────────────────── */
-.grid { margin: 0 6px; flex: 1.15 1 0; min-height: 90px; display: flex; flex-direction: column; background: var(--pp-bg-panel); border: 1px solid #1a1a1c; position: relative; }
+.grid { margin: 0 6px; flex: 1 1 0; min-height: 90px; display: flex; flex-direction: column; background: var(--pp-bg-panel); border: 1px solid #1a1a1c; position: relative; }
 .gh {
   display: grid; align-items: center; height: 20px; background: linear-gradient(#242426, #151516); border-bottom: 1px solid #000;
   font-size: 11px; color: #d8d9dc; padding-right: 12px;
@@ -114,3 +114,27 @@
 
 .status { height: 20px; background: var(--pp-bg-window); font-size: 11px; color: #d6d7da; text-align: right; padding: 2px 10px; border-top: 1px solid #000; letter-spacing: .3px; }
 .cdr { flex: 1; min-height: 0; display: flex; }
+
+/* ── Movable sections ───────────────────────────────────────────────────── */
+.sections { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sec { display: flex; flex-direction: column; min-height: 0; flex: 0 0 auto; }
+.sec.s-grid { flex: 1.15 1 0; min-height: 130px; }
+.sec.s-report { flex: 1 1 0; min-height: 190px; }
+.secbody { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.grip {
+  display: flex; align-items: center; gap: 4px; height: 14px; margin: 2px 6px 0; padding: 0 4px;
+  background: linear-gradient(#3b3c40, #2f3033); border: 1px solid #1a1a1c; border-radius: 2px;
+  color: #8f9298; font-size: 9px; letter-spacing: .4px; cursor: grab; user-select: none; touch-action: none;
+}
+.grip:hover { color: #cfd0d4; border-color: #3d8fd8; }
+.grip:active { cursor: grabbing; }
+.dots { font-size: 10px; letter-spacing: -2px; color: #6cb4f2; }
+.gname { text-transform: uppercase; }
+.gbtn { width: 16px; height: 12px; padding: 0; border: 0; background: none; color: #8f9298; font-size: 8px; line-height: 1; cursor: pointer; border-radius: 2px; }
+.gbtn:hover:not(:disabled) { background: #4a4b50; color: #b6d9fa; }
+.gbtn:disabled { opacity: .3; cursor: default; }
+.gbtn:focus-visible { outline: 1px solid #66b0f0; }
+.dragprev { padding: 3px 14px; background: #3d8fd8; color: #fff; border-radius: 3px; font-size: 11px; box-shadow: 0 6px 18px rgba(0,0,0,.6); }
+.dragslot { height: 16px; margin: 2px 6px 0; border: 1px dashed #66b0f0; border-radius: 2px; background: rgba(61, 143, 216, .12); }
+.cdk-drop-list-dragging .sec { transition: transform 180ms cubic-bezier(0, 0, .2, 1); }
+.cdk-drag-animating { transition: transform 200ms cubic-bezier(0, 0, .2, 1); }

@@ -1,254 +1,263 @@
 import { PrefsService } from '../core/prefs.service';
+import type { TranslationKey } from '../core/i18n/en';
+import type { Translate } from '../core/i18n/translate';
 import { TopMenu } from '../ui/menubar.component';
 import { MenuItem, SEP } from '../ui/menu.model';
 import { ViewerCommands } from './viewer-commands';
 import { ViewerEngine } from './viewer-engine';
+import { toolLabel } from './tools';
 
-const NOT_AVAILABLE = 'Not available in this version.';
-
-/** The menu bar of the reference viewer: File, Edit, View, Layout, Image Process, Annotation, Tool, presets, Macro, Option. */
-export function buildMenus(c: ViewerCommands, e: ViewerEngine, prefsSvc: PrefsService): TopMenu[] {
+/**
+ * The menu bar of the reference viewer: File, Edit, View, Layout, Image Process, Annotation, Tool, presets, Macro, Option.
+ * Labels are looked up with `t` each time a menu is built, so they follow the interface language.
+ */
+export function buildMenus(c: ViewerCommands, e: ViewerEngine, prefsSvc: PrefsService, t: Translate): TopMenu[] {
+  const NOT_AVAILABLE: TranslationKey = 'hint.notAvailable';
   const run = (cmd: string, arg?: string | number | boolean) => () => void c.exec(cmd, arg);
-  const item = (label: string, cmd: string, arg?: string | number | boolean, extra: Partial<MenuItem> = {}): MenuItem => ({ label, run: run(cmd, arg), ...extra });
-  const off = (label: string, hint = NOT_AVAILABLE): MenuItem => ({ label, disabled: true, hint });
-  const tool = (label: string, id: string, shortcut?: string): MenuItem => ({ label, shortcut, checked: e.tool() === id, run: run('tool', id) });
-  const lay = (label: string, spec: string, shortcut?: string): MenuItem => item(label, 'layout', spec, { shortcut });
+  const item = (label: TranslationKey, cmd: string, arg?: string | number | boolean, extra: Partial<MenuItem> = {}): MenuItem => ({ label: t(label), run: run(cmd, arg), ...extra });
+  const off = (label: TranslationKey, hint: TranslationKey = NOT_AVAILABLE): MenuItem => ({ label: t(label), disabled: true, hint: t(hint) });
+  const tool = (id: string, shortcut?: string, label?: TranslationKey): MenuItem => ({
+    label: label ? t(label) : toolLabel(t, id), shortcut, checked: e.tool() === id, run: run('tool', id),
+  });
+  const lay = (n: number, rows: number, cols: number, spec: string): MenuItem => ({ label: t('l.series', { n, rows, cols }), run: run('layout', spec) });
   const cur = () => prefsSvc.prefs();
   const o = () => cur().overlay;
   const exam = () => e.activeExam();
   const hasServerExam = () => !!exam()?.studyId;
+  const twoExams = () => e.exams().length < 2;
+  const preset = (i: number, name: string) => `[${String(i + 1).padStart(2, '0')}] ${name}`;
 
   const file = (): MenuItem[] => [
-    item('Open WorkList', 'exam.worklist'),
-    item('Save', 'file.save-image'),
-    item('Save Annotations and Key Images', 'file.save-reading', undefined, { shortcut: 'Ctrl+S', disabled: !hasServerExam() }),
-    item('Close', 'file.close'),
+    item('f.openWorklist', 'exam.worklist'),
+    item('f.save', 'file.save-image'),
+    item('f.saveReading', 'file.save-reading', undefined, { shortcut: 'Ctrl+S', disabled: !hasServerExam() }),
+    item('f.close', 'file.close'),
     SEP,
-    item('Previous Exam', 'exam.prev', undefined, { disabled: e.exams().length < 2 }),
-    item('Next Exam', 'exam.next', undefined, { disabled: e.exams().length < 2 }),
-    off('Reserve Exam', 'Exams are kept by the server; there is nothing to reserve.'),
-    item('Close All', 'file.close'),
+    item('f.prevExam', 'exam.prev', undefined, { disabled: twoExams() }),
+    item('f.nextExam', 'exam.next', undefined, { disabled: twoExams() }),
+    off('f.reserve', 'f.reserveHint'),
+    item('f.closeAll', 'file.close'),
     SEP,
-    { label: 'Export...', disabled: !hasServerExam(), children: [item('Current image (PNG)...', 'file.save-image'), item('Whole exam (DICOMDIR archive)...', 'file.export-exam')] },
-    off('Import...', 'Use the “DICOM CD-R Open” tab of the worklist.'),
-    off('Batch Import...', 'Use the “DICOM CD-R Open” tab of the worklist.'),
+    { label: t('f.export'), disabled: !hasServerExam(), children: [item('f.exportImage', 'file.save-image'), item('f.exportExam', 'file.export-exam')] },
+    off('f.import', 'hint.useCdr'),
+    off('f.batchImport', 'hint.useCdr'),
     SEP,
-    item('Send DICOM File...', 'file.send-scp', undefined, { disabled: !hasServerExam() }),
-    item('Send DICOM File To Folder...', 'file.export-exam', undefined, { disabled: !hasServerExam() }),
-    off('Send DICOM File To E-mail...', 'Disabled for patient-data protection; use Refer To… in the worklist.'),
-    off('Send DICOM File To EMR Folder...', 'No EMR folder is configured.'),
+    item('f.sendDicom', 'file.send-scp', undefined, { disabled: !hasServerExam() }),
+    item('f.sendFolder', 'file.export-exam', undefined, { disabled: !hasServerExam() }),
+    off('f.sendEmail', 'f.sendEmailHint'),
+    off('f.sendEmr', 'f.sendEmrHint'),
     SEP,
-    off('Open DICOM File...', 'Use the “DICOM CD-R Open” tab of the worklist.'),
-    off('Open Non-DICOM File...', 'Only DICOM images can be opened.'),
+    off('f.openDicom', 'hint.useCdr'),
+    off('f.openNonDicom', 'f.openNonDicomHint'),
     SEP,
-    off('TWAIN Select Source...', 'No scanner support.'),
-    off('TWAIN Acquire...', 'No scanner support.'),
+    off('f.twainSelect', 'f.twainHint'),
+    off('f.twainAcquire', 'f.twainHint'),
     SEP,
-    item('Print...', 'file.print', undefined, { shortcut: 'Ctrl+P' }),
-    off('Print Setup...', 'Choose the printer in the Print dialog.'),
+    item('f.print', 'file.print', undefined, { shortcut: 'Ctrl+P' }),
+    off('f.printSetup', 'f.printSetupHint'),
     SEP,
-    item('LogOff...', 'file.logoff'),
-    item('Exit', 'file.exit'),
+    item('f.logoff', 'file.logoff'),
+    item('f.exit', 'file.exit'),
   ];
 
   const edit = (): MenuItem[] => [
-    item('Hide Selected Images', 'edit.hide', undefined, { shortcut: 'Del' }),
-    item('Undo Hidden Images', 'edit.undo', undefined, { shortcut: 'Ctrl+Z' }),
+    item('e.hide', 'edit.hide', undefined, { shortcut: 'Del' }),
+    item('e.undoHidden', 'edit.undo', undefined, { shortcut: 'Ctrl+Z' }),
     SEP,
-    item('Copy to Clipboard', 'edit.copy', undefined, { shortcut: 'Ctrl+C' }),
+    item('e.copy', 'edit.copy', undefined, { shortcut: 'Ctrl+C' }),
     SEP,
-    item('Overlay Delete All', 'edit.clear-annotations'),
-    item('Select All', 'edit.select-all', undefined, { shortcut: 'Ctrl+A' }),
-    item('Deselect All', 'edit.deselect-all'),
+    item('e.clearAnn', 'edit.clear-annotations'),
+    item('e.selectAll', 'edit.select-all', undefined, { shortcut: 'Ctrl+A' }),
+    item('e.deselectAll', 'edit.deselect-all'),
   ];
 
   const view = (): MenuItem[] => [
-    off('Auto Close', 'The window closes with the Close button.'),
-    item('Refresh', 'refresh', undefined, { shortcut: 'F5' }),
+    off('v.autoClose', 'v.autoCloseHint'),
+    item('v.refresh', 'refresh', undefined, { shortcut: 'F5' }),
     SEP,
-    item('DICOM Overlay', 'view.overlay', undefined, { shortcut: 'Ctrl+D', checked: o().dicomOverlay }),
-    item('ROI / Annotation', 'view.annotations', undefined, { shortcut: 'Ctrl+R', checked: o().annotations }),
-    item('Ruler', 'view.ruler', undefined, { checked: o().ruler }),
-    item('Zoom Scale', 'view.zoomscale', undefined, { checked: o().zoomScale }),
-    item('KeyImage', 'view.keyimages', undefined, { checked: o().keyImages }),
-    item('Scout Line', 'scout', undefined, { checked: e.scout() }),
+    item('v.dicomOverlay', 'view.overlay', undefined, { shortcut: 'Ctrl+D', checked: o().dicomOverlay }),
+    item('v.roiAnn', 'view.annotations', undefined, { shortcut: 'Ctrl+R', checked: o().annotations }),
+    item('v.ruler', 'view.ruler', undefined, { checked: o().ruler }),
+    item('v.zoomScale', 'view.zoomscale', undefined, { checked: o().zoomScale }),
+    item('v.keyImage', 'view.keyimages', undefined, { checked: o().keyImages }),
+    item('v.scoutLine', 'scout', undefined, { checked: e.scout() }),
     SEP,
-    item('DICOM Header...', 'view.header'),
+    item('v.header', 'view.header'),
     SEP,
-    item('Floating Exam List', 'view.floating', undefined, { checked: c.floatingList() }),
+    item('v.floating', 'view.floating', undefined, { checked: c.floatingList() }),
     SEP,
-    item('MPR / 3D...', 'mpr.open', undefined, { shortcut: 'Ctrl+M', checked: !!c.mprSeries() }),
-    item('Caption', 'view.caption', undefined, { checked: o().caption }),
-    item('ExamList Bar', 'view.examlist', undefined, { checked: o().examListBar }),
-    item('Toolbar', 'view.toolbar', undefined, { shortcut: 'Ctrl+B', checked: o().toolbar }),
-    item('Status Bar', 'view.status', undefined, { checked: o().statusBar }),
+    item('v.mpr', 'mpr.open', undefined, { shortcut: 'Ctrl+M', checked: !!c.mprSeries() }),
+    item('v.caption', 'view.caption', undefined, { checked: o().caption }),
+    item('v.examListBar', 'view.examlist', undefined, { checked: o().examListBar }),
+    item('v.toolbar', 'view.toolbar', undefined, { shortcut: 'Ctrl+B', checked: o().toolbar }),
+    item('v.statusBar', 'view.status', undefined, { checked: o().statusBar }),
     SEP,
-    item('Full Screen', 'view.fullscreen', undefined, { shortcut: 'Ctrl+F', checked: c.fullscreen() }),
-    item('Move to Next Monitor', 'view.nextdisplay'),
-    item('Reset Window Position', 'view.resetwindow'),
-    item('Popup KeyImage', 'view.popup-key'),
+    item('v.fullScreen', 'view.fullscreen', undefined, { shortcut: 'Ctrl+F', checked: c.fullscreen() }),
+    item('v.nextMonitor', 'view.nextdisplay'),
+    item('v.resetWindow', 'view.resetwindow'),
+    item('v.popupKey', 'view.popup-key'),
   ];
 
   const layout = (): MenuItem[] => [
-    lay('1 Series (1 X 1)', '1x1'),
-    lay('2 Series (2 X 1)', '2x1'),
-    lay('2 Series (1 X 2)', '1x2'),
-    lay('4 Series (2 X 2)', '2x2'),
-    lay('6 Series (2 X 3)', '2x3'),
-    lay('9 Series (3 X 3)', '3x3'),
+    lay(1, 1, 1, '1x1'),
+    lay(2, 2, 1, '2x1'),
+    lay(2, 1, 2, '1x2'),
+    lay(4, 2, 2, '2x2'),
+    lay(6, 2, 3, '2x3'),
+    lay(9, 3, 3, '3x3'),
     SEP,
     {
-      label: 'Compare Exam',
-      disabled: e.exams().length < 2,
-      hint: e.exams().length < 2 ? 'Open two exams (Open Exam ( Compare Exams ) in the worklist).' : undefined,
+      label: t('l.compare'),
+      disabled: twoExams(),
+      hint: twoExams() ? t('l.compareHint') : undefined,
       children: [
-        item('1 Series each', 'layout.compare', 1, { shortcut: 'F6' }),
-        item('1 Series each (old – new)', 'layout.compare-old', 1, { shortcut: 'Ctrl+F6' }),
-        item('2 Series each', 'layout.compare', 2, { shortcut: 'F8' }),
-        item('2 Series each (old – new)', 'layout.compare-old', 2, { shortcut: 'Ctrl+F8' }),
-        item('3 Series each', 'layout.compare', 3, { shortcut: 'F9' }),
-        item('3 Series each (old – new)', 'layout.compare-old', 3, { shortcut: 'Ctrl+F9' }),
+        { label: t('l.each', { n: 1 }), shortcut: 'F6', run: run('layout.compare', 1) },
+        { label: t('l.eachOld', { n: 1 }), shortcut: 'Ctrl+F6', run: run('layout.compare-old', 1) },
+        { label: t('l.each', { n: 2 }), shortcut: 'F8', run: run('layout.compare', 2) },
+        { label: t('l.eachOld', { n: 2 }), shortcut: 'Ctrl+F8', run: run('layout.compare-old', 2) },
+        { label: t('l.each', { n: 3 }), shortcut: 'F9', run: run('layout.compare', 3) },
+        { label: t('l.eachOld', { n: 3 }), shortcut: 'Ctrl+F9', run: run('layout.compare-old', 3) },
       ],
     },
-    item('All Series', 'layout.all', undefined, { shortcut: 'F7' }),
-    item('Twin All Series', 'layout.twin', undefined, { disabled: e.exams().length < 2 }),
-    item('Chest CT View', 'layout.chest', undefined, { shortcut: 'F11' }),
+    item('l.all', 'layout.all', undefined, { shortcut: 'F7' }),
+    item('l.twin', 'layout.twin', undefined, { disabled: twoExams() }),
+    item('l.chest', 'layout.chest', undefined, { shortcut: 'F11' }),
     SEP,
-    item('Stack View', 'layout.stack'),
-    item('Tile View', 'layout.tile'),
+    item('l.stack', 'layout.stack'),
+    item('l.tile', 'layout.tile'),
     SEP,
-    item('Slice Number Sync', 'sync.number', undefined, { shortcut: 'Alt+N', checked: e.syncMode() === 'number' }),
-    item('Slice Position Sync', 'sync.position', undefined, { shortcut: 'Alt+P', checked: e.syncMode() === 'position' }),
-    item('Series Layout Sync All', 'sync.number', undefined, { checked: e.syncMode() === 'number' }),
-    item('ImageSync All', 'sync', undefined, { shortcut: 'Alt+S', checked: e.syncMode() !== 'none' }),
+    item('l.syncNumber', 'sync.number', undefined, { shortcut: 'Alt+N', checked: e.syncMode() === 'number' }),
+    item('l.syncPosition', 'sync.position', undefined, { shortcut: 'Alt+P', checked: e.syncMode() === 'position' }),
+    item('l.syncSeries', 'sync.number', undefined, { checked: e.syncMode() === 'number' }),
+    item('l.syncAll', 'sync', undefined, { shortcut: 'Alt+S', checked: e.syncMode() !== 'none' }),
   ];
 
   const imageProcess = (): MenuItem[] => [
-    tool('Arrow', 'arrow'),
-    tool('Zoom', 'zoom'),
-    tool('Magnify Glass', 'magnify'),
-    tool('Panning', 'pan'),
+    tool('arrow', undefined, 'm.arrow'),
+    tool('zoom'),
+    tool('magnify'),
+    tool('pan'),
     SEP,
-    { label: 'W/L', children: [tool('Single image', 'wl'), tool('Series', 'wl-series'), tool('All', 'wl-all'), SEP, item('Auto', 'auto-wl')] },
-    item('Inverse', 'invert', undefined, { shortcut: 'I' }),
-    item('Display Original', 'original'),
-    item('Reset W/L', 'wl.reset'),
+    { label: t('m.wl'), children: [tool('wl', undefined, 'm.wlSingle'), tool('wl-series', undefined, 'm.wlSeries'), tool('wl-all', undefined, 'm.wlAll'), SEP, item('m.wlAuto', 'auto-wl')] },
+    item('tool.invert', 'invert', undefined, { shortcut: 'I' }),
+    item('m.original', 'original'),
+    item('m.resetWl', 'wl.reset'),
     SEP,
-    { label: 'Real Size', children: [item('Real Size Mode', 'real-size', undefined, { checked: e.realSize() }), item('Real Size Display Setting...', 'view.realsize-setup')] },
+    { label: t('m.realSize'), children: [item('m.realSizeMode', 'real-size', undefined, { checked: e.realSize() }), item('m.realSizeSetup', 'view.realsize-setup')] },
     SEP,
-    item('Flip Horizontal', 'flip-h'),
-    item('Flip Vertical', 'flip-v'),
-    item('Rotate CW 90', 'rotate-cw'),
-    item('Rotate CCW 90', 'rotate-ccw'),
-    item('Arbitrary Rotate...', 'rotate'),
+    item('tool.flip-h', 'flip-h'),
+    item('tool.flip-v', 'flip-v'),
+    item('tool.rotate-cw', 'rotate-cw'),
+    item('tool.rotate-ccw', 'rotate-ccw'),
+    item('m.rotateArb', 'rotate'),
     SEP,
-    tool('Rect ROI Image Processing', 'roi-wl-rect'),
-    tool('Circle ROI Image Processing', 'roi-wl-circle'),
+    tool('roi-wl-rect'),
+    tool('roi-wl-circle'),
   ];
 
   const annotation = (): MenuItem[] => [
-    { label: 'ROI', children: [tool('Rectangle', 'rect-roi'), tool('Ellipse', 'ellipse-roi'), tool('Circle', 'circle-roi'), tool('Freehand', 'freehand')] },
+    { label: t('m.roi'), children: [tool('rect-roi', undefined, 'm.rectangle'), tool('ellipse-roi', undefined, 'm.ellipse'), tool('circle-roi', undefined, 'm.circle'), tool('freehand')] },
     SEP,
-    tool('Measure', 'measure'),
-    off('Compare Measure', 'Measure in a Compare Exam layout instead.'),
-    tool('Angle', 'angle'),
-    tool('Angle-2 Line', 'angle2'),
-    tool('Annotation', 'annotation'),
-    tool('Arrow Line', 'arrow-line'),
-    tool('Freehand', 'freehand'),
-    tool('Bisect', 'bisect'),
-    tool('Line', 'line'),
-    tool('Cross Line', 'crossline'),
-    item('Pseudo Color', 'pseudo-color'),
-    tool('Picking', 'picking'),
-    tool('Profile', 'profile'),
+    tool('measure'),
+    off('m.compareMeasure', 'm.compareMeasureHint'),
+    tool('angle'),
+    tool('angle2'),
+    tool('annotation'),
+    tool('arrow-line'),
+    tool('freehand'),
+    tool('bisect'),
+    tool('line'),
+    tool('crossline'),
+    item('tool.pseudo-color', 'pseudo-color'),
+    tool('picking'),
+    tool('profile'),
     SEP,
-    tool('Point Pixel View', 'probe'),
-    tool('Rect Pixel View', 'rect-pixel'),
-    tool('Circle Pixel View', 'circle-pixel'),
+    tool('probe'),
+    tool('rect-pixel'),
+    tool('circle-pixel'),
     SEP,
-    tool('Chest CT Ratio', 'ct-ratio'),
-    { label: 'Scoliosis', children: [tool('RT', 'scoliosis-rt'), tool('LT', 'scoliosis-lt'), tool('Cobb', 'scoliosis-cobb')] },
-    { label: 'Pixel Calibration', children: [tool('Line', 'calibrate-line'), tool('Circular Disc', 'calibrate-disc'), tool('Orthogonal XY', 'calibrate-xy')] },
+    tool('ct-ratio'),
+    { label: t('m.scoliosis'), children: [tool('scoliosis-rt', undefined, 'm.rt'), tool('scoliosis-lt', undefined, 'm.lt'), tool('scoliosis-cobb', undefined, 'm.cobb')] },
+    { label: t('m.pixelCal'), children: [tool('calibrate-line', undefined, 'm.calLine'), tool('calibrate-disc', undefined, 'm.calDisc'), tool('calibrate-xy', undefined, 'm.calXY')] },
     SEP,
-    item('Reset', 'edit.clear-annotations'),
+    item('m.reset', 'edit.clear-annotations'),
   ];
 
   const toolMenu = (): MenuItem[] => [
-    item('Report', 'exam.worklist', undefined, { shortcut: 'F2', hint: 'Reports are written in the worklist window.' }),
-    off('Comments...', 'Not supported by the PACS server.'),
-    off('Dictate', 'No dictation service is connected.'),
-    item('Play', 'play', undefined, { checked: e.playing() }),
+    item('m.report', 'exam.worklist', undefined, { shortcut: 'F2', hint: t('m.reportHint') }),
+    off('m.comments', 'cm.hintUnsupported'),
+    off('m.dictate', 'm.dictateHint'),
+    item('m.play', 'play', undefined, { checked: e.playing() }),
     SEP,
-    { label: 'Rearrange Image...', children: [item('By instance number', 'tool.rearrange', 'instance'), item('By slice position', 'tool.rearrange', 'position'), item('Reverse order', 'tool.rearrange', 'reverse')] },
-    off('Rearrange Image (Manual)...', 'Use Rearrange Image… (by number, position or reversed).'),
-    off('Select spine image', NOT_AVAILABLE),
-    off('Image Stitching', NOT_AVAILABLE),
-    off('Select Mask Image', NOT_AVAILABLE),
-    off('Select Destination Image', NOT_AVAILABLE),
-    off('DSA', NOT_AVAILABLE),
+    { label: t('m.rearrange'), children: [item('m.byInstance', 'tool.rearrange', 'instance'), item('m.byPosition', 'tool.rearrange', 'position'), item('m.reverse', 'tool.rearrange', 'reverse')] },
+    off('m.rearrangeManual', 'm.rearrangeManualHint'),
+    off('m.spine'),
+    off('m.stitch'),
+    off('m.mask'),
+    off('m.dest'),
+    off('m.dsa'),
   ];
 
   const wlMenu = (): MenuItem[] => {
     const modality = exam()?.modality ?? '';
     const presets = cur().wl.filter((p) => p.modality === '*' || !modality || p.modality === modality);
     return [
-      item('Edit W/L Preset...', 'edit.wl'),
+      item('m.editWl', 'edit.wl'),
       SEP,
-      ...(presets.length ? presets.map((p, i) => item(`[${String(i + 1).padStart(2, '0')}] ${p.name} (${p.center} / ${p.width})`, 'wl.preset', p.id)) : [off('(no presets for this modality)')]),
+      ...(presets.length ? presets.map((p, i) => ({ label: `${preset(i, p.name)} (${p.center} / ${p.width})`, run: run('wl.preset', p.id) })) : [off('m.noWlPresets')]),
     ];
   };
 
   const lutMenu = (): MenuItem[] => [
-    item('Edit LUT Preset...', 'edit.lut'),
+    item('m.editLut', 'edit.lut'),
     SEP,
-    ...cur().lut.map((p, i) => item(`[${String(i + 1).padStart(2, '0')}] ${p.name}`, 'lut.preset', p.id)),
+    ...cur().lut.map((p, i) => ({ label: preset(i, p.name), run: run('lut.preset', p.id) })),
   ];
 
   const sharpenMenu = (): MenuItem[] => [
-    item('Edit Sharpen Preset...', 'edit.sharpen'),
+    item('m.editSharpen', 'edit.sharpen'),
     SEP,
-    item('[00] Off', 'sharpen.off'),
-    ...cur().sharpen.map((p, i) => item(`[${String(i + 1).padStart(2, '0')}] ${p.name}`, 'sharpen.preset', p.id)),
+    { label: `[00] ${t('m.off')}`, run: run('sharpen.off') },
+    ...cur().sharpen.map((p, i) => ({ label: preset(i, p.name), run: run('sharpen.preset', p.id) })),
   ];
 
   const hangingMenu = (): MenuItem[] => [
-    item('Edit Hanging Preset...', 'edit.hanging'),
+    item('m.editHanging', 'edit.hanging'),
     SEP,
-    item('Next row', 'hanging.next', undefined, { shortcut: 'Page Down' }),
-    item('Previous row', 'hanging.prev', undefined, { shortcut: 'Page Up' }),
+    item('m.nextRow', 'hanging.next', undefined, { shortcut: 'Page Down' }),
+    item('m.prevRow', 'hanging.prev', undefined, { shortcut: 'Page Up' }),
   ];
 
   const macroMenu = (): MenuItem[] => [
-    item('Macro...', 'macro.edit'),
-    e.recording() ? item('Stop Recording', 'macro.stop') : item('Record Macro', 'macro.record'),
+    item('m.macroEdit', 'macro.edit'),
+    e.recording() ? item('m.stopRec', 'macro.stop') : item('m.recMacro', 'macro.record'),
     SEP,
-    ...(cur().macros.length ? cur().macros.map((m) => item(m.name, 'macro.run', m.id)) : [off('(no macros)')]),
+    ...(cur().macros.length ? cur().macros.map((m) => ({ label: m.name, run: run('macro.run', m.id) })) : [off('m.noMacros')]),
   ];
 
   const optionMenu = (): MenuItem[] => [
-    item('Preferences...', 'opt.prefs'),
-    item('Conference Folder...', 'opt.conference'),
-    item('Toolbar Configuration...', 'opt.toolbar'),
+    item('m.prefs', 'opt.prefs'),
+    item('m.conference', 'opt.conference'),
+    item('m.toolbarCfg', 'opt.toolbar'),
     SEP,
-    off('Update Check', 'Updates are installed by the IT department.'),
-    item('About...', 'opt.about'),
-    item('Help', 'opt.about'),
+    off('m.update', 'm.updateHint'),
+    item('m.about', 'opt.about'),
+    item('m.help', 'opt.about'),
   ];
 
   return [
-    { label: 'File', items: file },
-    { label: 'Edit', items: edit },
-    { label: 'View', items: view },
-    { label: 'Layout', items: layout },
-    { label: 'Image Process', items: imageProcess },
-    { label: 'Annotation', items: annotation },
-    { label: 'Tool', items: toolMenu },
-    { label: 'W/L Preset', items: wlMenu },
-    { label: 'LUT Preset', items: lutMenu },
-    { label: 'Sharpen Preset', items: sharpenMenu },
-    { label: 'Hanging Preset', items: hangingMenu },
-    { label: 'Macro', items: macroMenu },
-    { label: 'Option', items: optionMenu },
+    { label: t('menu.file'), items: file },
+    { label: t('menu.edit'), items: edit },
+    { label: t('menu.view'), items: view },
+    { label: t('menu.layout'), items: layout },
+    { label: t('menu.imageProcess'), items: imageProcess },
+    { label: t('menu.annotation'), items: annotation },
+    { label: t('menu.tool'), items: toolMenu },
+    { label: t('menu.wlPreset'), items: wlMenu },
+    { label: t('menu.lutPreset'), items: lutMenu },
+    { label: t('menu.sharpenPreset'), items: sharpenMenu },
+    { label: t('menu.hangingPreset'), items: hangingMenu },
+    { label: t('menu.macro'), items: macroMenu },
+    { label: t('menu.option'), items: optionMenu },
   ];
 }

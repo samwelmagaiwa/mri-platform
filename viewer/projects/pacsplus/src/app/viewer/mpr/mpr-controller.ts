@@ -1,9 +1,12 @@
 import {
-  Enums, RenderingEngine, cache, getRenderingEngine, metaData, setVolumesForViewports, volumeLoader,
+  Enums, RenderingEngine, addVolumesToViewports, cache, getRenderingEngine, metaData, setVolumesForViewports, volumeLoader,
 } from '@cornerstonejs/core';
 import * as csTools from '@cornerstonejs/tools';
 import { ToolGroupManager } from '@cornerstonejs/tools';
+import type { TranslationKey } from '../../core/i18n/en';
+import { I18nError } from '../../core/i18n/i18n.service';
 import { ViewSeries } from '../exam.model';
+import { Range, colormapName, clampOpacity, overlayOpacityMapping, suggestOverlayRange, valueRange, windowToRange } from './fusion';
 
 export type MprPlane = 'axial' | 'coronal' | 'sagittal';
 export type MprBlend = 'avg' | 'mip' | 'minip';
@@ -11,15 +14,15 @@ export type MprBlend = 'avg' | 'mip' | 'minip';
 export const MPR_PLANES: readonly MprPlane[] = ['axial', 'coronal', 'sagittal'];
 /** Reference-line colours: the viewer's red / green / yellow accents (see styles.scss). */
 export const PLANE_COLORS: Record<MprPlane, string> = { axial: '#e8584f', coronal: '#4cae4c', sagittal: '#e8d44d' };
-export const VR_PRESETS: readonly { id: string; label: string; modalities: string[] }[] = [
-  { id: 'CT-Bone', label: 'Bone', modalities: ['CT'] },
-  { id: 'CT-Lung', label: 'Lung', modalities: ['CT'] },
-  { id: 'CT-Soft-Tissue', label: 'Soft tissue', modalities: ['CT'] },
-  { id: 'CT-Chest-Vessels', label: 'Vessels', modalities: ['CT'] },
-  { id: 'CT-MIP', label: 'MIP', modalities: ['CT'] },
-  { id: 'MR-Default', label: 'Default', modalities: ['MR', 'PT', 'NM'] },
-  { id: 'MR-Angio', label: 'Angio', modalities: ['MR', 'PT', 'NM'] },
-  { id: 'MR-MIP', label: 'MIP', modalities: ['MR', 'PT', 'NM'] },
+export const VR_PRESETS: readonly { id: string; labelKey: TranslationKey; modalities: string[] }[] = [
+  { id: 'CT-Bone', labelKey: 'mpr.vrBone', modalities: ['CT'] },
+  { id: 'CT-Lung', labelKey: 'mpr.vrLung', modalities: ['CT'] },
+  { id: 'CT-Soft-Tissue', labelKey: 'mpr.vrSoft', modalities: ['CT'] },
+  { id: 'CT-Chest-Vessels', labelKey: 'mpr.vrVessels', modalities: ['CT'] },
+  { id: 'CT-MIP', labelKey: 'mpr.vrMip', modalities: ['CT'] },
+  { id: 'MR-Default', labelKey: 'mpr.vrDefault', modalities: ['MR', 'PT', 'NM'] },
+  { id: 'MR-Angio', labelKey: 'mpr.vrAngio', modalities: ['MR', 'PT', 'NM'] },
+  { id: 'MR-MIP', labelKey: 'mpr.vrMip', modalities: ['MR', 'PT', 'NM'] },
 ];
 
 const RE_ID = 'pp-mpr-engine';
@@ -38,16 +41,53 @@ export interface MprElements {
 export const PLANE_IDS: Record<MprPlane, string> = { axial: 'mpr-axial', coronal: 'mpr-coronal', sagittal: 'mpr-sagittal' };
 const VOLUME_VIEWPORT_ID = 'mpr-3d';
 
+interface CrosshairsLike {
+  toolCenter?: number[];
+  setToolCenter?(centre: [number, number, number], suppressEvents?: boolean): void;
+  setSlabThickness?(viewport: unknown, mm: number): void;
+  resetCrosshairs?(): void;
+}
+
+/** The overlay (PET) of a fusion once its voxels are in: the suggested window and the span of its values. */
+export interface OverlayReady {
+  /** Window the overlay was first shown with. */
+  range: Range;
+  /** Lowest and highest voxel value, the bounds of the window sliders. */
+  data: Range;
+}
+
+export interface OverlayStyle {
+  /** Id from `FUSION_COLORMAPS`. */
+  colormap: string;
+  /** 0…1. */
+  opacity: number;
+}
+
 type SlabViewport = {
   setSlabThickness(mm: number): void;
   setBlendMode(mode: unknown): void;
-  setProperties(p: Record<string, unknown>): void;
+  setProperties(p: Record<string, unknown>, volumeId?: string): void;
   setCamera?(c: Record<string, unknown>): void;
   resetCamera(o?: Record<string, unknown>): void;
   render(): void;
   getProperties(): { voiRange?: { lower: number; upper: number } };
   canvasToWorld(p: [number, number]): number[];
 };
+
+/**
+ * All voxel values of a loaded volume. Streaming volumes keep one array per slice, so `getScalarData()` can throw
+ * ("No scalar data available"); the complete-array accessor assembles them. `null` when neither is available.
+ */
+function readVoxels(volume: unknown): ArrayLike<number> | null {
+  const vm = (volume as { voxelManager?: { getScalarData?(): ArrayLike<number>; getCompleteScalarDataArray?(): ArrayLike<number> } }).voxelManager;
+  for (const read of [() => vm?.getScalarData?.(), () => vm?.getCompleteScalarDataArray?.()]) {
+    try {
+      const data = read();
+      if (data?.length) return data;
+    } catch { /* try the next accessor */ }
+  }
+  return null;
+}
 
 function readVoi(imageId: string): { lower: number; upper: number } | null {
   const lut = metaData.get('voiLutModule', imageId) as { windowCenter?: number | number[]; windowWidth?: number | number[] } | undefined;
@@ -68,6 +108,14 @@ export class MprController {
   private disposed = false;
   private voi: { lower: number; upper: number } | null = null;
   private viewportIds: string[] = [];
+
+  // Fusion overlay (PET over CT): a second volume added to the three planes.
+  private readonly overlayId = `cornerstoneStreamingImageVolume:pp-mpr-fusion-${Date.now().toString(36)}`;
+  private overlayVolume: { cancelLoading?(): void } | null = null;
+  private overlayStyle: OverlayStyle = { colormap: 'hot', opacity: 0.5 };
+  private overlayRange: Range = { lower: 0, upper: 1 };
+  private overlayInitial: Range | null = null;
+  private overlayToken = 0;
 
   constructor(private readonly els: MprElements) {}
 
@@ -101,6 +149,139 @@ export class MprController {
     re.renderViewports(this.viewportIds);
   }
 
+  /**
+   * Adds a functional series (PET) in colour over the planes: a second volume in the same viewports, so the
+   * crosshairs, scrolling and slab apply to both. Resolves once the overlay is attached; `onReady` fires when all its
+   * voxels have arrived (that is when its window is suggested). Throws if it cannot be attached, leaving the planes as
+   * they were.
+   */
+  async addOverlay(
+    series: ViewSeries, style: OverlayStyle, onProgress: (done: number, total: number) => void, onReady: (r: OverlayReady) => void,
+  ): Promise<void> {
+    const re = getRenderingEngine(RE_ID);
+    if (!re || this.disposed) throw new I18nError('fusion.notReady');
+    this.removeOverlay();
+    const token = ++this.overlayToken;
+    const imageIds = series.images.map((i) => i.imageId);
+    this.overlayStyle = { colormap: style.colormap, opacity: clampOpacity(style.opacity) };
+    this.overlayRange = readVoi(imageIds[Math.floor(imageIds.length / 2)]) ?? { lower: 0, upper: 1 };
+    try {
+      const volume = await volumeLoader.createAndCacheVolume(this.overlayId, { imageIds });
+      if (this.disposed || token !== this.overlayToken) { this.freeOverlay(); return; }
+      this.overlayVolume = volume as unknown as typeof this.overlayVolume;
+      await this.keepingCentre(() => addVolumesToViewports(re, [{ volumeId: this.overlayId, visibility: true }], MPR_PLANES.map((p) => PLANE_IDS[p])));
+      if (this.disposed || token !== this.overlayToken) { this.removeOverlay(); return; }
+      this.applyOverlayProperties();
+      const total = imageIds.length;
+      (volume as unknown as { load(cb?: unknown): void }).load(({ framesLoaded }: { framesLoaded: number }) => {
+        if (token !== this.overlayToken || this.disposed) return;
+        onProgress(Math.min(framesLoaded, total), total);
+        if (framesLoaded >= total) this.overlayLoaded(volume, onReady, token);
+      });
+      this.renderPlanes();
+    } catch (e) {
+      if (token === this.overlayToken) this.removeOverlay();
+      throw e instanceof Error ? e : new I18nError('fusion.addFail');
+    }
+  }
+
+  /** Takes the overlay off the planes and frees its memory. Safe to call when there is none. */
+  removeOverlay(): void {
+    this.overlayToken++;
+    const tool = this.crosshairs();
+    const centre = tool?.toolCenter ? ([...tool.toolCenter] as [number, number, number]) : null;
+    for (const p of MPR_PLANES) {
+      const vp = getRenderingEngine(RE_ID)?.getViewport(PLANE_IDS[p]) as unknown as {
+        getActors?(): { uid: string; referencedId?: string }[]; removeVolumeActors?(uids: string[], immediate?: boolean): void;
+      } | undefined;
+      const uid = vp?.getActors?.().find((a) => a.referencedId === this.overlayId)?.uid;
+      if (uid) vp?.removeVolumeActors?.([uid]);
+    }
+    this.freeOverlay();
+    this.overlayInitial = null;
+    if (centre && tool?.setToolCenter) tool.setToolCenter(centre);
+    this.renderPlanes();
+  }
+
+  /** Runs a change of the planes' volumes and puts the crosshairs back where the reader had them (the tool recomputes its centre from the cameras and can throw it to a corner). */
+  private async keepingCentre(change: () => Promise<unknown> | unknown): Promise<void> {
+    const tool = this.crosshairs();
+    const centre = tool?.toolCenter ? ([...tool.toolCenter] as [number, number, number]) : null;
+    await change();
+    if (centre && tool?.setToolCenter) tool.setToolCenter(centre);
+  }
+
+  get hasOverlay(): boolean {
+    return this.overlayVolume !== null;
+  }
+
+  /** Current window of the overlay. */
+  overlayWindow(): Range {
+    return { ...this.overlayRange };
+  }
+
+  /** Colour map and overall opacity of the overlay. */
+  setOverlayStyle(style: Partial<OverlayStyle>): void {
+    this.overlayStyle = { colormap: style.colormap ?? this.overlayStyle.colormap, opacity: clampOpacity(style.opacity ?? this.overlayStyle.opacity) };
+    if (this.overlayVolume) { this.applyOverlayProperties(); this.renderPlanes(); }
+  }
+
+  /** Window of the overlay, as centre and width (the overlay's own units). */
+  setOverlayWindow(center: number, width: number): void {
+    this.overlayRange = windowToRange(center, width);
+    if (this.overlayVolume) { this.applyOverlayProperties(); this.renderPlanes(); }
+  }
+
+  /** Back to the window the overlay opened with. */
+  resetOverlayWindow(): Range | null {
+    if (!this.overlayInitial) return null;
+    this.overlayRange = { ...this.overlayInitial };
+    if (this.overlayVolume) { this.applyOverlayProperties(); this.renderPlanes(); }
+    return this.overlayRange;
+  }
+
+  /**
+   * Suggests the overlay's window once its voxels can be read. The last frame's callback can arrive before the
+   * volume has assembled its scalar data, so the read is retried briefly instead of giving up.
+   */
+  private overlayLoaded(volume: unknown, onReady: (r: OverlayReady) => void, token: number, attempt = 0): void {
+    if (token !== this.overlayToken || this.disposed) return;
+    const data = readVoxels(volume);
+    if (!data) {
+      if (attempt < 30) setTimeout(() => this.overlayLoaded(volume, onReady, token, attempt + 1), 100);
+      return;
+    }
+    const span = valueRange(data);
+    const range = suggestOverlayRange(data);
+    if (!span || !range) return; // blank or flat volume: nothing to window, keep the window from the metadata
+    this.overlayRange = range;
+    this.overlayInitial = { ...range };
+    this.applyOverlayProperties();
+    this.renderPlanes();
+    onReady({ range, data: span });
+  }
+
+  /** (Re)applies colour map, opacity and window to the overlay in every plane. */
+  private applyOverlayProperties(): void {
+    const { colormap, opacity } = this.overlayStyle;
+    for (const p of MPR_PLANES) {
+      this.viewport(PLANE_IDS[p])?.setProperties({
+        colormap: { name: colormapName(colormap), opacity, opacityMapping: overlayOpacityMapping(this.overlayRange) },
+        voiRange: this.overlayRange,
+      }, this.overlayId);
+    }
+  }
+
+  private renderPlanes(): void {
+    for (const p of MPR_PLANES) this.viewport(PLANE_IDS[p])?.render();
+  }
+
+  private freeOverlay(): void {
+    try { this.overlayVolume?.cancelLoading?.(); } catch { /* not loading */ }
+    try { cache.removeVolumeLoadObject(this.overlayId); } catch { /* not cached */ }
+    this.overlayVolume = null;
+  }
+
   private setupTools(renderingEngineId: string): void {
     for (const cls of [csTools.CrosshairsTool, csTools.StackScrollTool, csTools.WindowLevelTool, csTools.ZoomTool, csTools.PanTool, csTools.TrackballRotateTool]) {
       try { csTools.addTool(cls as never); } catch { /* already registered */ }
@@ -109,7 +290,7 @@ export class MprController {
     this.destroyToolGroups();
     const mpr = ToolGroupManager.createToolGroup(TG_MPR);
     const vol = ToolGroupManager.createToolGroup(TG_3D);
-    if (!mpr || !vol) throw new Error('The MPR tools could not be created.');
+    if (!mpr || !vol) throw new I18nError('err.mprTools');
     for (const p of MPR_PLANES) mpr.addViewport(PLANE_IDS[p], renderingEngineId);
     vol.addViewport(VOLUME_VIEWPORT_ID, renderingEngineId);
 
@@ -146,18 +327,28 @@ export class MprController {
     return this.viewport(PLANE_IDS[p]);
   }
 
+  /** The crosshair tool of the three planes (it owns the shared centre point and the slab handles). */
+  private crosshairs(): CrosshairsLike | undefined {
+    return ToolGroupManager.getToolGroup(TG_MPR)?.getToolInstance(csTools.CrosshairsTool.toolName) as unknown as CrosshairsLike | undefined;
+  }
+
   /** Thickness of the reformatted slab in mm (1 = a plain slice) and how it is combined. */
   setSlab(mm: number, blend: MprBlend): void {
     const B = Enums.BlendModes;
     const thickness = SLAB_STEPS_MM.includes(mm) ? mm : 1;
     const mode = thickness === 1 ? B.COMPOSITE : blend === 'mip' ? B.MAXIMUM_INTENSITY_BLEND : blend === 'minip' ? B.MINIMUM_INTENSITY_BLEND : B.AVERAGE_INTENSITY_BLEND;
+    const tool = this.crosshairs();
+    // Changing the slab makes the crosshair tool recompute its centre from the cameras, which can throw it to the
+    // volume corner: keep the point the reader was looking at.
+    const centre = tool?.toolCenter ? ([...tool.toolCenter] as [number, number, number]) : null;
     for (const p of MPR_PLANES) {
       const vp = this.viewport(PLANE_IDS[p]);
       if (!vp) continue;
       vp.setBlendMode(mode);
-      vp.setSlabThickness(thickness);
-      vp.render();
+      if (tool?.setSlabThickness) tool.setSlabThickness(vp, thickness); else vp.setSlabThickness(thickness);
     }
+    if (centre && tool?.setToolCenter) tool.setToolCenter(centre);
+    for (const p of MPR_PLANES) this.viewport(PLANE_IDS[p])?.render();
   }
 
   setPreset(id: string): void {
@@ -184,6 +375,8 @@ export class MprController {
       if (this.voi) this.viewport(PLANE_IDS[p])?.setProperties({ voiRange: this.voi });
     }
     this.setSlab(1, 'avg');
+    this.resetOverlayWindow();
+    this.crosshairs()?.resetCrosshairs?.();
     getRenderingEngine(RE_ID)?.renderViewports(this.viewportIds);
   }
 
@@ -193,8 +386,10 @@ export class MprController {
 
   dispose(): void {
     this.disposed = true;
+    this.overlayToken++;
     this.destroyToolGroups();
     try { getRenderingEngine(RE_ID)?.destroy(); } catch { /* already gone */ }
+    this.freeOverlay();
     this.freeVolume();
   }
 

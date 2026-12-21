@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { utilities as metadataUtils } from '@cornerstonejs/metadata';
 import { StudyService } from '@mri/core/services/study.service';
+import { I18nError } from '../core/i18n/i18n.service';
 import { DicomWebService } from '../core/dicomweb.service';
 import { DicomJson, Tag, formatPersonName, isValidUid, num, nums, str, withNumericValues } from '../core/dicom-json';
 import { CdPatient, CdStudy } from '../core/dicomdir';
@@ -27,7 +28,7 @@ export class ExamLoader {
   async loadStudy(studyId: string): Promise<ViewExam> {
     const detail = await firstValueFrom(this.studies.getStudy(studyId));
     const uid = detail.studyInstanceUid ?? '';
-    if (!isValidUid(uid)) throw new Error('This exam has no valid Study Instance UID.');
+    if (!isValidUid(uid)) throw new I18nError('err.noStudyUid');
     // Reports, key-object and presentation documents (including the viewer's own saved annotations) carry no pixels.
     const allSeries = await firstValueFrom(this.dicomweb.listSeries(uid));
     const seriesList = allSeries.filter((s) => !NON_IMAGE_MODALITIES.has(s.modality));
@@ -76,7 +77,7 @@ export class ExamLoader {
       if (!images.length) continue;
       exam.series.push(this.makeSeries(key, s.seriesUid, s.seriesNumber, s.modality, s.description, images, meta[0]));
     }
-    if (!exam.series.length) throw new Error('This exam has no images yet.');
+    if (!exam.series.length) throw new I18nError('err.noImages');
     return exam;
   }
 

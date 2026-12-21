@@ -18,9 +18,9 @@ const BOUNDARY = 'mockboundary7f3a9c';
 // ── Synthetic DICOM data ─────────────────────────────────────────────────────
 const uid = (n) => `1.2.826.0.1.3680043.8.498.${n}`;
 
-function makeSeries({ studyUid, seriesNo, desc, modality, rows, cols, count, plane, sliceThickness, spacing, wc, ww, slope, intercept, pr, kind, base, syntax = TS.explicit, bits = 16 }) {
+function makeSeries({ studyUid, seriesNo, desc, modality, rows, cols, count, plane, sliceThickness, spacing, wc, ww, slope, intercept, pr, kind, base, syntax = TS.explicit, bits = 16, forTag = 9 }) {
   const seriesUid = uid(`${base}.${seriesNo}`);
-  const forUid = uid(`${base}.9`);
+  const forUid = uid(`${base}.${forTag}`);
   const orient = plane === 'AX' ? [1, 0, 0, 0, 1, 0] : plane === 'SAG' ? [0, 1, 0, 0, 0, -1] : [1, 0, 0, 0, 0, -1];
   const normal = plane === 'AX' ? [0, 0, 1] : plane === 'SAG' ? [1, 0, 0] : [0, 1, 0];
   const instances = [];
@@ -58,6 +58,16 @@ function phantomPixels(series, idx) {
         if (lesion && d < 0.9) v = 1000;               // bright "lesion"
         if (d >= 1.0 && d < 1.04) v = 900;             // skin ring
         v += ((x * 7 + y * 13 + idx * 31) % 23) - 11;  // mild texture
+      } else if (kind === 'pet') {
+        // FDG-like uptake on the same normalised anatomy as the CT phantom: stored values are Bq/ml (slope 1).
+        if (d < 0.97) v = 900;                         // soft-tissue background
+        if (d < 0.8 && (Math.hypot(nx + 0.38, ny) < 0.34 * r + 0.02 || Math.hypot(nx - 0.38, ny) < 0.34 * r + 0.02)) v = 150; // lungs: little uptake
+        if (Math.hypot(nx, ny - 0.05) < 0.16 * r + 0.02) v = 5200;     // myocardium
+        if (Math.hypot(nx - 0.3, ny + 0.2) < 0.05 * Math.max(r, 0.4)) v = 21000; // the CT "nodule" is avid
+        if (Math.hypot(nx + 0.1, ny - 0.7) < 0.1) v = 12000;           // a second focus
+        if (t > 0.9 && d < 0.5) v = 9000;                              // "bladder"
+        v += ((x * 5 + y * 3 + idx * 11) % 41) - 20;
+        if (d >= 0.97) v = 0;
       } else if (kind === 'ct') {
         // stored values = HU - intercept (intercept -1024)
         let hu = -1000;
@@ -121,6 +131,17 @@ function buildStudies() {
     [{ desc: 'CHEST PA', plane: 'AX', rows: 768, cols: 768, count: 1, sliceThickness: 1, spacing: 0.3, wc: 1000, ww: 1600, slope: 1, intercept: 0, pr: 0, kind: 'dx' }]);
   mk(4, patientA, dayAgo(400), 'BRAIN (prior)', 'MR', brainSeries.slice(0, 2));
 
+  // PET/CT for the fusion view: a 128² / 3 mm CT and 64² / 6 mm PET covering the same 384 mm field in one frame of reference.
+  const ctBody = { modality: 'CT', desc: 'CT 3mm', plane: 'AX', rows: 128, cols: 128, count: 64, sliceThickness: 3, spacing: 3, wc: 40, ww: 400, slope: 1, intercept: -1024, pr: 0, kind: 'ct' };
+  const pet = (desc, extra = {}) => ({ modality: 'PT', desc, plane: 'AX', rows: 64, cols: 64, count: 32, sliceThickness: 6, spacing: 6, wc: 8000, ww: 16000, slope: 1, intercept: 0, pr: 0, kind: 'pet', ...extra });
+  mk(7, { id: 'PETCT-SYNTH', name: 'PHANTOM^PETCT', sex: 'O', birth: '19700101' }, dayAgo(0), 'PET/CT WHOLE BODY', 'PT\\CT', [
+    ctBody, pet('PET Uncorrected'), pet('AC PET'),
+  ]);
+  // A PET/CT whose two series do not share a frame of reference: fusion must be refused.
+  mk(8, { id: 'PETCT-NOFOR', name: 'PHANTOM^NOFUSION', sex: 'O', birth: '19700101' }, dayAgo(0), 'PET/CT (unregistered)', 'PT\\CT', [
+    ctBody, pet('AC PET', { forTag: 8 }),
+  ]);
+
   if (process.env.MOCK_EXTRA !== '0') {
     // Decoder coverage: the same phantom stored in every transfer syntax the viewer must read.
     const ct = (desc, syntax, extra = {}) => ({ desc, plane: 'AX', rows: 256, cols: 256, count: 6, sliceThickness: 2, spacing: 1, wc: -600, ww: 1500, slope: 1, intercept: -1024, pr: 0, kind: 'ct', syntax, ...extra });
@@ -140,7 +161,7 @@ buildStudies();
 const T = (vr, ...Value) => (Value.length ? { vr, Value } : { vr });
 const instanceJson = (st, se, inst) => ({
   '00080005': T('CS', 'ISO_IR 100'),
-  '00080016': T('UI', se.modality === 'MR' ? '1.2.840.10008.5.1.4.1.1.4' : se.modality === 'CT' ? '1.2.840.10008.5.1.4.1.1.2' : '1.2.840.10008.5.1.4.1.1.1.1'),
+  '00080016': T('UI', se.modality === 'MR' ? '1.2.840.10008.5.1.4.1.1.4' : se.modality === 'CT' ? '1.2.840.10008.5.1.4.1.1.2' : se.modality === 'PT' ? '1.2.840.10008.5.1.4.1.1.128' : '1.2.840.10008.5.1.4.1.1.1.1'),
   '00080018': T('UI', inst.sopUid),
   '00080020': T('DA', ymdOf(st.date)),
   '00080030': T('TM', '101500'),
@@ -179,6 +200,7 @@ const instanceJson = (st, se, inst) => ({
   '00281051': T('DS', se.ww),
   '00281052': T('DS', se.intercept),
   '00281053': T('DS', se.slope),
+  ...(se.modality === 'PT' ? { '00541001': T('CS', 'BQML') } : {}),
 });
 const ymdOf = (d) => d.toISOString().slice(0, 10).replace(/-/g, '');
 const qidoStudy = (st) => ({

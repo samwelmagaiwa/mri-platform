@@ -14,7 +14,9 @@ import {
 import { OrientationLabels, canPositionSync, nearestIndex, orientationLabels, signedDistance, sliceNormal } from './sync';
 import {
   PixelFrame, Profile, cardiothoracicRatio, dist3, profileAlong, roiStats, solveAxisScales, spacingScale, windowFromRoi, isPlausibleSpacing } from './measure-tools';
-import { ANNOTATION_TOOLS, CS_TOOL_CLASSES, TOOL_BY_ID, VIEW_TOOLS } from './tools';
+import { ANNOTATION_TOOLS, CS_TOOL_CLASSES, TOOL_BY_ID, VIEW_TOOLS, toolLabel } from './tools';
+import { I18nService } from '../core/i18n/i18n.service';
+import type { TranslationKey } from '../core/i18n/en';
 import { MaskLayer, MaskSource, MaskStyle, PlaneViewport } from './ai/mask-layer';
 import { SegMask } from './ai/seg-parse';
 
@@ -34,14 +36,14 @@ interface CompletedAnnotation {
 }
 
 /** Status-bar hints shown when a tool that needs several steps is selected. */
-const HINTS: Record<string, string> = {
-  'calibrate-line': 'Pixel calibration: draw a line over an object of known length.',
-  'calibrate-disc': 'Pixel calibration: draw a circle over a disc of known diameter.',
-  'calibrate-xy': 'Pixel calibration: draw a line of known length, then a second, perpendicular line of known length.',
-  'roi-wl-rect': 'Draw a rectangle: the window is set to its value range.',
-  'roi-wl-circle': 'Draw a circle: the window is set to its value range.',
-  profile: 'Draw a line to see the intensity profile.',
-  'ct-ratio': 'Chest CT ratio: draw the heart width first, then the thoracic width.',
+const HINTS: Record<string, TranslationKey> = {
+  'calibrate-line': 'tool.hintCalibrateLine',
+  'calibrate-disc': 'tool.hintCalibrateDisc',
+  'calibrate-xy': 'tool.hintCalibrateXY',
+  'roi-wl-rect': 'tool.hintRoiRect',
+  'roi-wl-circle': 'tool.hintRoiCircle',
+  profile: 'tool.hintProfile',
+  'ct-ratio': 'tool.hintCtRatio',
 };
 
 export interface Slot {
@@ -106,6 +108,7 @@ function autoWindow(image: { getPixelData(): ArrayLike<number>; slope?: number; 
 export class ViewerEngine {
   private readonly prefsSvc = inject(PrefsService);
   private readonly auth = inject(PpAuthService);
+  private readonly i18n = inject(I18nService);
 
   readonly ready = signal(false);
   readonly exams = signal<ViewExam[]>([]);
@@ -208,7 +211,7 @@ export class ViewerEngine {
     if (this.pendingArrowText !== null) { const t = this.pendingArrowText; this.pendingArrowText = null; return t; }
     // "Arrow Line" is an arrow without a caption; the tool discards annotations with empty text, so use a blank.
     if (this.tool() === 'arrow-line') return ' ';
-    return (await this.ui.prompt('Annotation text', 'Annotation')) ?? '';
+    return (await this.ui.prompt(this.i18n.t('en.annotationText'), toolLabel(this.i18n.t, 'annotation'))) ?? '';
   }
 
   // ── Exams & slots ─────────────────────────────────────────────────────────
@@ -367,7 +370,7 @@ export class ViewerEngine {
         this.applyDisplayDefaults(vp);
         vp.render();
       } catch {
-        this.message.set('An image could not be loaded.');
+        this.message.set(this.i18n.t('en.imageFail'));
       }
       this.markInfo(t.id);
     }));
@@ -485,7 +488,7 @@ export class ViewerEngine {
     this.ctHeartWidth = null;
     this.xyFirst = null;
     const hint = HINTS[def.mode ?? ''];
-    this.message.set(hint ?? '');
+    this.message.set(hint ? this.i18n.t(hint) : '');
     this.applyToolModes();
   }
 
@@ -556,7 +559,7 @@ export class ViewerEngine {
       try {
         vp.setProperties({ colormap: { name } as never, invert: p.invert });
       } catch {
-        this.message.set(`The colour table "${p.name}" is not available.`);
+        this.message.set(this.i18n.t('en.lutMissing', { name: p.name }));
       }
     });
   }
@@ -868,7 +871,7 @@ export class ViewerEngine {
     const a = (ev as CustomEvent<{ annotation?: CompletedAnnotation }>).detail?.annotation;
     const def = TOOL_BY_ID.get(this.tool());
     if (!a || !def?.mode || def.mode === 'wl' || a.metadata?.toolName !== def.cs) return;
-    this.runMode(def.mode, a).catch(() => { this.message.set('That measurement could not be processed.'); });
+    this.runMode(def.mode, a).catch(() => { this.message.set(this.i18n.t('en.measureFail')); });
   };
 
   private frameOf(imageId: string | undefined): PixelFrame | null {
@@ -884,12 +887,17 @@ export class ViewerEngine {
     return [idx[0], idx[1]];
   }
 
+  /** Title of the pixel-calibration prompts. */
+  private calTitle(): string {
+    return this.i18n.t('m.pixelCal');
+  }
+
   private async askNumber(text: string, title: string, min: number, max: number): Promise<number | null> {
     const raw = await this.ui.prompt(text, title, '');
     if (raw === null) return null;
     const v = Number(raw.trim().replace(',', '.'));
     if (!Number.isFinite(v) || v < min || v > max) {
-      await this.ui.alert(`Enter a number between ${min} and ${max}.`, title);
+      await this.ui.alert(this.i18n.t('en.numberBetween', { min, max }), title);
       return null;
     }
     return v;
@@ -912,13 +920,13 @@ export class ViewerEngine {
         const line = mode === 'calibrate-line';
         const measured = line ? dist3(pts[0], pts[1]) : 2 * dist3(pts[0], pts[1]);
         drop();
-        const real = await this.askNumber(line ? 'Real length of the marked line (mm):' : 'Real diameter of the marked disc (mm):', 'Pixel Calibration', 0.1, 2000);
+        const real = await this.askNumber(this.i18n.t(line ? 'en.calLineReal' : 'en.calDiscReal'), this.calTitle(), 0.1, 2000);
         const k = real === null ? null : spacingScale(measured, real);
         if (!k) return;
         const sp = this.spacingOf(vp, imageId);
-        if (!isPlausibleSpacing(sp.row * k) || !isPlausibleSpacing(sp.col * k)) { await this.ui.alert('That length gives an implausible pixel size. Draw the line over a longer object and check the value.', 'Pixel Calibration'); return; }
+        if (!isPlausibleSpacing(sp.row * k) || !isPlausibleSpacing(sp.col * k)) { await this.ui.alert(this.i18n.t('en.calImplausibleLine'), this.calTitle()); return; }
         this.calibrate(sp.row * k, sp.col * k);
-        this.message.set(`Calibrated: ${(sp.col * k).toFixed(3)} mm / pixel`);
+        this.message.set(this.i18n.t('en.calibrated', { mm: (sp.col * k).toFixed(3) }));
         return;
       }
       case 'calibrate-xy': {
@@ -926,28 +934,28 @@ export class ViewerEngine {
         const seg: [Types.Point3, Types.Point3] = [pts[0], pts[1]];
         drop();
         const first = this.xyFirst;
-        const real = await this.askNumber(first ? 'Real length of the SECOND line (mm):' : 'Real length of the FIRST line (mm):', 'Pixel Calibration – XY', 0.1, 2000);
+        const real = await this.askNumber(this.i18n.t(first ? 'en.calSecondReal' : 'en.calFirstReal'), this.i18n.t('en.calTitleXY'), 0.1, 2000);
         if (real === null) { this.xyFirst = null; return; }
         if (!first) {
           this.xyFirst = { seg, real };
-          this.message.set('Pixel calibration: now draw a second line, perpendicular to the first.');
+          this.message.set(this.i18n.t('en.calSecondLine'));
           return;
         }
         this.xyFirst = null;
         const plane = metaData.get('imagePlaneModule', imageId) as { rowCosines?: Types.Point3; columnCosines?: Types.Point3 } | undefined;
         const k = solveAxisScales([first.seg[0], first.seg[1], seg[0], seg[1]], first.real, real, plane?.rowCosines ?? [1, 0, 0], plane?.columnCosines ?? [0, 1, 0]);
-        if (!k) { await this.ui.alert('The two lines could not be used for calibration.', 'Pixel Calibration'); return; }
+        if (!k) { await this.ui.alert(this.i18n.t('en.calUnusable'), this.calTitle()); return; }
         const sp = this.spacingOf(vp, imageId);
-        if (!isPlausibleSpacing(sp.row * k.ky) || !isPlausibleSpacing(sp.col * k.kx)) { await this.ui.alert('Those lengths give an implausible pixel size. Check the values.', 'Pixel Calibration'); return; }
+        if (!isPlausibleSpacing(sp.row * k.ky) || !isPlausibleSpacing(sp.col * k.kx)) { await this.ui.alert(this.i18n.t('en.calImplausibleXY'), this.calTitle()); return; }
         this.calibrate(sp.row * k.ky, sp.col * k.kx);
-        this.message.set(`Calibrated: x ${(sp.col * k.kx).toFixed(3)} mm, y ${(sp.row * k.ky).toFixed(3)} mm / pixel`);
+        this.message.set(this.i18n.t('en.calibratedXY', { x: (sp.col * k.kx).toFixed(3), y: (sp.row * k.ky).toFixed(3) }));
         return;
       }
       case 'roi-wl-rect':
       case 'roi-wl-circle': {
         const frame = this.frameOf(imageId);
         drop();
-        if (!frame || pts.length < 2) { this.message.set('ROI image processing needs a grayscale image.'); return; }
+        if (!frame || pts.length < 2) { this.message.set(this.i18n.t('en.roiNeedsGray')); return; }
         const stats = roiStats(frame, mode === 'roi-wl-rect' ? 'rect' : 'circle', pts.map((p) => this.toPixel(vp, p)));
         if (!stats) return;
         const w = windowFromRoi(stats);
@@ -956,7 +964,7 @@ export class ViewerEngine {
       }
       case 'profile': {
         const frame = this.frameOf(imageId);
-        if (!frame || pts.length < 2) { this.message.set('Profile needs a grayscale image.'); return; }
+        if (!frame || pts.length < 2) { this.message.set(this.i18n.t('en.profileNeedsGray')); return; }
         const prof = profileAlong(frame, this.toPixel(vp, pts[0]), this.toPixel(vp, pts[1]));
         if (!prof) return;
         this.ui.profile({ ...prof, lengthMm: dist3(pts[0], pts[1]) * this.calibrationFactor(imageId) });
@@ -967,14 +975,14 @@ export class ViewerEngine {
         const len = dist3(pts[0], pts[1]) * this.calibrationFactor(imageId);
         if (this.ctHeartWidth === null) {
           this.ctHeartWidth = len;
-          this.message.set('Chest CT ratio: heart width marked. Now draw the thoracic width.');
+          this.message.set(this.i18n.t('en.ctHeartMarked'));
           return;
         }
         const heart = this.ctHeartWidth;
         this.ctHeartWidth = null;
         const r = cardiothoracicRatio(heart, len);
         this.message.set('');
-        if (r !== null) await this.ui.alert(`Heart width: ${heart.toFixed(1)} mm\nThoracic width: ${len.toFixed(1)} mm\nCardiothoracic ratio: ${r.toFixed(2)} (${(r * 100).toFixed(0)} %)`, 'Chest CT Ratio');
+        if (r !== null) await this.ui.alert(this.i18n.t('en.ctResult', { heart: heart.toFixed(1), thorax: len.toFixed(1), ratio: r.toFixed(2), percent: (r * 100).toFixed(0) }), toolLabel(this.i18n.t, 'ct-ratio'));
         return;
       }
     }

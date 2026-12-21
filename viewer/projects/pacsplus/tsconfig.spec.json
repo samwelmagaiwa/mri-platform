@@ -3,6 +3,7 @@
   "compilerOptions": {
     "outDir": "../../out-tsc/pacsplus-spec",
     "types": ["jasmine"],
+    "baseUrl": ".",
     "paths": {
       "@mri/*": ["../../src/app/*"],
       "@desktop/*": ["../../../desktop/src/shared/*"]

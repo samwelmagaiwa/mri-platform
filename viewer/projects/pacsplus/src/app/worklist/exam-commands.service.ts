@@ -7,6 +7,8 @@ import { ReportService } from '@mri/core/services/report.service';
 import { DesktopBridge } from '../core/desktop-bridge.service';
 import { PpAuthService } from '../core/auth/pp-auth.service';
 import { MessageService } from '../ui/messages.service';
+import { I18nService } from '../core/i18n/i18n.service';
+import type { TranslationKey } from '../core/i18n/en';
 import { MenuItem, SEP } from '../ui/menu.model';
 import {
   ExamDialogData, MatchingExamDialogComponent, MergeExamDialogComponent, MergePatientDialogComponent,
@@ -39,6 +41,7 @@ export class ExamCommands {
   private readonly bridge = inject(DesktopBridge);
   private readonly auth = inject(PpAuthService);
   private readonly messages = inject(MessageService);
+  private readonly i18n = inject(I18nService);
   private readonly dialog = inject(Dialog);
 
   /** Conference / export folder picked earlier in this run (never persisted: a folder handle is per session). */
@@ -56,20 +59,19 @@ export class ExamCommands {
       await firstValueFrom(this.studies.setPriority(exam.id, priority));
       ctx.reload();
     } catch {
-      await this.messages.alert('The priority could not be changed.');
+      await this.messages.alert(this.i18n.t('ec.priorityFail'));
     }
   }
 
   async confirmReport(exam: StudySummary, ctx: ExamMenuContext): Promise<void> {
     const ok = await this.messages.confirm(
-      `Confirm and sign the report for ${displayName(exam)}?\nA signed report can only be amended with an addendum.`,
-      'Confirm report', 'Confirm');
+      this.i18n.t('ec.confirmQ', { name: displayName(exam) }), this.i18n.t('ec.confirmTitle'), this.i18n.t('common.confirm'));
     if (!ok) return;
     try {
       await firstValueFrom(this.reports.signReport(exam.id));
       ctx.reload();
     } catch {
-      await this.messages.alert('The report could not be confirmed. Save a draft first, and check you have the radiologist role.');
+      await this.messages.alert(this.i18n.t('ec.confirmFail'));
     }
   }
 
@@ -78,12 +80,12 @@ export class ExamCommands {
       const blob = await firstValueFrom(this.studies.downloadReportPdf(exam.id, true));
       await this.bridge.saveFile(`report-${exam.patientId ?? exam.id}.pdf`, blob, [{ name: 'PDF', extensions: ['pdf'] }]);
     } catch {
-      await this.messages.alert('There is no signed report to print for this exam yet.');
+      await this.messages.alert(this.i18n.t('ec.noSigned'));
     }
   }
 
   async sendToFolder(exam: StudySummary, conference: boolean): Promise<void> {
-    if (!this.bridge.isDesktop) { await this.messages.alert('Saving to a local folder needs the desktop app.'); return; }
+    if (!this.bridge.isDesktop) { await this.messages.alert(this.i18n.t('ec.needsDesktop')); return; }
     try {
       let handle: string | undefined;
       if (conference) {
@@ -98,22 +100,22 @@ export class ExamCommands {
       const path = ticket.url.startsWith('/') ? ticket.url : new URL(ticket.url).pathname + new URL(ticket.url).search;
       const name = `${(exam.patientId ?? 'study').replace(/[^\w.-]/g, '_')}-${exam.id.slice(0, 8)}.zip`;
       const saved = await this.bridge.downloadApiFile(path, name, handle);
-      if (saved) await this.messages.alert('The exam was saved.');
+      if (saved) await this.messages.alert(this.i18n.t('ec.saved'));
     } catch {
-      await this.messages.alert('The exam could not be saved. You may not have permission to download images.');
+      await this.messages.alert(this.i18n.t('ec.saveFail'));
     }
   }
 
   async softDelete(exam: StudySummary, ctx: ExamMenuContext): Promise<void> {
     const ok = await this.messages.confirm(
-      `Delete the exam of ${displayName(exam)} (${exam.description ?? ''})?\nIt moves to the recycle bin and an administrator can restore it.`,
-      'Delete Exam', 'Delete', true);
+      this.i18n.t('ec.deleteQ', { name: displayName(exam), description: exam.description ?? '' }),
+      this.i18n.t('ec.deleteTitle'), this.i18n.t('common.delete'), true);
     if (!ok) return;
     try {
       await firstValueFrom(this.studies.softDelete(exam.id));
       ctx.reload();
     } catch {
-      await this.messages.alert('The exam could not be deleted.');
+      await this.messages.alert(this.i18n.t('ec.deleteFail'));
     }
   }
 
@@ -123,65 +125,71 @@ export class ExamCommands {
     ref.closed.subscribe((r) => { if (reloadOn && r) ctx.reload(); });
   }
 
-  /** The right-click menu, in the same order and wording as the reference client. */
+  /**
+   * The right-click menu, in the same order as the reference client. Entries carry a stable `id` (the toolbar runs
+   * them by id, never by their translated label); the label is looked up in the current language.
+   */
   menuFor(exam: StudySummary, ctx: ExamMenuContext): MenuItem[] {
+    const t = this.i18n.t;
     const can = (...roles: string[]) => this.auth.hasRole(...roles);
-    const none = (hint: string): Partial<MenuItem> => ({ disabled: true, hint });
+    const none = (hint: TranslationKey): Partial<MenuItem> => ({ disabled: true, hint: t(hint) });
     const canRead = can(...READ_ROLES);
     const sel = ctx.selection.length ? ctx.selection : [exam];
-    const adminOnly = 'Needs the administrator or technician role.';
-    const workflow = 'Set automatically by the reporting workflow.';
+    const adminOnly = t('cm.hintAdminTech');
+    const fixHint = can(...FIX_ROLES) ? undefined : adminOnly;
+    const readers = ['ADMIN', 'RADIOLOGIST', 'TECHNICIAN'];
     return [
-      { label: 'Open Exam', disabled: !canRead, run: () => void this.openExam(sel, 'normal', ctx) },
-      { label: 'Open Exam ( Compare Exams )', disabled: !canRead, run: () => void this.openExam(sel, 'compare', ctx) },
-      { label: 'Open Exam ( KeyImage )', disabled: !canRead, run: () => void this.openExam(sel, 'key-image', ctx) },
-      { label: 'Open Exam ( New-Old )', disabled: !canRead, run: () => void this.openExam(sel, 'new-old', ctx) },
+      { id: 'open', label: t('cm.open'), disabled: !canRead, run: () => void this.openExam(sel, 'normal', ctx) },
+      { id: 'compare', label: t('cm.openCompare'), disabled: !canRead, run: () => void this.openExam(sel, 'compare', ctx) },
+      { id: 'key-image', label: t('cm.openKey'), disabled: !canRead, run: () => void this.openExam(sel, 'key-image', ctx) },
+      { id: 'new-old', label: t('cm.openNewOld'), disabled: !canRead, run: () => void this.openExam(sel, 'new-old', ctx) },
       SEP,
       {
-        label: 'Direct Reading',
+        id: 'direct-reading',
+        label: t('cm.directReading'),
         disabled: !can(...SIGN_ROLES),
-        hint: can(...SIGN_ROLES) ? undefined : 'Needs the radiologist role.',
+        hint: can(...SIGN_ROLES) ? undefined : t('cm.hintRadiologist'),
         children: [
-          { label: 'Open report editor', run: () => ctx.focusReport() },
+          { label: t('cm.openEditor'), run: () => ctx.focusReport() },
           SEP,
           ...this.templateItems(ctx),
         ],
       },
       SEP,
-      { label: 'Report...', run: () => ctx.focusReport() },
-      { label: 'Report Print', run: () => void this.savePdf(exam), hint: 'Saves the signed report as a PDF to print' },
-      { label: 'Urgent Reading', disabled: !can('ADMIN', 'RADIOLOGIST', 'TECHNICIAN'), checked: exam.priority === 'URGENT', run: () => void this.setPriority(exam, 'URGENT', ctx) },
-      { label: 'Normal Reading', disabled: !can('ADMIN', 'RADIOLOGIST', 'TECHNICIAN'), checked: exam.priority === 'ROUTINE', run: () => void this.setPriority(exam, 'ROUTINE', ctx) },
+      { id: 'report', label: t('cm.report'), run: () => ctx.focusReport() },
+      { id: 'pdf', label: t('cm.reportPrint'), run: () => void this.savePdf(exam), hint: t('cm.hintPdf') },
+      { id: 'urgent', label: t('cm.urgent'), disabled: !can(...readers), checked: exam.priority === 'URGENT', run: () => void this.setPriority(exam, 'URGENT', ctx) },
+      { id: 'routine', label: t('cm.normal'), disabled: !can(...readers), checked: exam.priority === 'ROUTINE', run: () => void this.setPriority(exam, 'ROUTINE', ctx) },
       SEP,
-      { label: 'Verify', ...none(workflow) },
-      { label: 'Unread', ...none(workflow) },
-      { label: 'Dictated', ...none(workflow) },
-      { label: 'Transcribed', ...none(workflow) },
-      { label: 'Confirmed', disabled: !can(...SIGN_ROLES), checked: exam.status === 'REPORTED', run: () => void this.confirmReport(exam, ctx) },
-      { label: 'Reference', ...none(workflow) },
+      { label: t('cm.verify'), ...none('cm.hintWorkflow') },
+      { label: t('cm.unread'), ...none('cm.hintWorkflow') },
+      { label: t('cm.dictated'), ...none('cm.hintWorkflow') },
+      { label: t('cm.transcribed'), ...none('cm.hintWorkflow') },
+      { id: 'confirmed', label: t('cm.confirmed'), disabled: !can(...SIGN_ROLES), checked: exam.status === 'REPORTED', run: () => void this.confirmReport(exam, ctx) },
+      { label: t('cm.reference'), ...none('cm.hintWorkflow') },
       SEP,
-      { label: 'Send To Local/Conference Folder...', disabled: !can('ADMIN', 'RADIOLOGIST', 'TECHNICIAN'), run: () => void this.sendToFolder(exam, true) },
-      { label: 'Send To DICOM Storage SCP...', disabled: !can(...SEND_ROLES), run: () => this.open(SendScpDialogComponent, exam, ctx, false) },
+      { id: 'folder', label: t('cm.sendFolder'), disabled: !can(...readers), run: () => void this.sendToFolder(exam, true) },
+      { id: 'scp', label: t('cm.sendScp'), disabled: !can(...SEND_ROLES), run: () => this.open(SendScpDialogComponent, exam, ctx, false) },
       SEP,
-      { label: 'Resend To Report', ...none('Signed reports reach the HIS automatically.') },
+      { label: t('cm.resend'), ...none('cm.hintResend') },
       SEP,
-      { label: 'Modify Exam...', disabled: !can(...FIX_ROLES), hint: can(...FIX_ROLES) ? undefined : adminOnly, run: () => this.open(ModifyExamDialogComponent, exam, ctx, true) },
-      { label: 'Refer To...', disabled: !can(...SEND_ROLES), run: () => this.open(ReferDialogComponent, exam, ctx, false) },
-      { label: 'Matching Exam...', disabled: !can(...FIX_ROLES), hint: can(...FIX_ROLES) ? undefined : adminOnly, run: () => this.open(MatchingExamDialogComponent, exam, ctx, true) },
+      { id: 'modify', label: t('cm.modify'), disabled: !can(...FIX_ROLES), hint: fixHint, run: () => this.open(ModifyExamDialogComponent, exam, ctx, true) },
+      { id: 'refer', label: t('cm.refer'), disabled: !can(...SEND_ROLES), run: () => this.open(ReferDialogComponent, exam, ctx, false) },
+      { id: 'matching', label: t('cm.matching'), disabled: !can(...FIX_ROLES), hint: fixHint, run: () => this.open(MatchingExamDialogComponent, exam, ctx, true) },
       SEP,
-      { label: 'Merge Patient...', disabled: !can(...FIX_ROLES), hint: can(...FIX_ROLES) ? undefined : adminOnly, run: () => this.open(MergePatientDialogComponent, exam, ctx, true) },
-      { label: 'Merge Exam...', disabled: !can(...FIX_ROLES), hint: can(...FIX_ROLES) ? undefined : adminOnly, run: () => this.open(MergeExamDialogComponent, exam, ctx, true) },
-      { label: 'Merge To One Series...', ...none('Not supported by the PACS server.') },
-      { label: 'Split Exam...', disabled: !can(...FIX_ROLES), hint: can(...FIX_ROLES) ? undefined : adminOnly, run: () => this.open(SplitExamDialogComponent, exam, ctx, true) },
-      { label: 'Split Series...', ...none('Not supported by the PACS server.') },
+      { id: 'merge-patient', label: t('cm.mergePatient'), disabled: !can(...FIX_ROLES), hint: fixHint, run: () => this.open(MergePatientDialogComponent, exam, ctx, true) },
+      { id: 'merge', label: t('cm.mergeExam'), disabled: !can(...FIX_ROLES), hint: fixHint, run: () => this.open(MergeExamDialogComponent, exam, ctx, true) },
+      { label: t('cm.mergeSeries'), ...none('cm.hintUnsupported') },
+      { id: 'split', label: t('cm.splitExam'), disabled: !can(...FIX_ROLES), hint: fixHint, run: () => this.open(SplitExamDialogComponent, exam, ctx, true) },
+      { label: t('cm.splitSeries'), ...none('cm.hintUnsupported') },
       SEP,
-      { label: 'Delete Exam', disabled: !can('ADMIN'), hint: can('ADMIN') ? undefined : 'Needs the administrator role.', run: () => void this.softDelete(exam, ctx) },
+      { id: 'delete', label: t('cm.delete'), disabled: !can('ADMIN'), hint: can('ADMIN') ? undefined : t('cm.hintAdmin'), run: () => void this.softDelete(exam, ctx) },
     ];
   }
 
   private templateItems(ctx: ExamMenuContext): MenuItem[] {
     const list = ctx.templates();
-    if (!list.length) return [{ label: 'No report templates', disabled: true }];
-    return list.slice(0, 20).map((t) => ({ label: t.name, run: () => ctx.applyTemplate(t.body) }));
+    if (!list.length) return [{ label: this.i18n.t('cm.noTemplates'), disabled: true }];
+    return list.slice(0, 20).map((tpl) => ({ label: tpl.name, run: () => ctx.applyTemplate(tpl.body) }));
   }
 }

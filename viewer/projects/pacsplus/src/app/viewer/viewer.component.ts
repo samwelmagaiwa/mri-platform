@@ -1,4 +1,4 @@
-import { cache, metaData } from '@cornerstonejs/core';
+import { cache, getRenderingEngine, metaData } from '@cornerstonejs/core';
 import {
   ChangeDetectionStrategy, Component, ElementRef, HostListener, isDevMode, OnDestroy, OnInit, computed, effect, inject, untracked, viewChild, viewChildren,
 } from '@angular/core';
@@ -18,7 +18,9 @@ import { ageLabel } from '../core/dicom-json';
 import { ExamLoader } from './exam-loader.service';
 import { ViewExam, ViewSeries } from './exam.model';
 import { layoutLabel } from './layout';
-import { TOOL_BY_ID, ToolDef } from './tools';
+import { TOOL_BY_ID, ToolDef, toolLabel } from './tools';
+import { I18nService } from '../core/i18n/i18n.service';
+import { TPipe } from '../core/i18n/t.pipe';
 import { ReadingSession, WRITE_ROLES } from './reading-session.service';
 import { Tile, TileInfo, ViewerEngine } from './viewer-engine';
 import { ViewerCommands } from './viewer-commands';
@@ -33,7 +35,7 @@ const RULER_STEPS_MM = [1, 2, 5, 10, 20, 50, 100, 200, 500];
 @Component({
   selector: 'pp-viewer',
   standalone: true,
-  imports: [IconComponent, AiPanelComponent, MprComponent, MenubarComponent, TitlebarComponent, DragDropModule, DecimalPipe, NgTemplateOutlet],
+  imports: [IconComponent, AiPanelComponent, MprComponent, MenubarComponent, TitlebarComponent, DragDropModule, DecimalPipe, NgTemplateOutlet, TPipe],
   providers: [ViewerEngine, ViewerCommands, ExamLoader, ReadingSession, AiFindings],
   changeDetection: ChangeDetectionStrategy.Default,
   templateUrl: './viewer.component.html',
@@ -44,6 +46,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
   readonly cmd = inject(ViewerCommands);
   readonly reading = inject(ReadingSession);
   readonly ai = inject(AiFindings);
+  readonly i18n = inject(I18nService);
   private readonly prefsSvc = inject(PrefsService);
   private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(PpAuthService);
@@ -55,10 +58,13 @@ export class ViewerComponent implements OnInit, OnDestroy {
   private readonly tileEls = viewChildren<ElementRef<HTMLElement>>('tile');
 
   readonly prefs = computed(() => this.prefsSvc.prefs());
-  readonly menus = buildMenus(this.cmd, this.engine, this.prefsSvc);
+  /** Rebuilt when the language changes, so the menu bar titles follow it (the drop-downs are built on open). */
+  readonly menus = computed(() => buildMenus(this.cmd, this.engine, this.prefsSvc, this.i18n.t));
   readonly toolbox = computed<ToolDef[]>(() => this.prefs().toolbar.map((id) => TOOL_BY_ID.get(id)).filter((t): t is ToolDef => !!t));
-  readonly layoutText = computed(() => layoutLabel(this.engine.layout()));
-  readonly activeToolLabel = computed(() => TOOL_BY_ID.get(this.engine.tool())?.label ?? '');
+  readonly layoutText = computed(() => layoutLabel(this.engine.layout(), this.i18n.t));
+  readonly activeToolLabel = computed(() => (TOOL_BY_ID.has(this.engine.tool()) ? toolLabel(this.i18n.t, this.engine.tool()) : ''));
+  /** Text of a tool in the current language (toolbox tooltips and labels). */
+  readonly label = (t: ToolDef): string => toolLabel(this.i18n.t, t.id);
   readonly slotRows = computed(() => `repeat(${this.engine.layout().seriesRows}, minmax(0, 1fr))`);
   readonly slotCols = computed(() => `repeat(${this.engine.layout().seriesCols}, minmax(0, 1fr))`);
   readonly tileRows = computed(() => `repeat(${this.engine.layout().imageRows}, minmax(0, 1fr))`);
@@ -66,10 +72,16 @@ export class ViewerComponent implements OnInit, OnDestroy {
   readonly title = computed(() => {
     const ex = this.engine.activeExam();
     const who = this.auth.user()?.username ?? '';
-    return `PACS Viewer (Ver : ${this.bridge.info()?.version ?? ''} ) – [ Login : ${who} ]${ex ? ` – ${ex.patientName} ${ex.patientId}` : ''} ${this.layoutText()}`;
+    return `${this.i18n.t('vw.title', { version: this.bridge.info()?.version ?? '', user: who })}${ex ? ` – ${ex.patientName} ${ex.patientId}` : ''} ${this.layoutText()}`;
   });
   readonly activeInfo = computed<TileInfo | null>(() => this.engine.info()[this.engine.activeTile()] ?? null);
-  readonly pixelHint = computed(() => TOOL_BY_ID.get(this.engine.tool())?.hint ?? '');
+  readonly pixelHint = computed(() => {
+    const key = TOOL_BY_ID.get(this.engine.tool())?.hintKey;
+    return key ? this.i18n.t(key) : '';
+  });
+  /** The status bar's W/L scope and sync mode in words. */
+  readonly scopeText = computed(() => this.i18n.t(this.engine.wlScope() === 'series' ? 'vw.scopeSeries' : 'vw.scopeAll'));
+  readonly syncText = computed(() => this.i18n.t(this.engine.syncMode() === 'position' ? 'vw.syncPosition' : 'vw.syncNumber'));
 
   constructor() {
     // Tile elements are (re)created when the layout changes: hand them to Cornerstone.
@@ -94,7 +106,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
       profile: (p) => this.cmd.showProfile(p),
     };
     await this.engine.init(this.stage().nativeElement);
-    if (isDevMode()) (window as unknown as { __pp?: unknown }).__pp = { engine: this.engine, cmd: this.cmd, cache, metaData };
+    if (isDevMode()) (window as unknown as { __pp?: unknown }).__pp = { engine: this.engine, cmd: this.cmd, cache, metaData, getRenderingEngine };
     const q = this.route.snapshot.queryParamMap;
     const mode = (q.get('mode') ?? 'normal') as ViewerMode;
     const handle = q.get('h');

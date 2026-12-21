@@ -4,23 +4,24 @@ import { DesktopBridge } from './core/desktop-bridge.service';
 import { PpAuthService } from './core/auth/pp-auth.service';
 import { IdleLockService } from './core/auth/idle-lock.service';
 import { PrefsService } from './core/prefs.service';
+import { TPipe } from './core/i18n/t.pipe';
 
 @Component({
   selector: 'pp-root',
   standalone: true,
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, TPipe],
   changeDetection: ChangeDetectionStrategy.Default,
   template: `
     <router-outlet />
     @if (insecure()) {
-      <div class="insecure" role="status">⚠ Not encrypted (http) – hospital network only</div>
+      <div class="insecure" role="status">{{ 'app.insecure' | t }}</div>
     }
     @if (idle.warningSeconds() !== null) {
       <div class="idle-backdrop">
         <div class="idle-box" role="alertdialog" aria-modal="true" aria-labelledby="idle-title">
-          <h2 id="idle-title">Session about to lock</h2>
-          <p>No activity detected. You will be signed out in {{ idle.warningSeconds() }} s.</p>
-          <button type="button" class="pp-btn primary" (click)="idle.touch(true)">Stay signed in</button>
+          <h2 id="idle-title">{{ 'app.idleTitle' | t }}</h2>
+          <p>{{ 'app.idleBody' | t: { seconds: idle.warningSeconds()! } }}</p>
+          <button type="button" class="pp-btn primary" (click)="idle.touch(true)">{{ 'app.stay' | t }}</button>
         </div>
       </div>
     }

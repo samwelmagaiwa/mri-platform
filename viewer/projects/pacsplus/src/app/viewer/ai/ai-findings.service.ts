@@ -6,6 +6,7 @@ import { DicomWebService } from '../../core/dicomweb.service';
 import { parseMultipart } from '../../core/stow';
 import { ViewExam, ViewSeries } from '../exam.model';
 import { ViewerEngine } from '../viewer-engine';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { MaskStyle } from './mask-layer';
 import { AiSegment, MAX_SEG_BYTES, SegMask, parseSeg } from './seg-parse';
 
@@ -44,10 +45,19 @@ export class AiFindings {
   private readonly engine = inject(ViewerEngine);
   private readonly http = inject(HttpClient);
   private readonly dicomweb = inject(DicomWebService);
+  private readonly i18n = inject(I18nService);
 
   readonly findings = signal<ExamFindings[]>([]);
   readonly loading = signal(false);
-  readonly status = signal('');
+  /** What the last load found; the text is derived, so it follows the interface language. */
+  private readonly outcome = signal<{ count: number; failed: number }>({ count: 0, failed: 0 });
+  readonly status = computed(() => {
+    const { count, failed } = this.outcome();
+    if (failed) return this.i18n.t('ai.statusFailed', { n: failed });
+    return count ? this.i18n.t(count === 1 ? 'ai.statusOne' : 'ai.statusMany', { n: count }) : '';
+  });
+  /** True when some stored findings could not be read. */
+  readonly failed = computed(() => this.outcome().failed > 0);
   readonly panelOpen = signal(false);
   readonly visible = signal(true);
   readonly opacity = signal(0.4);
@@ -77,7 +87,7 @@ export class AiFindings {
     this.findings.set([]);
     this.hidden.set(new Set());
     const targets = exams.filter((e) => !e.local && e.segSeries?.length);
-    if (!targets.length) { this.status.set(''); return; }
+    if (!targets.length) { this.outcome.set({ count: 0, failed: 0 }); return; }
     this.loading.set(true);
     const out: ExamFindings[] = [];
     let failed = 0;
@@ -89,7 +99,7 @@ export class AiFindings {
             const rgb = AI_PALETTE[i % AI_PALETTE.length];
             return { ...seg, rgb, color: hex(rgb) };
           });
-          out.push({ examKey: ex.key, title: s.description || 'AI findings', mask, segments });
+          out.push({ examKey: ex.key, title: s.description || this.i18n.t('ai.defaultTitle'), mask, segments });
         } catch {
           failed++;
         }
@@ -98,7 +108,7 @@ export class AiFindings {
     this.findings.set(out);
     this.loading.set(false);
     const n = out.reduce((a, f) => a + f.segments.length, 0);
-    this.status.set(failed ? `AI findings could not be read (${failed})` : n ? `${n} AI finding${n === 1 ? '' : 's'}` : '');
+    this.outcome.set({ count: n, failed });
     if (n && !this.panelOpen()) this.panelOpen.set(true);
   }
 

@@ -1,4 +1,5 @@
 /** Pure layout arithmetic for the series-slot / image-tile grid (unit tested). */
+import { Translate, translateEn } from '../core/i18n/translate';
 
 export interface LayoutSpec {
   seriesRows: number;
@@ -32,9 +33,9 @@ export function clampLayout(l: LayoutSpec): LayoutSpec {
 }
 
 /** "[1 Series (1 X 1)]" – the layout text in the reference client's window title. */
-export function layoutLabel(l: LayoutSpec): string {
-  const imgs = tilesPerSlot(l) > 1 ? `, ${l.imageRows} X ${l.imageCols} images` : '';
-  return `[${slotCount(l)} Series (${l.seriesRows} X ${l.seriesCols})${imgs}]`;
+export function layoutLabel(l: LayoutSpec, t: Translate = translateEn): string {
+  const images = tilesPerSlot(l) > 1 ? t('vw.layoutImages', { rows: l.imageRows, cols: l.imageCols }) : '';
+  return t('vw.layout', { n: slotCount(l), rows: l.seriesRows, cols: l.seriesCols, images });
 }
 
 /** First image index of a slot after scrolling by `delta`, kept inside the stack. */

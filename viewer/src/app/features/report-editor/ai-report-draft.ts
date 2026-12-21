@@ -144,6 +144,45 @@ function organLines(f: AiFinding): string[] {
 
 // ── public API ──────────────────────────────────────────────────────────────
 
+/** The per-region finding lines shared by the full AI draft and the "insert AI findings" action. */
+function findingLines(findings: AiFinding[]): string[] {
+  const by = (t: string) => findings.filter(f => f.geo.finding === t);
+  const brain = by('brain_tumour');
+  const nodules = by('lung_nodule');
+  const pancreas = by('pancreatic_lesion');
+  const organs = by('organ_volumetry');
+  const c: string[] = [];
+  if (!findings.length) {
+    c.push('The AI did not detect a suspicious finding in the analysed series.');
+  }
+  if (brain.length) {
+    c.push('Brain:');
+    brain.forEach(f => c.push(`  - ${brainFinding(f)}`));
+  }
+  if (nodules.length) {
+    c.push('Lungs:');
+    nodules.forEach(f => c.push(`  - ${noduleFinding(f)}`));
+  }
+  if (pancreas.length) {
+    c.push('Pancreas:');
+    pancreas.forEach(f => c.push(`  - ${pancreasFinding(f)}`));
+  }
+  if (organs.length) {
+    c.push('Organ volumes (AI segmentation; measurements only, not a diagnosis):');
+    organs.forEach(f => c.push(...organLines(f)));
+  }
+  return c;
+}
+
+/**
+ * Only the AI findings of a study as report text (no technique / impression scaffold): what the
+ * radiologist inserts at the caret. Rejected findings are left out; unreviewed ones are marked.
+ */
+export function buildAiFindingsText(regions: SuggestedRegion[]): string {
+  const findings = collectFindings(regions);
+  return ['AI FINDINGS (advisory - verify against the images):', ...findingLines(findings)].join('\n');
+}
+
 export function buildAiDraft(study: StudyDetail | null, job: AnalysisJob, regions: SuggestedRegion[]): AiDraft {
   const findings = collectFindings(regions);
   const by = (t: string) => findings.filter(f => f.geo.finding === t);
@@ -187,26 +226,7 @@ export function buildAiDraft(study: StudyDetail | null, job: AnalysisJob, region
   }
   c.push('');
   c.push('FINDINGS:');
-
-  if (!findings.length) {
-    c.push('The AI did not detect a suspicious finding in the analysed series.');
-  }
-  if (brain.length) {
-    c.push('Brain:');
-    brain.forEach(f => c.push(`  - ${brainFinding(f)}`));
-  }
-  if (nodules.length) {
-    c.push('Lungs:');
-    nodules.forEach(f => c.push(`  - ${noduleFinding(f)}`));
-  }
-  if (pancreas.length) {
-    c.push('Pancreas:');
-    pancreas.forEach(f => c.push(`  - ${pancreasFinding(f)}`));
-  }
-  if (organs.length) {
-    c.push('Organ volumes (AI segmentation; measurements only, not a diagnosis):');
-    organs.forEach(f => c.push(...organLines(f)));
-  }
+  c.push(...findingLines(findings));
   c.push('');
   c.push('[Radiologist: describe any further findings not covered by the AI]');
 

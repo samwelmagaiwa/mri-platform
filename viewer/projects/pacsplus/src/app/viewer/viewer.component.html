@@ -1,35 +1,35 @@
 <pp-titlebar [title]="title()" />
-<pp-menubar [menus]="menus" />
+<pp-menubar [menus]="menus()" />
 
 <div class="body">
   @if (prefs().overlay.toolbar) {
-    <nav class="toolbox" aria-label="Tools">
+    <nav class="toolbox" [attr.aria-label]="'vw.toolsAria' | t">
       @for (t of toolbox(); track t.id) {
-        <button type="button" class="tool" [class.on]="toolActive(t)" [title]="t.label" [attr.aria-label]="t.label" [attr.aria-pressed]="t.kind !== 'action' ? toolActive(t) : null" (click)="toolClick(t)">
+        <button type="button" class="tool" [class.on]="toolActive(t)" [title]="label(t)" [attr.aria-label]="label(t)" [attr.aria-pressed]="t.kind !== 'action' ? toolActive(t) : null" (click)="toolClick(t)">
           <pp-icon [name]="t.icon" />
-          <span class="tl">{{ t.label }}</span>
+          <span class="tl">{{ label(t) }}</span>
         </button>
       }
       <span class="tsep" aria-hidden="true"></span>
-      <button type="button" class="tool pro" [class.on]="!!cmd.mprSeries()" title="MPR / 3D (Ctrl+M)" aria-label="MPR / 3D" [attr.aria-pressed]="!!cmd.mprSeries()" (click)="run(cmd.mprSeries() ? 'mpr.close' : 'mpr.open')">
+      <button type="button" class="tool pro" [class.on]="!!cmd.mprSeries()" [title]="'vw.mprTitle' | t" aria-label="MPR / 3D" [attr.aria-pressed]="!!cmd.mprSeries()" (click)="run(cmd.mprSeries() ? 'mpr.close' : 'mpr.open')">
         <pp-icon name="mpr" /><span class="tl">MPR / 3D</span>
       </button>
-      <button type="button" class="tool pro" [class.on]="ai.panelOpen()" [disabled]="!ai.available()" title="AI Findings" aria-label="AI Findings" [attr.aria-pressed]="ai.panelOpen()" (click)="ai.panelOpen.set(!ai.panelOpen())">
-        <pp-icon name="ai" /><span class="tl">AI Findings</span>
+      <button type="button" class="tool pro" [class.on]="ai.panelOpen()" [disabled]="!ai.available()" [title]="'ai.title' | t" [attr.aria-label]="'ai.title' | t" [attr.aria-pressed]="ai.panelOpen()" (click)="ai.panelOpen.set(!ai.panelOpen())">
+        <pp-icon name="ai" /><span class="tl">{{ 'ai.title' | t }}</span>
         @if (ai.available()) { <span class="dotbadge"></span> }
       </button>
     </nav>
   }
 
   @if (prefs().overlay.examListBar) {
-    <aside class="examlist" aria-label="Exam list">
+    <aside class="examlist" [attr.aria-label]="'vw.examListAria' | t">
       <ng-container *ngTemplateOutlet="examListTpl" />
     </aside>
   }
 
   <main class="stage" #stage>
     @if (prefs().overlay.caption && engine.activeExam(); as ex) {
-      <div class="caption">{{ ex.patientId }} · {{ ex.patientName }} · {{ date(ex) }} {{ time(ex) }} · {{ ex.description }}{{ engine.exams().length > 1 ? '  (exam ' + (engine.examIndex() + 1) + ' / ' + engine.exams().length + ')' : '' }}</div>
+      <div class="caption">{{ ex.patientId }} · {{ ex.patientName }} · {{ date(ex) }} {{ time(ex) }} · {{ ex.description }}{{ engine.exams().length > 1 ? '  ' + ('vw.examOf' | t: { n: engine.examIndex() + 1, total: engine.exams().length }) : '' }}</div>
     }
     <div class="slots" [style.grid-template-rows]="slotRows()" [style.grid-template-columns]="slotCols()">
       @for (slot of engine.slots(); track $index; let si = $index) {
@@ -70,10 +70,10 @@
                       @if (prefs().overlay.ruler && ruler(inf); as r) {
                         <div class="ruler" [style.height.px]="r.px"><span>{{ r.label }}</span></div>
                       }
-                      @if (prefs().overlay.keyImages && inf.key) { <span class="star" title="Key image">★</span> }
+                      @if (prefs().overlay.keyImages && inf.key) { <span class="star" [title]="'vw.keyImage' | t">★</span> }
                     </div>
                   }
-                  @if (inf.empty && inf.imageCount === 0) { <div class="blank">No image</div> }
+                  @if (inf.empty && inf.imageCount === 0) { <div class="blank">{{ 'vw.noImage' | t }}</div> }
                 }
               </div>
             }
@@ -81,16 +81,16 @@
         </section>
       }
     </div>
-    @if (cmd.mprSeries(); as ms) { <pp-mpr [series]="ms" (closed)="run('mpr.close')" /> }
-    @if (cmd.loading()) { <div class="busy">Loading exam…</div> }
+    @if (cmd.mprSeries(); as ms) { <pp-mpr [series]="ms" [overlays]="cmd.mprOverlays()" [fuse]="cmd.mprFuse()" (closed)="run('mpr.close')" /> }
+    @if (cmd.loading()) { <div class="busy">{{ 'vw.loadingExam' | t }}</div> }
     @if (cmd.error()) { <div class="fail" role="alert">{{ cmd.error() }}</div> }
   </main>
   @if (ai.panelOpen() && ai.available()) { <pp-ai-panel /> }
 </div>
 
 @if (cmd.floatingList()) {
-  <div class="floating" cdkDrag cdkDragBoundary="body" role="dialog" aria-label="Floating exam list">
-    <div class="fhead" cdkDragHandle>Exam List <button type="button" class="fx" aria-label="Close" (click)="run('view.floating')">×</button></div>
+  <div class="floating" cdkDrag cdkDragBoundary="body" role="dialog" [attr.aria-label]="'vw.floatingAria' | t">
+    <div class="fhead" cdkDragHandle>{{ 'vw.examListHead' | t }} <button type="button" class="fx" [attr.aria-label]="'common.close' | t" (click)="run('view.floating')">×</button></div>
     <div class="fbody"><ng-container *ngTemplateOutlet="examListTpl" /></div>
   </div>
 }
@@ -99,19 +99,19 @@
   <div class="status">
     <span>{{ layoutText() }}</span>
     <span class="sep">|</span>
-    <span>Tool: {{ activeToolLabel() }}</span>
-    @if (engine.wlScope() !== 'single') { <span class="sep">|</span><span>W/L: {{ engine.wlScope() }}</span> }
-    @if (engine.syncMode() !== 'none') { <span class="sep">|</span><span>Sync: {{ engine.syncMode() }}</span> }
-    @if (engine.recording()) { <span class="sep">|</span><span class="rec">● Recording macro</span><button type="button" class="stop" (click)="run('macro.stop')">Stop</button> }
-    @if (engine.playing()) { <span class="sep">|</span><span>Playing</span> }
+    <span>{{ 'vw.statusTool' | t: { tool: activeToolLabel() } }}</span>
+    @if (engine.wlScope() !== 'single') { <span class="sep">|</span><span>{{ 'vw.statusWl' | t: { scope: scopeText() } }}</span> }
+    @if (engine.syncMode() !== 'none') { <span class="sep">|</span><span>{{ 'vw.statusSync' | t: { mode: syncText() } }}</span> }
+    @if (engine.recording()) { <span class="sep">|</span><span class="rec">{{ 'vw.recording' | t }}</span><button type="button" class="stop" (click)="run('macro.stop')">{{ 'vw.stop' | t }}</button> }
+    @if (engine.playing()) { <span class="sep">|</span><span>{{ 'vw.playing' | t }}</span> }
     @if (pixelHint()) { <span class="sep">|</span><span class="dim">{{ pixelHint() }}</span> }
     <span class="grow"></span>
-    @if (reading.saving()) { <span class="dim">Saving…</span> }
-    @else if (reading.dirty()) { <span class="warn" title="Press Ctrl+S to save annotations and key images to the server">● Unsaved changes</span> }
+    @if (reading.saving()) { <span class="dim">{{ 'vw.saving' | t }}</span> }
+    @else if (reading.dirty()) { <span class="warn" [title]="'vw.unsavedTitle' | t">{{ 'vw.unsaved' | t }}</span> }
     @else if (reading.status()) { <span class="dim">{{ reading.status() }}</span> }
-    @if (ai.status()) { <span class="ai-chip" [class.err]="ai.status().includes('could not')"><pp-icon name="ai" /> {{ ai.status() }}</span> }
+    @if (ai.status()) { <span class="ai-chip" [class.err]="ai.failed()"><pp-icon name="ai" /> {{ ai.status() }}</span> }
     @if (engine.message()) { <span class="warn">{{ engine.message() }}</span> }
-    @if (activeInfo(); as a) { <span>Image {{ a.imageNo }} / {{ a.imageCount }}</span> }
+    @if (activeInfo(); as a) { <span>{{ 'vw.image' | t: { n: a.imageNo, count: a.imageCount } }}</span> }
   </div>
 }
 
@@ -125,9 +125,9 @@
     @if (engine.examIndex() === ei) {
       @for (s of ex.series; track s.key) {
         <button type="button" class="series" [class.shown]="isShown(s)" (click)="showSeries(s, false)" (dblclick)="showSeries(s, true)"
-                [title]="'Click: show in the active tile. Double-click: fill the layout from this series.'">
+                [title]="'vw.seriesTitle' | t">
           <span class="sn">{{ s.number }}</span>
-          <span class="sd">{{ s.modality }} {{ s.description || '(no description)' }}</span>
+          <span class="sd">{{ s.modality }} {{ s.description || ('common.noDescription' | t) }}</span>
           <span class="sc">{{ s.images.length }}</span>
         </button>
       }

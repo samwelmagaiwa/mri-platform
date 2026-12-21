@@ -4,6 +4,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Dialog } from '@angular/cdk/dialog';
+import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrolling';
 import { Subject, debounceTime, firstValueFrom, interval } from 'rxjs';
 import type { Department, HisWorklistItem, ReportTemplate, StudySummary } from '@mri/core/models/study.model';
@@ -13,17 +14,24 @@ import { ReportService } from '@mri/core/services/report.service';
 import { DesktopBridge } from '../core/desktop-bridge.service';
 import { PpAuthService } from '../core/auth/pp-auth.service';
 import { DicomWebService } from '../core/dicomweb.service';
+import { I18nService } from '../core/i18n/i18n.service';
+import { PrefsService } from '../core/prefs.service';
+import { TPipe } from '../core/i18n/t.pipe';
+import type { TranslationKey } from '../core/i18n/en';
 import { MenuService } from '../ui/menu.service';
 import { MessageService } from '../ui/messages.service';
 import { IconComponent } from '../ui/icon.component';
 import { TitlebarComponent } from '../ui/titlebar.component';
 import { MenuItem } from '../ui/menu.model';
 import { ExamCommands, ExamMenuContext } from './exam-commands.service';
+import { ReportAuthoring } from './report-authoring.service';
+import { applyTemplateTo, expandMacro, forModality, insertAt, templateModality, unfilledPlaceholders } from './report-composer';
 import { CdrTabComponent } from './cdr-tab.component';
 import { PreferencesDialogComponent } from '../ui/preferences-dialog.component';
 import { SortSpec, WorklistApi, WorklistQuery } from './worklist-api.service';
+import { SectionId, moveSection, sanitizeSectionOrder } from './section-order';
 import {
-  ExamRow, MODALITIES, REPORT_FILTERS, SORT_FIELDS, displayDateTime, displayName, displayStudyHeader, reportState,
+  ExamRow, MODALITIES, REPORT_FILTERS, REPORT_STATE_KEY, SORT_FIELDS, displayDateTime, displayName, displayStudyHeader, reportState,
 } from './exam.model';
 
 type MainTab = 'db' | 'cdr';
@@ -56,7 +64,7 @@ const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSt
 @Component({
   selector: 'pp-worklist',
   standalone: true,
-  imports: [FormsModule, ScrollingModule, IconComponent, TitlebarComponent, CdrTabComponent],
+  imports: [FormsModule, ScrollingModule, DragDropModule, IconComponent, TitlebarComponent, CdrTabComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.Default,
   templateUrl: './worklist.component.html',
   styleUrl: './worklist.component.scss',
@@ -66,6 +74,7 @@ export class WorklistComponent implements OnInit {
   private readonly studies = inject(StudyService);
   private readonly reportsApi = inject(ReportService);
   private readonly templatesApi = inject(ReportTemplateService);
+  private readonly authoring = inject(ReportAuthoring);
   private readonly departmentsApi = inject(DepartmentService);
   private readonly commands = inject(ExamCommands);
   private readonly menu = inject(MenuService);
@@ -73,8 +82,13 @@ export class WorklistComponent implements OnInit {
   private readonly dialog = inject(Dialog);
   private readonly destroyRef = inject(DestroyRef);
   readonly auth = inject(PpAuthService);
+  readonly i18n = inject(I18nService);
   readonly bridge = inject(DesktopBridge);
   readonly dicomweb = inject(DicomWebService);
+  private readonly prefsService = inject(PrefsService);
+
+  /** The order of the movable sections, from the user's saved preference (sanitised: a damaged value cannot hide one). */
+  readonly sectionOrder = computed<SectionId[]>(() => sanitizeSectionOrder(this.prefsService.prefs().worklistOrder));
 
   readonly viewport = viewChild<CdkVirtualScrollViewport>('viewport');
   readonly reportBox = viewChild<ElementRef<HTMLTextAreaElement>>('reportBox');
@@ -121,6 +135,7 @@ export class WorklistComponent implements OnInit {
   readonly tplCategory = signal('*');
   readonly tplKeyword = signal('');
   readonly tplChoice = signal('');
+  readonly phraseChoice = signal('');
 
   private readonly refilter = new Subject<void>();
   private readonly search$ = new Subject<void>();
@@ -129,14 +144,18 @@ export class WorklistComponent implements OnInit {
   readonly visibleTemplates = computed(() => {
     const cat = this.tplCategory();
     const kw = this.tplKeyword().trim().toLowerCase();
-    return this.templates().filter((t) => (cat === '*' || !t.modality || t.modality === cat) && (!kw || t.name.toLowerCase().includes(kw)));
+    return this.templates().filter((t) => (cat === '*' || !t.modality || templateModality(t.modality) === templateModality(cat)) && (!kw || t.name.toLowerCase().includes(kw)));
   });
-  readonly title = computed(() => `WORKLIST (Ver : ${this.bridge.info()?.version ?? ''} ) – [ Login : ${this.auth.user()?.username ?? ''} ]`);
+  /** Phrases for the focused exam's modality (plus the modality-neutral ones). */
+  readonly visiblePhrases = computed(() => forModality(this.authoring.phrases(), this.focused()?.modality));
+  readonly title = computed(() => this.i18n.t('wl.title', { version: this.bridge.info()?.version ?? '', user: this.auth.user()?.username ?? '' }));
   readonly statusText = computed(() => {
     const f = this.focused();
     const idx = this.focusedIndex();
     const exam = this.source() === 'orders' ? this.orders().length : this.total();
-    return `** EXAM# : [ ${idx >= 0 ? idx + 1 : 0} / ${exam} ] , SERIES# : [ ${f ? 1 : 0} / ${f?.seriesCount ?? 0} ] , IMAGE# : [ ${f ? 1 : 0} / ${f?.imageCount ?? 0} ] **`;
+    return this.i18n.t('wl.status', {
+      exam: idx >= 0 ? idx + 1 : 0, total: exam, series: f ? 1 : 0, seriesCount: f?.seriesCount ?? 0, image: f ? 1 : 0, imageCount: f?.imageCount ?? 0,
+    });
   });
   readonly canWriteDicom = computed(() => this.auth.hasRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN'));
 
@@ -149,6 +168,7 @@ export class WorklistComponent implements OnInit {
   ngOnInit(): void {
     this.departmentsApi.list().subscribe({ next: (d) => this.departments.set(d), error: () => undefined });
     this.templatesApi.list().subscribe({ next: (t) => this.templates.set(t), error: () => undefined });
+    void this.authoring.loadPhrases();
     void this.reload();
   }
 
@@ -188,8 +208,8 @@ export class WorklistComponent implements OnInit {
     try { items = (JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '{}') as Record<string, string[]>)[key] ?? []; } catch { /* none */ }
     const menu: MenuItem[] = items.length
       ? items.map((v) => ({ label: v, run: () => this.setFilter(key, v as never, true) }))
-      : [{ label: '(no history)', disabled: true }];
-    this.menu.open(ev.currentTarget as HTMLElement, [{ label: '(clear)', run: () => this.setFilter(key, '' as never, true) }, { separator: true }, ...menu], { below: true });
+      : [{ label: this.i18n.t('wl.noHistory'), disabled: true }];
+    this.menu.open(ev.currentTarget as HTMLElement, [{ label: this.i18n.t('wl.clearHistory'), run: () => this.setFilter(key, '' as never, true) }, { separator: true }, ...menu], { below: true });
   }
 
   choice(key: 'modality' | 'report' | 'priority' | 'dept', ev: MouseEvent): void {
@@ -197,19 +217,24 @@ export class WorklistComponent implements OnInit {
     let entries: { label: string; value: string }[];
     switch (key) {
       case 'modality': entries = this.modalities.map((m) => ({ label: m, value: m })); break;
-      case 'report': entries = this.reportFilters.map((r) => ({ label: r.label, value: r.statuses })); break;
+      case 'report': entries = this.reportFilters.map((r) => ({ label: this.stateLabel(r.state), value: r.statuses })); break;
       case 'priority': entries = this.priorities.map((p) => ({ label: p, value: p })); break;
       default: entries = this.departments().map((d) => ({ label: d.name, value: d.id }));
     }
     this.menu.open(ev.currentTarget as HTMLElement,
-      [{ label: '(all)', checked: !f[key], run: () => this.setFilter(key, '', true) }, { separator: true },
+      [{ label: this.i18n.t('wl.all'), checked: !f[key], run: () => this.setFilter(key, '', true) }, { separator: true },
         ...entries.map((e) => ({ label: e.label, checked: f[key] === e.value, run: () => this.setFilter(key, e.value, true) }))], { below: true });
+  }
+
+  /** Display text of a report state (the worklist's Report column and filter). */
+  stateLabel(state: ReturnType<typeof reportState> | undefined): string {
+    return state ? this.i18n.t(REPORT_STATE_KEY[state]) : '';
   }
 
   choiceLabel(key: 'report' | 'dept'): string {
     const v = this.filters()[key];
     if (!v) return '';
-    return key === 'report' ? this.reportFilters.find((r) => r.statuses === v)?.label ?? '' : this.departments().find((d) => d.id === v)?.name ?? '';
+    return key === 'report' ? this.stateLabel(this.reportFilters.find((r) => r.statuses === v)?.state) : this.departments().find((d) => d.id === v)?.name ?? '';
   }
 
   // ── Loading ────────────────────────────────────────────────────────────────
@@ -254,7 +279,7 @@ export class WorklistComponent implements OnInit {
       this.total.set(res.totalElements);
       this.restoreFocus();
     } catch {
-      if (gen === this.generation) this.error.set('The worklist could not be loaded.');
+      if (gen === this.generation) this.error.set(this.i18n.t('wl.errLoad'));
     } finally {
       if (gen === this.generation) this.loading.set(false);
     }
@@ -309,9 +334,9 @@ export class WorklistComponent implements OnInit {
       this.orders.set(list);
       this.total.set(list.length);
       this.rows.set([]);
-      if (!page.hisAvailable) this.error.set('The hospital information system is not reachable.');
+      if (!page.hisAvailable) this.error.set(this.i18n.t('wl.errHis'));
     } catch {
-      if (gen === this.generation) this.error.set('The HIS orders could not be loaded.');
+      if (gen === this.generation) this.error.set(this.i18n.t('wl.errOrders'));
     } finally {
       if (gen === this.generation) this.loading.set(false);
     }
@@ -486,24 +511,44 @@ export class WorklistComponent implements OnInit {
     this.menu.open({ x: ev.clientX, y: ev.clientY }, this.commands.menuFor(row, this.context()));
   }
 
+  private static readonly SECTION_LABELS: Record<SectionId, TranslationKey> = {
+    filters: 'wl.secFilters', search: 'wl.secSearch', grid: 'wl.secGrid', report: 'wl.secReport',
+  };
+
+  sectionLabel(id: SectionId): TranslationKey { return WorklistComponent.SECTION_LABELS[id]; }
+
+  dropSection(e: CdkDragDrop<unknown>): void {
+    if (e.previousIndex === e.currentIndex) return;
+    this.prefsService.patch({ worklistOrder: moveSection(this.sectionOrder(), e.previousIndex, e.currentIndex) });
+  }
+
+  /** Keyboard / button alternative to dragging. */
+  moveSectionBy(index: number, delta: -1 | 1): void {
+    this.prefsService.patch({ worklistOrder: moveSection(this.sectionOrder(), index, index + delta) });
+  }
+
+  resetSections(): void {
+    this.prefsService.patch({ worklistOrder: sanitizeSectionOrder(undefined) });
+  }
+
   run(command: 'refresh' | 'open' | 'compare' | 'report' | 'pdf' | 'scp' | 'folder' | 'modify' | 'merge' | 'split' | 'refer' | 'prefs' | 'help'): void {
     const f = this.focused();
     const ctx = this.context();
-    const via = (label: string) => f && this.commands.menuFor(f, ctx).find((m) => m.label === label)?.run?.();
+    const via = (id: string) => f && this.commands.menuFor(f, ctx).find((m) => m.id === id)?.run?.();
     switch (command) {
       case 'refresh': void this.reload(); break;
       case 'open': void this.open('normal'); break;
       case 'compare': void this.open('compare'); break;
       case 'report': this.focusReport(); break;
-      case 'pdf': via('Report Print'); break;
-      case 'scp': via('Send To DICOM Storage SCP...'); break;
-      case 'folder': via('Send To Local/Conference Folder...'); break;
-      case 'modify': via('Modify Exam...'); break;
-      case 'merge': via('Merge Exam...'); break;
-      case 'split': via('Split Exam...'); break;
-      case 'refer': via('Refer To...'); break;
+      case 'pdf': via('pdf'); break;
+      case 'scp': via('scp'); break;
+      case 'folder': via('folder'); break;
+      case 'modify': via('modify'); break;
+      case 'merge': via('merge'); break;
+      case 'split': via('split'); break;
+      case 'refer': via('refer'); break;
       case 'prefs': this.dialog.open(PreferencesDialogComponent, { hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop' }); break;
-      case 'help': void this.messages.alert(`MNH PACS worklist\nVersion ${this.bridge.info()?.version ?? ''}\nServer: ${this.bridge.info()?.serverUrl ?? ''}\n\nDouble-click or press Enter to open an exam. Right-click for more actions. F5 refreshes.`, 'About'); break;
+      case 'help': void this.messages.alert(this.i18n.t('wl.helpBody', { version: this.bridge.info()?.version ?? '', server: this.bridge.info()?.serverUrl ?? '' }), this.i18n.t('common.about')); break;
     }
   }
 
@@ -514,8 +559,65 @@ export class WorklistComponent implements OnInit {
 
   applyTemplate(body: string): void {
     if (!this.canEditReport()) return;
-    this.reportText.update((t) => (t.trim() ? `${t.replace(/\s+$/, '')}\n\n${body}` : body));
+    // The context menu hands over only the text: a structured template is recognised by it, so its impression
+    // section still goes to the impression field.
+    const template = this.templates().find((t) => t.body === body);
+    const next = applyTemplateTo({ content: this.reportText(), impression: this.impression() }, template ?? { body } as ReportTemplate);
+    this.reportText.set(next.content);
+    this.impression.set(next.impression);
     this.reportDirty.set(true);
+  }
+
+  /** Puts text at the caret (end of the report when the preview is showing) and leaves the caret after it. */
+  private insertAtCaret(text: string): void {
+    const el = this.reportBox()?.nativeElement;
+    const current = this.reportText();
+    const edit = el ? insertAt(current, text, el.selectionStart, el.selectionEnd) : insertAt(current, text, current.length, current.length);
+    this.reportText.set(edit.text);
+    this.reportDirty.set(true);
+    if (el) setTimeout(() => { el.focus(); el.setSelectionRange(edit.caret, edit.caret); });
+  }
+
+  /** `.shortcut` + Tab expands a phrase; Tab does its normal job everywhere else. */
+  onReportKey(ev: KeyboardEvent): void {
+    if (ev.key !== 'Tab' || ev.shiftKey || ev.ctrlKey || ev.altKey || ev.metaKey || !this.canEditReport()) return;
+    const el = ev.target as HTMLTextAreaElement;
+    if (el.selectionStart !== el.selectionEnd) return;
+    const edit = expandMacro(this.reportText(), el.selectionStart, this.authoring.phrases(), this.focused()?.modality);
+    if (!edit) return;
+    ev.preventDefault();
+    this.reportText.set(edit.text);
+    this.reportDirty.set(true);
+    setTimeout(() => el.setSelectionRange(edit.caret, edit.caret));
+  }
+
+  insertPhraseChoice(id: string): void {
+    const p = this.authoring.phrases().find((x) => x.id === id);
+    if (p && this.canEditReport()) this.insertAtCaret(p.text);
+    this.phraseChoice.set('');
+  }
+
+  async insertAiFindings(): Promise<void> {
+    const f = this.focused();
+    if (!f || !this.canEditReport()) return;
+    this.reportMsg.set('');
+    const r = await this.authoring.aiFindings(f);
+    this.afterInsert(r.text, r.gap === 'ai-failed' ? 'rt.aiFailed' : 'rt.noAi');
+  }
+
+  async insertMeasurements(): Promise<void> {
+    const f = this.focused();
+    const user = this.auth.user()?.username;
+    if (!f || !user || !this.canEditReport()) return;
+    this.reportMsg.set('');
+    const r = await this.authoring.measurements(f, user);
+    this.afterInsert(r.text, r.gap === 'measurements-failed' ? 'rt.measFailed' : 'rt.noMeas');
+  }
+
+  private afterInsert(text: string, missing: TranslationKey): void {
+    if (!text) { this.reportMsg.set(this.i18n.t(missing)); return; }
+    this.insertAtCaret(text);
+    this.reportMsg.set(this.i18n.t('rt.inserted'));
   }
 
   insertTemplateChoice(id: string): void {
@@ -532,9 +634,9 @@ export class WorklistComponent implements OnInit {
       const saved = await firstValueFrom(this.reportsApi.saveReport(f.id, { content: this.reportText(), impression: this.impression().trim() || null }));
       this.report.set(saved);
       this.reportDirty.set(false);
-      this.reportMsg.set('Saved');
+      this.reportMsg.set(this.i18n.t('wl.saved'));
     } catch {
-      this.reportMsg.set('Could not save the report');
+      this.reportMsg.set(this.i18n.t('wl.saveFailed'));
     } finally {
       this.reportBusy.set(false);
     }
@@ -551,18 +653,24 @@ export class WorklistComponent implements OnInit {
     const f = this.focused();
     if (!f) return;
     if (this.reportDirty()) await this.saveReport();
+    const open = unfilledPlaceholders(this.reportText(), this.impression());
+    if (open.length) {
+      const list = open.slice(0, 8).join('\n') + (open.length > 8 ? '\n…' : '');
+      const go = await this.messages.confirm(this.i18n.t('rt.unfilledQ', { list }), this.i18n.t('rt.unfilledTitle'), this.i18n.t('common.confirm'));
+      if (!go) return;
+    }
     await this.commands.confirmReport(f, this.context());
   }
 
   async addAddendum(): Promise<void> {
     const f = this.focused();
     if (!f || this.report()?.status !== 'SIGNED' || !this.auth.hasRole('ADMIN', 'RADIOLOGIST')) return;
-    const text = await this.messages.prompt('Addendum text (added to the signed report, the original stays unchanged):', 'Addendum');
+    const text = await this.messages.prompt(this.i18n.t('wl.addendumPrompt'), this.i18n.t('wl.addendum'));
     if (!text?.trim()) return;
     try {
       this.report.set(await firstValueFrom(this.reportsApi.addAddendum(f.id, text.trim())));
-      this.reportMsg.set('Addendum added');
-    } catch { this.reportMsg.set('Could not add the addendum'); }
+      this.reportMsg.set(this.i18n.t('wl.addendumAdded'));
+    } catch { this.reportMsg.set(this.i18n.t('wl.addendumFailed')); }
   }
 
   // ── Template helpers for the template ──────────────────────────────────────
@@ -575,11 +683,11 @@ export class WorklistComponent implements OnInit {
   sex(r: ExamRow): string { return this.dicomweb.demographicsFor(r.studyInstanceUid)?.sex ?? ''; }
 
   close(): void {
-    void this.messages.confirm('Close the PACS client?', 'Close', 'Close').then((ok) => { if (ok) void this.bridge.quit(); });
+    void this.messages.confirm(this.i18n.t('msg.closeQ'), this.i18n.t('common.close'), this.i18n.t('common.close')).then((ok) => { if (ok) void this.bridge.quit(); });
   }
 
   logout(): void {
-    void this.messages.confirm('Sign out of the PACS?', 'Log off', 'Sign out').then((ok) => { if (ok) this.auth.logout(); });
+    void this.messages.confirm(this.i18n.t('msg.signOutQ'), this.i18n.t('msg.logOff'), this.i18n.t('msg.signOut')).then((ok) => { if (ok) this.auth.logout(); });
   }
 
   trackRow = (_: number, r: ExamRow) => r.id;
