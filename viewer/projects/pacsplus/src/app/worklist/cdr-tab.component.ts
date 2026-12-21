@@ -3,30 +3,33 @@ import { FormsModule } from '@angular/forms';
 import { DesktopBridge } from '../core/desktop-bridge.service';
 import { CdPatient, CdStudy, parseDicomDir } from '../core/dicomdir';
 import { formatDicomDate, formatPersonName } from '../core/dicom-json';
+import type { TranslationKey } from '../core/i18n/en';
 import { MessageService } from '../ui/messages.service';
+import { I18nError, I18nService } from '../core/i18n/i18n.service';
+import { TPipe } from '../core/i18n/t.pipe';
 
 /** "DICOM CD-R Open": reads a DICOMDIR from a CD / USB folder and opens the chosen exams locally. */
 @Component({
   selector: 'pp-cdr-tab',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, TPipe],
   changeDetection: ChangeDetectionStrategy.Default,
   template: `
     <div class="wrap">
       <div class="bar">
         <label>Path</label>
-        <input class="path" readonly [value]="pathLabel()" placeholder="Choose the CD drive or the folder that holds DICOMDIR" aria-label="Folder path" />
-        <button type="button" class="pp-btn sm" (click)="browse()" title="Browse for folder">...</button>
-        <label>PID</label><input class="pp-input small" [(ngModel)]="pid" (keydown.enter)="search()" aria-label="Filter by patient ID" />
-        <label>Name</label><input class="pp-input small" [(ngModel)]="name" (keydown.enter)="search()" aria-label="Filter by patient name" />
-        <button type="button" class="pp-btn sm" (click)="search()">Search</button>
-        <button type="button" class="pp-btn sm" [disabled]="!patients().length" (click)="selectAll(true)">Select All</button>
-        <button type="button" class="pp-btn sm" [disabled]="!patients().length" (click)="selectAll(false)">Deselect All</button>
-        <button type="button" class="pp-btn sm primary" [disabled]="!chosen().length || busy()" (click)="openSelected()">Open</button>
+        <input class="path" readonly [value]="pathLabel()" [placeholder]="'cdr.pathPlaceholder' | t" [attr.aria-label]="'cdr.pathAria' | t" />
+        <button type="button" class="pp-btn sm" (click)="browse()" [title]="'cdr.browse' | t">...</button>
+        <label>{{ 'cdr.pid' | t }}</label><input class="pp-input small" [(ngModel)]="pid" (keydown.enter)="search()" [attr.aria-label]="'cdr.pidAria' | t" />
+        <label>{{ 'cdr.name' | t }}</label><input class="pp-input small" [(ngModel)]="name" (keydown.enter)="search()" [attr.aria-label]="'cdr.nameAria' | t" />
+        <button type="button" class="pp-btn sm" (click)="search()">{{ 'common.search' | t }}</button>
+        <button type="button" class="pp-btn sm" [disabled]="!patients().length" (click)="selectAll(true)">{{ 'cdr.selectAll' | t }}</button>
+        <button type="button" class="pp-btn sm" [disabled]="!patients().length" (click)="selectAll(false)">{{ 'cdr.deselectAll' | t }}</button>
+        <button type="button" class="pp-btn sm primary" [disabled]="!chosen().length || busy()" (click)="openSelected()">{{ 'cdr.open' | t }}</button>
       </div>
       <div class="body">
         <div class="plist">
-          <div class="gh"><span>PID</span><span>PName</span></div>
+          <div class="gh"><span>{{ 'cdr.pid' | t }}</span><span>{{ 'cdr.colName' | t }}</span></div>
           <div class="pbody">
             @for (p of filtered(); track p.id + p.name) {
               <div class="pr" [class.sel]="current() === p" (click)="current.set(p)">
@@ -36,15 +39,15 @@ import { MessageService } from '../ui/messages.service';
           </div>
         </div>
         <div class="studies">
-          @if (error()) { <div class="msg err" role="alert">{{ error() }}</div> }
-          @else if (busy()) { <div class="msg">Reading the disc…</div> }
-          @else if (!patients().length) { <div class="msg">No disc loaded. Click “...” and choose the drive.</div> }
+          @if (error(); as key) { <div class="msg err" role="alert">{{ key | t }}</div> }
+          @else if (busy()) { <div class="msg">{{ 'cdr.reading' | t }}</div> }
+          @else if (!patients().length) { <div class="msg">{{ 'cdr.empty' | t }}</div> }
           @for (s of current()?.studies ?? []; track s.uid) {
             <div class="study">
               <label class="srow"><input type="checkbox" [checked]="isOn(s)" (change)="toggle(s)" />
-                <strong>{{ date(s.date) }}</strong> {{ s.description || '(no description)' }} <span class="dim">{{ s.accession }}</span></label>
+                <strong>{{ date(s.date) }}</strong> {{ s.description || ('common.noDescription' | t) }} <span class="dim">{{ s.accession }}</span></label>
               @for (se of s.series; track se.uid) {
-                <div class="serow">{{ se.number }} · {{ se.modality }} · {{ se.description }} <span class="dim">{{ se.images.length }} images</span></div>
+                <div class="serow">{{ se.number }} · {{ se.modality }} · {{ se.description }} <span class="dim">{{ 'cdr.images' | t: { n: se.images.length } }}</span></div>
               }
             </div>
           }
@@ -76,12 +79,14 @@ import { MessageService } from '../ui/messages.service';
 export class CdrTabComponent {
   private readonly bridge = inject(DesktopBridge);
   private readonly messages = inject(MessageService);
+  private readonly i18n = inject(I18nService);
 
   readonly patients = signal<CdPatient[]>([]);
   readonly current = signal<CdPatient | null>(null);
   readonly pathLabel = signal('');
   readonly busy = signal(false);
-  readonly error = signal('');
+  /** Dictionary key of the current error, so it follows a language switch. */
+  readonly error = signal<TranslationKey | ''>('');
   private readonly picked = signal(new Set<string>());
   private handleId = '';
   pid = '';
@@ -102,7 +107,7 @@ export class CdrTabComponent {
   }
 
   async browse(): Promise<void> {
-    if (!this.bridge.isDesktop) { await this.messages.alert('Opening a DICOM CD needs the desktop app.'); return; }
+    if (!this.bridge.isDesktop) { await this.messages.alert(this.i18n.t('cdr.needsDesktop')); return; }
     const loc = await this.bridge.pickFolder('dicom-cd');
     if (!loc) return;
     this.busy.set(true);
@@ -117,16 +122,16 @@ export class CdrTabComponent {
       const dir = listing.files
         .filter((f) => /(^|\/)dicomdir$/i.test(f.relPath))
         .sort((a, b) => a.relPath.split('/').length - b.relPath.split('/').length)[0];
-      if (!dir) throw new Error('No DICOMDIR was found in this folder. Choose the root of the disc.');
+      if (!dir) throw new I18nError('cdr.errNoDicomdir');
       const bytes = new Uint8Array(await this.bridge.readFile(loc.handleId, dir.relPath));
       const base = dir.relPath.includes('/') ? dir.relPath.slice(0, dir.relPath.lastIndexOf('/')) : '';
       const list = parseDicomDir(bytes, base);
-      if (!list.length) throw new Error('The DICOMDIR has no exams.');
+      if (!list.length) throw new I18nError('cdr.errNoExams');
       this.patients.set(list);
       this.current.set(list[0]);
       this.selectAll(true);
     } catch (e) {
-      this.error.set(e instanceof Error ? e.message : 'The disc could not be read.');
+      this.error.set(e instanceof I18nError ? (e.key as TranslationKey) : 'cdr.errRead');
     } finally {
       this.busy.set(false);
     }

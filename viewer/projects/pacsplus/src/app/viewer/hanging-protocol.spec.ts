@@ -71,6 +71,19 @@ describe('chooseOpening', () => {
     expect(o?.slots.map((s) => s.series.description)).toEqual(['CT 3mm', 'AC PET']);
   });
 
+  it('prefers the PET that shares the CT frame of reference and flags fusion as available', () => {
+    const ct = series('CT', 'CT 3mm', 300);
+    const other = series('PT', 'AC PET other', 400);
+    const mine = series('PT', 'AC PET', 280);
+    ct.frameOfReferenceUid = 'F1';
+    mine.frameOfReferenceUid = 'F1';
+    other.frameOfReferenceUid = 'F2';
+    const o = chooseOpening(exam('PT\\CT', 'WHOLE BODY', [ct, other, mine]));
+    expect(o?.slots.map((s) => s.series.description)).toEqual(['CT 3mm', 'AC PET']);
+    expect(o?.fusion).toBeTrue();
+    expect(chooseOpening(exam('PT\\CT', 'WHOLE BODY', [series('CT', 'CT', 300), series('PT', 'PET', 280)]))?.fusion).toBeFalse();
+  });
+
   it('ignores series without images and exams without a matching series', () => {
     expect(chooseOpening(exam('CT', 'CHEST', [series('CT', 'Lung', 0)]))).toBeNull();
     expect(chooseOpening(exam('', '', []))).toBeNull();

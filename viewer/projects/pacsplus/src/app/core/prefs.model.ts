@@ -1,3 +1,5 @@
+import type { Lang } from './i18n/translate';
+
 /** Per-user viewer preferences. None of this is patient data; it is stored locally per username. */
 
 export interface WlPreset {
@@ -82,4 +84,8 @@ export interface Prefs {
   realSizePitchMm: number | null;
   /** Scroll direction: true = wheel down goes to the next image. */
   wheelForward: boolean;
+  /** Interface language; unset until the user picks one, which keeps the language chosen on the sign-in screen (English by default). */
+  language?: Lang;
+  /** Order of the worklist's movable sections; unset = the default order. Always passed through `sanitizeSectionOrder`. */
+  worklistOrder?: string[];
 }

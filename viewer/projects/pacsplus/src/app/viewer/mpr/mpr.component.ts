@@ -1,79 +1,130 @@
+import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy, Component, ElementRef, OnDestroy, afterNextRender, computed, effect, inject, input, output, signal, viewChild,
 } from '@angular/core';
 import { Enums } from '@cornerstonejs/core';
 import { IconComponent } from '../../ui/icon.component';
 import { PrefsService } from '../../core/prefs.service';
+import { I18nError, I18nService } from '../../core/i18n/i18n.service';
+import { TPipe } from '../../core/i18n/t.pipe';
+import { EN, type TranslationKey } from '../../core/i18n/en';
+import { MessageService } from '../../ui/messages.service';
 import { ViewSeries } from '../exam.model';
 import { AiFindings } from '../ai/ai-findings.service';
 import { MaskLayer, MaskSource, PlaneViewport } from '../ai/mask-layer';
-import { MPR_PLANES, MprBlend, MprController, MprPlane, PLANE_COLORS, VR_PRESETS } from './mpr-controller';
+import { DEFAULT_FUSION_COLORMAP, DEFAULT_FUSION_OPACITY, FUSION_COLORMAPS, FUSION_CONFIRM_MB, checkFusion, rangeToWindow } from './fusion';
+import { MPR_PLANES, MprBlend, MprController, MprPlane, OverlayReady, PLANE_COLORS, VR_PRESETS } from './mpr-controller';
 
-const SLABS: readonly { mm: number; label: string }[] = [
-  { mm: 1, label: 'Thin' }, { mm: 5, label: '5 mm' }, { mm: 10, label: '10 mm' }, { mm: 20, label: '20 mm' }, { mm: 40, label: '40 mm' },
+const SLABS: readonly { mm: number; label: TranslationKey | string }[] = [
+  { mm: 1, label: 'mpr.thin' }, { mm: 5, label: '5 mm' }, { mm: 10, label: '10 mm' }, { mm: 20, label: '20 mm' }, { mm: 40, label: '40 mm' },
 ];
-const BLENDS: readonly { id: MprBlend; label: string; hint: string }[] = [
-  { id: 'avg', label: 'Average', hint: 'Average of the slab' },
-  { id: 'mip', label: 'MIP', hint: 'Maximum intensity projection (vessels, nodules, bone)' },
-  { id: 'minip', label: 'MinIP', hint: 'Minimum intensity projection (airways, lung)' },
+const BLENDS: readonly { id: MprBlend; label: TranslationKey | string; hint: TranslationKey }[] = [
+  { id: 'avg', label: 'mpr.avg', hint: 'mpr.avgHint' },
+  { id: 'mip', label: 'MIP', hint: 'mpr.mipHint' },
+  { id: 'minip', label: 'MinIP', hint: 'mpr.minipHint' },
 ];
 
 /** Full-stage reformatted view: axial / coronal / sagittal planes with linked crosshairs and a 3D volume rendering. */
 @Component({
   selector: 'pp-mpr',
   standalone: true,
-  imports: [IconComponent],
+  imports: [IconComponent, DecimalPipe, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="bar">
       <span class="badge"><pp-icon name="mpr" /></span>
       <div class="ttl">
         <strong>MPR · 3D</strong>
-        <span class="sub">Se {{ series().number }} {{ series().description }} · {{ series().images.length }} slices</span>
+        <span class="sub">Se {{ series().number }} {{ series().description }} · {{ 'mpr.slices' | t: { n: series().images.length } }}</span>
       </div>
 
-      <div class="grp" role="group" aria-label="Slab thickness">
-        <span class="gl">Slab</span>
+      <div class="grp" role="group" [attr.aria-label]="'mpr.slabAria' | t">
+        <span class="gl">{{ 'mpr.slab' | t }}</span>
         @for (s of slabs; track s.mm) {
-          <button type="button" [class.on]="slab() === s.mm" (click)="setSlab(s.mm)">{{ s.label }}</button>
+          <button type="button" [class.on]="slab() === s.mm" (click)="setSlab(s.mm)">{{ labelOf(s.label) }}</button>
         }
       </div>
-      <div class="grp" role="group" aria-label="Slab mode" [class.dis]="slab() === 1">
+      <div class="grp" role="group" [attr.aria-label]="'mpr.slabModeAria' | t" [class.dis]="slab() === 1">
         @for (b of blends; track b.id) {
-          <button type="button" [class.on]="blend() === b.id" [disabled]="slab() === 1" [title]="b.hint" (click)="setBlend(b.id)">{{ b.label }}</button>
+          <button type="button" [class.on]="blend() === b.id" [disabled]="slab() === 1" [title]="b.hint | t" (click)="setBlend(b.id)">{{ labelOf(b.label) }}</button>
         }
       </div>
       @if (windows().length) {
         <label class="grp sel">
-          <span class="gl">W/L</span>
-          <select (change)="setWindow($event)" aria-label="Window preset">
-            <option value="">Opening</option>
+          <span class="gl">{{ 'mpr.wl' | t }}</span>
+          <select (change)="setWindow($event)" [attr.aria-label]="'mpr.wlAria' | t">
+            <option value="">{{ 'mpr.opening' | t }}</option>
             @for (w of windows(); track w.id) { <option [value]="w.id">{{ w.name }}</option> }
           </select>
         </label>
       }
       <label class="grp sel">
         <span class="gl">3D</span>
-        <select (change)="setPreset($event)" aria-label="3D preset">
-          @for (p of presets(); track p.id) { <option [value]="p.id" [selected]="p.id === preset()">{{ p.label }}</option> }
+        <select (change)="setPreset($event)" [attr.aria-label]="'mpr.3dAria' | t">
+          @for (p of presets(); track p.id) { <option [value]="p.id" [selected]="p.id === preset()">{{ p.labelKey | t }}</option> }
         </select>
       </label>
 
       <span class="grow"></span>
+      @if (overlays().length) {
+        <button type="button" class="chipbtn fuse" [class.on]="fusion() !== 'off'" [attr.aria-pressed]="fusion() !== 'off'" [title]="'fusion.btnTitle' | t" (click)="toggleFusion()">
+          <pp-icon name="layers" /> {{ 'fusion.btn' | t }}
+        </button>
+      }
       @if (ai.available()) {
-        <button type="button" class="chipbtn" [class.on]="ai.visible()" title="Show or hide the AI findings on the planes" (click)="ai.visible.set(!ai.visible())">
+        <button type="button" class="chipbtn" [class.on]="ai.visible()" [title]="'mpr.aiTitle' | t" (click)="ai.visible.set(!ai.visible())">
           <pp-icon name="ai" /> AI
         </button>
       }
-      <button type="button" class="chipbtn" title="Back to the opening views" (click)="reset()"><pp-icon name="reset" /> Reset</button>
-      <button type="button" class="chipbtn exit" title="Back to the stack view (Esc)" (click)="closed.emit()"><pp-icon name="close" /> Close</button>
+      <button type="button" class="chipbtn" [title]="'mpr.resetTitle' | t" (click)="reset()"><pp-icon name="reset" /> {{ 'mpr.reset' | t }}</button>
+      <button type="button" class="chipbtn exit" [title]="'mpr.closeTitle' | t" (click)="closed.emit()"><pp-icon name="close" /> {{ 'mpr.close' | t }}</button>
     </header>
 
+    @if (fusion() !== 'off') {
+      <div class="fusebar" role="group" [attr.aria-label]="'fusion.aria' | t">
+        <span class="gl">{{ overlaySeries()?.modality }}</span>
+        @if (overlays().length > 1) {
+          <label class="grp sel">
+            <select (change)="chooseOverlay($event)" [attr.aria-label]="'fusion.fusedAria' | t">
+              @for (o of overlays(); track o.key) { <option [value]="o.key" [selected]="o.key === overlaySeries()?.key">Se {{ o.number }} {{ o.description }}</option> }
+            </select>
+          </label>
+        } @else {
+          <span class="fname" [title]="overlaySeries()?.description">Se {{ overlaySeries()?.number }} {{ overlaySeries()?.description }}</span>
+        }
+        @if (fusion() === 'error') {
+          <span class="ferr" role="alert"><pp-icon name="warning" /> {{ fusionError() }}</span>
+        } @else {
+          <label class="sl"><span>{{ 'fusion.opacity' | t }}</span>
+            <input type="range" min="0" max="100" step="1" [value]="opacity() * 100" (input)="setOpacity($event)" [attr.aria-label]="'fusion.opacityAria' | t" />
+            <output>{{ (opacity() * 100).toFixed(0) }}%</output>
+          </label>
+          <label class="grp sel">
+            <span class="gl">{{ 'fusion.colour' | t }}</span>
+            <select (change)="setColormap($event)" [attr.aria-label]="'fusion.colourAria' | t">
+              @for (c of colormaps; track c.id) { <option [value]="c.id" [selected]="c.id === colormap()">{{ c.labelKey | t }}</option> }
+            </select>
+          </label>
+          @if (petWindow(); as w) {
+            <label class="sl"><span>{{ 'fusion.level' | t }}</span>
+              <input type="range" [min]="w.min" [max]="w.max" [step]="w.step" [value]="w.center" (input)="setOverlayLevel($event)" [attr.aria-label]="'fusion.levelAria' | t" />
+              <output>{{ w.center | number: '1.0-2' }}</output>
+            </label>
+            <label class="sl"><span>{{ 'fusion.width' | t }}</span>
+              <input type="range" [min]="w.step" [max]="w.max - w.min" [step]="w.step" [value]="w.width" (input)="setOverlayWidth($event)" [attr.aria-label]="'fusion.widthAria' | t" />
+              <output>{{ w.width | number: '1.0-2' }}</output>
+            </label>
+            <button type="button" class="chipbtn small" [title]="'fusion.resetWlTitle' | t" (click)="resetOverlayWindow()">{{ 'fusion.resetWl' | t }}</button>
+          }
+          @if (fusion() === 'loading') { <span class="fload">{{ 'fusion.loading' | t: { pct: fusionProgress() } }}</span> }
+        }
+      </div>
+    }
     @if (state() === 'ready' && progress() < 100) {
       <div class="stream" role="status" aria-live="polite">
-        <span>Loading slices… {{ progress() }}%</span>
+        <span>{{ 'mpr.streaming' | t: { pct: progress() } }}</span>
         <div class="track"><div [style.width.%]="progress()"></div></div>
-        <span class="dim">The views fill in as slices arrive.</span>
+        <span class="dim">{{ 'mpr.streamHint' | t }}</span>
       </div>
     }
     <div class="grid" [class.busy]="state() !== 'ready'">
@@ -91,7 +142,7 @@ const BLENDS: readonly { id: MprBlend; label: string; hint: string }[] = [
       @if (state() === 'loading') {
         <div class="veil">
           <div class="spin" aria-hidden="true"></div>
-          <div>Building the volume… {{ progress() }}%</div>
+          <div>{{ 'mpr.building' | t: { pct: progress() } }}</div>
           <div class="track"><div [style.width.%]="progress()"></div></div>
         </div>
       }
@@ -101,8 +152,8 @@ const BLENDS: readonly { id: MprBlend; label: string; hint: string }[] = [
     </div>
 
     <footer class="hint">
-      <span><b>Left</b> crosshairs</span><span><b>Right</b> window / level</span><span><b>Wheel</b> scroll</span><span><b>Middle</b> pan</span><span><b>Ctrl + left</b> zoom</span>
-      <span class="grow"></span><span>Drag a line's centre to move, its end to rotate; 3D: drag to rotate.</span>
+      <span><b>{{ 'mpr.keyLeft' | t }}</b> {{ 'mpr.doCrosshairs' | t }}</span><span><b>{{ 'mpr.keyRight' | t }}</b> {{ 'mpr.doWindow' | t }}</span><span><b>{{ 'mpr.keyWheel' | t }}</b> {{ 'mpr.doScroll' | t }}</span><span><b>{{ 'mpr.keyMiddle' | t }}</b> {{ 'mpr.doPan' | t }}</span><span><b>{{ 'mpr.keyCtrlLeft' | t }}</b> {{ 'mpr.doZoom' | t }}</span>
+      <span class="grow"></span><span>{{ 'mpr.dragHint' | t }}</span>
     </footer>
   `,
   styles: [`
@@ -126,6 +177,16 @@ const BLENDS: readonly { id: MprBlend; label: string; hint: string }[] = [
     .chipbtn.on { background: linear-gradient(135deg, #3d8fd8, #7a5cff); border-color: #78b6ea; color: #fff; box-shadow: 0 0 8px rgba(102, 176, 240, .4); }
     .chipbtn.exit:hover { background: #d9534f; border-color: #ff8a86; }
 
+    .chipbtn.small { padding: 2px 8px; font-size: 11px; }
+    .fusebar { display: flex; align-items: center; gap: 10px; padding: 4px 10px; background: #2f2f31; border-bottom: 1px solid #000; flex-wrap: wrap; color: var(--pp-text); }
+    .fusebar .gl { border-radius: 3px; background: #7a3b2a; color: #ffd9c9; padding: 2px 7px; font-weight: 600; }
+    .fname { color: #cfd0d4; max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sl { display: inline-flex; align-items: center; gap: 6px; color: var(--pp-text-dim); font-size: 11px; }
+    .sl input[type=range] { width: 110px; accent-color: var(--pp-accent); }
+    .sl output { min-width: 42px; color: var(--pp-text); font-variant-numeric: tabular-nums; }
+    .ferr { display: inline-flex; align-items: center; gap: 6px; color: #ffd0ce; }
+    .ferr pp-icon { color: var(--pp-danger); }
+    .fload { color: #b9d6f2; }
     .grid { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 2px; background: #1a1a1c; }
     .grid.busy .pane { opacity: .35; }
     .pane { position: relative; min-width: 0; min-height: 0; background: #000; overflow: hidden; border-top: 2px solid var(--pc, #3d8fd8); transition: opacity .2s; }
@@ -154,9 +215,15 @@ const BLENDS: readonly { id: MprBlend; label: string; hint: string }[] = [
 export class MprComponent implements OnDestroy {
   readonly series = input.required<ViewSeries>();
   readonly closed = output<void>();
+  /** Functional series (PET) that can be fused onto `series`, best first; empty when there is none to offer. */
+  readonly overlays = input<ViewSeries[]>([]);
+  /** Fuse the best overlay as soon as the planes are up (opened from the PET series). */
+  readonly fuse = input(false);
 
   readonly ai = inject(AiFindings);
   private readonly prefs = inject(PrefsService);
+  private readonly messages = inject(MessageService);
+  private readonly i18n = inject(I18nService);
 
   private readonly paneEls = viewChild.required<ElementRef<HTMLElement>>('pane');
   private readonly volEl = viewChild.required<ElementRef<HTMLElement>>('vol');
@@ -172,8 +239,26 @@ export class MprComponent implements OnDestroy {
   readonly error = signal('');
   readonly preset = signal('');
   readonly presets = computed(() => VR_PRESETS.filter((p) => p.modalities.includes(this.series().modality)));
-  readonly presetLabel = computed(() => this.presets().find((p) => p.id === this.preset())?.label ?? this.presets()[0]?.label ?? '');
+  readonly presetLabel = computed(() => {
+    const p = this.presets().find((x) => x.id === this.preset()) ?? this.presets()[0];
+    return p ? this.i18n.t(p.labelKey) : '';
+  });
   readonly windows = computed(() => this.prefs.prefs().wl.filter((w) => w.modality === this.series().modality || w.modality === '*'));
+
+  // Fusion
+  readonly colormaps = FUSION_COLORMAPS;
+  readonly fusion = signal<'off' | 'loading' | 'ready' | 'error'>('off');
+  readonly fusionProgress = signal(0);
+  readonly fusionError = signal('');
+  readonly overlaySeries = signal<ViewSeries | null>(null);
+  readonly colormap = signal(DEFAULT_FUSION_COLORMAP);
+  readonly opacity = signal(DEFAULT_FUSION_OPACITY);
+  private readonly overlayWindow = signal<{ center: number; width: number; min: number; max: number } | null>(null);
+  /** Window sliders of the overlay: bounded by its voxel values. Null until they have arrived. */
+  readonly petWindow = computed(() => {
+    const w = this.overlayWindow();
+    return w ? { ...w, step: Math.max((w.max - w.min) / 200, 1e-6) } : null;
+  });
 
   private controller: MprController | null = null;
   private layers: { layer: MaskLayer; el: HTMLElement; off: () => void }[] = [];
@@ -187,7 +272,7 @@ export class MprComponent implements OnDestroy {
     const host = this.paneEls().nativeElement.parentElement?.parentElement;
     const panes = new Map<MprPlane, HTMLElement>();
     host?.querySelectorAll<HTMLElement>('.cs[data-plane]').forEach((el) => panes.set(el.dataset['plane'] as MprPlane, el));
-    if (panes.size !== 3) { this.fail('The views could not be created.'); return; }
+    if (panes.size !== 3) { this.fail(this.i18n.t('mpr.errViews')); return; }
     const c = new MprController({ axial: panes.get('axial') as HTMLElement, coronal: panes.get('coronal') as HTMLElement, sagittal: panes.get('sagittal') as HTMLElement, volume: this.volEl().nativeElement });
     this.controller = c;
     this.preset.set(this.presets()[0]?.id ?? '');
@@ -195,9 +280,21 @@ export class MprComponent implements OnDestroy {
       await c.start(this.series(), (done, total) => this.progress.set(total ? Math.round((done / total) * 100) : 0));
       this.state.set('ready');
       this.attachMasks(panes);
+      if (this.fuse() && this.overlays().length) await this.enableFusion(this.overlays()[0]);
     } catch (e) {
-      this.fail(e instanceof Error && e.message ? e.message : 'The volume could not be built.');
+      this.fail(this.reason(e, 'mpr.errVolume'));
     }
+  }
+
+  /** Text for a failure: our own translated errors say what went wrong; anything else is logged and gets the generic message. */
+  private reason(e: unknown, fallback: TranslationKey): string {
+    if (!(e instanceof I18nError)) console.warn('MPR:', e);
+    return this.i18n.errorText(e, fallback);
+  }
+
+  /** A label that is either a dictionary key or literal text (a thickness such as "5 mm"). */
+  labelOf(label: string): string {
+    return label in EN ? this.i18n.t(label as TranslationKey) : label;
   }
 
   private fail(message: string): void {
@@ -253,6 +350,112 @@ export class MprComponent implements OnDestroy {
   reset(): void {
     this.slab.set(1);
     this.controller?.reset();
+    this.syncOverlayWindow();
+  }
+
+  // ── Fusion ────────────────────────────────────────────────────────────────
+  toggleFusion(): void {
+    if (this.fusion() !== 'off') { this.disableFusion(); return; }
+    const first = this.overlays()[0];
+    if (first && this.state() === 'ready') void this.enableFusion(first);
+  }
+
+  chooseOverlay(e: Event): void {
+    const o = this.overlays().find((x) => x.key === (e.target as HTMLSelectElement).value);
+    if (o && o.key !== this.overlaySeries()?.key) void this.enableFusion(o);
+  }
+
+  /** Loads `overlay` over the planes, after checking that the two series can be fused and fit in memory. */
+  private async enableFusion(overlay: ViewSeries): Promise<void> {
+    const c = this.controller;
+    if (!c) return;
+    this.overlaySeries.set(overlay);
+    this.overlayWindow.set(null);
+    this.fusionError.set('');
+    const check = checkFusion(this.series(), overlay, this.i18n.t);
+    if (!check.ok) { this.failFusion(check.message); return; }
+    if (check.sizeMb > FUSION_CONFIRM_MB && !(await this.messages.confirm(this.i18n.t('fusion.confirm', { mb: check.sizeMb }), this.i18n.t('fusion.confirmTitle'), this.i18n.t('fusion.continue')))) {
+      this.disableFusion();
+      return;
+    }
+    this.fusion.set('loading');
+    this.fusionProgress.set(0);
+    try {
+      await c.addOverlay(
+        overlay,
+        { colormap: this.colormap(), opacity: this.opacity() },
+        (done, total) => {
+          this.fusionProgress.set(total ? Math.round((done / total) * 100) : 0);
+          if (total && done >= total && this.fusion() === 'loading') this.fusion.set('ready');
+        },
+        (r) => this.overlayReady(r),
+      );
+    } catch (e) {
+      this.failFusion(this.reason(e, 'fusion.setupFail'));
+    }
+  }
+
+  private overlayReady(r: OverlayReady): void {
+    this.overlayWindow.set({ ...rangeToWindow(r.range), min: r.data.lower, max: r.data.upper });
+    this.fusionProgress.set(100);
+    this.fusion.set('ready');
+  }
+
+  private failFusion(message: string): void {
+    this.controller?.removeOverlay();
+    this.fusionError.set(message);
+    this.overlayWindow.set(null);
+    this.fusion.set('error');
+  }
+
+  private disableFusion(): void {
+    this.controller?.removeOverlay();
+    this.overlaySeries.set(null);
+    this.overlayWindow.set(null);
+    this.fusionError.set('');
+    this.fusion.set('off');
+  }
+
+  setOpacity(e: Event): void {
+    const v = Number((e.target as HTMLInputElement).value) / 100;
+    if (!Number.isFinite(v)) return;
+    this.opacity.set(Math.min(1, Math.max(0, v)));
+    this.controller?.setOverlayStyle({ opacity: this.opacity() });
+  }
+
+  setColormap(e: Event): void {
+    const id = (e.target as HTMLSelectElement).value;
+    if (!FUSION_COLORMAPS.some((c) => c.id === id)) return;
+    this.colormap.set(id);
+    this.controller?.setOverlayStyle({ colormap: id });
+  }
+
+  setOverlayLevel(e: Event): void {
+    const w = this.overlayWindow();
+    const v = Number((e.target as HTMLInputElement).value);
+    if (w && Number.isFinite(v)) this.applyOverlayWindow({ ...w, center: v });
+  }
+
+  setOverlayWidth(e: Event): void {
+    const w = this.overlayWindow();
+    const v = Number((e.target as HTMLInputElement).value);
+    if (w && Number.isFinite(v) && v > 0) this.applyOverlayWindow({ ...w, width: v });
+  }
+
+  private applyOverlayWindow(w: { center: number; width: number; min: number; max: number }): void {
+    this.overlayWindow.set(w);
+    this.controller?.setOverlayWindow(w.center, w.width);
+  }
+
+  resetOverlayWindow(): void {
+    this.controller?.resetOverlayWindow();
+    this.syncOverlayWindow();
+  }
+
+  private syncOverlayWindow(): void {
+    const r = this.controller?.overlayWindow();
+    const w = this.overlayWindow();
+    if (r && w) this.overlayWindow.set({ ...w, ...rangeToWindow(r) });
   }
 
   ngOnDestroy(): void {

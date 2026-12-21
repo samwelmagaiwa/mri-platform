@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
   Department, DownloadTicket, FhirOrder, HisWorklistPage, ModalityCount,
-  ResearchExportRequest, ReportTemplate,
+  ResearchExportRequest, ReportPhrase, ReportTemplate, TemplateSection,
   ShareLink, StudyDetail, StudyPriority, StudySummary, StudyWorklist
 } from '../models/study.model';
 
@@ -121,12 +121,38 @@ export class ReportTemplateService {
     return this.http.get<ReportTemplate[]>(this.base, { params: p });
   }
 
-  create(req: { name: string; modality?: string; body: string }): Observable<ReportTemplate> {
+  /** Send `sections` for a structured template (the server derives `body`), or only `body` for a flat one. */
+  create(req: { name: string; modality?: string; body?: string; sections?: TemplateSection[] }): Observable<ReportTemplate> {
     return this.http.post<ReportTemplate>(this.base, req);
   }
 
-  update(id: string, req: { name: string; modality?: string; body: string }): Observable<ReportTemplate> {
+  update(id: string, req: { name: string; modality?: string; body?: string; sections?: TemplateSection[] }): Observable<ReportTemplate> {
     return this.http.put<ReportTemplate>(`${this.base}/${id}`, req);
+  }
+
+  delete(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/${id}`);
+  }
+}
+
+// ── Report phrases (macros) ───────────────────────────────────────────────────
+@Injectable({ providedIn: 'root' })
+export class ReportPhraseService {
+  private readonly http = inject(HttpClient);
+  private readonly base = '/api/v1/report-phrases';
+
+  list(modality?: string): Observable<ReportPhrase[]> {
+    let p = new HttpParams();
+    if (modality) p = p.set('modality', modality);
+    return this.http.get<ReportPhrase[]>(this.base, { params: p });
+  }
+
+  create(req: { shortcut: string; text: string; modality?: string | null; region?: string | null }): Observable<ReportPhrase> {
+    return this.http.post<ReportPhrase>(this.base, req);
+  }
+
+  update(id: string, req: { shortcut: string; text: string; modality?: string | null; region?: string | null }): Observable<ReportPhrase> {
+    return this.http.put<ReportPhrase>(`${this.base}/${id}`, req);
   }
 
   delete(id: string): Observable<void> {

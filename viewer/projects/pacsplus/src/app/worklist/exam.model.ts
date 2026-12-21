@@ -1,4 +1,5 @@
 import type { StudyStatus, StudySummary } from '@mri/core/models/study.model';
+import type { TranslationKey } from '../core/i18n/en';
 import { formatDicomDate, formatDicomTime, formatPersonName } from '../core/dicom-json';
 
 export type ExamRow = StudySummary;
@@ -15,25 +16,30 @@ export function reportState(status: StudyStatus): ReportState {
   }
 }
 
+/** Dictionary key of each report state's display text (the state itself stays English: it is a CSS hook, not text). */
+export const REPORT_STATE_KEY: Readonly<Record<ReportState, TranslationKey>> = {
+  Unread: 'wl.stateUnread', Reading: 'wl.stateReading', Confirmed: 'wl.stateConfirmed', Failed: 'wl.stateFailed',
+};
+
 /** Server-side status filter for each choice of the Report filter. */
-export const REPORT_FILTERS: ReadonlyArray<{ label: string; statuses: string }> = [
-  { label: 'Unread', statuses: 'PROCESSING,RECEIVED,ASSIGNED' },
-  { label: 'Reading', statuses: 'IN_PROGRESS,IN_REVIEW,ANALYSIS_PENDING,PENDING_REVIEW' },
-  { label: 'Confirmed', statuses: 'REPORTED' },
-  { label: 'Failed', statuses: 'FAILED' },
+export const REPORT_FILTERS: ReadonlyArray<{ state: ReportState; statuses: string }> = [
+  { state: 'Unread', statuses: 'PROCESSING,RECEIVED,ASSIGNED' },
+  { state: 'Reading', statuses: 'IN_PROGRESS,IN_REVIEW,ANALYSIS_PENDING,PENDING_REVIEW' },
+  { state: 'Confirmed', statuses: 'REPORTED' },
+  { state: 'Failed', statuses: 'FAILED' },
 ];
 
 export const MODALITIES = ['CR', 'CT', 'DX', 'MG', 'MR', 'NM', 'OT', 'PT', 'RF', 'US', 'XA'];
 
-export const SORT_FIELDS: ReadonlyArray<{ label: string; field: string }> = [
-  { label: 'Study Date', field: 'receivedAt' },
-  { label: 'Patient ID', field: 'patientId' },
-  { label: 'Patient Name', field: 'patientName' },
-  { label: 'Modality', field: 'modality' },
-  { label: 'Study Desc', field: 'description' },
-  { label: 'Report', field: 'status' },
-  { label: 'Priority', field: 'priority' },
-  { label: '#Series', field: 'seriesCount' },
+export const SORT_FIELDS: ReadonlyArray<{ label: TranslationKey; field: string }> = [
+  { label: 'wl.colStudyDate', field: 'receivedAt' },
+  { label: 'wl.colPatientId', field: 'patientId' },
+  { label: 'wl.colPatientName', field: 'patientName' },
+  { label: 'wl.colModality', field: 'modality' },
+  { label: 'wl.colStudyDesc', field: 'description' },
+  { label: 'wl.colReport', field: 'status' },
+  { label: 'wl.colPriority', field: 'priority' },
+  { label: 'wl.colSeries', field: 'seriesCount' },
 ];
 
 export function displayName(row: ExamRow): string {

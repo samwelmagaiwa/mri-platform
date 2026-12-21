@@ -11,38 +11,42 @@ import { CorrectionService } from '../core/correction.service';
 import { DicomWebService } from '../core/dicomweb.service';
 import { Tag, str, formatPersonName } from '../core/dicom-json';
 import { displayName, displayDateTime } from './exam.model';
+import { I18nService } from '../core/i18n/i18n.service';
+import { TPipe } from '../core/i18n/t.pipe';
+import type { TranslationKey } from '../core/i18n/en';
 
 export interface ExamDialogData { exam: StudySummary; serverUrl?: string | null }
 
-function apiError(e: unknown, fallback: string): string {
+/** The server's own message when it sent one (backend text, not translated), else the translated fallback. */
+function apiError(e: unknown, i18n: I18nService, fallback: TranslationKey): string {
   const err = e as HttpErrorResponse;
   const msg = (err?.error as { error?: string; message?: string } | undefined);
-  return msg?.error ?? msg?.message ?? (err?.status === 403 ? 'You are not allowed to do this.' : fallback);
+  return msg?.error ?? msg?.message ?? (err?.status === 403 ? i18n.t('msg.forbidden') : i18n.t(fallback));
 }
 
 // ── Send to DICOM Storage SCP ────────────────────────────────────────────────
 @Component({
   selector: 'pp-send-scp-dialog',
   standalone: true,
-  imports: [FormsModule, DialogFrameComponent],
+  imports: [FormsModule, DialogFrameComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.Default,
   template: `
-    <pp-dialog-frame title="Send To DICOM Storage SCP" (closed)="ref.close()">
+    <pp-dialog-frame [title]="'xd.scpTitle' | t" (closed)="ref.close()">
       <div class="info">{{ name(data.exam) }} – {{ data.exam.description }}</div>
-      @if (loading()) { <div>Loading destinations…</div> }
-      @else if (!nodes().length) { <div class="warn">No DICOM destination is registered. Add one in DICOM Nodes (web portal).</div> }
+      @if (loading()) { <div>{{ 'xd.scpLoading' | t }}</div> }
+      @else if (!nodes().length) { <div class="warn">{{ 'xd.scpNone' | t }}</div> }
       @else {
-        <label>Destination
+        <label>{{ 'xd.scpDestination' | t }}
           <select class="pp-select wide" [(ngModel)]="node">
             @for (n of nodes(); track n.name) { <option [value]="n.name">{{ n.name }} ({{ n.aet }} &#64; {{ n.host }}:{{ n.port }})</option> }
           </select>
         </label>
       }
       @if (error()) { <div class="err" role="alert">{{ error() }}</div> }
-      @if (done()) { <div class="ok">Send queued. Delivery continues in the background.</div> }
+      @if (done()) { <div class="ok">{{ 'xd.scpQueued' | t }}</div> }
       <ng-container footer>
-        <button class="pp-btn" (click)="ref.close()">Close</button>
-        <button class="pp-btn primary" [disabled]="!node || busy() || done()" (click)="send()">Send</button>
+        <button class="pp-btn" (click)="ref.close()">{{ 'common.close' | t }}</button>
+        <button class="pp-btn primary" [disabled]="!node || busy() || done()" (click)="send()">{{ 'common.send' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
   styles: [`.info { margin-bottom: 10px; color: var(--pp-text-dim); } label { display: flex; flex-direction: column; gap: 3px; min-width: 380px; } .wide { width: 100%; }
@@ -50,6 +54,7 @@ function apiError(e: unknown, fallback: string): string {
 })
 export class SendScpDialogComponent implements OnInit {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);
+  private readonly i18n = inject(I18nService);
   readonly ref = inject<DialogRef<void>>(DialogRef);
   private readonly http = inject(HttpClient);
   private readonly studies = inject(StudyService);
@@ -64,7 +69,7 @@ export class SendScpDialogComponent implements OnInit {
   ngOnInit(): void {
     this.http.get<DicomNode[]>('/api/v1/dicom-nodes').subscribe({
       next: (n) => { this.nodes.set(n); this.node = n[0]?.name ?? ''; this.loading.set(false); },
-      error: (e) => { this.error.set(apiError(e, 'Could not load destinations.')); this.loading.set(false); },
+      error: (e) => { this.error.set(apiError(e, this.i18n, 'xd.apiFallbackLoad')); this.loading.set(false); },
     });
   }
 
@@ -72,7 +77,7 @@ export class SendScpDialogComponent implements OnInit {
     this.busy.set(true);
     this.studies.sendStudy(this.data.exam.id, this.node).subscribe({
       next: () => { this.busy.set(false); this.done.set(true); },
-      error: (e) => { this.busy.set(false); this.error.set(apiError(e, 'Send failed.')); },
+      error: (e) => { this.busy.set(false); this.error.set(apiError(e, this.i18n, 'xd.scpFail')); },
     });
   }
 }
@@ -81,27 +86,27 @@ export class SendScpDialogComponent implements OnInit {
 @Component({
   selector: 'pp-modify-exam-dialog',
   standalone: true,
-  imports: [FormsModule, DialogFrameComponent],
+  imports: [FormsModule, DialogFrameComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.Default,
   template: `
-    <pp-dialog-frame title="Modify Exam" (closed)="ref.close(false)">
+    <pp-dialog-frame [title]="'xd.modifyTitle' | t" (closed)="ref.close(false)">
       <div class="grid">
-        <label>Patient ID<input class="pp-input" [(ngModel)]="f.patientId" maxlength="64" /></label>
-        <label>Family name<input class="pp-input" [(ngModel)]="f.familyName" maxlength="100" /></label>
-        <label>Given name<input class="pp-input" [(ngModel)]="f.givenName" maxlength="100" /></label>
-        <label>Birth date<input class="pp-input" type="date" [(ngModel)]="f.birthDate" /></label>
-        <label>Sex
+        <label>{{ 'xd.patientId' | t }}<input class="pp-input" [(ngModel)]="f.patientId" maxlength="64" /></label>
+        <label>{{ 'xd.familyName' | t }}<input class="pp-input" [(ngModel)]="f.familyName" maxlength="100" /></label>
+        <label>{{ 'xd.givenName' | t }}<input class="pp-input" [(ngModel)]="f.givenName" maxlength="100" /></label>
+        <label>{{ 'xd.birthDate' | t }}<input class="pp-input" type="date" [(ngModel)]="f.birthDate" /></label>
+        <label>{{ 'xd.sex' | t }}
           <select class="pp-select" [(ngModel)]="f.sex"><option value="">—</option><option value="M">M</option><option value="F">F</option><option value="O">O</option></select>
         </label>
-        <label class="full">Reason (kept in the correction history, min 10 characters)
+        <label class="full">{{ 'xd.reasonHistory' | t }}
           <input class="pp-input" [(ngModel)]="f.reason" maxlength="500" />
         </label>
       </div>
-      <p class="note">Rewrites the patient on every image of the exam. Refused if the report is signed or AI analysis is running.</p>
+      <p class="note">{{ 'xd.modifyNote' | t }}</p>
       @if (error()) { <div class="err" role="alert">{{ error() }}</div> }
       <ng-container footer>
-        <button class="pp-btn" (click)="ref.close(false)">Cancel</button>
-        <button class="pp-btn primary" [disabled]="busy() || !valid()" (click)="apply()">Update</button>
+        <button class="pp-btn" (click)="ref.close(false)">{{ 'common.cancel' | t }}</button>
+        <button class="pp-btn primary" [disabled]="busy() || !valid()" (click)="apply()">{{ 'common.update' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
   styles: [`.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-width: 460px; } label { display: flex; flex-direction: column; gap: 3px; } .full { grid-column: 1 / -1; }
@@ -109,6 +114,7 @@ export class SendScpDialogComponent implements OnInit {
 })
 export class ModifyExamDialogComponent implements OnInit {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);
+  private readonly i18n = inject(I18nService);
   readonly ref = inject<DialogRef<boolean>>(DialogRef);
   private readonly corrections = inject(CorrectionService);
   private readonly dicomweb = inject(DicomWebService);
@@ -144,7 +150,7 @@ export class ModifyExamDialogComponent implements OnInit {
       birthDate: this.f.birthDate || null, sex: this.f.sex || null, reason: this.f.reason.trim(),
     }).subscribe({
       next: () => this.ref.close(true),
-      error: (e) => { this.busy.set(false); this.error.set(apiError(e, 'The correction could not be applied.')); },
+      error: (e) => { this.busy.set(false); this.error.set(apiError(e, this.i18n, 'xd.modifyFail')); },
     });
   }
 }
@@ -153,26 +159,26 @@ export class ModifyExamDialogComponent implements OnInit {
 @Component({
   selector: 'pp-merge-exam-dialog',
   standalone: true,
-  imports: [FormsModule, DialogFrameComponent],
+  imports: [FormsModule, DialogFrameComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.Default,
   template: `
-    <pp-dialog-frame title="Merge Exam" (closed)="ref.close(false)">
-      <div class="info">Merge into: {{ name(data.exam) }} – {{ data.exam.description }} ({{ when(data.exam.receivedAt) }})</div>
-      @if (loading()) { <div>Loading the patient's other exams…</div> }
-      @else if (!candidates().length) { <div class="warn">This patient has no other exam to merge.</div> }
+    <pp-dialog-frame [title]="'xd.mergeTitle' | t" (closed)="ref.close(false)">
+      <div class="info">{{ 'xd.mergeInto' | t: { name: name(data.exam), description: data.exam.description ?? '', date: when(data.exam.receivedAt) } }}</div>
+      @if (loading()) { <div>{{ 'xd.mergeLoading' | t }}</div> }
+      @else if (!candidates().length) { <div class="warn">{{ 'xd.mergeNone' | t }}</div> }
       @else {
-        <label>Move all series of this exam into the one above
+        <label>{{ 'xd.mergeMove' | t }}
           <select class="pp-select wide" [(ngModel)]="sourceId">
-            @for (c of candidates(); track c.id) { <option [value]="c.id">{{ when(c.receivedAt) }} · {{ c.modality }} · {{ c.description }} ({{ c.seriesCount }} series)</option> }
+            @for (c of candidates(); track c.id) { <option [value]="c.id">{{ 'xd.mergeOption' | t: { date: when(c.receivedAt), modality: c.modality ?? '', description: c.description ?? '', count: c.seriesCount } }}</option> }
           </select>
         </label>
-        <label>Reason (min 10 characters)<input class="pp-input wide" [(ngModel)]="reason" maxlength="500" /></label>
+        <label>{{ 'msg.reasonMin' | t }}<input class="pp-input wide" [(ngModel)]="reason" maxlength="500" /></label>
       }
-      <p class="note">The source exam is retired. Refused if either exam has a signed report or the source has any report.</p>
+      <p class="note">{{ 'xd.mergeNote' | t }}</p>
       @if (error()) { <div class="err" role="alert">{{ error() }}</div> }
       <ng-container footer>
-        <button class="pp-btn" (click)="ref.close(false)">Cancel</button>
-        <button class="pp-btn primary danger" [disabled]="busy() || !sourceId || reason.trim().length < 10" (click)="merge()">Merge</button>
+        <button class="pp-btn" (click)="ref.close(false)">{{ 'common.cancel' | t }}</button>
+        <button class="pp-btn primary danger" [disabled]="busy() || !sourceId || reason.trim().length < 10" (click)="merge()">{{ 'xd.mergeBtn' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
   styles: [`label { display: flex; flex-direction: column; gap: 3px; min-width: 460px; margin-top: 8px; } .wide { width: 100%; } .info { color: var(--pp-text-dim); }
@@ -180,6 +186,7 @@ export class ModifyExamDialogComponent implements OnInit {
 })
 export class MergeExamDialogComponent implements OnInit {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);
+  private readonly i18n = inject(I18nService);
   readonly ref = inject<DialogRef<boolean>>(DialogRef);
   private readonly studies = inject(StudyService);
   private readonly corrections = inject(CorrectionService);
@@ -200,7 +207,7 @@ export class MergeExamDialogComponent implements OnInit {
         this.sourceId = this.candidates()[0]?.id ?? '';
         this.loading.set(false);
       },
-      error: (e) => { this.error.set(apiError(e, 'Could not load exams.')); this.loading.set(false); },
+      error: (e) => { this.error.set(apiError(e, this.i18n, 'xd.mergeLoadFail')); this.loading.set(false); },
     });
   }
 
@@ -208,7 +215,7 @@ export class MergeExamDialogComponent implements OnInit {
     this.busy.set(true);
     this.corrections.merge(this.data.exam.id, this.sourceId, this.reason.trim()).subscribe({
       next: () => this.ref.close(true),
-      error: (e) => { this.busy.set(false); this.error.set(apiError(e, 'The merge could not be applied.')); },
+      error: (e) => { this.busy.set(false); this.error.set(apiError(e, this.i18n, 'xd.mergeFail')); },
     });
   }
 }
@@ -217,26 +224,26 @@ export class MergeExamDialogComponent implements OnInit {
 @Component({
   selector: 'pp-split-exam-dialog',
   standalone: true,
-  imports: [FormsModule, DialogFrameComponent],
+  imports: [FormsModule, DialogFrameComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.Default,
   template: `
-    <pp-dialog-frame title="Split Exam" (closed)="ref.close(false)">
+    <pp-dialog-frame [title]="'xd.splitTitle' | t" (closed)="ref.close(false)">
       <div class="info">{{ name(data.exam) }} – {{ data.exam.description }}</div>
-      @if (loading()) { <div>Loading series…</div> }
+      @if (loading()) { <div>{{ 'xd.splitLoading' | t }}</div> }
       @else {
-        <div class="list" role="group" aria-label="Series to move into a new exam">
+        <div class="list" role="group" [attr.aria-label]="'xd.splitAria' | t">
           @for (s of detail()?.series ?? []; track s.id) {
             <label class="row"><input type="checkbox" [checked]="chosen().has(s.id)" (change)="toggle(s.id)" />
-              <span class="n">{{ s.seriesNumber }}</span><span class="d">{{ s.description || '(no description)' }}</span><span class="c">{{ s.imageCount }} img</span></label>
+              <span class="n">{{ s.seriesNumber }}</span><span class="d">{{ s.description || ('common.noDescription' | t) }}</span><span class="c">{{ 'xd.splitImg' | t: { n: s.imageCount } }}</span></label>
           }
         </div>
-        <label class="reason">Reason (min 10 characters)<input class="pp-input" [(ngModel)]="reason" maxlength="500" /></label>
+        <label class="reason">{{ 'msg.reasonMin' | t }}<input class="pp-input" [(ngModel)]="reason" maxlength="500" /></label>
       }
-      <p class="note">The chosen series move into a new exam that appears on the worklist. At least one series must stay.</p>
+      <p class="note">{{ 'xd.splitNote' | t }}</p>
       @if (error()) { <div class="err" role="alert">{{ error() }}</div> }
       <ng-container footer>
         <button class="pp-btn" (click)="ref.close(false)">Cancel</button>
-        <button class="pp-btn primary" [disabled]="busy() || !chosen().size || reason.trim().length < 10" (click)="split()">Split</button>
+        <button class="pp-btn primary" [disabled]="busy() || !chosen().size || reason.trim().length < 10" (click)="split()">{{ 'xd.splitBtn' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
   styles: [`.list { min-width: 460px; max-height: 260px; overflow: auto; background: var(--pp-bg-input); border: 1px solid #1c1c1e; margin: 8px 0; }
@@ -245,6 +252,7 @@ export class MergeExamDialogComponent implements OnInit {
 })
 export class SplitExamDialogComponent implements OnInit {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);
+  private readonly i18n = inject(I18nService);
   readonly ref = inject<DialogRef<boolean>>(DialogRef);
   private readonly studies = inject(StudyService);
   private readonly corrections = inject(CorrectionService);
@@ -259,7 +267,7 @@ export class SplitExamDialogComponent implements OnInit {
   ngOnInit(): void {
     this.studies.getStudy(this.data.exam.id).subscribe({
       next: (d) => { this.detail.set(d); this.loading.set(false); },
-      error: (e) => { this.error.set(apiError(e, 'Could not load the exam.')); this.loading.set(false); },
+      error: (e) => { this.error.set(apiError(e, this.i18n, 'xd.splitLoadFail')); this.loading.set(false); },
     });
   }
 
@@ -271,7 +279,7 @@ export class SplitExamDialogComponent implements OnInit {
     this.busy.set(true);
     this.corrections.split(this.data.exam.id, [...this.chosen()], this.reason.trim()).subscribe({
       next: () => this.ref.close(true),
-      error: (e) => { this.busy.set(false); this.error.set(apiError(e, 'The split could not be applied.')); },
+      error: (e) => { this.busy.set(false); this.error.set(apiError(e, this.i18n, 'xd.splitFail')); },
     });
   }
 }
@@ -280,27 +288,27 @@ export class SplitExamDialogComponent implements OnInit {
 @Component({
   selector: 'pp-merge-patient-dialog',
   standalone: true,
-  imports: [FormsModule, DialogFrameComponent],
+  imports: [FormsModule, DialogFrameComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.Default,
   template: `
-    <pp-dialog-frame title="Merge Patient" (closed)="ref.close(false)">
-      <div class="info">This exam: {{ data.exam.patientId }} {{ name(data.exam) }}</div>
-      <label>Find the patient to merge into (ID or name)
-        <div class="find"><input class="pp-input" [(ngModel)]="query" (keydown.enter)="search()" /><button class="pp-btn" (click)="search()">Search</button></div>
+    <pp-dialog-frame [title]="'xd.mpTitle' | t" (closed)="ref.close(false)">
+      <div class="info">{{ 'xd.mpThisExam' | t: { id: data.exam.patientId ?? '', name: name(data.exam) } }}</div>
+      <label>{{ 'xd.mpFind' | t }}
+        <div class="find"><input class="pp-input" [(ngModel)]="query" (keydown.enter)="search()" /><button class="pp-btn" (click)="search()">{{ 'common.search' | t }}</button></div>
       </label>
       @if (results().length) {
-        <div class="list" role="listbox" aria-label="Matching patients">
+        <div class="list" role="listbox" [attr.aria-label]="'xd.mpResultsAria' | t">
           @for (p of results(); track p.id) {
             <div class="row" role="option" [class.sel]="target()?.id === p.id" [attr.aria-selected]="target()?.id === p.id" (click)="target.set(p)">{{ p.id }} · {{ p.name }}</div>
           }
         </div>
-      } @else if (searched()) { <div class="warn">No other patient found.</div> }
-      <label>Reason (min 10 characters)<input class="pp-input wide" [(ngModel)]="reason" maxlength="500" /></label>
-      <p class="note">Rewrites this exam's patient ID and name to the chosen patient's. Refused if the report is signed.</p>
+      } @else if (searched()) { <div class="warn">{{ 'xd.mpNone' | t }}</div> }
+      <label>{{ 'msg.reasonMin' | t }}<input class="pp-input wide" [(ngModel)]="reason" maxlength="500" /></label>
+      <p class="note">{{ 'xd.mpNote' | t }}</p>
       @if (error()) { <div class="err" role="alert">{{ error() }}</div> }
       <ng-container footer>
         <button class="pp-btn" (click)="ref.close(false)">Cancel</button>
-        <button class="pp-btn primary" [disabled]="busy() || !target() || reason.trim().length < 10" (click)="merge()">Merge</button>
+        <button class="pp-btn primary" [disabled]="busy() || !target() || reason.trim().length < 10" (click)="merge()">{{ 'xd.mergeBtn' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
   styles: [`label { display: flex; flex-direction: column; gap: 3px; min-width: 460px; margin-top: 8px; } .find { display: flex; gap: 6px; } .find .pp-input { flex: 1; } .wide { width: 100%; }
@@ -309,6 +317,7 @@ export class SplitExamDialogComponent implements OnInit {
 })
 export class MergePatientDialogComponent {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);
+  private readonly i18n = inject(I18nService);
   readonly ref = inject<DialogRef<boolean>>(DialogRef);
   private readonly studies = inject(StudyService);
   private readonly corrections = inject(CorrectionService);
@@ -335,7 +344,7 @@ export class MergePatientDialogComponent {
         this.results.set([...seen.values()]);
         this.searched.set(true);
       },
-      error: (e) => this.error.set(apiError(e, 'Search failed.')),
+      error: (e) => this.error.set(apiError(e, this.i18n, 'xd.mpSearchFail')),
     });
   }
 
@@ -355,7 +364,7 @@ export class MergePatientDialogComponent {
         sex: ['M', 'F', 'O'].includes(sex) ? sex : null, reason: this.reason.trim(),
       }).subscribe({
         next: () => this.ref.close(true),
-        error: (e) => { this.busy.set(false); this.error.set(apiError(e, 'The merge could not be applied.')); },
+        error: (e) => { this.busy.set(false); this.error.set(apiError(e, this.i18n, 'xd.mergeFail')); },
       });
     });
   }
@@ -365,27 +374,28 @@ export class MergePatientDialogComponent {
 @Component({
   selector: 'pp-refer-dialog',
   standalone: true,
-  imports: [DialogFrameComponent],
+  imports: [DialogFrameComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.Default,
   template: `
-    <pp-dialog-frame title="Refer To" (closed)="ref.close()">
+    <pp-dialog-frame [title]="'xd.referTitle' | t" (closed)="ref.close()">
       <div class="info">{{ name(data.exam) }} – {{ data.exam.description }}</div>
-      @if (!link()) { <p>Create a time-limited, revocable link the referring clinician can open without a PACS account.</p> }
+      @if (!link()) { <p>{{ 'xd.referIntro' | t }}</p> }
       @else {
-        <input class="pp-input wide" readonly [value]="link()" (focus)="$any($event.target).select()" aria-label="Share link" />
-        <p class="note">Expires {{ expires() }}. Revoke it any time in the web portal (Share Links).</p>
+        <input class="pp-input wide" readonly [value]="link()" (focus)="$any($event.target).select()" [attr.aria-label]="'xd.referAria' | t" />
+        <p class="note">{{ 'xd.referExpires' | t: { when: expires() } }}</p>
       }
       @if (error()) { <div class="err" role="alert">{{ error() }}</div> }
       <ng-container footer>
-        <button class="pp-btn" (click)="ref.close()">Close</button>
-        @if (!link()) { <button class="pp-btn primary" [disabled]="busy()" (click)="create()">Create link</button> }
-        @else { <button class="pp-btn primary" (click)="copy()">{{ copied() ? 'Copied' : 'Copy' }}</button> }
+        <button class="pp-btn" (click)="ref.close()">{{ 'common.close' | t }}</button>
+        @if (!link()) { <button class="pp-btn primary" [disabled]="busy()" (click)="create()">{{ 'xd.referCreate' | t }}</button> }
+        @else { <button class="pp-btn primary" (click)="copy()">{{ copied() ? ('common.copied' | t) : ('common.copy' | t) }}</button> }
       </ng-container>
     </pp-dialog-frame>`,
   styles: [`.wide { width: 440px; } .info, .note { color: var(--pp-text-dim); } p { max-width: 440px; line-height: 1.4; } .err { color: #ff8e8a; }`],
 })
 export class ReferDialogComponent {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);
+  private readonly i18n = inject(I18nService);
   readonly ref = inject<DialogRef<void>>(DialogRef);
   private readonly studies = inject(StudyService);
   readonly link = signal('');
@@ -404,7 +414,7 @@ export class ReferDialogComponent {
         this.expires.set(displayDateTime(l.expiresAt));
         this.busy.set(false);
       },
-      error: (e) => { this.busy.set(false); this.error.set(apiError(e, 'Could not create the link.')); },
+      error: (e) => { this.busy.set(false); this.error.set(apiError(e, this.i18n, 'xd.referFail')); },
     });
   }
 
@@ -418,15 +428,15 @@ export class ReferDialogComponent {
 @Component({
   selector: 'pp-matching-exam-dialog',
   standalone: true,
-  imports: [DialogFrameComponent],
+  imports: [DialogFrameComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.Default,
   template: `
-    <pp-dialog-frame title="Matching Exam" (closed)="ref.close(false)">
+    <pp-dialog-frame [title]="'xd.matchTitle' | t" (closed)="ref.close(false)">
       <div class="info">{{ name(data.exam) }} – {{ data.exam.description }}</div>
-      @if (loading()) { <div>Loading pending orders…</div> }
-      @else if (!orders().length) { <div class="warn">There are no pending orders to match.</div> }
+      @if (loading()) { <div>{{ 'xd.matchLoading' | t }}</div> }
+      @else if (!orders().length) { <div class="warn">{{ 'xd.matchNone' | t }}</div> }
       @else {
-        <div class="list" role="listbox" aria-label="Pending orders">
+        <div class="list" role="listbox" [attr.aria-label]="'xd.matchAria' | t">
           @for (o of orders(); track o.id) {
             <div class="row" role="option" [class.sel]="picked() === o.id" [attr.aria-selected]="picked() === o.id" (click)="picked.set(o.id)">
               {{ o.accessionNumber || o.fhirRequestId }} · {{ o.patientName }} · {{ o.modality }} · {{ o.requester }}
@@ -436,8 +446,8 @@ export class ReferDialogComponent {
       }
       @if (error()) { <div class="err" role="alert">{{ error() }}</div> }
       <ng-container footer>
-        <button class="pp-btn" (click)="ref.close(false)">Cancel</button>
-        <button class="pp-btn primary" [disabled]="!picked() || busy()" (click)="match()">Match</button>
+        <button class="pp-btn" (click)="ref.close(false)">{{ 'common.cancel' | t }}</button>
+        <button class="pp-btn primary" [disabled]="!picked() || busy()" (click)="match()">{{ 'xd.matchBtn' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
   styles: [`.list { min-width: 480px; max-height: 220px; overflow: auto; background: var(--pp-bg-input); border: 1px solid #1c1c1e; margin-top: 8px; } .row { padding: 3px 6px; } .row:hover { background: var(--pp-bg-hover); } .row.sel { background: var(--pp-accent); }
@@ -445,6 +455,7 @@ export class ReferDialogComponent {
 })
 export class MatchingExamDialogComponent implements OnInit {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);
+  private readonly i18n = inject(I18nService);
   readonly ref = inject<DialogRef<boolean>>(DialogRef);
   private readonly fhir = inject(FhirOrderService);
   readonly orders = signal<FhirOrder[]>([]);
@@ -457,7 +468,7 @@ export class MatchingExamDialogComponent implements OnInit {
   ngOnInit(): void {
     this.fhir.listPending().subscribe({
       next: (o) => { this.orders.set(o); this.loading.set(false); },
-      error: (e) => { this.error.set(apiError(e, 'Could not load orders.')); this.loading.set(false); },
+      error: (e) => { this.error.set(apiError(e, this.i18n, 'xd.matchLoadFail')); this.loading.set(false); },
     });
   }
 
@@ -465,7 +476,7 @@ export class MatchingExamDialogComponent implements OnInit {
     this.busy.set(true);
     this.fhir.match(this.picked(), this.data.exam.id).subscribe({
       next: () => this.ref.close(true),
-      error: (e) => { this.busy.set(false); this.error.set(apiError(e, 'Matching failed.')); },
+      error: (e) => { this.busy.set(false); this.error.set(apiError(e, this.i18n, 'xd.matchFail')); },
     });
   }
 }

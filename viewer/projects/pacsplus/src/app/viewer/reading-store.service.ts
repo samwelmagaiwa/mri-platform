@@ -4,6 +4,7 @@ import { MonoTypeOperatorFunction, firstValueFrom, retry, timer } from 'rxjs';
 import { Tag, isValidUid, num, str } from '../core/dicom-json';
 import { DicomWebService } from '../core/dicomweb.service';
 import { buildStowRequest, parseMultipart, stowSucceeded } from '../core/stow';
+import { I18nError } from '../core/i18n/i18n.service';
 import { DocKind, MAX_DOC_BYTES, seriesDescription } from './reading-docs';
 
 /** One stored document: where it lives and which write it is (higher `version` = newer). */
@@ -67,8 +68,8 @@ export class ReadingStore {
 
   /** Sends one DICOM Part 10 instance with STOW-RS; throws unless the server reports it stored. */
   async store(studyUid: string, bytes: Uint8Array): Promise<void> {
-    if (!isValidUid(studyUid)) throw new Error('Invalid study UID.');
-    if (bytes.byteLength === 0 || bytes.byteLength > MAX_DOC_BYTES) throw new Error('The document has an invalid size.');
+    if (!isValidUid(studyUid)) throw new I18nError('err.invalidStudyUid');
+    if (bytes.byteLength === 0 || bytes.byteLength > MAX_DOC_BYTES) throw new I18nError('err.docSize');
     const req = buildStowRequest([bytes]);
     // HttpClient JSON-encodes typed arrays, so hand it the raw bytes as an ArrayBuffer.
     const raw = req.body.buffer.slice(req.body.byteOffset, req.body.byteOffset + req.body.byteLength) as ArrayBuffer;
@@ -76,7 +77,7 @@ export class ReadingStore {
       headers: new HttpHeaders({ 'Content-Type': req.contentType, Accept: 'application/dicom+json' }),
       responseType: 'json',
     }));
-    if (!stowSucceeded(res)) throw new Error('The server did not accept the document.');
+    if (!stowSucceeded(res)) throw new I18nError('err.docRejected');
   }
 
   private async userSeries(studyUid: string, kind: DocKind, username: string): Promise<string[]> {
@@ -93,9 +94,9 @@ export class ReadingStore {
       observe: 'response',
     }).pipe(retryTransient()));
     const body = res.body;
-    if (!body || body.byteLength > MAX_DOC_BYTES * 2) throw new Error('The stored document is missing or too large.');
+    if (!body || body.byteLength > MAX_DOC_BYTES * 2) throw new I18nError('err.docMissing');
     const parts = parseMultipart(new Uint8Array(body), res.headers.get('Content-Type'), MAX_DOC_BYTES);
-    if (parts.length !== 1) throw new Error('The server returned an unexpected number of documents.');
+    if (parts.length !== 1) throw new I18nError('err.docCount');
     return parts[0];
   }
 }

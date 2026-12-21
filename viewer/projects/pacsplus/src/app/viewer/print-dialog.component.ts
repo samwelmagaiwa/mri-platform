@@ -4,6 +4,8 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { DialogFrameComponent } from '../ui/dialog-frame.component';
 import { DesktopBridge } from '../core/desktop-bridge.service';
 import { composeSheet } from './print-sheet';
+import { I18nService } from '../core/i18n/i18n.service';
+import { TPipe } from '../core/i18n/t.pipe';
 
 export interface PrintDialogData {
   stage: HTMLElement;
@@ -13,30 +15,30 @@ export interface PrintDialogData {
 @Component({
   selector: 'pp-print-dialog',
   standalone: true,
-  imports: [FormsModule, DialogFrameComponent],
+  imports: [FormsModule, DialogFrameComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.Default,
   template: `
-    <pp-dialog-frame title="Print" (closed)="ref.close()">
+    <pp-dialog-frame [title]="'pr.title' | t" (closed)="ref.close()">
       <div class="wrap">
         <div class="opts">
-          <label for="ori">Orientation</label>
+          <label for="ori">{{ 'pr.orientation' | t }}</label>
           <select id="ori" class="pp-select" [ngModel]="landscape()" (ngModelChange)="landscape.set($event === true || $event === 'true')">
-            <option [ngValue]="true">Landscape</option>
-            <option [ngValue]="false">Portrait</option>
+            <option [ngValue]="true">{{ 'pr.landscape' | t }}</option>
+            <option [ngValue]="false">{{ 'pr.portrait' | t }}</option>
           </select>
-          <label class="chk"><input type="checkbox" [ngModel]="overlay()" (ngModelChange)="setOverlay($event)" /> Patient and image information</label>
-          <p class="hint">Prints what is on screen: every tile with its annotations and AI findings. The printer's own dialog follows.</p>
+          <label class="chk"><input type="checkbox" [ngModel]="overlay()" (ngModelChange)="setOverlay($event)" /> {{ 'pr.overlay' | t }}</label>
+          <p class="hint">{{ 'pr.hint' | t }}</p>
         </div>
         <div class="page" [class.land]="landscape()" [class.port]="!landscape()">
-          @if (preview(); as src) { <img [src]="src" alt="Print preview" /> }
-          @else if (failed()) { <span class="msg">Nothing to print.</span> }
-          @else { <span class="msg">Preparing preview…</span> }
+          @if (preview(); as src) { <img [src]="src" [alt]="'pr.previewAlt' | t" /> }
+          @else if (failed()) { <span class="msg">{{ 'pr.nothing' | t }}</span> }
+          @else { <span class="msg">{{ 'pr.preparing' | t }}</span> }
         </div>
       </div>
       <ng-container footer>
         <span class="err" role="alert">{{ error() }}</span>
-        <button type="button" class="pp-btn" (click)="ref.close()">Cancel</button>
-        <button type="button" class="pp-btn primary" [disabled]="!preview() || busy()" (click)="print()">Print…</button>
+        <button type="button" class="pp-btn" (click)="ref.close()">{{ 'common.cancel' | t }}</button>
+        <button type="button" class="pp-btn primary" [disabled]="!preview() || busy()" (click)="print()">{{ 'pr.print' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
   styles: [`
@@ -57,6 +59,7 @@ export class PrintDialogComponent implements OnInit {
   readonly ref = inject<DialogRef<void>>(DialogRef);
   private readonly data = inject<PrintDialogData>(DIALOG_DATA);
   private readonly bridge = inject(DesktopBridge);
+  private readonly i18n = inject(I18nService);
 
   readonly landscape = signal(true);
   readonly overlay = signal(true);
@@ -91,7 +94,7 @@ export class PrintDialogComponent implements OnInit {
       await this.bridge.printImage(url, this.landscape());
       this.ref.close();
     } catch {
-      this.error.set('The page could not be sent to the printer.');
+      this.error.set(this.i18n.t('pr.fail'));
     } finally {
       this.busy.set(false);
     }

@@ -73,12 +73,36 @@ export interface ShareLink {
   revokedAt?: string | null;
 }
 
+export type TemplateSectionKind = 'CLINICAL' | 'TECHNIQUE' | 'COMPARISON' | 'FINDINGS' | 'IMPRESSION' | 'OTHER';
+
+/** One section of a structured report template. */
+export interface TemplateSection {
+  key: string;
+  title: string;
+  kind: TemplateSectionKind;
+  text: string;
+}
+
 export interface ReportTemplate {
   id: string;
   name: string;
   modality: string | null;
+  /** Flat text of the whole template; always present (legacy clients use only this). */
   body: string;
+  /** Structured form; null/absent for a legacy flat template. */
+  sections?: TemplateSection[] | null;
+  systemDefault?: boolean;
   createdAt: string;
+  updatedAt: string;
+}
+
+/** A reusable standard sentence; typing `.shortcut` + Tab in the report expands it. */
+export interface ReportPhrase {
+  id: string;
+  shortcut: string;
+  text: string;
+  modality: string | null;
+  region: string | null;
   updatedAt: string;
 }
 

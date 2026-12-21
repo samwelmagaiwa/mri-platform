@@ -10,6 +10,7 @@ import { PrefsService } from '../core/prefs.service';
 import { Macro, MacroStep, OverlayPrefs } from '../core/prefs.model';
 import { parseDicomDir } from '../core/dicomdir';
 import { MessageService } from '../ui/messages.service';
+import { I18nError, I18nService } from '../core/i18n/i18n.service';
 import { PreferencesDialogComponent } from '../ui/preferences-dialog.component';
 import { SendScpDialogComponent } from '../worklist/exam-dialogs.component';
 import { ExamLoader } from './exam-loader.service';
@@ -19,6 +20,7 @@ import { chooseOpening } from './hanging-protocol';
 import { LayoutSpec, SINGLE, clampLayout, compareLayout, slotCount } from './layout';
 import { Slot, ViewerEngine } from './viewer-engine';
 import { TOOL_BY_ID } from './tools';
+import { baseFor, overlayCandidates } from './mpr/fusion';
 import { checkMpr } from './mpr/mpr-eligibility';
 import { PrintDialogComponent } from './print-dialog.component';
 import {
@@ -43,6 +45,7 @@ export class ViewerCommands {
   private readonly bridge = inject(DesktopBridge);
   private readonly auth = inject(PpAuthService);
   private readonly messages = inject(MessageService);
+  private readonly i18n = inject(I18nService);
   private readonly dialog = inject(Dialog);
   private readonly loader = inject(ExamLoader);
   private readonly studies = inject(StudyService);
@@ -57,6 +60,9 @@ export class ViewerCommands {
   readonly floatingList = signal(false);
   /** The series shown reformatted (MPR / 3D) over the stage, or null. */
   readonly mprSeries = signal<ViewSeries | null>(null);
+  /** Functional series (PET) that can be fused onto `mprSeries`, the one of the active tile first; and whether to fuse at once. */
+  readonly mprOverlays = signal<ViewSeries[]>([]);
+  readonly mprFuse = signal(false);
   private conferenceFolder: string | null = null;
 
   // ── Opening exams ─────────────────────────────────────────────────────────
@@ -73,13 +79,13 @@ export class ViewerCommands {
       if (exams.length === 1 && (mode === 'compare' || mode === 'new-old')) {
         const prior = await this.findPrior(exams[0]);
         if (prior) exams.push(await this.loader.loadStudy(prior));
-        else void this.messages.alert('This patient has no earlier exam to compare with.');
+        else void this.messages.alert(this.i18n.t('vc.noPrior'));
       }
       this.engine.setExams(exams, 0);
       await this.reading.restore(exams); // the user's saved annotations and key images (a failure never blocks reading)
       this.arrange(mode);
     } catch (e) {
-      this.error.set(e instanceof Error ? e.message : 'The exam could not be opened.');
+      this.error.set(e instanceof I18nError ? this.i18n.t(e.key, e.params) : e instanceof Error && e.message ? e.message : this.i18n.t('vc.openFail'));
     } finally {
       this.loading.set(false);
     }
@@ -87,12 +93,30 @@ export class ViewerCommands {
 
   /** Reformats the series of the active tile, after checking that it can be and that the memory it needs is acceptable. */
   private async openMpr(): Promise<void> {
-    const series = this.engine.slots()[this.engine.activeSlot()]?.series ?? null;
-    const check = checkMpr(series);
+    const active = this.engine.slots()[this.engine.activeSlot()]?.series ?? null;
+    const { series, overlays, fuse } = this.fusionPlan(active);
+    const check = checkMpr(series, this.i18n.t);
     if (!check.ok || !series) { await this.messages.alert(check.message, 'MPR / 3D'); return; }
-    if (check.sizeMb > 600 && !(await this.messages.confirm(`This series needs about ${check.sizeMb} MB of memory as a volume. Continue?`, 'MPR / 3D', 'Continue'))) return;
+    if (check.sizeMb > 600 && !(await this.messages.confirm(this.i18n.t('vc.mprMemory', { mb: check.sizeMb }), 'MPR / 3D', this.i18n.t('common.continue')))) return;
     if (check.message) this.engine.message.set(check.message);
+    this.mprOverlays.set(overlays);
+    this.mprFuse.set(fuse);
     this.mprSeries.set(series);
+  }
+
+  /**
+   * What to reformat for the active tile. A PET tile is reformatted as its CT with the PET fused on top, and a CT / MR
+   * tile gets the PET of its exam on offer; both only when the series share a frame of reference. A PET with no usable
+   * CT is reformatted on its own.
+   */
+  private fusionPlan(active: ViewSeries | null): { series: ViewSeries | null; overlays: ViewSeries[]; fuse: boolean } {
+    if (!active) return { series: null, overlays: [], fuse: false };
+    const all = this.engine.exams().find((e) => e.key === active.examKey)?.series ?? [];
+    const base = baseFor(active, all);
+    if (base && checkMpr(base).ok) {
+      return { series: base, overlays: [active, ...overlayCandidates(base, all).filter((s) => s.key !== active.key)], fuse: true };
+    }
+    return { series: active, overlays: overlayCandidates(active, all), fuse: false };
   }
 
   async openLocal(handleId: string, studyUids: string[]): Promise<void> {
@@ -101,16 +125,16 @@ export class ViewerCommands {
     try {
       const listing = await this.bridge.listFolder(handleId);
       const dir = listing.files.filter((f) => /(^|\/)dicomdir$/i.test(f.relPath)).sort((a, b) => a.relPath.split('/').length - b.relPath.split('/').length)[0];
-      if (!dir) throw new Error('No DICOMDIR was found on this disc.');
+      if (!dir) throw new I18nError('vc.noDicomdir');
       const base = dir.relPath.includes('/') ? dir.relPath.slice(0, dir.relPath.lastIndexOf('/')) : '';
       const patients = parseDicomDir(new Uint8Array(await this.bridge.readFile(handleId, dir.relPath)), base);
       const exams: ViewExam[] = [];
       for (const p of patients) for (const s of p.studies) if (studyUids.includes(s.uid)) exams.push(this.loader.loadLocalStudy(handleId, p, s));
-      if (!exams.length) throw new Error('The selected exams are not on this disc.');
+      if (!exams.length) throw new I18nError('vc.notOnDisc');
       this.engine.setExams(exams, 0);
       this.arrange('normal');
     } catch (e) {
-      this.error.set(e instanceof Error ? e.message : 'The disc could not be read.');
+      this.error.set(e instanceof I18nError ? this.i18n.t(e.key, e.params) : this.i18n.t('vc.discFail'));
     } finally {
       this.loading.set(false);
     }
@@ -131,7 +155,7 @@ export class ViewerCommands {
     if (mode === 'key-image') {
       const ks = this.engine.keyImageSeries(exams[0]);
       if (ks) { this.engine.setCustom(SINGLE, [{ series: ks, first: 0 }]); return; }
-      void this.messages.alert('This exam has no key images yet. Mark images with the KeyImage tool.');
+      void this.messages.alert(this.i18n.t('vc.noKeyImages'));
     }
     if (exams.length > 1) {
       // New | Old: the newest exam first (left), the earlier one to its right.
@@ -150,6 +174,7 @@ export class ViewerCommands {
     if (!opening) { this.engine.setLayout(this.engine.hangingFor(exam)); return; }
     this.engine.setCustom(opening.layout, opening.slots);
     if (opening.lungWindow) this.applyLungWindow();
+    if (opening.fusion) this.engine.message.set(this.i18n.t('vc.fusionAvailable'));
   }
 
   private applyLungWindow(): void {
@@ -162,7 +187,7 @@ export class ViewerCommands {
   /** One column per exam, `perExam` series rows each (Compare Exam). */
   compare(perExam: number, reverse = false): void {
     let exams = this.engine.exams();
-    if (exams.length < 2) { void this.messages.alert('Open two exams (use Open Exam ( Compare Exams ) in the worklist).'); return; }
+    if (exams.length < 2) { void this.messages.alert(this.i18n.t('vc.needTwo')); return; }
     if (reverse) exams = [...exams].sort((a, b) => a.studyDate.localeCompare(b.studyDate));
     const cols = Math.min(4, exams.length);
     const rows = Math.max(1, Math.min(3, perExam));
@@ -282,7 +307,7 @@ export class ViewerCommands {
       case 'view.toolbar': this.toggleOverlay('toolbar'); break;
       case 'view.status': this.toggleOverlay('statusBar'); break;
       case 'mpr.open': await this.openMpr(); break;
-      case 'mpr.close': this.mprSeries.set(null); break;
+      case 'mpr.close': this.mprSeries.set(null); this.mprOverlays.set([]); this.mprFuse.set(false); break;
       case 'view.floating': this.floatingList.update((v) => !v); break;
       case 'view.fullscreen': this.fullscreen.set(await this.bridge.setFullScreen(!this.fullscreen())); break;
       case 'view.resetwindow': await this.bridge.setFullScreen(false); this.fullscreen.set(false); break;
@@ -312,13 +337,13 @@ export class ViewerCommands {
       case 'file.close':
       case 'exam.close': if (await this.reading.confirmClose()) await this.bridge.closeWindow(); break;
       case 'exam.worklist': await this.bridge.openWorklist(); break;
-      case 'file.logoff': if (await this.messages.confirm('Sign out of the PACS?', 'Log off', 'Sign out')) this.auth.logout(); break;
-      case 'file.exit': if (await this.messages.confirm('Exit the PACS client?', 'Exit', 'Exit')) await this.bridge.quit(); break;
+      case 'file.logoff': if (await this.messages.confirm(this.i18n.t('msg.signOutQ'), this.i18n.t('msg.logOff'), this.i18n.t('msg.signOut'))) this.auth.logout(); break;
+      case 'file.exit': if (await this.messages.confirm(this.i18n.t('msg.exitQ'), this.i18n.t('msg.exit'), this.i18n.t('msg.exit'))) await this.bridge.quit(); break;
       // Options & macros
       case 'opt.prefs': this.dialog.open(PreferencesDialogComponent, { hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop' }); break;
       case 'opt.toolbar': this.dialog.open(ToolbarConfigDialogComponent, { hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop' }); break;
       case 'opt.conference': await this.chooseConference(); break;
-      case 'opt.about': await this.messages.alert(`MNH PACS viewer\nVersion ${this.bridge.info()?.version ?? ''}\nServer: ${this.bridge.info()?.serverUrl ?? ''}\n\nNot a substitute for the certified diagnostic workstation configuration of your department.`, 'About'); break;
+      case 'opt.about': await this.messages.alert(this.i18n.t('vc.aboutBody', { version: this.bridge.info()?.version ?? '', server: this.bridge.info()?.serverUrl ?? '' }), this.i18n.t('common.about')); break;
       case 'macro.edit': this.openMacros(); break;
       case 'macro.record': this.startMacro(); break;
       case 'macro.stop': await this.stopMacro(); break;
@@ -336,16 +361,16 @@ export class ViewerCommands {
   }
 
   private async arbitraryRotate(): Promise<void> {
-    const v = await this.messages.prompt('Rotation angle in degrees (clockwise, -360 to 360):', 'Arbitrary Rotate', '15');
+    const v = await this.messages.prompt(this.i18n.t('vc.rotatePrompt'), this.i18n.t('m.rotateArb').replace(/\.\.\.$/, ''), '15');
     if (v === null) return;
     const deg = Number(v);
-    if (!Number.isFinite(deg) || Math.abs(deg) > 360) { await this.messages.alert('Enter a number between -360 and 360.'); return; }
+    if (!Number.isFinite(deg) || Math.abs(deg) > 360) { await this.messages.alert(this.i18n.t('vc.rotateRange')); return; }
     this.engine.rotateBy(deg);
   }
 
   private toggleRealSize(): void {
     if (!this.engine.realSize() && !this.prefs.prefs().realSizePitchMm) {
-      void this.messages.alert('Set up Real Size first: View ▸ Real Size Display Setting…').then(() => void this.exec('view.realsize-setup'));
+      void this.messages.alert(this.i18n.t('vc.realSizeFirst')).then(() => void this.exec('view.realsize-setup'));
       return;
     }
     this.engine.setRealSize(!this.engine.realSize());
@@ -373,7 +398,7 @@ export class ViewerCommands {
   private popupKeyImages(): void {
     const exam = this.engine.activeExam();
     const ks = exam ? this.engine.keyImageSeries(exam) : null;
-    if (!ks) { void this.messages.alert('This exam has no key images yet.'); return; }
+    if (!ks) { void this.messages.alert(this.i18n.t('vc.noKeyShort')); return; }
     this.engine.setCustom(SINGLE, [{ series: ks, first: 0 }]);
   }
 
@@ -387,7 +412,7 @@ export class ViewerCommands {
   private async copyImage(): Promise<void> {
     const c = this.engine.activeCanvas();
     if (!c) return;
-    try { await this.bridge.clipboardWriteImage(c.toDataURL('image/png')); } catch { await this.messages.alert('The image could not be copied.'); }
+    try { await this.bridge.clipboardWriteImage(c.toDataURL('image/png')); } catch { await this.messages.alert(this.i18n.t('vc.copyFail')); }
   }
 
   private async saveImage(): Promise<void> {
@@ -400,19 +425,19 @@ export class ViewerCommands {
 
   private async exportExam(): Promise<void> {
     const exam = this.engine.activeExam();
-    if (!exam?.studyId) { await this.messages.alert('Only exams from the PACS server can be exported as an archive.'); return; }
+    if (!exam?.studyId) { await this.messages.alert(this.i18n.t('vc.exportOnlyServer')); return; }
     try {
       const ticket = await firstValueFrom(this.studies.studyDownloadTicket(exam.studyId, 'DICOMDIR'));
       const url = new URL(ticket.url, location.origin);
       await this.bridge.downloadApiFile(url.pathname + url.search, `${exam.patientId.replace(/[^\w.-]/g, '_') || 'exam'}-${exam.studyId.slice(0, 8)}.zip`);
     } catch {
-      await this.messages.alert('The exam could not be exported. You may not have permission to download images.');
+      await this.messages.alert(this.i18n.t('vc.exportFail'));
     }
   }
 
   private sendScp(): void {
     const exam = this.engine.activeExam();
-    if (!exam?.studyId) { void this.messages.alert('Only exams from the PACS server can be sent.'); return; }
+    if (!exam?.studyId) { void this.messages.alert(this.i18n.t('vc.sendOnlyServer')); return; }
     this.dialog.open(SendScpDialogComponent, {
       data: { exam: { id: exam.studyId, patientId: exam.patientId, patientName: exam.patientName, description: exam.description }, serverUrl: this.bridge.info()?.serverUrl },
       hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop',
@@ -421,7 +446,7 @@ export class ViewerCommands {
 
   private async chooseConference(): Promise<void> {
     const picked = await this.bridge.pickFolder('conference');
-    if (picked) { this.conferenceFolder = picked.handleId; await this.messages.alert(`Conference folder: ${picked.name}`); }
+    if (picked) { this.conferenceFolder = picked.handleId; await this.messages.alert(this.i18n.t('vc.conference', { name: picked.name })); }
   }
 
   get conference(): string | null { return this.conferenceFolder; }
@@ -433,8 +458,8 @@ export class ViewerCommands {
 
   private async stopMacro(): Promise<void> {
     const steps = this.engine.stopRecording().slice(0, MAX_MACRO_STEPS);
-    if (!steps.length) { await this.messages.alert('Nothing was recorded.'); return; }
-    const name = await this.messages.prompt('Name of the new macro:', 'Record Macro', `Macro ${this.prefs.prefs().macros.length + 1}`);
+    if (!steps.length) { await this.messages.alert(this.i18n.t('vc.nothingRecorded')); return; }
+    const name = await this.messages.prompt(this.i18n.t('vc.macroNamePrompt'), this.i18n.t('mc.recordTitle'), this.i18n.t('vc.macroDefault', { n: this.prefs.prefs().macros.length + 1 }));
     if (name === null || !name.trim()) return;
     const macro: Macro = { id: `m-${Math.random().toString(36).slice(2, 10)}`, name: name.trim().slice(0, 40), steps };
     this.prefs.patch({ macros: [...this.prefs.prefs().macros, macro] });

@@ -1,5 +1,6 @@
 import { SINGLE, LayoutSpec } from './layout';
 import { ViewExam, ViewSeries } from './exam.model';
+import { overlayCandidates } from './mpr/fusion';
 
 /**
  * The layout an exam opens in, chosen by modality and body part — the same rules as the MNH OHIF
@@ -12,7 +13,8 @@ import { ViewExam, ViewSeries } from './exam.model';
  * Differences from OHIF, because this viewer has no volume rendering yet:
  *  - chest CT: OHIF shows axial / sagittal / coronal / 3D (2×2); here one axial stack in the lung window
  *    (OHIF's own fallback stage for studies that cannot be reformatted);
- *  - PET/CT: OHIF shows CT | fusion | PET; here CT | PET side by side, without fusion.
+ *  - PET/CT: OHIF shows CT | fusion | PET; here CT | PET side by side (the stacks cannot blend two series). The fused
+ *    view is the MPR / 3D window, which `Opening.fusion` tells the caller is available for this pair.
  * Priors are not looked up automatically, as in OHIF, where a prior appears only when it is in the URL.
  */
 
@@ -24,6 +26,8 @@ export interface Opening {
   slots: OpeningSlot[];
   /** Apply the lung window to the first slot. */
   lungWindow: boolean;
+  /** PET/CT only: the opening CT and PET share a frame of reference, so they can be fused in MPR / 3D. */
+  fusion?: boolean;
 }
 
 const CHEST = /chest|thorax|thoracic|lung|pulmo/i;
@@ -58,9 +62,11 @@ export function chooseOpening(exam: ViewExam): Opening | null {
   if (mods.has('PT') && mods.has('CT')) {
     const ct = largest(withImages(exam, 'CT'));
     const pets = withImages(exam, 'PT');
-    const pet = largest(pets.filter((s) => !/uncorrected/i.test(s.description))) ?? largest(pets);
+    // A PET that can be fused onto the CT (same frame of reference) is preferred to one that cannot.
+    const fusable = ct ? overlayCandidates(ct, pets)[0] : undefined;
+    const pet = fusable ?? largest(pets.filter((s) => !/uncorrected/i.test(s.description))) ?? largest(pets);
     if (ct && pet) {
-      return { protocol: 'pet-ct', layout: ROW2, slots: [{ series: ct, first: middle(ct) }, { series: pet, first: middle(pet) }], lungWindow: false };
+      return { protocol: 'pet-ct', layout: ROW2, slots: [{ series: ct, first: middle(ct) }, { series: pet, first: middle(pet) }], lungWindow: false, fusion: !!fusable };
     }
   }
 

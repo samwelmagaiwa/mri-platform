@@ -2,11 +2,15 @@ import { Injectable, effect, inject, signal } from '@angular/core';
 import { DEFAULT_PREFS, LEGACY_HANGING_JSON } from './prefs.defaults';
 import { Prefs } from './prefs.model';
 import { PpAuthService } from './auth/pp-auth.service';
+import { I18nService } from './i18n/i18n.service';
+import { isLang } from './i18n/translate';
+import { sanitizeSectionOrder } from '../worklist/section-order';
 
 /** Loads/saves per-user preferences in localStorage and keeps every open window in sync. */
 @Injectable({ providedIn: 'root' })
 export class PrefsService {
   private readonly auth = inject(PpAuthService);
+  private readonly i18n = inject(I18nService);
   readonly prefs = signal<Prefs>(structuredClone(DEFAULT_PREFS));
   private loadedFor: string | null = null;
 
@@ -17,6 +21,12 @@ export class PrefsService {
         this.loadedFor = user;
         this.prefs.set(user ? this.read(user) : structuredClone(DEFAULT_PREFS));
       }
+    }, { allowSignalWrites: true });
+
+    // The signed-in user's chosen language drives the interface; signing out leaves the last one in place.
+    effect(() => {
+      const lang = this.prefs().language;
+      if (this.loadedFor && isLang(lang)) this.i18n.setLang(lang);
     }, { allowSignalWrites: true });
 
     window.addEventListener('storage', (e) => {
@@ -30,7 +40,9 @@ export class PrefsService {
   }
 
   resetAll(): void {
-    this.prefs.set(structuredClone(DEFAULT_PREFS));
+    // Presets go back to their defaults; the language is a personal choice, not a preset, and stays.
+    const { language, worklistOrder } = this.prefs();
+    this.prefs.set({ ...structuredClone(DEFAULT_PREFS), ...(language ? { language } : {}), ...(worklistOrder ? { worklistOrder } : {}) });
     this.save();
   }
 
@@ -51,6 +63,8 @@ export class PrefsService {
       if (!raw) return base;
       const stored = JSON.parse(raw) as Partial<Prefs>;
       const merged = { ...base, ...stored, overlay: { ...base.overlay, ...(stored.overlay ?? {}) } };
+      if (merged.worklistOrder !== undefined) merged.worklistOrder = sanitizeSectionOrder(merged.worklistOrder);
+      if (!isLang(merged.language)) delete merged.language; // stored values are untrusted: only a known language is kept
       // Hanging presets that were never edited still hold the first release's defaults: move them to the current ones.
       if (JSON.stringify(stored.hanging) === LEGACY_HANGING_JSON) merged.hanging = base.hanging;
       return merged;

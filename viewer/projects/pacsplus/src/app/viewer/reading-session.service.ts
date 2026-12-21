@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { data as dcm } from '@dcmjs-org/dcmjs';
 import { PpAuthService } from '../core/auth/pp-auth.service';
 import { MessageService } from '../ui/messages.service';
+import { I18nError, I18nService } from '../core/i18n/i18n.service';
 import { ViewExam } from './exam.model';
 import {
   buildAnnotationDocument, buildKeyImageDocument, parseAnnotationDocument, parseKeyImageDocument, persistableTools,
@@ -27,6 +28,7 @@ export class ReadingSession {
   private readonly store = inject(ReadingStore);
   private readonly auth = inject(PpAuthService);
   private readonly messages = inject(MessageService);
+  private readonly i18n = inject(I18nService);
 
   private readonly baseline = new Map<string, Saved>();
   private readonly baselineVersion = signal(0);
@@ -81,22 +83,22 @@ export class ReadingSession {
           const parsed = parseAnnotationDocument(sr.bytes, exam);
           this.engine.restoreAnnotations(parsed.annotations);
           restoredAnn = parsed.annotations.length;
-          if (parsed.rejected) failures.push(`${parsed.rejected} stored annotation(s) were ignored because they are not valid for this exam`);
+          if (parsed.rejected) failures.push(this.i18n.t('rd.ignored', { n: parsed.rejected }));
         }
       } catch (e) {
-        failures.push(`annotations: ${e instanceof Error ? e.message : 'could not be read'}`);
+        failures.push(`${this.i18n.t('rd.partAnnotations')}: ${this.detail(e)}`);
       }
       try {
         const ko = await this.store.latest(exam.studyUid, 'ko', this.username());
         if (ko) this.engine.setKeyImages(exam, parseKeyImageDocument(ko.bytes, exam));
       } catch (e) {
-        failures.push(`key images: ${e instanceof Error ? e.message : 'could not be read'}`);
+        failures.push(`${this.i18n.t('rd.partKeyImages')}: ${this.detail(e)}`);
       }
       this.baseline.set(exam.key, this.signatures(exam));
       this.baselineVersion.update((v) => v + 1);
-      if (restoredAnn) this.status.set(`${restoredAnn} saved annotation${restoredAnn === 1 ? '' : 's'} loaded`);
+      if (restoredAnn) this.status.set(this.i18n.t('rd.loaded', { n: restoredAnn }));
     }
-    if (failures.length) this.status.set(`Saved reading data could not be fully loaded (${failures.join('; ')}).`);
+    if (failures.length) this.status.set(this.i18n.t('rd.loadFailed', { details: failures.join('; ') }));
   }
 
   // ── Save ──────────────────────────────────────────────────────────────────
@@ -108,7 +110,7 @@ export class ReadingSession {
 
   private async doSave(): Promise<boolean> {
     if (!this.auth.hasRole(...WRITE_ROLES)) {
-      await this.messages.alert('Your account may view exams but not save annotations or key images.', 'Save');
+      await this.messages.alert(this.i18n.t('rd.noWrite'), this.i18n.t('common.save'));
       return false;
     }
     this.saving.set(true);
@@ -124,7 +126,7 @@ export class ReadingSession {
             const series = await this.store.seriesFor(exam.studyUid, 'sr', this.username(), () => dcm.DicomMetaDictionary.uid());
             const doc = buildAnnotationDocument(exam, this.engine.annotationsOf(exam) as never, this.username(), series);
             await this.store.store(exam.studyUid, doc.bytes);
-            if (doc.skipped) notes += `${doc.skipped} drawing(s) of a kind that cannot be stored were not saved. `;
+            if (doc.skipped) notes += `${this.i18n.t('rd.skipped', { n: doc.skipped })} `;
           }
           if (base.keys !== now.keys) {
             const series = await this.store.seriesFor(exam.studyUid, 'ko', this.username(), () => dcm.DicomMetaDictionary.uid());
@@ -135,32 +137,39 @@ export class ReadingSession {
           this.baselineVersion.update((v) => v + 1);
         } catch (e) {
           ok = false;
-          await this.messages.alert(`${exam.patientName || exam.patientId || 'This exam'}: ${this.reason(e)}`, 'Save failed');
+          await this.messages.alert(`${exam.patientName || exam.patientId || this.i18n.t('rd.thisExam')}: ${this.reason(e)}`, this.i18n.t('rd.saveFailedTitle'));
         }
       }
     } finally {
       this.saving.set(false);
     }
-    this.status.set(ok ? `Saved ${new Date().toLocaleTimeString()}` : 'Not saved');
-    if (ok && notes) await this.messages.alert(notes.trim(), 'Save');
+    this.status.set(ok ? this.i18n.t('rd.saved', { time: new Date().toLocaleTimeString() }) : this.i18n.t('rd.notSaved'));
+    if (ok && notes) await this.messages.alert(notes.trim(), this.i18n.t('common.save'));
     return ok;
   }
 
   /** User-facing reason for a failed save; never exposes server internals. */
   private reason(e: unknown): string {
     const status = (e as { status?: number })?.status;
-    if (status === 401) return 'Your session has expired. Sign in again and retry.';
-    if (status === 403) return 'The server did not allow this account to store data.';
-    if (status === 413) return 'The server refused the document because it is too large.';
+    if (status === 401) return this.i18n.t('rd.r401');
+    if (status === 403) return this.i18n.t('rd.r403');
+    if (status === 413) return this.i18n.t('rd.r413');
+    if (e instanceof I18nError) return this.i18n.t(e.key, e.params);
     if (e instanceof Error && !status && !(e as { name?: string }).name?.includes('HttpError')) return e.message;
-    return 'The server could not store the data. Try again, and tell an administrator if it keeps failing.';
+    return this.i18n.t('rd.rGeneric');
+  }
+
+  /** Why loading stored data failed: our own translated errors, else the (technical) error text, else a generic phrase. */
+  private detail(e: unknown): string {
+    if (e instanceof I18nError) return this.i18n.t(e.key, e.params);
+    return e instanceof Error ? e.message : this.i18n.t('rd.couldNotRead');
   }
 
   /** Before the window closes: offers to save pending changes. Returns false when the user cancels the close. */
   async confirmClose(): Promise<boolean> {
     if (!this.dirty() || !this.auth.hasRole(...WRITE_ROLES)) return true;
-    const save = await this.messages.confirm('Save the annotations and key images you added to this exam?', 'Unsaved changes', 'Save');
+    const save = await this.messages.confirm(this.i18n.t('rd.confirmSave'), this.i18n.t('rd.unsavedTitle'), this.i18n.t('common.save'));
     if (save) return this.save();
-    return this.messages.confirm('Close without saving?', 'Unsaved changes', 'Close without saving', true);
+    return this.messages.confirm(this.i18n.t('rd.closeNoSaveQ'), this.i18n.t('rd.unsavedTitle'), this.i18n.t('rd.closeNoSave'), true);
   }
 }

@@ -7,7 +7,9 @@ import { PrefsService } from '../core/prefs.service';
 import { DEFAULT_TOOLBAR } from '../core/prefs.defaults';
 import { HangingPreset, HangingRow, LutPreset, Macro, SharpenPreset, WlPreset } from '../core/prefs.model';
 import { MODALITIES } from '../worklist/exam.model';
-import { TOOL_BY_ID, TOOLS } from './tools';
+import { TOOL_BY_ID, TOOLS, toolLabel } from './tools';
+import { I18nService } from '../core/i18n/i18n.service';
+import { TPipe } from '../core/i18n/t.pipe';
 import { TAG_NAMES } from './dicom-tags';
 import { ViewImage } from './exam.model';
 import { clampLayout } from './layout';
@@ -26,47 +28,47 @@ const TABLE_STYLES = `
 @Component({
   selector: 'pp-preset-editor-dialog',
   standalone: true,
-  imports: [FormsModule, DialogFrameComponent],
+  imports: [FormsModule, DialogFrameComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.Default,
   template: `
     <pp-dialog-frame [title]="title()" (closed)="ref.close()">
       <div class="box" style="min-width: 560px">
         @switch (kind) {
           @case ('wl') {
-            <table class="tbl"><thead><tr><th>Name</th><th style="width:70px">Modality</th><th style="width:80px">Center</th><th style="width:80px">Width</th></tr></thead>
+            <table class="tbl"><thead><tr><th>{{ 'common.name' | t }}</th><th style="width:70px">{{ 'pe.modality' | t }}</th><th style="width:80px">{{ 'pe.center' | t }}</th><th style="width:80px">{{ 'pe.width' | t }}</th></tr></thead>
               <tbody>@for (p of wl(); track p.id; let i = $index) {
                 <tr [class.sel]="sel() === i" (click)="sel.set(i)">
-                  <td><input class="pp-input" [(ngModel)]="p.name" maxlength="40" aria-label="Name" /></td>
-                  <td><select class="pp-select" [(ngModel)]="p.modality"><option value="*">Any</option>@for (m of modalities; track m) { <option [value]="m">{{ m }}</option> }</select></td>
-                  <td><input class="pp-input" type="number" [(ngModel)]="p.center" aria-label="Center" /></td>
-                  <td><input class="pp-input" type="number" min="1" [(ngModel)]="p.width" aria-label="Width" /></td>
+                  <td><input class="pp-input" [(ngModel)]="p.name" maxlength="40" [attr.aria-label]="'common.name' | t" /></td>
+                  <td><select class="pp-select" [(ngModel)]="p.modality"><option value="*">{{ 'common.any' | t }}</option>@for (m of modalities; track m) { <option [value]="m">{{ m }}</option> }</select></td>
+                  <td><input class="pp-input" type="number" [(ngModel)]="p.center" [attr.aria-label]="'pe.center' | t" /></td>
+                  <td><input class="pp-input" type="number" min="1" [(ngModel)]="p.width" [attr.aria-label]="'pe.width' | t" /></td>
                 </tr>}</tbody></table>
           }
           @case ('lut') {
-            <table class="tbl"><thead><tr><th>Name</th><th style="width:140px">Color map</th><th style="width:70px">Inverse</th></tr></thead>
+            <table class="tbl"><thead><tr><th>{{ 'common.name' | t }}</th><th style="width:140px">{{ 'pe.colormap' | t }}</th><th style="width:70px">{{ 'pe.inverse' | t }}</th></tr></thead>
               <tbody>@for (p of lut(); track p.id; let i = $index) {
                 <tr [class.sel]="sel() === i" (click)="sel.set(i)">
-                  <td><input class="pp-input" [(ngModel)]="p.name" maxlength="40" aria-label="Name" /></td>
+                  <td><input class="pp-input" [(ngModel)]="p.name" maxlength="40" [attr.aria-label]="'common.name' | t" /></td>
                   <td><select class="pp-select" [(ngModel)]="p.colormap">@for (c of colormaps; track c.v) { <option [value]="c.v">{{ c.l }}</option> }</select></td>
-                  <td><input type="checkbox" [(ngModel)]="p.invert" aria-label="Inverse" /></td>
+                  <td><input type="checkbox" [(ngModel)]="p.invert" [attr.aria-label]="'pe.inverse' | t" /></td>
                 </tr>}</tbody></table>
           }
           @default {
-            <table class="tbl"><thead><tr><th>Name</th><th style="width:140px">Strength (0–100 %)</th></tr></thead>
+            <table class="tbl"><thead><tr><th>{{ 'common.name' | t }}</th><th style="width:140px">{{ 'pe.strength' | t }}</th></tr></thead>
               <tbody>@for (p of sharpen(); track p.id; let i = $index) {
                 <tr [class.sel]="sel() === i" (click)="sel.set(i)">
-                  <td><input class="pp-input" [(ngModel)]="p.name" maxlength="40" aria-label="Name" /></td>
-                  <td><input class="pp-input" type="number" min="0" max="100" [ngModel]="percent(p)" (ngModelChange)="setPercent(p, $event)" aria-label="Strength" /></td>
+                  <td><input class="pp-input" [(ngModel)]="p.name" maxlength="40" [attr.aria-label]="'common.name' | t" /></td>
+                  <td><input class="pp-input" type="number" min="0" max="100" [ngModel]="percent(p)" (ngModelChange)="setPercent(p, $event)" [attr.aria-label]="'pe.strength' | t" /></td>
                 </tr>}</tbody></table>
           }
         }
       </div>
       <ng-container footer>
-        <button type="button" class="pp-btn" (click)="add()">Add</button>
-        <button type="button" class="pp-btn" [disabled]="sel() < 0" (click)="remove()">Delete</button>
+        <button type="button" class="pp-btn" (click)="add()">{{ 'common.add' | t }}</button>
+        <button type="button" class="pp-btn" [disabled]="sel() < 0" (click)="remove()">{{ 'common.delete' | t }}</button>
         <span style="flex:1"></span>
-        <button type="button" class="pp-btn" (click)="ref.close()">Cancel</button>
-        <button type="button" class="pp-btn primary" (click)="save()">OK</button>
+        <button type="button" class="pp-btn" (click)="ref.close()">{{ 'common.cancel' | t }}</button>
+        <button type="button" class="pp-btn primary" (click)="save()">{{ 'common.ok' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
   styles: [TABLE_STYLES],
@@ -75,21 +77,22 @@ export class PresetEditorDialogComponent {
   readonly kind = inject<'wl' | 'lut' | 'sharpen'>(DIALOG_DATA);
   readonly ref = inject<DialogRef<void>>(DialogRef);
   private readonly prefs = inject(PrefsService);
+  private readonly i18n = inject(I18nService);
   readonly modalities = MODALITIES;
   readonly colormaps = [{ v: 'gray', l: 'Grayscale' }, { v: 'hot', l: 'Hot iron' }, { v: 'jet', l: 'Jet' }, { v: 'hsv', l: 'Rainbow (HSV)' }, { v: 'bone', l: 'Bone' }, { v: 'cool', l: 'Cool' }];
   readonly wl = signal<WlPreset[]>(structuredClone(this.prefs.prefs().wl));
   readonly lut = signal<LutPreset[]>(structuredClone(this.prefs.prefs().lut));
   readonly sharpen = signal<SharpenPreset[]>(structuredClone(this.prefs.prefs().sharpen));
   readonly sel = signal(-1);
-  readonly title = computed(() => (this.kind === 'wl' ? 'Edit W/L Preset' : this.kind === 'lut' ? 'Edit LUT Preset' : 'Edit Sharpen Preset'));
+  readonly title = computed(() => this.i18n.t(this.kind === 'wl' ? 'pe.titleWl' : this.kind === 'lut' ? 'pe.titleLut' : 'pe.titleSharpen'));
 
   percent(p: SharpenPreset): number { return Math.round(p.amount * 100); }
   setPercent(p: SharpenPreset, v: number): void { p.amount = Math.min(1, Math.max(0, num(v, 0) / 100)); }
 
   add(): void {
-    if (this.kind === 'wl') this.wl.update((a) => [...a, { id: `wl-${uid()}`, name: 'New preset', modality: '*', center: 40, width: 400 }]);
-    else if (this.kind === 'lut') this.lut.update((a) => [...a, { id: `lut-${uid()}`, name: 'New LUT', colormap: 'gray', invert: false }]);
-    else this.sharpen.update((a) => [...a, { id: `sh-${uid()}`, name: 'New sharpen', amount: 0.5 }]);
+    if (this.kind === 'wl') this.wl.update((a) => [...a, { id: `wl-${uid()}`, name: this.i18n.t('pe.newPreset'), modality: '*', center: 40, width: 400 }]);
+    else if (this.kind === 'lut') this.lut.update((a) => [...a, { id: `lut-${uid()}`, name: this.i18n.t('pe.newLut'), colormap: 'gray', invert: false }]);
+    else this.sharpen.update((a) => [...a, { id: `sh-${uid()}`, name: this.i18n.t('pe.newSharpen'), amount: 0.5 }]);
     this.sel.set(-1);
   }
 
@@ -113,18 +116,18 @@ export class PresetEditorDialogComponent {
 @Component({
   selector: 'pp-hanging-editor-dialog',
   standalone: true,
-  imports: [FormsModule, DialogFrameComponent],
+  imports: [FormsModule, DialogFrameComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.Default,
   template: `
-    <pp-dialog-frame title="Edit Hanging Preset" (closed)="ref.close()">
+    <pp-dialog-frame [title]="'hg.title' | t" (closed)="ref.close()">
       <div class="row" style="margin-bottom:8px">
-        <label for="hm">Modality</label>
+        <label for="hm">{{ 'hg.modality' | t }}</label>
         <select id="hm" class="pp-select" [ngModel]="modality()" (ngModelChange)="modality.set($event); sel.set(-1)">
-          @for (m of modalitiesWithAny; track m) { <option [value]="m">{{ m === '*' ? 'Any' : m }}</option> }
+          @for (m of modalitiesWithAny; track m) { <option [value]="m">{{ m === '*' ? ('common.any' | t) : m }}</option> }
         </select>
       </div>
       <div class="box" style="min-width: 560px">
-        <table class="tbl"><thead><tr><th style="width:40px">No</th><th>Series Layout</th><th>Image Layout</th></tr></thead>
+        <table class="tbl"><thead><tr><th style="width:40px">{{ 'hg.no' | t }}</th><th>{{ 'hg.seriesLayout' | t }}</th><th>{{ 'hg.imageLayout' | t }}</th></tr></thead>
           <tbody>@for (r of rows(); track $index; let i = $index) {
             <tr [class.sel]="sel() === i" (click)="sel.set(i)">
               <td>{{ i + 1 }}</td>
@@ -132,22 +135,22 @@ export class PresetEditorDialogComponent {
             </tr>}</tbody></table>
       </div>
       <div class="row">
-        <button type="button" class="pp-btn" [disabled]="sel() < 1" (click)="move(-1)">Up</button>
-        <button type="button" class="pp-btn" [disabled]="sel() < 0 || sel() >= rows().length - 1" (click)="move(1)">Down</button>
+        <button type="button" class="pp-btn" [disabled]="sel() < 1" (click)="move(-1)">{{ 'common.up' | t }}</button>
+        <button type="button" class="pp-btn" [disabled]="sel() < 0 || sel() >= rows().length - 1" (click)="move(1)">{{ 'common.down' | t }}</button>
         <span class="grow"></span>
-        <label>Series</label><input class="pp-input n" type="number" min="1" max="6" [(ngModel)]="draft.seriesRows" aria-label="Series rows" /> ×
-        <input class="pp-input n" type="number" min="1" max="6" [(ngModel)]="draft.seriesCols" aria-label="Series columns" />
-        <label>Image</label><input class="pp-input n" type="number" min="1" max="6" [(ngModel)]="draft.imageRows" aria-label="Image rows" /> ×
-        <input class="pp-input n" type="number" min="1" max="6" [(ngModel)]="draft.imageCols" aria-label="Image columns" />
+        <label>{{ 'hg.series' | t }}</label><input class="pp-input n" type="number" min="1" max="6" [(ngModel)]="draft.seriesRows" [attr.aria-label]="'hg.seriesRows' | t" /> ×
+        <input class="pp-input n" type="number" min="1" max="6" [(ngModel)]="draft.seriesCols" [attr.aria-label]="'hg.seriesCols' | t" />
+        <label>{{ 'hg.image' | t }}</label><input class="pp-input n" type="number" min="1" max="6" [(ngModel)]="draft.imageRows" [attr.aria-label]="'hg.imageRows' | t" /> ×
+        <input class="pp-input n" type="number" min="1" max="6" [(ngModel)]="draft.imageCols" [attr.aria-label]="'hg.imageCols' | t" />
       </div>
-      <p class="hint">The first row is applied when an exam of this modality opens. Page Up / Page Down in the viewer cycle through the rows. At most 36 images are shown at once.</p>
+      <p class="hint">{{ 'hg.hint' | t }}</p>
       <ng-container footer>
-        <button type="button" class="pp-btn" [disabled]="sel() < 0" (click)="remove()">Delete</button>
-        <button type="button" class="pp-btn" [disabled]="sel() < 0" (click)="update()">Update</button>
-        <button type="button" class="pp-btn" (click)="add()">Add</button>
+        <button type="button" class="pp-btn" [disabled]="sel() < 0" (click)="remove()">{{ 'common.delete' | t }}</button>
+        <button type="button" class="pp-btn" [disabled]="sel() < 0" (click)="update()">{{ 'common.update' | t }}</button>
+        <button type="button" class="pp-btn" (click)="add()">{{ 'common.add' | t }}</button>
         <span style="flex:1"></span>
-        <button type="button" class="pp-btn" (click)="ref.close()">Cancel</button>
-        <button type="button" class="pp-btn primary" (click)="save()">OK</button>
+        <button type="button" class="pp-btn" (click)="ref.close()">{{ 'common.cancel' | t }}</button>
+        <button type="button" class="pp-btn primary" (click)="save()">{{ 'common.ok' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
   styles: [TABLE_STYLES, `.n { width: 46px; }`],
@@ -199,29 +202,30 @@ export interface MacroDialogData {
 @Component({
   selector: 'pp-macro-dialog',
   standalone: true,
-  imports: [FormsModule, DialogFrameComponent],
+  imports: [FormsModule, DialogFrameComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.Default,
   template: `
-    <pp-dialog-frame title="Macro" (closed)="ref.close()">
+    <pp-dialog-frame [title]="'mc.title' | t" (closed)="ref.close()">
       <div class="box" style="min-width: 480px; min-height: 120px">
-        <table class="tbl"><thead><tr><th>Name</th><th style="width:60px">Steps</th></tr></thead>
+        <table class="tbl"><thead><tr><th>{{ 'common.name' | t }}</th><th style="width:60px">{{ 'mc.steps' | t }}</th></tr></thead>
           <tbody>@for (m of macros(); track m.id; let i = $index) {
             <tr [class.sel]="sel() === i" (click)="sel.set(i)" (dblclick)="run()">
-              <td><input class="pp-input" [(ngModel)]="m.name" maxlength="40" aria-label="Macro name" /></td><td>{{ m.steps.length }}</td></tr>}</tbody></table>
-        @if (!macros().length) { <p class="hint" style="padding:8px">No macros yet. Choose “Record Macro”, work in the viewer, then stop recording from the Macro menu.</p> }
+              <td><input class="pp-input" [(ngModel)]="m.name" maxlength="40" [attr.aria-label]="'mc.nameAria' | t" /></td><td>{{ m.steps.length }}</td></tr>}</tbody></table>
+        @if (!macros().length) { <p class="hint" style="padding:8px">{{ 'mc.empty' | t }}</p> }
       </div>
       <ng-container footer>
-        <button type="button" class="pp-btn" [disabled]="sel() < 0" (click)="run()">Run</button>
-        <button type="button" class="pp-btn" [disabled]="sel() < 0" (click)="remove()">Delete</button>
+        <button type="button" class="pp-btn" [disabled]="sel() < 0" (click)="run()">{{ 'common.run' | t }}</button>
+        <button type="button" class="pp-btn" [disabled]="sel() < 0" (click)="remove()">{{ 'common.delete' | t }}</button>
         <span style="flex:1"></span>
-        <button type="button" class="pp-btn" (click)="ref.close()">Cancel</button>
-        <button type="button" class="pp-btn primary" (click)="save()">OK</button>
+        <button type="button" class="pp-btn" (click)="ref.close()">{{ 'common.cancel' | t }}</button>
+        <button type="button" class="pp-btn primary" (click)="save()">{{ 'common.ok' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
   styles: [TABLE_STYLES],
 })
 export class MacroDialogComponent {
   readonly data = inject<MacroDialogData>(DIALOG_DATA);
+  private readonly i18n = inject(I18nService);
   readonly ref = inject<DialogRef<void>>(DialogRef);
   private readonly prefs = inject(PrefsService);
   readonly macros = signal<Macro[]>(structuredClone(this.prefs.prefs().macros));
@@ -229,7 +233,7 @@ export class MacroDialogComponent {
   remove(): void { const i = this.sel(); this.macros.update((a) => a.filter((_, k) => k !== i)); this.sel.set(-1); }
   run(): void { const m = this.macros()[this.sel()]; if (m) { this.ref.close(); this.data.run(m); } }
   save(): void {
-    this.prefs.patch({ macros: this.macros().map((m) => ({ ...m, name: m.name.trim().slice(0, 40) || 'Macro' })) });
+    this.prefs.patch({ macros: this.macros().map((m) => ({ ...m, name: m.name.trim().slice(0, 40) || this.i18n.t('mc.fallbackName') })) });
     this.ref.close();
   }
 }
@@ -238,39 +242,39 @@ export class MacroDialogComponent {
 @Component({
   selector: 'pp-toolbar-config-dialog',
   standalone: true,
-  imports: [DialogFrameComponent, IconComponent],
+  imports: [DialogFrameComponent, IconComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.Default,
   template: `
-    <pp-dialog-frame title="Toolbar Configuration" (closed)="ref.close()">
+    <pp-dialog-frame [title]="'tb.title' | t" (closed)="ref.close()">
       <div class="two">
         <div>
-          <div class="cap">Available tools</div>
-          <div class="box lst" role="listbox" aria-label="Available tools">
+          <div class="cap">{{ 'tb.available' | t }}</div>
+          <div class="box lst" role="listbox" [attr.aria-label]="'tb.available' | t">
             @for (t of available(); track t.id) {
-              <div class="item" role="option" [class.sel]="left() === t.id" [attr.aria-selected]="left() === t.id" (click)="left.set(t.id)" (dblclick)="add()"><pp-icon [name]="t.icon" /> {{ t.label }}</div>
+              <div class="item" role="option" [class.sel]="left() === t.id" [attr.aria-selected]="left() === t.id" (click)="left.set(t.id)" (dblclick)="add()"><pp-icon [name]="t.icon" /> {{ label(t.id) }}</div>
             }
           </div>
         </div>
         <div class="mid">
-          <button type="button" class="pp-btn" [disabled]="!left()" (click)="add()">Add »</button>
-          <button type="button" class="pp-btn" [disabled]="!right()" (click)="remove()">« Remove</button>
-          <button type="button" class="pp-btn" [disabled]="!right()" (click)="move(-1)">Up</button>
-          <button type="button" class="pp-btn" [disabled]="!right()" (click)="move(1)">Down</button>
+          <button type="button" class="pp-btn" [disabled]="!left()" (click)="add()">{{ 'tb.add' | t }}</button>
+          <button type="button" class="pp-btn" [disabled]="!right()" (click)="remove()">{{ 'tb.remove' | t }}</button>
+          <button type="button" class="pp-btn" [disabled]="!right()" (click)="move(-1)">{{ 'common.up' | t }}</button>
+          <button type="button" class="pp-btn" [disabled]="!right()" (click)="move(1)">{{ 'common.down' | t }}</button>
         </div>
         <div>
-          <div class="cap">Toolbox</div>
-          <div class="box lst" role="listbox" aria-label="Toolbox">
+          <div class="cap">{{ 'tb.toolbox' | t }}</div>
+          <div class="box lst" role="listbox" [attr.aria-label]="'tb.toolbox' | t">
             @for (t of shown(); track t.id) {
-              <div class="item" role="option" [class.sel]="right() === t.id" [attr.aria-selected]="right() === t.id" (click)="right.set(t.id)"><pp-icon [name]="t.icon" /> {{ t.label }}</div>
+              <div class="item" role="option" [class.sel]="right() === t.id" [attr.aria-selected]="right() === t.id" (click)="right.set(t.id)"><pp-icon [name]="t.icon" /> {{ label(t.id) }}</div>
             }
           </div>
         </div>
       </div>
       <ng-container footer>
-        <button type="button" class="pp-btn" (click)="defaults()">Defaults</button>
+        <button type="button" class="pp-btn" (click)="defaults()">{{ 'common.defaults' | t }}</button>
         <span style="flex:1"></span>
-        <button type="button" class="pp-btn" (click)="ref.close()">Cancel</button>
-        <button type="button" class="pp-btn primary" (click)="save()">OK</button>
+        <button type="button" class="pp-btn" (click)="ref.close()">{{ 'common.cancel' | t }}</button>
+        <button type="button" class="pp-btn primary" (click)="save()">{{ 'common.ok' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
   styles: [TABLE_STYLES, `.two { display: grid; grid-template-columns: 240px 90px 240px; gap: 8px; } .mid { display: flex; flex-direction: column; gap: 6px; justify-content: center; }
@@ -279,7 +283,9 @@ export class MacroDialogComponent {
 export class ToolbarConfigDialogComponent {
   readonly ref = inject<DialogRef<void>>(DialogRef);
   private readonly prefs = inject(PrefsService);
+  private readonly i18n = inject(I18nService);
   readonly ids = signal<string[]>([...this.prefs.prefs().toolbar]);
+  label(id: string): string { return toolLabel(this.i18n.t, id); }
   readonly left = signal('');
   readonly right = signal('');
   readonly shown = computed(() => this.ids().map((id) => TOOL_BY_ID.get(id)).filter((t): t is NonNullable<typeof t> => !!t));
@@ -302,28 +308,29 @@ export class ToolbarConfigDialogComponent {
 @Component({
   selector: 'pp-dicom-header-dialog',
   standalone: true,
-  imports: [DialogFrameComponent, FormsModule],
+  imports: [DialogFrameComponent, FormsModule, TPipe],
   changeDetection: ChangeDetectionStrategy.Default,
   template: `
-    <pp-dialog-frame title="DICOM Header" (closed)="ref.close()">
-      <input class="pp-input find" placeholder="Filter by tag or name" [(ngModel)]="filter" aria-label="Filter tags" />
+    <pp-dialog-frame [title]="'v.header' | t" (closed)="ref.close()">
+      <input class="pp-input find" [placeholder]="'dh.filter' | t" [(ngModel)]="filter" [attr.aria-label]="'dh.filterAria' | t" />
       <div class="box" style="width: 700px; height: 420px; max-height: 60vh">
-        @if (!rows().length) { <p class="hint" style="padding:8px">The header is available for images from the PACS server.</p> }
-        <table class="tbl"><thead><tr><th style="width:90px">Tag</th><th style="width:230px">Name</th><th style="width:40px">VR</th><th>Value</th></tr></thead>
+        @if (!rows().length) { <p class="hint" style="padding:8px">{{ 'dh.unavailable' | t }}</p> }
+        <table class="tbl"><thead><tr><th style="width:90px">Tag</th><th style="width:230px">{{ 'dh.name' | t }}</th><th style="width:40px">VR</th><th>{{ 'dh.value' | t }}</th></tr></thead>
           <tbody>@for (r of visible(); track r.tag) { <tr><td>{{ r.tag }}</td><td>{{ r.name }}</td><td>{{ r.vr }}</td><td class="val">{{ r.value }}</td></tr> }</tbody></table>
       </div>
-      <ng-container footer><span style="flex:1"></span><button type="button" class="pp-btn primary" (click)="ref.close()">Close</button></ng-container>
+      <ng-container footer><span style="flex:1"></span><button type="button" class="pp-btn primary" (click)="ref.close()">{{ 'common.close' | t }}</button></ng-container>
     </pp-dialog-frame>`,
   styles: [TABLE_STYLES, `.find { width: 100%; margin-bottom: 6px; } .val { word-break: break-all; user-select: text; } .tbl td { padding: 1px 6px; vertical-align: top; }`],
 })
 export class DicomHeaderDialogComponent {
   readonly image = inject<ViewImage | null>(DIALOG_DATA);
+  private readonly i18n = inject(I18nService);
   readonly ref = inject<DialogRef<void>>(DialogRef);
   filter = '';
   readonly rows = computed(() => Object.entries(this.image?.meta ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([tag, el]) => {
     const vals = (el?.Value ?? []) as unknown[];
     const text = el?.vr === 'PN' ? vals.map((v) => (typeof v === 'object' && v ? (v as { Alphabetic?: string }).Alphabetic ?? '' : String(v))).join('\\') : vals.map((v) => (typeof v === 'object' ? JSON.stringify(v) : String(v))).join('\\');
-    return { tag: `(${tag.slice(0, 4)},${tag.slice(4)})`, name: TAG_NAMES[tag.toUpperCase()] ?? '', vr: el?.vr ?? '', value: el?.vr === 'SQ' ? `Sequence (${vals.length} item${vals.length === 1 ? '' : 's'})` : (el as { BulkDataURI?: string } | undefined)?.BulkDataURI ? '(bulk data)' : text.slice(0, 400) };
+    return { tag: `(${tag.slice(0, 4)},${tag.slice(4)})`, name: TAG_NAMES[tag.toUpperCase()] ?? '', vr: el?.vr ?? '', value: el?.vr === 'SQ' ? this.i18n.t(vals.length === 1 ? 'dh.sequenceOne' : 'dh.sequenceMany', { n: vals.length }) : (el as { BulkDataURI?: string } | undefined)?.BulkDataURI ? this.i18n.t('dh.bulk') : text.slice(0, 400) };
   }));
   visible(): { tag: string; name: string; vr: string; value: string }[] {
     const f = this.filter.trim().toLowerCase();
@@ -335,23 +342,23 @@ export class DicomHeaderDialogComponent {
 @Component({
   selector: 'pp-real-size-dialog',
   standalone: true,
-  imports: [DialogFrameComponent, FormsModule],
+  imports: [DialogFrameComponent, FormsModule, TPipe],
   changeDetection: ChangeDetectionStrategy.Default,
   template: `
-    <pp-dialog-frame title="Real Size Display Setting" (closed)="ref.close()">
-      <p class="hint" style="margin-top:0">Hold a ruler against the screen and measure the bar below, then enter its real length. Real Size mode uses this to show images 1:1 in millimetres.</p>
+    <pp-dialog-frame [title]="'rs.title' | t" (closed)="ref.close()">
+      <p class="hint" style="margin-top:0">{{ 'rs.help' | t }}</p>
       <div class="bar" [style.width.px]="barPx"></div>
       <div class="row" style="margin-top:10px">
-        <label for="len">Measured length (mm)</label>
+        <label for="len">{{ 'rs.length' | t }}</label>
         <input id="len" class="pp-input" style="width:90px" type="number" min="20" max="1000" step="0.5" [(ngModel)]="length" />
         <span class="grow"></span>
-        <span class="hint" style="margin:0">{{ pitch() ? 'Pixel size ' + pitch()!.toFixed(4) + ' mm' : '' }}</span>
+        <span class="hint" style="margin:0">{{ pitch() ? ('rs.pixel' | t: { mm: pitch()!.toFixed(4) }) : '' }}</span>
       </div>
       <ng-container footer>
-        <button type="button" class="pp-btn" (click)="clear()">Clear</button>
+        <button type="button" class="pp-btn" (click)="clear()">{{ 'common.reset' | t }}</button>
         <span style="flex:1"></span>
-        <button type="button" class="pp-btn" (click)="ref.close()">Cancel</button>
-        <button type="button" class="pp-btn primary" [disabled]="!pitch()" (click)="save()">OK</button>
+        <button type="button" class="pp-btn" (click)="ref.close()">{{ 'common.cancel' | t }}</button>
+        <button type="button" class="pp-btn primary" [disabled]="!pitch()" (click)="save()">{{ 'common.ok' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
   styles: [TABLE_STYLES, `.bar { height: 14px; background: #7fbaf0; border: 1px solid #000; }`],
@@ -378,21 +385,21 @@ export interface ProfileData {
 @Component({
   selector: 'pp-profile-dialog',
   standalone: true,
-  imports: [DialogFrameComponent],
+  imports: [DialogFrameComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <pp-dialog-frame title="Intensity Profile" (closed)="ref.close()">
-      <svg [attr.width]="w" [attr.height]="h" role="img" aria-label="Intensity profile along the drawn line">
+    <pp-dialog-frame [title]="'pf.title' | t" (closed)="ref.close()">
+      <svg [attr.width]="w" [attr.height]="h" role="img" [attr.aria-label]="'pf.aria' | t">
         <rect x="0" y="0" [attr.width]="w" [attr.height]="h" fill="#000" />
         <polyline [attr.points]="points" fill="none" stroke="#7fe3a0" stroke-width="1.2" />
         <text x="6" y="14" fill="#ddd" font-size="11">{{ max }}</text>
         <text x="6" [attr.y]="h - 6" fill="#ddd" font-size="11">{{ min }}</text>
         <text [attr.x]="w - 6" [attr.y]="h - 6" fill="#ddd" font-size="11" text-anchor="end">{{ data.lengthMm.toFixed(1) }} mm</text>
       </svg>
-      <p class="hint">Samples: {{ data.values.length }} · Min {{ min }} · Max {{ max }} · Mean {{ mean }}</p>
+      <p class="hint">{{ 'pf.samples' | t: { n: data.values.length, min: min, max: max, mean: mean } }}</p>
       <ng-container footer>
         <span style="flex:1"></span>
-        <button type="button" class="pp-btn primary" (click)="ref.close()">Close</button>
+        <button type="button" class="pp-btn primary" (click)="ref.close()">{{ 'common.close' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
   styles: [TABLE_STYLES],
