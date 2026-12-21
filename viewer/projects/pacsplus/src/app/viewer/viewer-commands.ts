@@ -241,6 +241,13 @@ export class ViewerCommands {
   }
 
   // ── Toggles ───────────────────────────────────────────────────────────────
+  /** Hides both side panels (tools and exam list) so the images can use the room, or brings both back. */
+  togglePanels(): void {
+    const o = this.prefs.prefs().overlay;
+    const show = !(o.toolbar || o.examListBar);
+    this.prefs.patch({ overlay: { ...o, toolbar: show, examListBar: show } });
+  }
+
   toggleOverlay(key: keyof OverlayPrefs): void {
     const o = this.prefs.prefs().overlay;
     this.prefs.patch({ overlay: { ...o, [key]: !o[key] } });
@@ -305,6 +312,7 @@ export class ViewerCommands {
       case 'view.caption': this.toggleOverlay('caption'); break;
       case 'view.examlist': this.toggleOverlay('examListBar'); break;
       case 'view.toolbar': this.toggleOverlay('toolbar'); break;
+      case 'view.panels': this.togglePanels(); break;
       case 'view.status': this.toggleOverlay('statusBar'); break;
       case 'mpr.open': await this.openMpr(); break;
       case 'mpr.close': this.mprSeries.set(null); this.mprOverlays.set([]); this.mprFuse.set(false); break;

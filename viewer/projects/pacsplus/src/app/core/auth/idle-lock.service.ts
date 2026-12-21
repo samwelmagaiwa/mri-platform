@@ -1,5 +1,6 @@
 import { Injectable, NgZone, inject, signal } from '@angular/core';
 import { PpAuthService } from './pp-auth.service';
+import { sanitizeIdleMinutes } from '../prefs-limits';
 
 const WARNING_SECONDS = 30;
 const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const;
@@ -24,7 +25,7 @@ export class IdleLockService {
   private timer: ReturnType<typeof setInterval> | null = null;
 
   start(minutes: number): void {
-    this.limitMs = Math.max(1, minutes) * 60_000;
+    this.limitMs = sanitizeIdleMinutes(minutes) * 60_000;
     this.lastActivity = Date.now();
     if (this.timer) return;
     this.zone.runOutsideAngular(() => {
@@ -35,8 +36,9 @@ export class IdleLockService {
     });
   }
 
+  /** Applies a new limit at once; a value that is not a sane number of minutes falls back to the default, never to "no limit". */
   setLimit(minutes: number): void {
-    this.limitMs = Math.max(1, minutes) * 60_000;
+    this.limitMs = sanitizeIdleMinutes(minutes) * 60_000;
   }
 
   /** Keeps the session alive (also used by the warning banner's button). */

@@ -30,6 +30,8 @@ import { CdrTabComponent } from './cdr-tab.component';
 import { PreferencesDialogComponent } from '../ui/preferences-dialog.component';
 import { SortSpec, WorklistApi, WorklistQuery } from './worklist-api.service';
 import { SectionId, moveSection, sanitizeSectionOrder } from './section-order';
+import { DEFAULT_LAYOUT, SPLIT_LIMITS, SplitKey, WorklistLayout, clampTo, sanitizeLayout, sectionGrow, splitOwner, toggleCollapsed } from './split-layout';
+import { SplitterComponent } from '../ui/splitter.component';
 import {
   ExamRow, MODALITIES, REPORT_FILTERS, REPORT_STATE_KEY, SORT_FIELDS, displayDateTime, displayName, displayStudyHeader, reportState,
 } from './exam.model';
@@ -64,7 +66,7 @@ const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSt
 @Component({
   selector: 'pp-worklist',
   standalone: true,
-  imports: [FormsModule, ScrollingModule, DragDropModule, IconComponent, TitlebarComponent, CdrTabComponent, TPipe],
+  imports: [FormsModule, ScrollingModule, DragDropModule, IconComponent, SplitterComponent, TitlebarComponent, CdrTabComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.Default,
   templateUrl: './worklist.component.html',
   styleUrl: './worklist.component.scss',
@@ -89,6 +91,14 @@ export class WorklistComponent implements OnInit {
 
   /** The order of the movable sections, from the user's saved preference (sanitised: a damaged value cannot hide one). */
   readonly sectionOrder = computed<SectionId[]>(() => sanitizeSectionOrder(this.prefsService.prefs().worklistOrder));
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Pane sizes and folded sections: the stored layout, or the one being dragged right now (saved when the drag ends). */
+  private readonly live = signal<WorklistLayout | null>(null);
+  readonly layout = computed<WorklistLayout>(() => this.live() ?? sanitizeLayout(this.prefsService.prefs().worklistLayout));
+  /** The section that carries the divider between the exam grid and the report. */
+  readonly splitOwner = computed(() => splitOwner(this.sectionOrder(), this.layout().collapsed));
 
   readonly viewport = viewChild<CdkVirtualScrollViewport>('viewport');
   readonly reportBox = viewChild<ElementRef<HTMLTextAreaElement>>('reportBox');
@@ -525,6 +535,58 @@ export class WorklistComponent implements OnInit {
   /** Keyboard / button alternative to dragging. */
   moveSectionBy(index: number, delta: -1 | 1): void {
     this.prefsService.patch({ worklistOrder: moveSection(this.sectionOrder(), index, index + delta) });
+  }
+
+  // ── Split panes and folded sections ────────────────────────────────────────
+  isCollapsed(id: SectionId): boolean { return this.layout().collapsed.includes(id); }
+
+  grow(id: SectionId): number | null { return sectionGrow(id, this.layout()); }
+
+  toggleSection(id: SectionId): void {
+    this.saveLayout({ ...this.layout(), collapsed: toggleCollapsed(this.layout().collapsed, id) });
+  }
+
+  private saveLayout(layout: WorklistLayout): void {
+    this.prefsService.patch({ worklistLayout: layout });
+  }
+
+  private splitBase = 0;
+  private splitSpan = 1;
+
+  /** The height the grid and the report share, which a grid-share drag is measured against. */
+  private pairHeight(): number {
+    const h = (selector: string) => this.host.nativeElement.querySelector<HTMLElement>(selector)?.offsetHeight ?? 0;
+    return Math.max(1, h('.s-grid') + h('.s-report'));
+  }
+
+  private resized(key: SplitKey, base: number, delta: number, span: number): WorklistLayout {
+    const value = clampTo(key === 'gridShare' ? base + delta / span : base + delta, SPLIT_LIMITS[key]);
+    return { ...this.layout(), [key]: value } as WorklistLayout;
+  }
+
+  beginSplit(key: SplitKey): void {
+    this.live.set(this.layout());
+    this.splitBase = this.layout()[key] as number;
+    this.splitSpan = key === 'gridShare' ? this.pairHeight() : 1;
+  }
+
+  /** `sign` is +1 when moving the divider towards the end grows the pane that is being sized, -1 when it shrinks it. */
+  moveSplit(key: SplitKey, delta: number, sign: 1 | -1): void {
+    if (this.live()) this.live.set(this.resized(key, this.splitBase, sign * delta, this.splitSpan));
+  }
+
+  endSplit(): void {
+    const layout = this.live();
+    if (layout) this.saveLayout(layout);
+    this.live.set(null);
+  }
+
+  nudgeSplit(key: SplitKey, delta: number, sign: 1 | -1): void {
+    this.saveLayout(this.resized(key, this.layout()[key] as number, sign * delta, key === 'gridShare' ? this.pairHeight() : 1));
+  }
+
+  resetSplit(key: SplitKey): void {
+    this.saveLayout({ ...this.layout(), [key]: DEFAULT_LAYOUT[key] });
   }
 
   resetSections(): void {

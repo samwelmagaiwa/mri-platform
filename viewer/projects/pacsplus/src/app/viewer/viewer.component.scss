@@ -9,10 +9,11 @@
 }
 .tool {
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px; padding: 3px 1px 2px; min-height: 44px;
-  background: #4b4c51; border: 1px solid #1e1e20; border-radius: 2px; color: #cfd0d4; cursor: default; font-size: 16px;
+  background: linear-gradient(#5a5c61, #46474b); border: 1px solid #1e1e20; border-radius: 2px; color: #cfd0d4; cursor: default; font-size: 16px;
+  box-shadow: var(--pp-bevel-out-soft);
 }
-.tool:hover { background: #5d5f65; }
-.tool.on { background: var(--pp-accent); border-color: #78b6ea; color: #fff; }
+.tool:hover { background: linear-gradient(#6a6c72, #54565b); }
+.tool.on { background: linear-gradient(#4a9de4, #3479bd); border-color: #1d3f61; color: #fff; box-shadow: var(--pp-bevel-in); }
 /* Pro tools: the same dark buttons, set apart by a hairline and an accent edge */
 .tsep { grid-column: 1 / -1; height: 1px; margin: 3px 2px; background: linear-gradient(90deg, transparent, #6a6c71, transparent); }
 .tool.pro { grid-column: 1 / -1; position: relative; flex-direction: row; justify-content: center; gap: 6px; min-height: 30px; padding: 4px 6px; background: linear-gradient(#55575c, #45464a); border-color: #1e1e20; border-bottom: 2px solid #3d8fd8; transition: background .15s, box-shadow .15s; }
@@ -24,6 +25,15 @@
 .ai-chip { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border-radius: 9px; background: linear-gradient(135deg, rgba(61, 143, 216, .35), rgba(122, 92, 255, .35)); border: 1px solid rgba(102, 176, 240, .6); color: #dbeeff; font-size: 11px; }
 .ai-chip.err { background: rgba(217, 83, 79, .25); border-color: #d9534f; color: #ffd0ce; }
 .tl { font-size: 9px; line-height: 1.1; text-align: center; max-height: 22px; overflow: hidden; word-break: break-word; }
+
+/* A slim handle on the edge of the side panels: one click hides them (and one brings them back) so the images get the room. */
+.rail {
+  flex: none; width: 13px; padding: 0; border: 0; border-right: 1px solid #000; cursor: pointer; color: #9fc6ee; font-size: 16px; line-height: 1;
+  background: linear-gradient(90deg, #3a3b3e, #2c2d30);
+}
+.rail:hover { background: linear-gradient(90deg, #4a4b50, #3a3b3e); color: #fff; }
+.rail.collapsed { background: linear-gradient(90deg, #2c2d30, #232426); }
+.rail span { display: block; }
 
 /* ── Exam list ───────────────────────────────────────────────────────────── */
 .examlist { width: 190px; flex: none; background: #4a4b50; border-right: 1px solid #000; overflow-y: auto; }

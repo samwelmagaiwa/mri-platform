@@ -90,6 +90,7 @@ export function buildMenus(c: ViewerCommands, e: ViewerEngine, prefsSvc: PrefsSe
     item('v.caption', 'view.caption', undefined, { checked: o().caption }),
     item('v.examListBar', 'view.examlist', undefined, { checked: o().examListBar }),
     item('v.toolbar', 'view.toolbar', undefined, { shortcut: 'Ctrl+B', checked: o().toolbar }),
+    item('v.panels', 'view.panels', undefined, { shortcut: 'Ctrl+Shift+B' }),
     item('v.statusBar', 'view.status', undefined, { checked: o().statusBar }),
     SEP,
     item('v.fullScreen', 'view.fullscreen', undefined, { shortcut: 'Ctrl+F', checked: c.fullscreen() }),

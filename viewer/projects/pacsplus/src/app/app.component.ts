@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, effect, inject } from '@angular/core';
+import { Dialog } from '@angular/cdk/dialog';
 import { RouterOutlet } from '@angular/router';
 import { DesktopBridge } from './core/desktop-bridge.service';
 import { PpAuthService } from './core/auth/pp-auth.service';
@@ -40,6 +41,14 @@ export class AppComponent implements OnInit {
   private readonly auth = inject(PpAuthService);
   private readonly prefs = inject(PrefsService);
   readonly idle = inject(IdleLockService);
+  private readonly dialogs = inject(Dialog);
+
+  constructor() {
+    // The limit is the signed-in user's: it arrives when their preferences load, and changes when they edit or reset them.
+    effect(() => this.idle.setLimit(this.prefs.prefs().idleMinutes));
+    // Nothing from the last session may stay on screen over the sign-in page (an exam, a report, a patient's name).
+    effect(() => { if (!this.auth.isLoggedIn()) this.dialogs.closeAll(); });
+  }
 
   readonly insecure = () => this.bridge.info()?.secureTransport === false && this.auth.isLoggedIn();
 

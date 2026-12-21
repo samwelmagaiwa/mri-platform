@@ -88,4 +88,8 @@ export interface Prefs {
   language?: Lang;
   /** Order of the worklist's movable sections; unset = the default order. Always passed through `sanitizeSectionOrder`. */
   worklistOrder?: string[];
+  /** Pane sizes and folded sections of the worklist. Always passed through `sanitizeLayout`. */
+  worklistLayout?: { histWidth?: number; sideWidth?: number; gridShare?: number; collapsed?: string[] };
+  /** Width in px of the viewer's exam-list panel. Always passed through `sanitizeExamListWidth`. */
+  viewerExamWidth?: number;
 }

@@ -59,6 +59,18 @@ describe('chooseOpening', () => {
     expect(chooseOpening(exam('DX', 'CHEST', [series('DX', 'PA', 1)]))?.protocol).toBe('xray');
   });
 
+  it('hangs the four mammography views as RCC LCC RMLO LMLO in a 2x2 grid', () => {
+    const o = chooseOpening(exam('MG', 'MAMMO SCREENING', [series('MG', 'L MLO', 1), series('MG', 'R CC', 1), series('MG', 'L CC', 1), series('MG', 'R MLO', 1)]));
+    expect(o?.protocol).toBe('mammo');
+    expect(o?.layout).toEqual({ seriesRows: 2, seriesCols: 2, imageRows: 1, imageCols: 1 });
+    expect(o?.slots.map((s) => s.series.description)).toEqual(['R CC', 'L CC', 'R MLO', 'L MLO']);
+  });
+
+  it('opens one or two mammography views in one or two viewports', () => {
+    expect(chooseOpening(exam('MG', 'MAMMO', [series('MG', 'R CC', 1)]))?.layout).toEqual({ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 });
+    expect(chooseOpening(exam('MG', 'MAMMO', [series('MG', 'L CC', 1), series('MG', 'R CC', 1)]))?.slots.map((s) => s.series.description)).toEqual(['R CC', 'L CC']);
+  });
+
   it('opens ultrasound on one viewport at the first image', () => {
     const o = chooseOpening(exam('US', 'ABDOMEN', [series('US', 'cine', 120)]));
     expect(o?.protocol).toBe('cine');

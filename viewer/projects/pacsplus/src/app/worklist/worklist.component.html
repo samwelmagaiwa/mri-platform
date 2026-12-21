@@ -6,20 +6,20 @@
   <span class="spacer"></span>
   @if (tab() === 'db') {
     <div class="icons" role="toolbar" [attr.aria-label]="'wl.actionsAria' | t">
-      <button type="button" class="ico" [title]="('wl.refresh' | t) + ' (F5)'" (click)="run('refresh')"><pp-icon name="refresh" /></button>
-      <button type="button" class="ico" [title]="('cm.open' | t) + ' (Enter)'" [disabled]="!focused()" (click)="run('open')"><pp-icon name="folder" /></button>
-      <button type="button" class="ico" [title]="'cm.openCompare' | t" [disabled]="!focused()" (click)="run('compare')"><pp-icon name="compare" /></button>
-      <button type="button" class="ico" [title]="('cm.report' | t) + ' (F2)'" [disabled]="!focused()" (click)="run('report')"><pp-icon name="report" /></button>
-      <button type="button" class="ico" [title]="'cm.reportPrint' | t" [disabled]="!focused()" (click)="run('pdf')"><pp-icon name="print" /></button>
-      <button type="button" class="ico" [title]="'cm.sendScp' | t" [disabled]="!focused()" (click)="run('scp')"><pp-icon name="send" /></button>
-      <button type="button" class="ico" [title]="'cm.sendFolder' | t" [disabled]="!focused()" (click)="run('folder')"><pp-icon name="export" /></button>
-      <button type="button" class="ico" [title]="'cm.modify' | t" [disabled]="!focused()" (click)="run('modify')"><pp-icon name="edit" /></button>
-      <button type="button" class="ico" [title]="'cm.mergeExam' | t" [disabled]="!focused()" (click)="run('merge')"><pp-icon name="merge" /></button>
-      <button type="button" class="ico" [title]="'cm.splitExam' | t" [disabled]="!focused()" (click)="run('split')"><pp-icon name="split" /></button>
-      <button type="button" class="ico" [title]="'cm.refer' | t" [disabled]="!focused()" (click)="run('refer')"><pp-icon name="user" /></button>
-      <button type="button" class="ico" [title]="'cm.prefs' | t" (click)="run('prefs')"><pp-icon name="settings" /></button>
-      <button type="button" class="ico" [title]="'cm.help' | t" (click)="run('help')"><pp-icon name="info" /></button>
-      <button type="button" class="ico" [title]="'cm.logoff' | t" (click)="logout()"><pp-icon name="lock" /></button>
+      <button type="button" class="ico c-sys" [title]="('wl.refresh' | t) + ' (F5)'" (click)="run('refresh')"><pp-icon name="refresh" /></button>
+      <button type="button" class="ico c-open" [title]="('cm.open' | t) + ' (Enter)'" [disabled]="!focused()" (click)="run('open')"><pp-icon name="folder" /></button>
+      <button type="button" class="ico c-open" [title]="'cm.openCompare' | t" [disabled]="!focused()" (click)="run('compare')"><pp-icon name="compare" /></button>
+      <button type="button" class="ico c-doc" [title]="('cm.report' | t) + ' (F2)'" [disabled]="!focused()" (click)="run('report')"><pp-icon name="report" /></button>
+      <button type="button" class="ico c-doc" [title]="'cm.reportPrint' | t" [disabled]="!focused()" (click)="run('pdf')"><pp-icon name="print" /></button>
+      <button type="button" class="ico c-send" [title]="'cm.sendScp' | t" [disabled]="!focused()" (click)="run('scp')"><pp-icon name="send" /></button>
+      <button type="button" class="ico c-open" [title]="'cm.sendFolder' | t" [disabled]="!focused()" (click)="run('folder')"><pp-icon name="export" /></button>
+      <button type="button" class="ico c-edit" [title]="'cm.modify' | t" [disabled]="!focused()" (click)="run('modify')"><pp-icon name="edit" /></button>
+      <button type="button" class="ico c-edit" [title]="'cm.mergeExam' | t" [disabled]="!focused()" (click)="run('merge')"><pp-icon name="merge" /></button>
+      <button type="button" class="ico c-edit" [title]="'cm.splitExam' | t" [disabled]="!focused()" (click)="run('split')"><pp-icon name="split" /></button>
+      <button type="button" class="ico c-people" [title]="'cm.refer' | t" [disabled]="!focused()" (click)="run('refer')"><pp-icon name="user" /></button>
+      <button type="button" class="ico c-sys" [title]="'cm.prefs' | t" (click)="run('prefs')"><pp-icon name="settings" /></button>
+      <button type="button" class="ico c-sys" [title]="'cm.help' | t" (click)="run('help')"><pp-icon name="info" /></button>
+      <button type="button" class="ico c-sys" [title]="'cm.logoff' | t" (click)="logout()"><pp-icon name="lock" /></button>
     </div>
   }
   <button type="button" class="pp-btn closebtn" (click)="close()">{{ 'common.close' | t }}</button>
@@ -30,14 +30,16 @@
 } @else {
   <div class="sections" cdkDropList cdkDropListOrientation="vertical" (cdkDropListDropped)="dropSection($event)">
     @for (id of sectionOrder(); track id; let i = $index; let first = $first; let last = $last) {
-      <div class="sec" [class]="'sec s-' + id" cdkDrag cdkDragLockAxis="y" [cdkDragData]="id">
+      <div class="sec" [class]="'sec s-' + id" [class.collapsed]="isCollapsed(id)" [style.flex-grow]="grow(id)" cdkDrag cdkDragLockAxis="y" [cdkDragData]="id">
         <div class="grip" cdkDragHandle [title]="'wl.dragSection' | t" (dblclick)="resetSections()">
           <span class="dots" aria-hidden="true">⋮⋮</span>
           <span class="gname">{{ sectionLabel(id) | t }}</span>
           <span class="spacer"></span>
+          <button type="button" class="gbtn" [attr.aria-expanded]="!isCollapsed(id)" [attr.aria-label]="((isCollapsed(id) ? 'wl.expand' : 'wl.collapse') | t) + ': ' + (sectionLabel(id) | t)" [title]="(isCollapsed(id) ? 'wl.expand' : 'wl.collapse') | t" (click)="toggleSection(id)">{{ isCollapsed(id) ? '▸' : '▾' }}</button>
           <button type="button" class="gbtn" [disabled]="first" [attr.aria-label]="('wl.moveUp' | t) + ': ' + (sectionLabel(id) | t)" [title]="'wl.moveUp' | t" (click)="moveSectionBy(i, -1)">▲</button>
           <button type="button" class="gbtn" [disabled]="last" [attr.aria-label]="('wl.moveDown' | t) + ': ' + (sectionLabel(id) | t)" [title]="'wl.moveDown' | t" (click)="moveSectionBy(i, 1)">▼</button>
         </div>
+        @if (!isCollapsed(id)) {
         <div class="secbody">
           @switch (id) {
             @case ('filters') {
@@ -167,7 +169,7 @@
             }
             @case ('report') {
           <div class="bottom">
-            <div class="hist" [attr.aria-label]="'wl.patientExams' | t">
+            <div class="hist" [style.width.px]="layout().histWidth" [attr.aria-label]="'wl.patientExams' | t">
               <div class="gh hcols"><span></span><span>{{ 'wl.colPatientId' | t }}</span><span class="c">{{ 'wl.colModality' | t }}</span><span>{{ 'wl.colStudyDesc' | t }}</span></div>
               <div class="hbody">
                 @for (h of history(); track h.id) {
@@ -177,6 +179,10 @@
                 }
               </div>
             </div>
+
+            <pp-splitter orientation="vertical" [label]="'wl.splitHist' | t"
+                         (dragStart)="beginSplit('histWidth')" (dragMove)="moveSplit('histWidth', $event, 1)" (dragEnd)="endSplit()"
+                         (nudge)="nudgeSplit('histWidth', $event, 1)" (reset)="resetSplit('histWidth')" />
 
             <div class="rpt">
               <div class="rhead">{{ focused() ? header(focused()!) : '' }}</div>
@@ -200,7 +206,11 @@
               }
             </div>
 
-            <div class="rside">
+            <pp-splitter orientation="vertical" [label]="'wl.splitSide' | t"
+                         (dragStart)="beginSplit('sideWidth')" (dragMove)="moveSplit('sideWidth', $event, -1)" (dragEnd)="endSplit()"
+                         (nudge)="nudgeSplit('sideWidth', $event, -1)" (reset)="resetSplit('sideWidth')" />
+
+            <div class="rside" [style.width.px]="layout().sideWidth">
               <label class="rf">{{ 'wl.category' | t }}
                 <select class="pp-select" [ngModel]="tplCategory()" (ngModelChange)="tplCategory.set($event)">
                   <option value="*">{{ 'wl.common' | t }}</option>
@@ -233,6 +243,12 @@
             }
           }
         </div>
+        }
+        @if (splitOwner() === id) {
+          <pp-splitter class="vsplit" orientation="horizontal" [label]="'wl.splitGrid' | t"
+                       (dragStart)="beginSplit('gridShare')" (dragMove)="moveSplit('gridShare', $event, id === 'grid' ? 1 : -1)" (dragEnd)="endSplit()"
+                       (nudge)="nudgeSplit('gridShare', $event, id === 'grid' ? 1 : -1)" (reset)="resetSplit('gridShare')" />
+        }
         <div *cdkDragPreview class="dragprev">{{ sectionLabel(id) | t }}</div>
         <div *cdkDragPlaceholder class="dragslot"></div>
       </div>
