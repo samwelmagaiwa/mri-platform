@@ -29,12 +29,14 @@ export class ExamLoader {
     const uid = detail.studyInstanceUid ?? '';
     if (!isValidUid(uid)) throw new Error('This exam has no valid Study Instance UID.');
     // Reports, key-object and presentation documents (including the viewer's own saved annotations) carry no pixels.
-    const seriesList = (await firstValueFrom(this.dicomweb.listSeries(uid))).filter((s) => !NON_IMAGE_MODALITIES.has(s.modality));
+    const allSeries = await firstValueFrom(this.dicomweb.listSeries(uid));
+    const seriesList = allSeries.filter((s) => !NON_IMAGE_MODALITIES.has(s.modality));
     const key = `s${studyId}`;
     const exam: ViewExam = {
       key, studyId, studyUid: uid, patientId: detail.patientId ?? '', patientName: formatPersonName(detail.patientName),
       sex: '', birthDate: '', studyDate: toDicomDate(detail.studyDate), studyTime: '', description: detail.description ?? '',
       accession: detail.accessionNumber ?? '', institution: '', modality: detail.modality ?? '', series: [], local: false,
+      segSeries: allSeries.filter((s) => s.modality === 'SEG').slice(0, 8).map((s) => ({ seriesUid: s.seriesUid, description: s.description })),
     };
 
     const built = await Promise.all(seriesList.map(async (s) => {

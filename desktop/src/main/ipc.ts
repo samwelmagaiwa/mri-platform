@@ -1,4 +1,4 @@
-import { app, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, screen, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, screen, type IpcMainInvokeEvent } from 'electron';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Readable } from 'node:stream';
@@ -19,6 +19,11 @@ export interface IpcDeps {
   /** Authenticated fetch against the PACS server (same proxy the renderer uses). */
   apiFetch: (apiPath: string) => Promise<Response>;
 }
+
+const PRINT_PAGE = `<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file:; style-src 'unsafe-inline'">
+<style>@page{margin:6mm}html,body{margin:0;height:100%;background:#000}img{display:block;width:100%;height:100%;object-fit:contain}</style>
+<img src="sheet.png" alt="">`;
 
 const GENERIC_ERROR = 'The operation could not be completed.';
 
@@ -186,6 +191,32 @@ export function registerIpc(deps: IpcDeps): void {
   });
 
   handle('desktop:print', (e) => new Promise<boolean>((resolve) => e.sender.print({ silent: false, printBackground: true }, (ok) => resolve(ok))));
+
+  // Prints one image sheet (the viewer's own composite of the visible tiles) through the system print dialog.
+  // The PNG is written to a private temp folder and shown in an isolated, script-less window, so nothing from
+  // the app window (WebGL canvases do not print) or from the network can end up on the page.
+  handle('desktop:print-image', async (_e, dataUrl: unknown, landscape: unknown): Promise<boolean> => {
+    const png = parsePngDataUrl(str(dataUrl, 100 * 1024 * 1024));
+    if (!png) throw new UserError('Invalid image.');
+    const dir = await fs.promises.mkdtemp(path.join(app.getPath('temp'), 'mnh-print-'));
+    const win = new BrowserWindow({
+      show: false,
+      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false, webSecurity: true },
+    });
+    try {
+      win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+      win.webContents.on('will-navigate', (ev) => ev.preventDefault());
+      await fs.promises.writeFile(path.join(dir, 'sheet.png'), png);
+      await fs.promises.writeFile(path.join(dir, 'sheet.html'), PRINT_PAGE);
+      await win.loadFile(path.join(dir, 'sheet.html'));
+      return await new Promise<boolean>((resolve) => {
+        win.webContents.print({ silent: false, printBackground: true, landscape: landscape === true }, (ok) => resolve(ok));
+      });
+    } finally {
+      if (!win.isDestroyed()) win.destroy();
+      await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    }
+  });
 
   handle('desktop:clipboard-image', async (_e, dataUrl: unknown) => {
     const png = parsePngDataUrl(str(dataUrl, 100 * 1024 * 1024));

@@ -46,6 +46,8 @@ export interface ViewExam {
   institution: string;
   modality: string;
   series: ViewSeries[];
+  /** Segmentation objects (AI findings) stored with the exam; they are not image series. */
+  segSeries?: { seriesUid: string; description: string }[];
   local: boolean;
 }
 

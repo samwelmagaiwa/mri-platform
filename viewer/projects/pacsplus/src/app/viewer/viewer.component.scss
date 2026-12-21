@@ -13,6 +13,16 @@
 }
 .tool:hover { background: #5d5f65; }
 .tool.on { background: var(--pp-accent); border-color: #78b6ea; color: #fff; }
+/* Pro tools: the same dark buttons, set apart by a hairline and an accent edge */
+.tsep { grid-column: 1 / -1; height: 1px; margin: 3px 2px; background: linear-gradient(90deg, transparent, #6a6c71, transparent); }
+.tool.pro { grid-column: 1 / -1; position: relative; flex-direction: row; justify-content: center; gap: 6px; min-height: 30px; padding: 4px 6px; background: linear-gradient(#55575c, #45464a); border-color: #1e1e20; border-bottom: 2px solid #3d8fd8; transition: background .15s, box-shadow .15s; }
+.tool.pro:hover:not(:disabled) { background: linear-gradient(#63656b, #505257); box-shadow: 0 0 8px rgba(61, 143, 216, .35); }
+.tool.pro.on { background: linear-gradient(#4a9de4, #3680c4); border-bottom-color: #66b0f0; box-shadow: 0 0 10px rgba(102, 176, 240, .45); }
+.tool.pro:disabled { opacity: .45; border-bottom-color: #4b4c51; }
+.tool.pro .tl { max-height: none; font-size: 10px; font-weight: 600; letter-spacing: .2px; }
+.dotbadge { position: absolute; top: 4px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: #ffd27a; box-shadow: 0 0 6px #ffd27a; }
+.ai-chip { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border-radius: 9px; background: linear-gradient(135deg, rgba(61, 143, 216, .35), rgba(122, 92, 255, .35)); border: 1px solid rgba(102, 176, 240, .6); color: #dbeeff; font-size: 11px; }
+.ai-chip.err { background: rgba(217, 83, 79, .25); border-color: #d9534f; color: #ffd0ce; }
 .tl { font-size: 9px; line-height: 1.1; text-align: center; max-height: 22px; overflow: hidden; word-break: break-word; }
 
 /* ── Exam list ───────────────────────────────────────────────────────────── */

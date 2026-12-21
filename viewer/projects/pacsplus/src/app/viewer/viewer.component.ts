@@ -1,6 +1,6 @@
 import { cache, metaData } from '@cornerstonejs/core';
 import {
-  ChangeDetectionStrategy, Component, ElementRef, HostListener, isDevMode, OnDestroy, OnInit, computed, effect, inject, viewChild, viewChildren,
+  ChangeDetectionStrategy, Component, ElementRef, HostListener, isDevMode, OnDestroy, OnInit, computed, effect, inject, untracked, viewChild, viewChildren,
 } from '@angular/core';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
@@ -22,6 +22,9 @@ import { TOOL_BY_ID, ToolDef } from './tools';
 import { ReadingSession, WRITE_ROLES } from './reading-session.service';
 import { Tile, TileInfo, ViewerEngine } from './viewer-engine';
 import { ViewerCommands } from './viewer-commands';
+import { AiFindings } from './ai/ai-findings.service';
+import { AiPanelComponent } from './ai/ai-panel.component';
+import { MprComponent } from './mpr/mpr.component';
 import { buildMenus } from './viewer-menus';
 import type { ViewerMode } from '@desktop/desktop-api';
 
@@ -30,8 +33,8 @@ const RULER_STEPS_MM = [1, 2, 5, 10, 20, 50, 100, 200, 500];
 @Component({
   selector: 'pp-viewer',
   standalone: true,
-  imports: [IconComponent, MenubarComponent, TitlebarComponent, DragDropModule, DecimalPipe, NgTemplateOutlet],
-  providers: [ViewerEngine, ViewerCommands, ExamLoader, ReadingSession],
+  imports: [IconComponent, AiPanelComponent, MprComponent, MenubarComponent, TitlebarComponent, DragDropModule, DecimalPipe, NgTemplateOutlet],
+  providers: [ViewerEngine, ViewerCommands, ExamLoader, ReadingSession, AiFindings],
   changeDetection: ChangeDetectionStrategy.Default,
   templateUrl: './viewer.component.html',
   styleUrl: './viewer.component.scss',
@@ -40,6 +43,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
   readonly engine = inject(ViewerEngine);
   readonly cmd = inject(ViewerCommands);
   readonly reading = inject(ReadingSession);
+  readonly ai = inject(AiFindings);
   private readonly prefsSvc = inject(PrefsService);
   private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(PpAuthService);
@@ -75,6 +79,11 @@ export class ViewerComponent implements OnInit, OnDestroy {
       const map = new Map<string, HTMLElement>();
       for (const e of els) map.set(e.nativeElement.dataset['id'] as string, e.nativeElement);
       void this.engine.mount(map);
+    });
+    // The AI findings stored with the open exams (a failure never blocks reading).
+    effect(() => {
+      const exams = this.engine.exams();
+      untracked(() => void this.ai.load(exams));
     });
   }
 
@@ -178,8 +187,11 @@ export class ViewerComponent implements OnInit, OnDestroy {
     const k = ev.key;
     const ctrl = ev.ctrlKey || ev.metaKey;
     const handled = (cmd: string, arg?: string | number | boolean) => { ev.preventDefault(); this.run(cmd, arg); };
+    // While the reformatted views are open the stacks underneath must not react to the keyboard.
+    if (this.cmd.mprSeries() && k !== 'Escape' && !(ctrl && k.toLowerCase() === 'm')) return;
     if (ctrl && k.toLowerCase() === 'd') return handled('view.overlay');
     if (ctrl && k.toLowerCase() === 'r') return handled('view.annotations');
+    if (ctrl && k.toLowerCase() === 'm') return handled('mpr.open');
     if (ctrl && k.toLowerCase() === 'b') return handled('view.toolbar');
     if (ctrl && k.toLowerCase() === 'f') return handled('view.fullscreen');
     if (ctrl && k.toLowerCase() === 'c') return handled('edit.copy');
@@ -205,7 +217,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
       case 'Home': return handled('first');
       case 'End': return handled('last');
       case 'Delete': return handled('edit.delete-annotations');
-      case 'Escape': if (this.cmd.fullscreen()) return handled('view.fullscreen'); break;
+      case 'Escape': if (this.cmd.mprSeries()) return handled('mpr.close'); if (this.cmd.fullscreen()) return handled('view.fullscreen'); break;
       case 'i': case 'I': if (!ctrl) return handled('invert'); break;
       case ' ': return handled('play');
       default: break;

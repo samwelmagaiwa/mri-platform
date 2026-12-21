@@ -81,4 +81,11 @@ export const ICONS: Readonly<Record<string, string>> = {
   minus: '<path d="M5 12h14"/>',
   hide: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 4l18 16"/>',
   undo: '<path d="M9 7L4 12l5 5"/><path d="M4 12h9a6 6 0 010 8"/>',
+  ai: '<path d="M11 3l1.800 4.700L17.500 9.500l-4.700 1.800L11 16l-1.800-4.700L4.500 9.500l4.700-1.800z"/><path d="M18.500 14l.8 2.200 2.200.8-2.200.8-.8 2.200-.8-2.200-2.200-.8 2.200-.8z"/>',
+  locate: '<circle cx="12" cy="12" r="6.500"/><circle cx="12" cy="12" r="1.500" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+  mpr: '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><path d="M13 17l4-4 4 4-4 4z"/>',
+  mip: '<path d="M3 17l9-12 9 12"/><path d="M7 17l5-6.500 5 6.500"/><path d="M3 20h18"/>',
+  cube3d: '<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z"/><path d="M12 12l8-4.500M12 12L4 7.500M12 12v9"/>',
+  crosshair: '<path d="M12 3v7M12 14v7M3 12h7M14 12h7"/><circle cx="12" cy="12" r="1.500" fill="currentColor"/>',
+  layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
 };

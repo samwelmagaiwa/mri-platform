@@ -37,6 +37,7 @@ const api: DesktopApi = {
   saveFile: (name, data, filters) => call('desktop:save-file', name, new Uint8Array(data), filters),
 
   print: () => call('desktop:print'),
+  printImage: (dataUrl, landscape) => call('desktop:print-image', dataUrl, landscape),
   clipboardWriteImage: (dataUrl) => call('desktop:clipboard-image', dataUrl),
   checkForUpdates: () => call('desktop:check-updates'),
 };

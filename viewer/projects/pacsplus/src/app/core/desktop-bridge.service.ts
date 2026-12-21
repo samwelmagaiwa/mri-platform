@@ -117,6 +117,19 @@ export class DesktopBridge {
     return true;
   }
 
+  /** Prints a PNG sheet: the system print dialog in the desktop app, a hidden frame in a browser. */
+  async printImage(pngDataUrl: string, landscape: boolean): Promise<boolean> {
+    if (this.api) return this.api.printImage(pngDataUrl, landscape);
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden';
+    frame.srcdoc = `<style>@page{margin:6mm;size:${landscape ? 'landscape' : 'portrait'}}html,body{margin:0;background:#000}img{width:100%;height:100vh;object-fit:contain}</style><img src="${pngDataUrl}">`;
+    document.body.appendChild(frame);
+    await new Promise<void>((resolve) => { frame.onload = () => resolve(); });
+    frame.contentWindow?.print();
+    setTimeout(() => frame.remove(), 60_000);
+    return true;
+  }
+
   async clipboardWriteImage(pngDataUrl: string): Promise<void> {
     if (this.api) return this.api.clipboardWriteImage(pngDataUrl);
     const blob = await (await fetch(pngDataUrl)).blob();
