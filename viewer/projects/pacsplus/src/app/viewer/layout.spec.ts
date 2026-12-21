@@ -2,6 +2,12 @@ import { assignSlots, clampLayout, compareLayout, layoutLabel, MAX_TILES, scroll
 import { directionLabel, nearestIndex, orientationLabels, sliceNormal } from './sync';
 
 describe('layout', () => {
+  it('lets every grid offered in the Layout menu through unchanged', () => {
+    for (const [r, c] of [[1, 1], [2, 1], [1, 2], [2, 2], [2, 3], [3, 3], [1, 3], [3, 1], [2, 4], [4, 2], [3, 4], [4, 3], [4, 4]]) {
+      const l = clampLayout({ seriesRows: r, seriesCols: c, imageRows: 1, imageCols: 1 });
+      expect([l.seriesRows, l.seriesCols]).withContext(`${r}x${c}`).toEqual([r, c]);
+    }
+  });
   it('clamps to the tile budget', () => {
     const l = clampLayout({ seriesRows: 6, seriesCols: 6, imageRows: 6, imageCols: 6 });
     expect(totalTiles(l)).toBeLessThanOrEqual(MAX_TILES);
