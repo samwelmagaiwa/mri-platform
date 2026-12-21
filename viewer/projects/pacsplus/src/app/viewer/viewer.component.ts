@@ -1,6 +1,6 @@
 import { cache, getRenderingEngine, metaData } from '@cornerstonejs/core';
 import {
-  ChangeDetectionStrategy, Component, ElementRef, HostListener, isDevMode, OnDestroy, OnInit, computed, effect, inject, untracked, viewChild, viewChildren,
+  ChangeDetectionStrategy, Component, ElementRef, HostListener, isDevMode, OnDestroy, OnInit, computed, effect, inject, signal, untracked, viewChild, viewChildren,
 } from '@angular/core';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
@@ -13,6 +13,8 @@ import { MessageService } from '../ui/messages.service';
 import { IconComponent } from '../ui/icon.component';
 import { MenubarComponent } from '../ui/menubar.component';
 import { TitlebarComponent } from '../ui/titlebar.component';
+import { SplitterComponent } from '../ui/splitter.component';
+import { EXAM_LIST_DEFAULT, EXAM_LIST_LIMITS, clampTo, sanitizeExamListWidth } from '../worklist/split-layout';
 import { formatDicomDate, formatDicomTime } from '../core/dicom-json';
 import { ageLabel } from '../core/dicom-json';
 import { ExamLoader } from './exam-loader.service';
@@ -35,7 +37,7 @@ const RULER_STEPS_MM = [1, 2, 5, 10, 20, 50, 100, 200, 500];
 @Component({
   selector: 'pp-viewer',
   standalone: true,
-  imports: [IconComponent, AiPanelComponent, MprComponent, MenubarComponent, TitlebarComponent, DragDropModule, DecimalPipe, NgTemplateOutlet, TPipe],
+  imports: [IconComponent, AiPanelComponent, MprComponent, MenubarComponent, SplitterComponent, TitlebarComponent, DragDropModule, DecimalPipe, NgTemplateOutlet, TPipe],
   providers: [ViewerEngine, ViewerCommands, ExamLoader, ReadingSession, AiFindings],
   changeDetection: ChangeDetectionStrategy.Default,
   templateUrl: './viewer.component.html',
@@ -58,6 +60,23 @@ export class ViewerComponent implements OnInit, OnDestroy {
   private readonly tileEls = viewChildren<ElementRef<HTMLElement>>('tile');
 
   readonly prefs = computed(() => this.prefsSvc.prefs());
+  /** Whether either side panel (tools, exam list) is showing: what the edge handle hides or restores. */
+  readonly panelsShown = computed(() => this.prefs().overlay.toolbar || this.prefs().overlay.examListBar);
+
+  /** Width of the exam-list panel: the stored one, or the one being dragged right now (saved when the drag ends). */
+  private readonly liveExamWidth = signal<number | null>(null);
+  readonly examWidth = computed(() => this.liveExamWidth() ?? sanitizeExamListWidth(this.prefs().viewerExamWidth));
+  private examBase = EXAM_LIST_DEFAULT;
+
+  beginExamSplit(): void { this.examBase = this.examWidth(); this.liveExamWidth.set(this.examBase); }
+  moveExamSplit(delta: number): void { if (this.liveExamWidth() !== null) this.liveExamWidth.set(clampTo(this.examBase + delta, EXAM_LIST_LIMITS)); }
+  endExamSplit(): void {
+    const width = this.liveExamWidth();
+    if (width !== null) this.prefsSvc.patch({ viewerExamWidth: width });
+    this.liveExamWidth.set(null);
+  }
+  nudgeExamSplit(delta: number): void { this.prefsSvc.patch({ viewerExamWidth: clampTo(this.examWidth() + delta, EXAM_LIST_LIMITS) }); }
+  resetExamSplit(): void { this.prefsSvc.patch({ viewerExamWidth: EXAM_LIST_DEFAULT }); }
   /** Rebuilt when the language changes, so the menu bar titles follow it (the drop-downs are built on open). */
   readonly menus = computed(() => buildMenus(this.cmd, this.engine, this.prefsSvc, this.i18n.t));
   readonly toolbox = computed<ToolDef[]>(() => this.prefs().toolbar.map((id) => TOOL_BY_ID.get(id)).filter((t): t is ToolDef => !!t));
@@ -204,6 +223,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
     if (ctrl && k.toLowerCase() === 'd') return handled('view.overlay');
     if (ctrl && k.toLowerCase() === 'r') return handled('view.annotations');
     if (ctrl && k.toLowerCase() === 'm') return handled('mpr.open');
+    if (ctrl && ev.shiftKey && k.toLowerCase() === 'b') return handled('view.panels');
     if (ctrl && k.toLowerCase() === 'b') return handled('view.toolbar');
     if (ctrl && k.toLowerCase() === 'f') return handled('view.fullscreen');
     if (ctrl && k.toLowerCase() === 'c') return handled('edit.copy');

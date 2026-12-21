@@ -328,6 +328,7 @@ export class ViewerEngine {
     el.addEventListener(Events.VOI_MODIFIED, onVoi);
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      if (e.deltaY === 0) return; // sideways wheel / Shift+wheel: not a scroll of the stack
       const dir = (e.deltaY > 0 ? 1 : -1) * (this.prefsSvc.prefs().wheelForward ? 1 : -1);
       this.activeTile.set(id);
       if (e.ctrlKey) this.zoomBy(id, dir > 0 ? 0.9 : 1.1);

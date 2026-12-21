@@ -21,7 +21,7 @@ import { overlayCandidates } from './mpr/fusion';
 export interface OpeningSlot { series: ViewSeries; first: number }
 
 export interface Opening {
-  protocol: 'pet-ct' | 'chest-ct' | 'brain' | 'xray' | 'cine';
+  protocol: 'pet-ct' | 'chest-ct' | 'brain' | 'xray' | 'mammo' | 'cine';
   layout: LayoutSpec;
   slots: OpeningSlot[];
   /** Apply the lung window to the first slot. */
@@ -36,6 +36,14 @@ const LUNG_SERIES = /lung|pulmo/i;
 const AXIAL = /(^|[^a-z])(ax|axial|tra|transverse)([^a-z]|$)/i;
 
 const ROW2: LayoutSpec = { seriesRows: 1, seriesCols: 2, imageRows: 1, imageCols: 1 };
+const GRID2X2: LayoutSpec = { seriesRows: 2, seriesCols: 2, imageRows: 1, imageCols: 1 };
+
+/** Screening order of a mammogram view: the CC pair, then the MLO pair, right breast first in each (RCC LCC RMLO LMLO). */
+function mammoRank(description: string): number {
+  const side = /(^|[^a-z])r(t|ight)?([^a-z]|$)/i.test(description) ? 0 : /(^|[^a-z])l(t|eft)?([^a-z]|$)/i.test(description) ? 1 : 0.5;
+  const view = /mlo|oblique/i.test(description) ? 2 : /(^|[^a-z])cc([^a-z]|$)|cranio/i.test(description) ? 0 : 4;
+  return view + side;
+}
 
 function modalitiesOf(exam: ViewExam): Set<string> {
   const out = new Set<string>();
@@ -86,6 +94,14 @@ export function chooseOpening(exam: ViewExam): Opening | null {
     const views = withImages(exam, 'CR', 'DX');
     if (views.length >= 2) return { protocol: 'xray', layout: ROW2, slots: views.slice(0, 2).map((series) => ({ series, first: 0 })), lungWindow: false };
     if (views.length === 1) return { protocol: 'xray', layout: SINGLE, slots: [{ series: views[0], first: 0 }], lungWindow: false };
+  }
+
+  if (mods.has('MG')) {
+    // Standard mammography hanging: the four screening views in one 2x2 grid, so left and right can be compared at a glance.
+    const views = withImages(exam, 'MG').sort((a, b) => mammoRank(a.description) - mammoRank(b.description)).slice(0, 4);
+    if (views.length >= 3) return { protocol: 'mammo', layout: GRID2X2, slots: views.map((series) => ({ series, first: 0 })), lungWindow: false };
+    if (views.length === 2) return { protocol: 'mammo', layout: ROW2, slots: views.map((series) => ({ series, first: 0 })), lungWindow: false };
+    if (views.length === 1) return { protocol: 'mammo', layout: SINGLE, slots: [{ series: views[0], first: 0 }], lungWindow: false };
   }
 
   if (mods.has('US') || mods.has('XA') || mods.has('IVUS')) {

@@ -22,6 +22,11 @@
   --pp-warn: #e0a030;
   --pp-ok: #4cae4c;
   --pp-font: 12px/1.35 "Segoe UI", Tahoma, "Helvetica Neue", Arial, sans-serif;
+  /* The reference client's 3D look: fields are sunk into the panel, buttons stand out of it. */
+  --pp-bevel-in: inset 1px 1px 2px rgba(0, 0, 0, .7), inset -1px -1px 0 rgba(255, 255, 255, .14);
+  --pp-bevel-out: inset 1px 1px 0 rgba(255, 255, 255, .3), inset -1px -1px 0 rgba(0, 0, 0, .5), 0 1px 1px rgba(0, 0, 0, .55);
+  --pp-bevel-out-soft: inset 1px 1px 0 rgba(255, 255, 255, .16), inset -1px -1px 0 rgba(0, 0, 0, .45);
+  --pp-etched: inset 0 0 0 1px rgba(255, 255, 255, .06), 0 1px 0 rgba(255, 255, 255, .1);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -50,26 +55,27 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 
 /* ── Shared controls (reference client look) ───────────────────────────────── */
 .pp-btn {
-  background: var(--pp-bg-button);
-  border: 1px solid var(--pp-border-light);
-  border-top-color: #8f9197;
-  border-bottom-color: #4b4d52;
+  background: linear-gradient(#7a7c82, #5f6166);
+  border: 1px solid #1c1c1e;
+  border-radius: 2px;
+  box-shadow: var(--pp-bevel-out);
   color: var(--pp-text);
   min-height: 21px;
   padding: 1px 12px;
   cursor: default;
-  &:hover:not(:disabled) { background: var(--pp-bg-button-hover); }
-  &:active:not(:disabled) { background: #5a5c61; }
+  &:hover:not(:disabled) { background: linear-gradient(#8a8c92, #6c6e74); }
+  &:active:not(:disabled) { background: linear-gradient(#55575c, #66686d); box-shadow: var(--pp-bevel-in); }
   &:disabled { color: #8b8d92; opacity: .7; }
-  &.primary { background: #3d78b0; border-color: #6aa4d6; }
-  &.primary:hover:not(:disabled) { background: #4a8bc9; }
-  &.danger { background: #a83a36; border-color: #d9726e; }
+  &.primary { background: linear-gradient(#4a8bc9, #336ea6); border-color: #1d3f61; }
+  &.primary:hover:not(:disabled) { background: linear-gradient(#5a9bd9, #3f7db6); }
+  &.danger { background: linear-gradient(#bd4a46, #96302c); border-color: #4a1210; }
 }
 
 .pp-input, .pp-select {
-  background: var(--pp-bg-input);
-  border: 1px solid #1c1c1e;
-  border-bottom-color: #7a7c82;
+  background: #35363a;
+  border: 1px solid #101012;
+  border-radius: 2px;
+  box-shadow: var(--pp-bevel-in);
   color: var(--pp-text);
   height: 21px;
   padding: 0 5px;

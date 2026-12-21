@@ -7,6 +7,7 @@ import { MessageService } from './messages.service';
 import { I18nService } from '../core/i18n/i18n.service';
 import { TPipe } from '../core/i18n/t.pipe';
 import { LANGS, Lang, isLang } from '../core/i18n/translate';
+import { IDLE_MINUTES } from '../core/prefs-limits';
 
 @Component({
   selector: 'pp-preferences-dialog',
@@ -22,7 +23,8 @@ import { LANGS, Lang, isLang } from '../core/i18n/translate';
         </select>
 
         <label for="idle">{{ 'prefs.idle' | t }}</label>
-        <input id="idle" class="pp-input num" type="number" min="1" max="240" [ngModel]="p().idleMinutes" (ngModelChange)="idle($event)" />
+        <input #idleBox id="idle" class="pp-input num" type="number" inputmode="numeric" step="1" [min]="idleLimits.min" [max]="idleLimits.max"
+               [ngModel]="p().idleMinutes" (ngModelChange)="idle($event)" (blur)="idleBox.value = '' + p().idleMinutes" />
 
         <label for="wheel">{{ 'prefs.wheel' | t }}</label>
         <select id="wheel" class="pp-select" [ngModel]="p().wheelForward ? 'fwd' : 'back'" (ngModelChange)="prefs.patch({ wheelForward: $event === 'fwd' })">
@@ -45,6 +47,7 @@ export class PreferencesDialogComponent {
   readonly prefs = inject(PrefsService);
   readonly i18n = inject(I18nService);
   readonly langs = LANGS;
+  readonly idleLimits = IDLE_MINUTES;
   private readonly messages = inject(MessageService);
   readonly p = computed(() => this.prefs.prefs());
 
@@ -53,9 +56,10 @@ export class PreferencesDialogComponent {
     if (isLang(v)) { this.i18n.setLang(v as Lang); this.prefs.patch({ language: v }); }
   }
 
-  idle(v: number): void {
-    const n = Math.round(Number(v));
-    if (Number.isFinite(n) && n >= 1 && n <= 240) this.prefs.patch({ idleMinutes: n });
+  /** Only a whole number within the bounds is taken while typing; on leaving the box it shows what is really in force. */
+  idle(v: unknown): void {
+    const n = typeof v === 'number' ? v : Number.NaN;
+    if (Number.isInteger(n) && n >= IDLE_MINUTES.min && n <= IDLE_MINUTES.max) this.prefs.patch({ idleMinutes: n });
   }
 
   async reset(): Promise<void> {

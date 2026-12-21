@@ -22,10 +22,17 @@
   }
 
   @if (prefs().overlay.examListBar) {
-    <aside class="examlist" [attr.aria-label]="'vw.examListAria' | t">
+    <aside class="examlist" [style.width.px]="examWidth()" [attr.aria-label]="'vw.examListAria' | t">
       <ng-container *ngTemplateOutlet="examListTpl" />
     </aside>
+    <pp-splitter orientation="vertical" [label]="'vw.splitExams' | t" (dragStart)="beginExamSplit()" (dragMove)="moveExamSplit($event)" (dragEnd)="endExamSplit()"
+                 (nudge)="nudgeExamSplit($event)" (reset)="resetExamSplit()" />
   }
+
+  <button type="button" class="rail" [class.collapsed]="!panelsShown()" [title]="(panelsShown() ? 'vw.panelsHide' : 'vw.panelsShow') | t"
+          [attr.aria-label]="(panelsShown() ? 'vw.panelsHide' : 'vw.panelsShow') | t" [attr.aria-expanded]="panelsShown()" (click)="run('view.panels')">
+    <span aria-hidden="true">{{ panelsShown() ? '‹' : '›' }}</span>
+  </button>
 
   <main class="stage" #stage>
     @if (prefs().overlay.caption && engine.activeExam(); as ex) {
