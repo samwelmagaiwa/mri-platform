@@ -43,6 +43,7 @@ const MAX_REFIT_TRIES = 100;
         <span class="sub">Se {{ series().number }} {{ series().description }} · {{ 'mpr.slices' | t: { n: series().images.length } }}</span>
       </div>
 
+      <div class="ctl">
       <div class="grp" role="group" [attr.aria-label]="'mpr.slabAria' | t">
         <span class="gl">{{ 'mpr.slab' | t }}</span>
         @for (s of slabs; track s.mm) {
@@ -77,14 +78,15 @@ const MAX_REFIT_TRIES = 100;
         </select>
       </label>
 
-      <label class="grp sel">
+      <label class="grp sel lay">
         <span class="gl">{{ 'mpr.layout' | t }}</span>
-        <select (change)="setLayout($event)" [attr.aria-label]="'mpr.layoutAria' | t">
+        <select (change)="setLayout($event)" [attr.aria-label]="'mpr.layoutAria' | t" [title]="layout().label | t">
           @for (l of layouts; track l.id) { <option [value]="l.id" [selected]="l.id === layout().id">{{ l.label | t }}</option> }
         </select>
       </label>
+      </div>
 
-      <span class="grow"></span>
+      <div class="act">
       @if (overlays().length) {
         <button type="button" class="chipbtn fuse" [class.on]="fusion() !== 'off'" [attr.aria-pressed]="fusion() !== 'off'" [title]="'fusion.btnTitle' | t" (click)="toggleFusion()">
           <pp-icon name="layers" /> {{ 'fusion.btn' | t }}
@@ -97,6 +99,7 @@ const MAX_REFIT_TRIES = 100;
       }
       <button type="button" class="chipbtn" [title]="'mpr.resetTitle' | t" (click)="reset()"><pp-icon name="reset" /> {{ 'mpr.reset' | t }}</button>
       <button type="button" class="chipbtn exit" [title]="'mpr.closeTitle' | t" (click)="closed.emit()"><pp-icon name="close" /> {{ 'mpr.close' | t }}</button>
+      </div>
     </header>
 
     @if (fusion() !== 'off') {
@@ -176,10 +179,18 @@ const MAX_REFIT_TRIES = 100;
     </footer>
   `,
   styles: [`
-    :host { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; background: #101012; }
-    .bar { display: flex; align-items: center; gap: 10px; padding: 5px 8px; background: linear-gradient(#55565b, #3c3d41); border-bottom: 1px solid #000; flex-wrap: wrap; }
+    :host { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; background: #101012; container-type: inline-size; }
+    .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 5px 8px; background: linear-gradient(#55565b, #3c3d41); border-bottom: 1px solid #000; }
+    /* Narrow window: title and actions share the first row (actions at the right), the controls wrap on the rows below. */
+    .act { order: 1; margin-left: auto; flex: none; display: flex; align-items: center; gap: 6px; }
+    .ctl { order: 2; flex: 1 1 100%; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+    /* Wide window: everything in one row, the actions at the far right. */
+    @container (min-width: 1650px) {
+      .ctl { order: 1; flex: 1 1 0; }
+      .act { order: 2; margin-left: 0; }
+    }
     .badge { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; font-size: 17px; color: #fff; background: linear-gradient(135deg, #3d8fd8, #7a5cff); box-shadow: 0 0 0 1px rgba(255, 255, 255, .15) inset, 0 2px 8px rgba(61, 143, 216, .45); }
-    .ttl { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; max-width: 260px; }
+    .ttl { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; max-width: 220px; }
     .ttl strong { color: #fff; letter-spacing: .3px; }
     .sub { color: #cfd0d4; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .grp { display: inline-flex; align-items: stretch; border: 1px solid #000; border-radius: 3px; overflow: hidden; background: #4b4c51; }
@@ -190,6 +201,7 @@ const MAX_REFIT_TRIES = 100;
     .grp button.on { background: var(--pp-accent); color: #fff; box-shadow: inset 0 -2px 0 var(--pp-accent-light); }
     .grp button:disabled { cursor: not-allowed; }
     .sel select { background: #4b4c51; color: #e1e2e4; border: 0; border-left: 1px solid #1e1e20; padding: 3px 6px; font: inherit; }
+    .lay select { max-width: 160px; text-overflow: ellipsis; }
     .grow { flex: 1; }
     .chipbtn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid #1e1e20; border-radius: 3px; background: #5a5c61; color: #e1e2e4; cursor: default; transition: background .12s, box-shadow .12s; }
     .chipbtn:hover { background: #6c6e74; }
