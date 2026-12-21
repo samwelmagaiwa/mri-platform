@@ -12,6 +12,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import mnh.mri.his.source.JeevaHisOrderSource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -32,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 @SecurityRequirement(name = "bearerAuth")
 public class ExternalWorklistController {
 
+    private static final Logger log = LoggerFactory.getLogger(ExternalWorklistController.class);
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyyMMdd");
 
     private final Optional<JeevaHisOrderSource> jeevaSource;
@@ -45,9 +48,10 @@ public class ExternalWorklistController {
         description = "Live radiology orders from the Jeeva HIS API. "
             + "Only orderType=R (Radiology) is returned. "
             + "Sorted by sequenceNumber (ascending) then orderTime. "
-            + "If the Jeeva source is not configured, returns an empty list.")
+            + "If the Jeeva source is not configured or does not answer, returns an empty list "
+            + "with hisAvailable=false (an empty list with hisAvailable=true means no orders that day).")
     @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "Worklist items"),
+        @ApiResponse(responseCode = "200", description = "Worklist items (hisAvailable=false when Jeeva cannot be read)"),
         @ApiResponse(responseCode = "401", description = "Unauthenticated"),
     })
     @GetMapping
@@ -62,8 +66,16 @@ public class ExternalWorklistController {
             ? date
             : LocalDate.now().format(DATE_FMT);
 
-        List<ExternalWorklistItemDto> items = jeevaSource.get()
-            .fetchForDate(dateStr)
+        List<JeevaWorklistItem> fetched;
+        try {
+            fetched = jeevaSource.get().fetchOrders(dateStr);
+        } catch (RuntimeException e) {
+            // Say "not reachable" rather than "no orders": the worklist tells the user which it is.
+            log.warn("Jeeva HIS worklist for {} unavailable: {}", dateStr, e.getMessage());
+            return ResponseEntity.ok(new ExternalWorklistPageDto(Collections.emptyList(), 0, false));
+        }
+
+        List<ExternalWorklistItemDto> items = fetched
             .stream()
             .filter(i -> "R".equalsIgnoreCase(i.orderType()))
             .map(ExternalWorklistItemDto::from)

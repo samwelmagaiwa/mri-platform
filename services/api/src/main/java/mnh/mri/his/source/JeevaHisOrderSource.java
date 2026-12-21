@@ -1,6 +1,7 @@
 package mnh.mri.his.source;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -33,6 +34,8 @@ public class JeevaHisOrderSource implements HisOrderSource {
 
     private static final Logger log = LoggerFactory.getLogger(JeevaHisOrderSource.class);
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyyMMdd");
+    /** A hung HIS must not hold a request thread (or the sync thread) forever. */
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(20);
 
     private final WebClient webClient;
 
@@ -63,17 +66,25 @@ public class JeevaHisOrderSource implements HisOrderSource {
             .toList();
     }
 
-    /** Fetch all orders for a given date string (YYYYMMDD). */
+    /**
+     * Fetch all orders for a given date string (YYYYMMDD). Throws when Jeeva cannot be read (unreachable, refused
+     * login, timeout), so a caller can tell "no orders today" from "no answer".
+     */
+    public List<JeevaWorklistItem> fetchOrders(String yyyymmdd) {
+        JeevaWorklistResponse resp = webClient.get()
+            .uri("/" + yyyymmdd)
+            .retrieve()
+            .bodyToMono(JeevaWorklistResponse.class)
+            .block(REQUEST_TIMEOUT);
+        if (resp == null || resp.data() == null) return Collections.emptyList();
+        log.debug("Jeeva API returned {} orders for {}", resp.total(), yyyymmdd);
+        return resp.data();
+    }
+
+    /** Like {@link #fetchOrders}, but a failure is logged and treated as no orders (the background sync just tries again). */
     public List<JeevaWorklistItem> fetchForDate(String yyyymmdd) {
         try {
-            JeevaWorklistResponse resp = webClient.get()
-                .uri("/" + yyyymmdd)
-                .retrieve()
-                .bodyToMono(JeevaWorklistResponse.class)
-                .block();
-            if (resp == null || resp.data() == null) return Collections.emptyList();
-            log.debug("Jeeva API returned {} orders for {}", resp.total(), yyyymmdd);
-            return resp.data();
+            return fetchOrders(yyyymmdd);
         } catch (Exception e) {
             log.warn("Jeeva HIS fetch failed for {}: {}", yyyymmdd, e.getMessage());
             return Collections.emptyList();
