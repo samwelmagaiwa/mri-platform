@@ -23,6 +23,8 @@ const RE_ID = 'pp-mpr-engine';
 const TG_MPR = 'pp-mpr-tools';
 const TG_3D = 'pp-mpr-3d-tools';
 const BACKGROUND: [number, number, number] = [0, 0, 0];
+/** How far in from each face the crop box starts: nearly nothing is cut until a handle is dragged. */
+const CROP_START = 0.001;
 const SLAB_STEPS_MM = [1, 3, 5, 10, 20, 40];
 
 export interface MprElements {
@@ -62,6 +64,7 @@ type SlabViewport = {
   setBlendMode(mode: unknown): void;
   setProperties(p: Record<string, unknown>, volumeId?: string): void;
   setCamera?(c: Record<string, unknown>): void;
+  getCamera?(): { viewPlaneNormal?: number[]; viewUp?: number[] };
   resetCamera(o?: Record<string, unknown>): void;
   render(): void;
   getProperties(): { voiRange?: { lower: number; upper: number } };
@@ -107,6 +110,9 @@ export class MprController {
   /** The bright end of the loaded series (see applyPreset); `null` until it is measured. */
   private bright: number | null = null;
   private loadToken = 0;
+  private cropOn = false;
+  /** Where the 3D model was looking when it opened; `resetCamera` alone keeps the current orientation. */
+  private volumeHome: { viewPlaneNormal: number[]; viewUp: number[] } | null = null;
 
   // Fusion overlay (PET over CT): a second volume added to the three planes.
   private readonly overlayId = `cornerstoneStreamingImageVolume:pp-mpr-fusion-${Date.now().toString(36)}`;
@@ -171,6 +177,8 @@ export class MprController {
       const vp = this.viewport(PLANE_IDS[p]);
       if (this.voi) vp?.setProperties({ voiRange: this.voi });
     }
+    const home = (this.viewport(VOLUME_VIEWPORT_ID)?.getCamera?.() ?? {}) as { viewPlaneNormal?: number[]; viewUp?: number[] };
+    this.volumeHome = home.viewPlaneNormal && home.viewUp ? { viewPlaneNormal: [...home.viewPlaneNormal], viewUp: [...home.viewUp] } : null;
     this.presetId = defaultPresetFor(series.modality);
     this.applyPreset();
     re.renderViewports(this.viewportIds);
@@ -310,7 +318,7 @@ export class MprController {
   }
 
   private setupTools(renderingEngineId: string): void {
-    for (const cls of [csTools.CrosshairsTool, csTools.StackScrollTool, csTools.WindowLevelTool, csTools.ZoomTool, csTools.PanTool, csTools.TrackballRotateTool]) {
+    for (const cls of [csTools.CrosshairsTool, csTools.StackScrollTool, csTools.WindowLevelTool, csTools.ZoomTool, csTools.PanTool, csTools.TrackballRotateTool, csTools.VolumeCroppingTool]) {
       try { csTools.addTool(cls as never); } catch { /* already registered */ }
     }
     const B = csTools.Enums.MouseBindings;
@@ -340,6 +348,7 @@ export class MprController {
     vol.addTool(csTools.TrackballRotateTool.toolName);
     vol.addTool(csTools.ZoomTool.toolName);
     vol.addTool(csTools.PanTool.toolName);
+    vol.addTool(csTools.VolumeCroppingTool.toolName, { initialCropFactor: CROP_START, showCornerSpheres: true });
     vol.setToolActive(csTools.TrackballRotateTool.toolName, { bindings: [{ mouseButton: B.Primary }] });
     vol.setToolActive(csTools.ZoomTool.toolName, { bindings: [{ mouseButton: B.Secondary }, { mouseButton: B.Wheel }] });
     vol.setToolActive(csTools.PanTool.toolName, { bindings: [{ mouseButton: B.Auxiliary }] });
@@ -414,6 +423,45 @@ export class MprController {
     }
   }
 
+  /**
+   * Shows or hides the crop box of the 3D view: handles on the six faces and the corners that are dragged to cut
+   * the volume away (ribs, table, a side of the head...). Hiding it puts the whole volume back; showing it again brings
+   * the box back where it was left.
+   */
+  setCrop(on: boolean): void {
+    const group = ToolGroupManager.getToolGroup(TG_3D);
+    if (!group || on === this.cropOn || this.disposed || !this.viewport(VOLUME_VIEWPORT_ID)) return;
+    const name = csTools.VolumeCroppingTool.toolName;
+    const B = csTools.Enums.MouseBindings;
+    const tool = group.getToolInstance(name) as { setClippingPlanesVisible?(v: boolean): void } | undefined;
+    try {
+      if (on) {
+        // Cornerstone gives a mouse press to the first active tool bound to the button, so the rotate tool must step
+        // aside: the crop tool grabs a handle when one is pressed and otherwise rotates the model itself.
+        group.setToolPassive(csTools.TrackballRotateTool.toolName);
+        // Activating the tool builds the box on first use but leaves it hidden; showing it applies the cut.
+        group.setToolActive(name, { bindings: [{ mouseButton: B.Primary }] });
+        tool?.setClippingPlanesVisible?.(true);
+      } else {
+        tool?.setClippingPlanesVisible?.(false);
+        group.setToolDisabled(name); // no invisible handle can then catch a drag meant to rotate the model
+        group.setToolActive(csTools.TrackballRotateTool.toolName, { bindings: [{ mouseButton: B.Primary }] });
+      }
+      this.cropOn = on;
+    } catch {
+      // Never leave the 3D pane without a rotate tool: fall back to the plain, uncropped view.
+      this.cropOn = false;
+      try {
+        tool?.setClippingPlanesVisible?.(false);
+        group.setToolDisabled(name);
+        group.setToolActive(csTools.TrackballRotateTool.toolName, { bindings: [{ mouseButton: B.Primary }] });
+      } catch { /* nothing more can be done */ }
+    }
+    this.viewport(VOLUME_VIEWPORT_ID)?.render();
+  }
+
+  get cropping(): boolean { return this.cropOn; }
+
   /** Turns the 3D model to one of the standard views and fits it to the pane. */
   setView(id: string): void {
     const view = vrView(id);
@@ -459,12 +507,14 @@ export class MprController {
   reset(): void {
     for (const id of this.viewportIds) {
       const vp = this.viewport(id);
+      if (id === VOLUME_VIEWPORT_ID && this.volumeHome) vp?.setCamera?.({ ...this.volumeHome });
       vp?.resetCamera();
     }
     for (const p of MPR_PLANES) {
       if (this.voi) this.viewport(PLANE_IDS[p])?.setProperties({ voiRange: this.voi });
     }
     this.setSlab(1, 'avg');
+    this.setCrop(false);
     this.resetOverlayWindow();
     this.crosshairs()?.resetCrosshairs?.();
     getRenderingEngine(RE_ID)?.renderViewports(this.viewportIds);
@@ -490,6 +540,7 @@ export class MprController {
 
   dispose(): void {
     this.disposed = true;
+    this.cropOn = false;
     this.loadToken++;
     this.overlayToken++;
     eventTarget.removeEventListener(csTools.Enums.Events.CROSSHAIR_TOOL_CENTER_CHANGED, this.keepCentreInside);

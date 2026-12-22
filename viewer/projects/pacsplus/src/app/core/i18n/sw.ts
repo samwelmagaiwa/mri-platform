@@ -745,6 +745,8 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'mpr.viewRight': 'Mtazamo kutoka kulia kwa mgonjwa',
   'mpr.viewSuperior': 'Mtazamo wa juu (superior)',
   'mpr.viewInferior': 'Mtazamo wa chini (inferior)',
+  'mpr.crop': 'Kata',
+  'mpr.cropTitle': 'Kata sehemu ya volume ya 3D: buruta vishikio kwenye pande na pembe zake',
   'mpr.capture': 'Hifadhi 3D',
   'mpr.captureTitle': 'Hifadhi mwonekano wa 3D kama picha',
   'mpr.captureFail': 'Mwonekano wa 3D haukuweza kuhifadhiwa.',
