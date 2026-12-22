@@ -47,6 +47,24 @@ describe('PrefsService stored values', () => {
     for (const bad of ['four_up', '', 'x; color:red', null, 1, [], '__proto__']) expect(load({ mprLayout: bad }).mprLayout).withContext(String(bad)).toBeUndefined();
   });
 
+  describe('worklist columns', () => {
+    it('reads a layout from the first stored format (a list of widths) without losing the widths', () => {
+      const p = load({ gridColumns: { history: [90, 70, 200] } });
+      expect(p.gridColumns?.history?.columns).toEqual(['patientId', 'modality', 'description']);
+      expect(p.gridColumns?.history?.widths).toEqual({ patientId: 90, modality: 70, description: 200 });
+    });
+    it('keeps the chosen columns and their order, and drops what is not a column', () => {
+      const p = load({ gridColumns: { exams: { columns: ['modality', 'evil', 'patientId', 'modality'], widths: { modality: 99999, evil: 5 } } } });
+      expect(p.gridColumns?.exams?.columns).toEqual(['modality', 'patientId']);
+      expect(p.gridColumns?.exams?.widths['modality']).toBe(140);
+      expect(Object.keys(p.gridColumns?.exams?.widths ?? {})).not.toContain('evil');
+    });
+    it('drops unknown tables and junk', () => {
+      expect(load({ gridColumns: { evil: { columns: ['a'] }, exams: 'x' } }).gridColumns).toEqual({});
+      expect(load({ gridColumns: 'x' }).gridColumns).toEqual({});
+    });
+  });
+
   describe('hanging presets', () => {
     const first = (p: ReturnType<typeof load>, modality: string) => p.hanging.find((h) => h.modality === modality)?.rows[0];
     const grid = { seriesRows: 2, seriesCols: 2, imageRows: 1, imageCols: 1 };

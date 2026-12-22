@@ -1,6 +1,7 @@
 import type { Lang } from './i18n/translate';
 import type { VrQuality } from '../viewer/mpr/vr-quality';
 import type { MprLayoutId } from '../viewer/mpr/mpr-layout';
+import type { GridLayouts } from '../worklist/grid-columns';
 
 /** Per-user viewer preferences. None of this is patient data; it is stored locally per username. */
 
@@ -96,8 +97,8 @@ export interface Prefs {
   worklistOrder?: string[];
   /** Pane sizes and folded sections of the worklist. Always passed through `sanitizeLayout`. */
   worklistLayout?: { histWidth?: number; sideWidth?: number; gridShare?: number; collapsed?: string[] };
-  /** Column widths of the worklist's tables (px). Always passed through `sanitizeGridColumns`. */
-  gridColumns?: { exams?: number[]; orders?: number[]; history?: number[] };
+  /** Visible columns, their order and widths (px) of the worklist's tables. Always passed through `sanitizeGridColumns`. */
+  gridColumns?: GridLayouts;
   /** Width in px of the viewer's exam-list panel. Always passed through `sanitizeExamListWidth`. */
   viewerExamWidth?: number;
 }

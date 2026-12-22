@@ -122,7 +122,7 @@
             @if (source() !== 'orders') {
               <div class="gh gcols" #ghead role="row" (contextmenu)="headerMenu($event, 'exams')">
                 <span></span>
-                @for (c of examHeads; track c.id; let i = $index) {
+                @for (c of examVisible(); track c.id; let i = $index) {
                   <span role="columnheader" [class.c]="c.center" [class.sortable]="!!c.sort" (click)="c.sort && headerSort(c.sort)">{{ c.label | t }}{{ c.sort ? sortMark(c.sort) : '' }}<pp-splitter variant="edge" [label]="resizeLabel(c.label)"
                     (dragStart)="examCols.begin(i)" (dragMove)="examCols.drag(i, $event)" (dragEnd)="examCols.end()" (nudge)="examCols.nudge(i, $event)" (reset)="fitColumn('exams', i)" /></span>
                 }
@@ -133,22 +133,16 @@
                      [class.sel]="selectedIds().has(r.id)" [class.focus]="focused()?.id === r.id" [class.stat]="r.priority === 'STAT'" [class.urgent]="r.priority === 'URGENT'"
                      (click)="select(r, i, $event)" (dblclick)="open('normal')" (contextmenu)="rowMenu($event, r, i)">
                   <span class="ic"><pp-icon name="image" /></span>
-                  <span class="t">{{ r.patientId }}</span>
-                  <span class="t">{{ name(r) }}</span>
-                  <span class="c">{{ sex(r) }}</span>
-                  <span class="c">{{ age(r) }}</span>
-                  <span class="c">{{ r.modality }}</span>
-                  <span class="t">{{ r.description }}</span>
-                  <span class="c">{{ when(r.receivedAt) }}</span>
-                  <span class="c rep" [attr.data-state]="stateOf(r.status)">{{ stateLabel(stateOf(r.status)) }}</span>
-                  <span class="c">{{ r.seriesCount }}</span>
+                  @for (c of examVisible(); track c.id) {
+                    <span [class.t]="!c.center" [class.c]="c.center" [class.key]="c.key" [class.rep]="!!c.state" [attr.data-state]="c.state ? c.state(r) : null">{{ c.text(r) }}</span>
+                  }
                 </div>
               </cdk-virtual-scroll-viewport>
               @if (!rows().length && !loading()) { <div class="empty">{{ (source() === 'local' ? 'wl.emptyLocal' : 'wl.emptyNone') | t }}</div> }
             } @else {
               <div class="gh ocols" #ohead role="row" (contextmenu)="headerMenu($event, 'orders')">
                 <span></span>
-                @for (c of orderHeads; track c.id; let i = $index) {
+                @for (c of orderVisible(); track c.id; let i = $index) {
                   <span role="columnheader" [class.c]="c.center">{{ c.label | t }}<pp-splitter variant="edge" [label]="resizeLabel(c.label)"
                     (dragStart)="orderCols.begin(i)" (dragMove)="orderCols.drag(i, $event)" (dragEnd)="orderCols.end()" (nudge)="orderCols.nudge(i, $event)" (reset)="fitColumn('orders', i)" /></span>
                 }
@@ -158,10 +152,9 @@
                 @for (o of orders(); track trackOrder($index, o)) {
                   <div class="gr ocols" role="row">
                     <span class="ic"><pp-icon name="report" /></span>
-                    <span class="t">{{ o.medicalRecordNumber }}</span><span class="t">{{ o.patientName }}</span>
-                    <span class="c">{{ o.sex }}</span><span class="c">{{ o.ageDisplay }}</span><span class="c">{{ o.modality }}</span>
-                    <span class="t">{{ o.serviceName }}</span><span class="c">{{ o.orderDate }} {{ o.orderTime }}</span>
-                    <span class="c rep" [attr.data-state]="o.orderStatusLabel">{{ o.orderStatusLabel }}</span><span class="c">{{ o.sequenceNumber }}</span>
+                    @for (c of orderVisible(); track c.id) {
+                      <span [class.t]="!c.center" [class.c]="c.center" [class.rep]="!!c.state" [attr.data-state]="c.state ? c.state(o) : null">{{ c.text(o) }}</span>
+                    }
                   </div>
                 }
                 @if (!orders().length && !loading()) { <div class="empty">{{ 'wl.emptyOrders' | t }}</div> }
@@ -175,7 +168,7 @@
                  [style.--cols]="historyCols.template()" [style.--grid-w.px]="historyCols.minWidth()">
               <div class="gh hcols" #hhead role="row" (contextmenu)="headerMenu($event, 'history')">
                 <span></span>
-                @for (c of historyHeads; track c.id; let i = $index) {
+                @for (c of historyVisible(); track c.id; let i = $index) {
                   <span role="columnheader" [class.c]="c.center">{{ c.label | t }}<pp-splitter variant="edge" [label]="resizeLabel(c.label)"
                     (dragStart)="historyCols.begin(i)" (dragMove)="historyCols.drag(i, $event)" (dragEnd)="historyCols.end()" (nudge)="historyCols.nudge(i, $event)" (reset)="fitColumn('history', i)" /></span>
                 }
@@ -184,7 +177,10 @@
               <div class="hbody" (scroll)="syncHeader($event, hhead)">
                 @for (h of history(); track h.id) {
                   <div class="gr hcols" [class.sel]="focused()?.id === h.id" (click)="selectHistory(h)" (dblclick)="open('normal')">
-                    <span class="ic"><pp-icon name="image" /></span><span class="t">{{ h.patientId }}</span><span class="c">{{ h.modality }}</span><span class="t">{{ h.description }}</span>
+                    <span class="ic"><pp-icon name="image" /></span>
+                    @for (c of historyVisible(); track c.id) {
+                      <span [class.t]="!c.center" [class.c]="c.center">{{ c.text(h) }}</span>
+                    }
                   </div>
                 }
               </div>
