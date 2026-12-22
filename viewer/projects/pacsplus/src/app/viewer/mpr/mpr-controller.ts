@@ -1,13 +1,14 @@
 import {
-  Enums, RenderingEngine, addVolumesToViewports, cache, eventTarget, getRenderingEngine, metaData, setVolumesForViewports, volumeLoader,
+  CONSTANTS, Enums, RenderingEngine, addVolumesToViewports, cache, eventTarget, getRenderingEngine, metaData, setVolumesForViewports, volumeLoader,
 } from '@cornerstonejs/core';
 import * as csTools from '@cornerstonejs/tools';
 import { ToolGroupManager } from '@cornerstonejs/tools';
-import type { TranslationKey } from '../../core/i18n/en';
 import { I18nError } from '../../core/i18n/i18n.service';
 import { ViewSeries } from '../exam.model';
 import { VoxelGrid, clampIntoGrid } from './volume-bounds';
 import { DEFAULT_VR_QUALITY, VrQuality, sampleMultiplier } from './vr-quality';
+import { VR_PRESETS, brightEnd, defaultPresetFor, scalePreset } from './vr-presets';
+import { vrView } from './vr-views';
 import { Range, colormapName, clampOpacity, overlayOpacityMapping, suggestOverlayRange, valueRange, windowToRange } from './fusion';
 
 export type MprPlane = 'axial' | 'coronal' | 'sagittal';
@@ -16,16 +17,7 @@ export type MprBlend = 'avg' | 'mip' | 'minip';
 export const MPR_PLANES: readonly MprPlane[] = ['axial', 'coronal', 'sagittal'];
 /** Reference-line colours: the viewer's red / green / yellow accents (see styles.scss). */
 export const PLANE_COLORS: Record<MprPlane, string> = { axial: '#e8584f', coronal: '#4cae4c', sagittal: '#e8d44d' };
-export const VR_PRESETS: readonly { id: string; labelKey: TranslationKey; modalities: string[] }[] = [
-  { id: 'CT-Bone', labelKey: 'mpr.vrBone', modalities: ['CT'] },
-  { id: 'CT-Lung', labelKey: 'mpr.vrLung', modalities: ['CT'] },
-  { id: 'CT-Soft-Tissue', labelKey: 'mpr.vrSoft', modalities: ['CT'] },
-  { id: 'CT-Chest-Vessels', labelKey: 'mpr.vrVessels', modalities: ['CT'] },
-  { id: 'CT-MIP', labelKey: 'mpr.vrMip', modalities: ['CT'] },
-  { id: 'MR-Default', labelKey: 'mpr.vrDefault', modalities: ['MR', 'PT', 'NM'] },
-  { id: 'MR-Angio', labelKey: 'mpr.vrAngio', modalities: ['MR', 'PT', 'NM'] },
-  { id: 'MR-MIP', labelKey: 'mpr.vrMip', modalities: ['MR', 'PT', 'NM'] },
-];
+export { VR_PRESETS } from './vr-presets';
 
 const RE_ID = 'pp-mpr-engine';
 const TG_MPR = 'pp-mpr-tools';
@@ -111,6 +103,10 @@ export class MprController {
   private voi: { lower: number; upper: number } | null = null;
   private viewportIds: string[] = [];
   private quality: VrQuality = DEFAULT_VR_QUALITY;
+  private presetId = '';
+  /** The bright end of the loaded series (see applyPreset); `null` until it is measured. */
+  private bright: number | null = null;
+  private loadToken = 0;
 
   // Fusion overlay (PET over CT): a second volume added to the three planes.
   private readonly overlayId = `cornerstoneStreamingImageVolume:pp-mpr-fusion-${Date.now().toString(36)}`;
@@ -165,14 +161,18 @@ export class MprController {
     if (this.disposed) { this.freeVolume(); return; }
     this.volume = volume as unknown as typeof this.volume;
     const total = imageIds.length;
-    this.volume?.load(({ framesLoaded }: { framesLoaded: number }) => onProgress(Math.min(framesLoaded, total), total));
+    this.volume?.load(({ framesLoaded }: { framesLoaded: number }) => {
+      onProgress(Math.min(framesLoaded, total), total);
+      if (framesLoaded >= total) this.volumeLoaded(this.volume, this.loadToken);
+    });
     await setVolumesForViewports(re, [{ volumeId: this.volumeId }], this.viewportIds);
     if (this.disposed) return;
     for (const p of MPR_PLANES) {
       const vp = this.viewport(PLANE_IDS[p]);
       if (this.voi) vp?.setProperties({ voiRange: this.voi });
     }
-    this.viewport(VOLUME_VIEWPORT_ID)?.setProperties({ preset: series.modality === 'CT' ? 'CT-Bone' : 'MR-Default' });
+    this.presetId = defaultPresetFor(series.modality);
+    this.applyPreset();
     re.renderViewports(this.viewportIds);
   }
 
@@ -379,10 +379,58 @@ export class MprController {
   }
 
   setPreset(id: string): void {
-    const vp = this.viewport(VOLUME_VIEWPORT_ID);
-    vp?.setProperties({ preset: id });
+    this.presetId = id;
+    this.applyPreset();
     this.applyQuality();
+    this.viewport(VOLUME_VIEWPORT_ID)?.render();
+  }
+
+  /**
+   * Gives the 3D view its preset. CT presets are written in Hounsfield units and are used as they are; MR (and PET)
+   * values depend on the scanner and sequence, so once the whole volume is in, those presets are stretched so that
+   * their bright end sits on the series' own bright end. Until then the preset is applied as drawn.
+   */
+  private applyPreset(): void {
+    const vp = this.viewport(VOLUME_VIEWPORT_ID);
+    const def = VR_PRESETS.find((p) => p.id === this.presetId);
+    if (!vp || !def) return;
+    const base = CONSTANTS.VIEWPORT_PRESETS.find((p) => p.name === def.id);
+    if (base && def.scaleTo && this.bright) vp.setProperties({ preset: scalePreset(base, def.scaleTo, this.bright) as never });
+    else vp.setProperties({ preset: def.id });
+  }
+
+  /** Measures the series once all its slices are in and re-applies the current preset scaled to it. */
+  private volumeLoaded(volume: unknown, token: number, attempt = 0): void {
+    if (token !== this.loadToken || this.disposed) return;
+    const data = readVoxels(volume);
+    if (!data) {
+      if (attempt < 30) setTimeout(() => this.volumeLoaded(volume, token, attempt + 1), 100);
+      return;
+    }
+    this.bright = brightEnd(data);
+    if (this.bright) {
+      this.applyPreset();
+      this.viewport(VOLUME_VIEWPORT_ID)?.render();
+    }
+  }
+
+  /** Turns the 3D model to one of the standard views and fits it to the pane. */
+  setView(id: string): void {
+    const view = vrView(id);
+    const vp = this.viewport(VOLUME_VIEWPORT_ID) as unknown as { setCamera?(c: Record<string, unknown>): void; resetCamera?(o?: Record<string, unknown>): void; render(): void } | undefined;
+    if (!view || !vp?.setCamera) return;
+    vp.setCamera({ viewPlaneNormal: view.normal, viewUp: view.up });
+    vp.resetCamera?.({ resetOrientation: false, resetRotation: false });
+    vp.render();
+  }
+
+  /** The 3D view as a PNG, or `null` when it has nothing drawn yet. */
+  async captureVolume(): Promise<Blob | null> {
+    const vp = this.viewport(VOLUME_VIEWPORT_ID);
     vp?.render();
+    const canvas = this.els.volume.querySelector('canvas');
+    if (!canvas || !canvas.width || !canvas.height) return null;
+    return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));
   }
 
   /** How finely the 3D view samples the volume. Sharper levels cost more graphics work; the finest are capped so a ray never runs out of samples. */
@@ -442,6 +490,7 @@ export class MprController {
 
   dispose(): void {
     this.disposed = true;
+    this.loadToken++;
     this.overlayToken++;
     eventTarget.removeEventListener(csTools.Enums.Events.CROSSHAIR_TOOL_CENTER_CHANGED, this.keepCentreInside);
     this.destroyToolGroups();
