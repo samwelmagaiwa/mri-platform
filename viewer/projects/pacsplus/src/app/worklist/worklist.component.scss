@@ -68,30 +68,36 @@
 
 /* ── Exam grid ──────────────────────────────────────────────────────────── */
 .grid { margin: 0 6px; flex: 1 1 0; min-height: 90px; display: flex; flex-direction: column; background: var(--pp-bg-panel); border: 1px solid #1a1a1c; box-shadow: var(--pp-bevel-in); position: relative; }
+/* The tables: one column template per table (--cols, from the user's adjustable widths), cell lines like a spreadsheet's,
+   and the reference client's colours (dark header, two grey row tones, light grey selection). */
+.grid, .hist { --line-v: rgba(0, 0, 0, .24); --line-h: rgba(0, 0, 0, .2); }
+.gcols, .ocols, .hcols { grid-template-columns: var(--cols); }
 .gh {
-  display: grid; align-items: center; height: 20px; background: linear-gradient(#242426, #151516); border-bottom: 1px solid #000;
-  font-size: 11px; color: #d8d9dc; padding-right: 12px;
+  display: grid; align-items: stretch; height: 20px; background: #1f2125; border-bottom: 1px solid #000;
+  font-size: 11px; color: #e6e7ea; padding-right: 12px; overflow: hidden; box-sizing: border-box; user-select: none;
 }
-.gh span { padding: 0 4px; border-right: 1px solid #3a3b3e; overflow: hidden; white-space: nowrap; height: 100%; display: flex; align-items: center; }
-.gh span.c { justify-content: center; }
-.gcols { grid-template-columns: 20px 112px minmax(160px, 1.1fr) 44px 58px 70px minmax(140px, 1.3fr) 168px 84px 60px; }
-.ocols { grid-template-columns: 20px 120px minmax(160px, 1.1fr) 44px 70px 70px minmax(160px, 1.3fr) 168px 100px 50px; }
-.hcols { grid-template-columns: 20px 100px 60px 1fr; }
+.gh span { position: relative; padding: 0 6px 0 4px; border-right: 1px solid #3b3d42; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 19px; }
+.gh span.c { text-align: center; }
+.gh span.sortable { cursor: pointer; }
+.gh span.sortable:hover { background: #2a2c31; }
+.gh span.fill { border-right: 0; }
 .vp { flex: 1; min-height: 0; }
 .vp.plain { overflow: auto; }
 .gr {
-  display: grid; align-items: center; height: 20px; font-size: 11px; color: var(--pp-text); cursor: default;
+  display: grid; align-items: stretch; height: 20px; box-sizing: border-box; min-width: var(--grid-w, 0); font-size: 11px; color: var(--pp-text); cursor: default;
+  background: #5c5d63; border-bottom: 1px solid var(--line-h);
 }
-.gr:nth-child(even) { background: var(--pp-bg-panel-alt); }
-.gr > span { padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr.alt, .plain .gr:nth-child(even), .hbody .gr:nth-child(even) { background: #52535a; }
+.gr > span { padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 19px; border-right: 1px solid var(--line-v); }
 .gr > span.c { text-align: center; }
 .gr:hover { background: var(--pp-bg-hover); }
 .gr.sel { background: #8e9096; color: #fff; }
-.gr.focus { background: var(--pp-bg-selected); color: var(--pp-text-dark); }
+.gr.focus { background: #a0a0a0; color: var(--pp-text-dark); }
+.gr.focus > span { border-right-color: rgba(0, 0, 0, .16); }
 .gr.stat > span.t:nth-child(2) { color: #ff9c98; font-weight: 600; }
 .gr.urgent > span.t:nth-child(2) { color: #ffcf7a; }
 .gr.focus.stat > span.t:nth-child(2) { color: #a01914; }
-.gr .ic { display: flex; align-items: center; justify-content: center; color: #cfd0d4; font-size: 10px; }
+.gr .ic { display: flex; align-items: center; justify-content: center; color: #cfd0d4; font-size: 10px; line-height: 1; }
 .gr.focus .ic { color: #2d2e31; }
 .rep[data-state='Unread'], .rep[data-state='PENDING'] { color: #f0f0f2; }
 .rep[data-state='Reading'], .rep[data-state='ACCEPTED'] { color: #ffe08a; }
@@ -104,6 +110,7 @@
 .bottom { display: flex; gap: 0; margin: 4px 6px 0; flex: 1 1 0; min-height: 60px; min-width: 0; }
 .hist { width: 300px; flex: none; min-width: 0; display: flex; flex-direction: column; background: var(--pp-bg-panel); border: 1px solid #1a1a1c; }
 .hbody { flex: 1; overflow: auto; }
+.hist .gh { padding-right: 0; }
 .rpt { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #3a3b3e; border: 1px solid #1a1a1c; }
 .rhead { padding: 3px 28px; font-weight: 600; color: #f0f1f3; background: #323336; min-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rimpression { padding: 3px 6px; background: #333437; }

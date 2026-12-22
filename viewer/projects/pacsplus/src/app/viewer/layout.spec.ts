@@ -1,4 +1,4 @@
-import { assignSlots, clampLayout, compareLayout, layoutLabel, MAX_TILES, scrollFirst, totalTiles } from './layout';
+import { assignSlots, clampLayout, compareLayout, fitGrid, layoutLabel, MAX_TILES, scrollFirst, totalTiles } from './layout';
 import { directionLabel, nearestIndex, orientationLabels, sliceNormal } from './sync';
 
 describe('layout', () => {
@@ -21,6 +21,16 @@ describe('layout', () => {
   it('labels like the reference client', () => {
     expect(layoutLabel({ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 })).toBe('[1 Series (1 X 1)]');
     expect(layoutLabel({ seriesRows: 2, seriesCols: 2, imageRows: 1, imageCols: 1 })).toBe('[4 Series (2 X 2)]');
+  });
+  it('shrinks the 2x2 grid to the series an exam has, and leaves any other layout alone', () => {
+    const grid = { seriesRows: 2, seriesCols: 2, imageRows: 1, imageCols: 1 };
+    expect(fitGrid(grid, 0)).toEqual({ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 });
+    expect(fitGrid(grid, 1)).toEqual({ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 });
+    expect(fitGrid(grid, 2)).toEqual({ seriesRows: 1, seriesCols: 2, imageRows: 1, imageCols: 1 });
+    for (const n of [3, 4, 20]) expect(fitGrid(grid, n)).toBe(grid);
+    for (const mine of [{ seriesRows: 1, seriesCols: 3, imageRows: 1, imageCols: 1 }, { seriesRows: 2, seriesCols: 2, imageRows: 2, imageCols: 2 }, { seriesRows: 3, seriesCols: 3, imageRows: 1, imageCols: 1 }]) {
+      expect(fitGrid(mine, 1)).toBe(mine);
+    }
   });
   it('keeps the first image inside the stack', () => {
     expect(scrollFirst(0, -5, 10)).toBe(0);

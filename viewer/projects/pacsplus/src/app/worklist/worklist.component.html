@@ -116,22 +116,20 @@
             }
           </div>
 
-          <div class="grid" role="grid" [attr.aria-rowcount]="total()">
+          <div class="grid" role="grid" [attr.aria-rowcount]="total()"
+               [style.--cols]="source() === 'orders' ? orderCols.template() : examCols.template()"
+               [style.--grid-w.px]="source() === 'orders' ? orderCols.minWidth() : examCols.minWidth()">
             @if (source() !== 'orders') {
-              <div class="gh gcols">
+              <div class="gh gcols" #ghead role="row" (contextmenu)="headerMenu($event, 'exams')">
                 <span></span>
-                <span (click)="headerSort('patientId')">{{ 'wl.colPatientId' | t }}{{ sortMark('patientId') }}</span>
-                <span (click)="headerSort('patientName')">{{ 'wl.colPatientName' | t }}{{ sortMark('patientName') }}</span>
-                <span class="c">{{ 'wl.colSex' | t }}</span>
-                <span class="c">{{ 'wl.colAge' | t }}</span>
-                <span class="c" (click)="headerSort('modality')">{{ 'wl.colModality' | t }}{{ sortMark('modality') }}</span>
-                <span (click)="headerSort('description')">{{ 'wl.colStudyDesc' | t }}{{ sortMark('description') }}</span>
-                <span class="c" (click)="headerSort('receivedAt')">{{ 'wl.colStudyDate' | t }}{{ sortMark('receivedAt') }}</span>
-                <span class="c" (click)="headerSort('status')">{{ 'wl.colReport' | t }}{{ sortMark('status') }}</span>
-                <span class="c" (click)="headerSort('seriesCount')">{{ 'wl.colSeries' | t }}{{ sortMark('seriesCount') }}</span>
+                @for (c of examHeads; track c.id; let i = $index) {
+                  <span role="columnheader" [class.c]="c.center" [class.sortable]="!!c.sort" (click)="c.sort && headerSort(c.sort)">{{ c.label | t }}{{ c.sort ? sortMark(c.sort) : '' }}<pp-splitter variant="edge" [label]="resizeLabel(c.label)"
+                    (dragStart)="examCols.begin(i)" (dragMove)="examCols.drag(i, $event)" (dragEnd)="examCols.end()" (nudge)="examCols.nudge(i, $event)" (reset)="fitColumn('exams', i)" /></span>
+                }
+                <span class="fill"></span>
               </div>
-              <cdk-virtual-scroll-viewport #viewport class="vp" [itemSize]="rowHeight" minBufferPx="400" maxBufferPx="800" (scrolledIndexChange)="onScrolled()">
-                <div *cdkVirtualFor="let r of rows(); let i = index; trackBy: trackRow" class="gr gcols" role="row"
+              <cdk-virtual-scroll-viewport #viewport class="vp" [itemSize]="rowHeight" minBufferPx="400" maxBufferPx="800" (scrolledIndexChange)="onScrolled()" (scroll)="syncHeader($event, ghead)">
+                <div *cdkVirtualFor="let r of rows(); let i = index; trackBy: trackRow" class="gr gcols" role="row" [class.alt]="i % 2 === 1"
                      [class.sel]="selectedIds().has(r.id)" [class.focus]="focused()?.id === r.id" [class.stat]="r.priority === 'STAT'" [class.urgent]="r.priority === 'URGENT'"
                      (click)="select(r, i, $event)" (dblclick)="open('normal')" (contextmenu)="rowMenu($event, r, i)">
                   <span class="ic"><pp-icon name="image" /></span>
@@ -148,11 +146,15 @@
               </cdk-virtual-scroll-viewport>
               @if (!rows().length && !loading()) { <div class="empty">{{ (source() === 'local' ? 'wl.emptyLocal' : 'wl.emptyNone') | t }}</div> }
             } @else {
-              <div class="gh ocols">
-                <span></span><span>{{ 'wl.colPatientId' | t }}</span><span>{{ 'wl.colPatientName' | t }}</span><span class="c">{{ 'wl.colSex' | t }}</span><span class="c">{{ 'wl.colAge' | t }}</span>
-                <span class="c">{{ 'wl.colModality' | t }}</span><span>{{ 'wl.colService' | t }}</span><span class="c">{{ 'wl.colOrderDate' | t }}</span><span class="c">{{ 'wl.colStatus' | t }}</span><span class="c">{{ 'wl.colSeq' | t }}</span>
+              <div class="gh ocols" #ohead role="row" (contextmenu)="headerMenu($event, 'orders')">
+                <span></span>
+                @for (c of orderHeads; track c.id; let i = $index) {
+                  <span role="columnheader" [class.c]="c.center">{{ c.label | t }}<pp-splitter variant="edge" [label]="resizeLabel(c.label)"
+                    (dragStart)="orderCols.begin(i)" (dragMove)="orderCols.drag(i, $event)" (dragEnd)="orderCols.end()" (nudge)="orderCols.nudge(i, $event)" (reset)="fitColumn('orders', i)" /></span>
+                }
+                <span class="fill"></span>
               </div>
-              <div class="vp plain">
+              <div class="vp plain" (scroll)="syncHeader($event, ohead)">
                 @for (o of orders(); track trackOrder($index, o)) {
                   <div class="gr ocols" role="row">
                     <span class="ic"><pp-icon name="report" /></span>
@@ -169,9 +171,17 @@
             }
             @case ('report') {
           <div class="bottom">
-            <div class="hist" [style.width.px]="layout().histWidth" [attr.aria-label]="'wl.patientExams' | t">
-              <div class="gh hcols"><span></span><span>{{ 'wl.colPatientId' | t }}</span><span class="c">{{ 'wl.colModality' | t }}</span><span>{{ 'wl.colStudyDesc' | t }}</span></div>
-              <div class="hbody">
+            <div class="hist" [style.width.px]="layout().histWidth" [attr.aria-label]="'wl.patientExams' | t"
+                 [style.--cols]="historyCols.template()" [style.--grid-w.px]="historyCols.minWidth()">
+              <div class="gh hcols" #hhead role="row" (contextmenu)="headerMenu($event, 'history')">
+                <span></span>
+                @for (c of historyHeads; track c.id; let i = $index) {
+                  <span role="columnheader" [class.c]="c.center">{{ c.label | t }}<pp-splitter variant="edge" [label]="resizeLabel(c.label)"
+                    (dragStart)="historyCols.begin(i)" (dragMove)="historyCols.drag(i, $event)" (dragEnd)="historyCols.end()" (nudge)="historyCols.nudge(i, $event)" (reset)="fitColumn('history', i)" /></span>
+                }
+                <span class="fill"></span>
+              </div>
+              <div class="hbody" (scroll)="syncHeader($event, hhead)">
                 @for (h of history(); track h.id) {
                   <div class="gr hcols" [class.sel]="focused()?.id === h.id" (click)="selectHistory(h)" (dblclick)="open('normal')">
                     <span class="ic"><pp-icon name="image" /></span><span class="t">{{ h.patientId }}</span><span class="c">{{ h.modality }}</span><span class="t">{{ h.description }}</span>

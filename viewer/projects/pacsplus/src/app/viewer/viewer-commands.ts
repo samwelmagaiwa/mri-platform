@@ -17,7 +17,7 @@ import { ExamLoader } from './exam-loader.service';
 import { ReadingSession } from './reading-session.service';
 import { ViewExam, ViewSeries } from './exam.model';
 import { chooseOpening } from './hanging-protocol';
-import { LayoutSpec, SINGLE, clampLayout, compareLayout, slotCount } from './layout';
+import { LayoutSpec, SINGLE, clampLayout, compareLayout, fitGrid, slotCount } from './layout';
 import { Slot, ViewerEngine } from './viewer-engine';
 import { TOOL_BY_ID } from './tools';
 import { baseFor, overlayCandidates } from './mpr/fusion';
@@ -168,7 +168,7 @@ export class ViewerCommands {
   applyOpening(exam: ViewExam): void {
     this.hangingRow.set(0);
     const opening = chooseOpening(exam);
-    if (!opening) { this.engine.setLayout(this.engine.hangingFor(exam)); return; }
+    if (!opening) { this.engine.setLayout(fitGrid(this.engine.hangingFor(exam), exam.series.filter((s) => s.images.length > 0).length)); return; }
     this.engine.setCustom(opening.layout, opening.slots);
     if (opening.lungWindow) this.applyLungWindow();
     if (opening.fusion) this.engine.message.set(this.i18n.t('vc.fusionAvailable'));
