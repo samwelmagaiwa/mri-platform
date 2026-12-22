@@ -33,7 +33,9 @@ import { SortSpec, WorklistApi, WorklistQuery } from './worklist-api.service';
 import { SectionId, moveSection, sanitizeSectionOrder } from './section-order';
 import { DEFAULT_LAYOUT, SPLIT_LIMITS, SplitKey, WorklistLayout, clampTo, sanitizeLayout, sectionGrow, splitOwner, toggleCollapsed } from './split-layout';
 import { SplitterComponent } from '../ui/splitter.component';
-import { GridColumns, GridId } from './grid-columns';
+import { ColumnHead, buildHeads, headsInOrder } from './column-heads';
+import { ColumnsDialogComponent, ColumnsDialogData, ColumnsDialogResult } from './columns-dialog.component';
+import { GRIDS, GridColumns, GridId, GridLayout } from './grid-columns';
 import {
   ExamRow, MODALITIES, REPORT_FILTERS, REPORT_STATE_KEY, SORT_FIELDS, displayDateTime, displayName, displayStudyHeader, reportState,
 } from './exam.model';
@@ -56,15 +58,6 @@ interface Filters {
   from: string;
   to: string;
   search: string;
-}
-
-/** A column of one of the tables: its title, the sort it triggers, and the text of its cell (for fitting the column to it). */
-interface ColumnHead<T> {
-  id: string;
-  label: TranslationKey;
-  sort?: string;
-  center?: boolean;
-  text: (row: T) => string | null | undefined;
 }
 
 /** Rows looked at when a column is fitted to its content: enough to be representative, few enough to stay instant. */
@@ -114,40 +107,52 @@ export class WorklistComponent implements OnInit {
   /** The section that carries the divider between the exam grid and the report. */
   readonly splitOwner = computed(() => splitOwner(this.sectionOrder(), this.layout().collapsed));
 
-  /** Adjustable column widths of the three tables (saved per user; the drag in progress shows live). */
-  private readonly storedWidths = (id: GridId) => () => this.prefsService.prefs().gridColumns?.[id];
-  private readonly saveWidths = (id: GridId) => (widths: number[]) => this.prefsService.patch({ gridColumns: { ...this.prefsService.prefs().gridColumns, [id]: widths } });
-  readonly examCols = new GridColumns('exams', this.storedWidths('exams'), this.saveWidths('exams'));
-  readonly orderCols = new GridColumns('orders', this.storedWidths('orders'), this.saveWidths('orders'));
-  readonly historyCols = new GridColumns('history', this.storedWidths('history'), this.saveWidths('history'));
+  /** Visible columns, their order and widths of the three tables (saved per user; the drag in progress shows live). */
+  private readonly storedLayout = (id: GridId) => () => this.prefsService.prefs().gridColumns?.[id];
+  private readonly saveGrid = (id: GridId) => (layout: GridLayout) => this.prefsService.patch({ gridColumns: { ...this.prefsService.prefs().gridColumns, [id]: layout } });
+  readonly examCols = new GridColumns('exams', this.storedLayout('exams'), this.saveGrid('exams'));
+  readonly orderCols = new GridColumns('orders', this.storedLayout('orders'), this.saveGrid('orders'));
+  readonly historyCols = new GridColumns('history', this.storedLayout('history'), this.saveGrid('history'));
 
-  readonly examHeads: readonly ColumnHead<ExamRow>[] = [
-    { id: 'patientId', label: 'wl.colPatientId', sort: 'patientId', text: (r) => r.patientId },
-    { id: 'patientName', label: 'wl.colPatientName', sort: 'patientName', text: (r) => displayName(r) },
-    { id: 'sex', label: 'wl.colSex', center: true, text: (r) => this.sex(r) },
-    { id: 'age', label: 'wl.colAge', center: true, text: (r) => this.age(r) },
-    { id: 'modality', label: 'wl.colModality', sort: 'modality', center: true, text: (r) => r.modality },
-    { id: 'description', label: 'wl.colStudyDesc', sort: 'description', text: (r) => r.description },
-    { id: 'studyDate', label: 'wl.colStudyDate', sort: 'receivedAt', center: true, text: (r) => displayDateTime(r.receivedAt) },
-    { id: 'report', label: 'wl.colReport', sort: 'status', center: true, text: (r) => this.stateLabel(reportState(r.status)) },
-    { id: 'series', label: 'wl.colSeries', sort: 'seriesCount', center: true, text: (r) => String(r.seriesCount) },
-  ];
-  readonly orderHeads: readonly ColumnHead<HisWorklistItem>[] = [
-    { id: 'patientId', label: 'wl.colPatientId', text: (o) => o.medicalRecordNumber },
-    { id: 'patientName', label: 'wl.colPatientName', text: (o) => o.patientName },
-    { id: 'sex', label: 'wl.colSex', center: true, text: (o) => o.sex },
-    { id: 'age', label: 'wl.colAge', center: true, text: (o) => o.ageDisplay },
-    { id: 'modality', label: 'wl.colModality', center: true, text: (o) => o.modality },
-    { id: 'service', label: 'wl.colService', text: (o) => o.serviceName },
-    { id: 'orderDate', label: 'wl.colOrderDate', center: true, text: (o) => `${o.orderDate ?? ''} ${o.orderTime ?? ''}` },
-    { id: 'status', label: 'wl.colStatus', center: true, text: (o) => o.orderStatusLabel },
-    { id: 'seq', label: 'wl.colSeq', center: true, text: (o) => String(o.sequenceNumber) },
-  ];
-  readonly historyHeads: readonly ColumnHead<ExamRow>[] = [
-    { id: 'patientId', label: 'wl.colPatientId', text: (r) => r.patientId },
-    { id: 'modality', label: 'wl.colModality', center: true, text: (r) => r.modality },
-    { id: 'description', label: 'wl.colStudyDesc', text: (r) => r.description },
-  ];
+  readonly examHeads: readonly ColumnHead<ExamRow>[] = buildHeads<ExamRow>('exams', {
+    patientId: { label: 'wl.colPatientId', sort: 'patientId', key: true, text: (r) => r.patientId },
+    patientName: { label: 'wl.colPatientName', sort: 'patientName', text: (r) => displayName(r) },
+    sex: { label: 'wl.colSex', center: true, text: (r) => this.sex(r) },
+    age: { label: 'wl.colAge', center: true, text: (r) => this.age(r) },
+    modality: { label: 'wl.colModality', sort: 'modality', center: true, text: (r) => r.modality },
+    description: { label: 'wl.colStudyDesc', sort: 'description', text: (r) => r.description },
+    studyDate: { label: 'wl.colStudyDate', sort: 'receivedAt', center: true, text: (r) => displayDateTime(r.receivedAt) },
+    report: { label: 'wl.colReport', sort: 'status', center: true, text: (r) => this.stateLabel(reportState(r.status)), state: (r) => reportState(r.status) },
+    series: { label: 'wl.colSeries', sort: 'seriesCount', center: true, text: (r) => String(r.seriesCount) },
+    images: { label: 'wl.colImages', center: true, text: (r) => String(r.imageCount) },
+    priority: { label: 'wl.colPriority', sort: 'priority', center: true, text: (r) => r.priority },
+  });
+  readonly orderHeads: readonly ColumnHead<HisWorklistItem>[] = buildHeads<HisWorklistItem>('orders', {
+    patientId: { label: 'wl.colPatientId', text: (o) => o.medicalRecordNumber },
+    patientName: { label: 'wl.colPatientName', text: (o) => o.patientName },
+    sex: { label: 'wl.colSex', center: true, text: (o) => o.sex },
+    age: { label: 'wl.colAge', center: true, text: (o) => o.ageDisplay },
+    modality: { label: 'wl.colModality', center: true, text: (o) => o.modality },
+    service: { label: 'wl.colService', text: (o) => o.serviceName },
+    orderDate: { label: 'wl.colOrderDate', center: true, text: (o) => `${o.orderDate ?? ''} ${o.orderTime ?? ''}` },
+    status: { label: 'wl.colStatus', center: true, text: (o) => o.orderStatusLabel, state: (o) => o.orderStatusLabel },
+    seq: { label: 'wl.colSeq', center: true, text: (o) => String(o.sequenceNumber) },
+    orderNumber: { label: 'wl.colOrderNo', text: (o) => o.orderNumber },
+    registrationNumber: { label: 'wl.colRegNo', text: (o) => o.registrationNumber },
+    department: { label: 'wl.colDepartment', text: (o) => o.department },
+    orderType: { label: 'wl.colOrderType', center: true, text: (o) => o.orderType },
+    serviceCode: { label: 'wl.colServiceCode', text: (o) => o.serviceCode },
+    testCode: { label: 'wl.colTestCode', text: (o) => o.testCode },
+  });
+  readonly historyHeads: readonly ColumnHead<ExamRow>[] = buildHeads<ExamRow>('history', {
+    patientId: { label: 'wl.colPatientId', text: (r) => r.patientId },
+    modality: { label: 'wl.colModality', center: true, text: (r) => r.modality },
+    description: { label: 'wl.colStudyDesc', text: (r) => r.description },
+  });
+  /** The columns on screen, in the order the user chose. */
+  readonly examVisible = computed(() => headsInOrder('exams', this.examHeads, this.examCols.layout()));
+  readonly orderVisible = computed(() => headsInOrder('orders', this.orderHeads, this.orderCols.layout()));
+  readonly historyVisible = computed(() => headsInOrder('history', this.historyHeads, this.historyCols.layout()));
 
   readonly viewport = viewChild<CdkVirtualScrollViewport>('viewport');
   readonly reportBox = viewChild<ElementRef<HTMLTextAreaElement>>('reportBox');
@@ -801,9 +806,9 @@ export class WorklistComponent implements OnInit {
 
   private tableOf(kind: GridId): { cols: GridColumns; texts: (index: number) => string[] } {
     switch (kind) {
-      case 'orders': return { cols: this.orderCols, texts: (i) => this.columnTexts(this.orderHeads, this.orders(), i) };
-      case 'history': return { cols: this.historyCols, texts: (i) => this.columnTexts(this.historyHeads, this.history(), i) };
-      default: return { cols: this.examCols, texts: (i) => this.columnTexts(this.examHeads, this.rows(), i) };
+      case 'orders': return { cols: this.orderCols, texts: (i) => this.columnTexts(this.orderVisible(), this.orders(), i) };
+      case 'history': return { cols: this.historyCols, texts: (i) => this.columnTexts(this.historyVisible(), this.history(), i) };
+      default: return { cols: this.examCols, texts: (i) => this.columnTexts(this.examVisible(), this.rows(), i) };
     }
   }
 
@@ -819,8 +824,22 @@ export class WorklistComponent implements OnInit {
     const t = this.tableOf(kind);
     this.menu.open({ x: ev.clientX, y: ev.clientY }, [
       { id: 'fit', label: this.i18n.t('wl.fitColumns'), run: () => t.cols.fitAll(t.texts, this.textMeasure()) },
+      ...(kind === 'history' ? [] : [{ id: 'choose', label: this.i18n.t('wl.chooseColumns'), run: () => this.chooseColumns(kind) }]),
       { id: 'reset', label: this.i18n.t('wl.resetColumns'), run: () => t.cols.reset() },
     ]);
+  }
+
+  /** Opens the dialog that chooses which columns of a table are shown, and in what order. */
+  chooseColumns(kind: GridId): void {
+    const t = this.tableOf(kind);
+    const heads: ReadonlyArray<{ id: string; label: TranslationKey }> = kind === 'orders' ? this.orderHeads : this.examHeads;
+    const data: ColumnsDialogData = { all: GRIDS[kind].columns.map((c) => ({ id: c.id, label: heads.find((h) => h.id === c.id)!.label })), visible: t.cols.columns() };
+    const ref = this.dialog.open<ColumnsDialogResult | null | undefined, ColumnsDialogData>(ColumnsDialogComponent, { data, hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop' });
+    ref.closed.subscribe((r) => {
+      if (!r) return;
+      if ('reset' in r) t.cols.reset();
+      else t.cols.setColumns(r.columns);
+    });
   }
 
   /** Keeps a header row over the same columns as the body that scrolls sideways under it. */
