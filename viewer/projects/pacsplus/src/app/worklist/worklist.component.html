@@ -266,4 +266,13 @@
   </div>
 }
 
-<div class="status">{{ tab() === 'db' ? statusText() : '' }}</div>
+<div class="status">
+  @if (updates.readyVersion(); as v) {
+    <button type="button" class="upd" (click)="updates.installNow()">{{ 'upd.ready' | t: { version: v } }}</button>
+  } @else {
+    @if (updates.downloading(); as d) {
+      <span class="upd-note">{{ 'upd.progress' | t: { version: d.version, percent: d.percent } }}</span>
+    }
+  }
+  <span class="stat-text">{{ tab() === 'db' ? statusText() : '' }}</span>
+</div>

@@ -5,6 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { StudyService } from '@mri/core/services/study.service';
 import type { ViewerMode } from '@desktop/desktop-api';
 import { DesktopBridge } from '../core/desktop-bridge.service';
+import { UpdateService } from '../core/update.service';
 import { PpAuthService } from '../core/auth/pp-auth.service';
 import { PrefsService } from '../core/prefs.service';
 import { Macro, MacroStep, OverlayPrefs } from '../core/prefs.model';
@@ -32,7 +33,7 @@ import {
 /** Commands that must not be recorded into a macro (they open dialogs, windows or the recorder itself). */
 const NOT_RECORDABLE = new Set([
   'macro.record', 'macro.stop', 'macro.edit', 'macro.run', 'exam.close', 'exam.worklist', 'file.save-reading', 'file.logoff', 'file.exit', 'file.close',
-  'edit.wl', 'edit.lut', 'edit.hanging', 'opt.prefs', 'opt.toolbar', 'opt.conference', 'opt.about', 'view.header', 'view.realsize-setup', 'mpr.layout',
+  'edit.wl', 'edit.lut', 'edit.hanging', 'opt.prefs', 'opt.toolbar', 'opt.conference', 'opt.about', 'opt.update', 'view.header', 'view.realsize-setup', 'mpr.layout',
 ]);
 
 const MAX_MACRO_STEPS = 200;
@@ -44,6 +45,7 @@ export class ViewerCommands {
   private readonly engine = inject(ViewerEngine);
   private readonly prefs = inject(PrefsService);
   private readonly bridge = inject(DesktopBridge);
+  readonly updates = inject(UpdateService);
   private readonly auth = inject(PpAuthService);
   private readonly messages = inject(MessageService);
   private readonly i18n = inject(I18nService);
@@ -349,6 +351,7 @@ export class ViewerCommands {
       case 'opt.prefs': this.dialog.open(PreferencesDialogComponent, { hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop' }); break;
       case 'opt.toolbar': this.dialog.open(ToolbarConfigDialogComponent, { hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop' }); break;
       case 'opt.conference': await this.chooseConference(); break;
+      case 'opt.update': await this.updates.checkNow(); break;
       case 'opt.about': await this.messages.alert(this.i18n.t('vc.aboutBody', { version: this.bridge.info()?.version ?? '', server: this.bridge.info()?.serverUrl ?? '' }), this.i18n.t('common.about')); break;
       case 'macro.edit': this.openMacros(); break;
       case 'macro.record': this.startMacro(); break;

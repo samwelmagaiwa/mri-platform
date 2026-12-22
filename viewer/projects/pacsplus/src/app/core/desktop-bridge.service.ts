@@ -1,9 +1,9 @@
 import { Injectable, signal } from '@angular/core';
 import type {
-  DesktopApi, DesktopInfo, FileFilter, FolderListing, OpenViewerRequest, PickedLocation, ServerUrlResult, UpdateCheckResult,
+  DesktopApi, DesktopInfo, FileFilter, FolderListing, OpenViewerRequest, PickedLocation, ServerUrlResult, UpdateState,
 } from '@desktop/desktop-api';
 
-export type { DesktopInfo, FileFilter, FolderListing, OpenViewerRequest, PickedLocation, UpdateCheckResult };
+export type { DesktopInfo, FileFilter, FolderListing, OpenViewerRequest, PickedLocation, UpdateState };
 
 /**
  * Thin wrapper over `window.desktop` (the Electron preload bridge). When the renderer runs in a
@@ -141,7 +141,21 @@ export class DesktopBridge {
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
   }
 
-  async checkForUpdates(): Promise<UpdateCheckResult> {
-    return this.api ? this.api.checkForUpdates() : { state: 'disabled', message: 'Updates are managed by the server in the web version.' };
+  private static readonly WEB_UPDATE: UpdateState = { status: 'disabled', current: 'web' };
+
+  getUpdateState(): Promise<UpdateState> {
+    return this.api ? this.api.getUpdateState() : Promise.resolve(DesktopBridge.WEB_UPDATE);
+  }
+
+  checkForUpdates(): Promise<UpdateState> {
+    return this.api ? this.api.checkForUpdates() : Promise.resolve(DesktopBridge.WEB_UPDATE);
+  }
+
+  installUpdate(): Promise<void> {
+    return this.api ? this.api.installUpdate() : Promise.reject(new Error('Only available in the desktop app.'));
+  }
+
+  onUpdateState(cb: (state: UpdateState) => void): () => void {
+    return this.api ? this.api.onUpdateState(cb) : () => undefined;
   }
 }

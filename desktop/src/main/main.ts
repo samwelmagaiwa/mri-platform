@@ -1,4 +1,5 @@
 import { app, net, protocol, session } from 'electron';
+import { spawn } from 'node:child_process';
 import * as path from 'node:path';
 import { Config } from './config';
 import { HandleRegistry } from './handles';
@@ -8,6 +9,8 @@ import { createAppProtocolHandler } from './protocol';
 import { createApiProxy } from './proxy';
 import { APP_SCHEME, isAppUrl } from './security';
 import { SessionVault, type FetchLike } from './session';
+import { UPDATE_PUBLIC_KEY } from './update-key';
+import { Updater } from './updater';
 import { lockDownSession, PARTITION, WindowManager } from './windows';
 
 protocol.registerSchemesAsPrivileged([
@@ -56,8 +59,30 @@ async function start(): Promise<void> {
   lockDownSession(ses);
   ses.protocol.handle(APP_SCHEME, appHandler);
 
+  // Only an installed build updates itself: a development run or an unpacked build has nothing to replace.
+  const updater = new Updater({
+    current: app.getVersion(),
+    publicKeyPem: UPDATE_PUBLIC_KEY,
+    origin: () => config.server,
+    fetcher,
+    stagingDir: () => path.join(app.getPath('userData'), 'updates'),
+    enabled: app.isPackaged && process.platform === 'win32' && process.env['MNH_PACS_NO_UPDATE'] !== '1',
+    launch: (installer, args) => {
+      const child = spawn(installer, args, { detached: true, stdio: 'ignore', windowsHide: true });
+      child.on('error', () => log('error', 'update installer could not be started'));
+      child.unref();
+    },
+    quit: () => {
+      windows.closeViewers();
+      app.quit();
+    },
+    onState: (state) => windows.broadcast('desktop:update-state', state),
+    log,
+  });
+
   registerIpc({
     config,
+    updater,
     vault,
     handles,
     windows,
@@ -74,8 +99,12 @@ async function start(): Promise<void> {
 
   app.on('second-instance', () => windows.focusMain());
   app.on('window-all-closed', () => app.quit());
-  app.on('before-quit', () => vault.clear());
+  app.on('before-quit', () => {
+    vault.clear();
+    updater.installOnQuit();
+  });
 
   windows.openWorklist();
+  updater.start();
   log('info', `started v${app.getVersion()}`);
 }

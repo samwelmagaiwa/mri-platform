@@ -12,6 +12,7 @@ import type { Report } from '@mri/core/models/report.model';
 import { DepartmentService, ReportTemplateService, StudyService } from '@mri/core/services/study.service';
 import { ReportService } from '@mri/core/services/report.service';
 import { DesktopBridge } from '../core/desktop-bridge.service';
+import { UpdateService } from '../core/update.service';
 import { PpAuthService } from '../core/auth/pp-auth.service';
 import { DicomWebService } from '../core/dicomweb.service';
 import { I18nService } from '../core/i18n/i18n.service';
@@ -98,6 +99,7 @@ export class WorklistComponent implements OnInit {
   readonly auth = inject(PpAuthService);
   readonly i18n = inject(I18nService);
   readonly bridge = inject(DesktopBridge);
+  readonly updates = inject(UpdateService);
   readonly dicomweb = inject(DicomWebService);
   private readonly prefsService = inject(PrefsService);
 

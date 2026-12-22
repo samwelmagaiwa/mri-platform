@@ -260,7 +260,7 @@ export function buildMenus(c: ViewerCommands, e: ViewerEngine, prefsSvc: PrefsSe
     item('m.conference', 'opt.conference'),
     item('m.toolbarCfg', 'opt.toolbar'),
     SEP,
-    off('m.update', 'm.updateHint'),
+    c.updates.enabled() ? item('m.update', 'opt.update') : off('m.update', 'm.updateHint'),
     item('m.about', 'opt.about'),
     item('m.help', 'opt.about'),
   ];

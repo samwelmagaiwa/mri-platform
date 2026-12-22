@@ -128,7 +128,12 @@
 .rbtns { display: flex; gap: 6px; margin-top: 4px; }
 .rbtns .pp-btn { flex: 1; height: 22px; min-height: 22px; font-size: 11px; padding: 0 4px; }
 
-.status { height: 20px; background: var(--pp-bg-window); font-size: 11px; color: #d6d7da; text-align: right; padding: 2px 10px; border-top: 1px solid #000; letter-spacing: .3px; }
+.status { height: 20px; background: var(--pp-bg-window); font-size: 11px; color: #d6d7da; padding: 0 10px; border-top: 1px solid #000; letter-spacing: .3px; display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
+.status .stat-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status .upd { margin-right: auto; border: 0; background: #2f6fb3; color: #fff; font: inherit; padding: 1px 10px; cursor: pointer; border-radius: 2px; }
+.status .upd:hover { background: #3d8fd8; }
+.status .upd:focus-visible { outline: 1px solid #fff; outline-offset: 1px; }
+.status .upd-note { margin-right: auto; color: #aeb1b6; }
 .cdr { flex: 1; min-height: 0; display: flex; }
 
 /* ── Movable sections ───────────────────────────────────────────────────── */
