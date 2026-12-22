@@ -106,6 +106,7 @@ const MAX_REFIT_TRIES = 100;
           <pp-icon name="ai" /> AI
         </button>
       }
+      <button type="button" class="chipbtn" [class.on]="crop()" [attr.aria-pressed]="crop()" [title]="'mpr.cropTitle' | t" (click)="toggleCrop()">{{ 'mpr.crop' | t }}</button>
       <button type="button" class="chipbtn" [title]="'mpr.captureTitle' | t" (click)="captureVolume()">{{ 'mpr.capture' | t }}</button>
       <button type="button" class="chipbtn" [title]="'mpr.resetTitle' | t" (click)="reset()"><pp-icon name="reset" /> {{ 'mpr.reset' | t }}</button>
       <button type="button" class="chipbtn exit" [title]="'mpr.closeTitle' | t" (click)="closed.emit()"><pp-icon name="close" /> {{ 'mpr.close' | t }}</button>
@@ -283,6 +284,8 @@ export class MprComponent implements OnDestroy {
   readonly progress = signal(0);
   readonly error = signal('');
   readonly preset = signal('');
+  /** Whether the 3D view's crop box is on. */
+  readonly crop = signal(false);
   readonly layouts = MPR_LAYOUTS;
   readonly layout = computed(() => mprLayout(this.prefs.prefs().mprLayout));
   readonly areas = computed(() => templateAreas(this.layout()));
@@ -420,6 +423,12 @@ export class MprComponent implements OnDestroy {
     this.controller?.setPreset(id);
   }
 
+  toggleCrop(): void {
+    const on = !this.crop();
+    this.controller?.setCrop(on);
+    this.crop.set(this.controller?.cropping ?? false);
+  }
+
   setView(id: string): void {
     if (isVrViewId(id)) this.controller?.setView(id);
   }
@@ -456,6 +465,7 @@ export class MprComponent implements OnDestroy {
   reset(): void {
     this.slab.set(1);
     this.controller?.reset();
+    this.crop.set(false);
     this.syncOverlayWindow();
   }
 

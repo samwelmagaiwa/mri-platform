@@ -765,6 +765,8 @@ export const EN = {
   'mpr.viewRight': 'View from the patient\'s right',
   'mpr.viewSuperior': 'View from above (superior)',
   'mpr.viewInferior': 'View from below (inferior)',
+  'mpr.crop': 'Crop',
+  'mpr.cropTitle': 'Cut away part of the 3D volume: drag the handles on its faces and corners',
   'mpr.capture': 'Save 3D',
   'mpr.captureTitle': 'Save the 3D view as a picture',
   'mpr.captureFail': 'The 3D view could not be saved.',
