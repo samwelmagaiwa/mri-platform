@@ -6,7 +6,7 @@
   <span class="spacer"></span>
   @if (tab() === 'db') {
     <div class="icons" role="toolbar" [attr.aria-label]="'wl.actionsAria' | t">
-      <button type="button" class="ico c-sys" [title]="('wl.refresh' | t) + ' (F5)'" (click)="run('refresh')"><pp-icon name="refresh" /></button>
+      <button type="button" class="ico c-sys" [class.busy]="loading()" [attr.aria-busy]="loading()" [title]="('wl.refresh' | t) + ' (F5)'" (click)="run('refresh')"><pp-icon name="refresh" /></button>
       <button type="button" class="ico c-open" [title]="('cm.open' | t) + ' (Enter)'" [disabled]="!focused()" (click)="run('open')"><pp-icon name="folder" /></button>
       <button type="button" class="ico c-open" [title]="'cm.openCompare' | t" [disabled]="!focused()" (click)="run('compare')"><pp-icon name="compare" /></button>
       <button type="button" class="ico c-doc" [title]="('cm.report' | t) + ' (F2)'" [disabled]="!focused()" (click)="run('report')"><pp-icon name="report" /></button>

@@ -342,6 +342,7 @@ export class WorklistComponent implements OnInit {
       this.rows.set(res.content.filter((r) => this.matchesLocalFilters(r)));
       this.total.set(res.totalElements);
       this.restoreFocus();
+      this.refreshDetails();
     } catch {
       if (gen === this.generation) this.error.set(this.i18n.t('wl.errLoad'));
     } finally {
@@ -416,6 +417,7 @@ export class WorklistComponent implements OnInit {
       this.rows.set(list.filter((r) => this.matchesLocalFilters(r)));
       this.total.set(this.rows().length);
       this.restoreFocus();
+      this.refreshDetails();
     } finally {
       if (gen === this.generation) this.loading.set(false);
     }
@@ -504,15 +506,25 @@ export class WorklistComponent implements OnInit {
     this.preview.set(false);
     this.history.set([]);
     if (!row) return;
-    this.reportsApi.getReport(row.id).subscribe({
-      next: (r) => {
-        if (this.focused()?.id !== row.id) return;
-        this.report.set(r);
-        this.reportText.set(r?.content ?? '');
-        this.impression.set(r?.impression ?? '');
-      },
-      error: () => undefined,
-    });
+    this.loadDetails(row, true);
+  }
+
+  /**
+   * Loads the focused exam's report and the patient's other exams. A refresh passes `withReport: false` while the
+   * reader has unsaved text, so what they typed is never replaced by the saved copy.
+   */
+  private loadDetails(row: ExamRow, withReport: boolean): void {
+    if (withReport) {
+      this.reportsApi.getReport(row.id).subscribe({
+        next: (r) => {
+          if (this.focused()?.id !== row.id) return;
+          this.report.set(r);
+          this.reportText.set(r?.content ?? '');
+          this.impression.set(r?.impression ?? '');
+        },
+        error: () => undefined,
+      });
+    }
     if (row.patientId) {
       this.api.query({ patientId: row.patientId, page: 0, size: 50, sorts: [{ field: 'receivedAt', dir: 'desc' }] })
         .subscribe({ next: (p) => { if (this.focused()?.id === row.id) this.history.set(p.content); }, error: () => undefined });
@@ -523,8 +535,14 @@ export class WorklistComponent implements OnInit {
     const f = this.focused();
     if (!f) return;
     const still = this.rows().find((r) => r.id === f.id);
-    if (!still) { this.focused.set(null); this.selectedIds.set(new Set()); return; }
+    if (!still) { this.focus(null); this.selectedIds.set(new Set()); return; } // also clears the gone exam's report and history
     this.focused.set(still);
+  }
+
+  /** After a refresh: brings the report and the patient's history up to date for the exam that stays in focus. */
+  private refreshDetails(): void {
+    const f = this.focused();
+    if (f) this.loadDetails(f, !this.reportDirty());
   }
 
   selectHistory(row: ExamRow): void {
