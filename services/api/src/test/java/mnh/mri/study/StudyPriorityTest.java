@@ -97,4 +97,18 @@ class StudyPriorityTest {
 
     assertThat(study.getDeletedAt()).isNull();
   }
+
+  @Test
+  void getStudy_isNotFoundOnceSoftDeleted() {
+    UUID studyId = UUID.randomUUID();
+    Study study = new Study();
+    study.setId(studyId);
+    study.setStatus(StudyStatus.RECEIVED);
+    study.setDeletedAt(java.time.Instant.now());
+    given(studyRepo.findById(studyId)).willReturn(Optional.of(study));
+
+    assertThatThrownBy(() -> studyService.getStudy(studyId))
+        .isInstanceOfSatisfying(ResponseStatusException.class,
+            e -> assertThat(e.getStatusCode().value()).isEqualTo(404));
+  }
 }

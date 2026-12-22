@@ -436,6 +436,12 @@ export class WorklistComponent implements OnInit {
     } catch { /* storage unavailable */ }
   };
 
+  private forgetOpened = (ids: string[]): void => {
+    try {
+      localStorage.setItem(`${RECENT_KEY}.${this.auth.user()?.username}`, JSON.stringify(this.recentIds().filter((x) => !ids.includes(x))));
+    } catch { /* storage unavailable */ }
+  };
+
   setSource(s: Source | 'backup'): void {
     if (s === 'backup') { this.tab.set('cdr'); return; }
     this.source.set(s);
@@ -561,6 +567,7 @@ export class WorklistComponent implements OnInit {
       templates: () => this.templates().map((t) => ({ name: t.name, body: t.body })),
       applyTemplate: (body) => this.applyTemplate(body),
       rememberOpened: this.rememberOpened,
+      forget: this.forgetOpened,
     };
   }
 
