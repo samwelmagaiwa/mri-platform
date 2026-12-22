@@ -15,7 +15,10 @@ import { MaskLayer, MaskSource, PlaneViewport } from '../ai/mask-layer';
 import { DEFAULT_FUSION_COLORMAP, DEFAULT_FUSION_OPACITY, FUSION_COLORMAPS, FUSION_CONFIRM_MB, checkFusion, rangeToWindow } from './fusion';
 import { DEFAULT_VR_QUALITY, VrQuality, isVrQuality } from './vr-quality';
 import { MPR_LAYOUTS, PaneId, isMprLayout, mprLayout, shownPanes, templateAreas } from './mpr-layout';
-import { MPR_PLANES, MprBlend, MprController, MprPlane, OverlayReady, PLANE_COLORS, VR_PRESETS } from './mpr-controller';
+import { MPR_PLANES, MprBlend, MprController, MprPlane, OverlayReady, PLANE_COLORS } from './mpr-controller';
+import { presetsFor } from './vr-presets';
+import { VR_VIEWS, isVrViewId } from './vr-views';
+import { DesktopBridge } from '../../core/desktop-bridge.service';
 
 const SLABS: readonly { mm: number; label: TranslationKey | string }[] = [
   { mm: 1, label: 'mpr.thin' }, { mm: 5, label: '5 mm' }, { mm: 10, label: '10 mm' }, { mm: 20, label: '20 mm' }, { mm: 40, label: '40 mm' },
@@ -71,6 +74,12 @@ const MAX_REFIT_TRIES = 100;
         </select>
       </label>
 
+      <div class="grp" role="group" [attr.aria-label]="'mpr.viewsAria' | t">
+        @for (v of views; track v.id) {
+          <button type="button" [title]="v.titleKey | t" [attr.aria-label]="v.titleKey | t" (click)="setView(v.id)">{{ v.letter }}</button>
+        }
+      </div>
+
       <label class="grp sel" [title]="'mpr.vqHint' | t">
         <span class="gl">{{ 'mpr.vq' | t }}</span>
         <select (change)="setQuality($event)" [attr.aria-label]="'mpr.vqAria' | t">
@@ -97,6 +106,7 @@ const MAX_REFIT_TRIES = 100;
           <pp-icon name="ai" /> AI
         </button>
       }
+      <button type="button" class="chipbtn" [title]="'mpr.captureTitle' | t" (click)="captureVolume()">{{ 'mpr.capture' | t }}</button>
       <button type="button" class="chipbtn" [title]="'mpr.resetTitle' | t" (click)="reset()"><pp-icon name="reset" /> {{ 'mpr.reset' | t }}</button>
       <button type="button" class="chipbtn exit" [title]="'mpr.closeTitle' | t" (click)="closed.emit()"><pp-icon name="close" /> {{ 'mpr.close' | t }}</button>
       </div>
@@ -257,6 +267,8 @@ export class MprComponent implements OnDestroy {
   private readonly prefs = inject(PrefsService);
   private readonly messages = inject(MessageService);
   private readonly i18n = inject(I18nService);
+  private readonly bridge = inject(DesktopBridge);
+  readonly views = VR_VIEWS;
 
   private readonly paneEls = viewChild.required<ElementRef<HTMLElement>>('pane');
   private readonly volEl = viewChild.required<ElementRef<HTMLElement>>('vol');
@@ -279,7 +291,7 @@ export class MprComponent implements OnDestroy {
     { id: 'standard', key: 'mpr.vqStandard' }, { id: 'high', key: 'mpr.vqHigh' }, { id: 'ultra', key: 'mpr.vqUltra' },
   ];
   readonly quality = computed<VrQuality>(() => { const q = this.prefs.prefs().vrQuality; return isVrQuality(q) ? q : DEFAULT_VR_QUALITY; });
-  readonly presets = computed(() => VR_PRESETS.filter((p) => p.modalities.includes(this.series().modality)));
+  readonly presets = computed(() => presetsFor(this.series().modality));
   readonly presetLabel = computed(() => {
     const p = this.presets().find((x) => x.id === this.preset()) ?? this.presets()[0];
     return p ? this.i18n.t(p.labelKey) : '';
@@ -406,6 +418,21 @@ export class MprComponent implements OnDestroy {
     if (!this.presets().some((p) => p.id === id)) return;
     this.preset.set(id);
     this.controller?.setPreset(id);
+  }
+
+  setView(id: string): void {
+    if (isVrViewId(id)) this.controller?.setView(id);
+  }
+
+  async captureVolume(): Promise<void> {
+    try {
+      const blob = await this.controller?.captureVolume();
+      if (!blob) { await this.messages.alert(this.i18n.t('mpr.captureFail')); return; }
+      const exam = this.series().number;
+      await this.bridge.saveFile(`3D-${String(exam).replace(/[^\w.-]/g, '_')}-${Date.now()}.png`, blob, [{ name: 'PNG image', extensions: ['png'] }]);
+    } catch {
+      await this.messages.alert(this.i18n.t('mpr.captureFail'));
+    }
   }
 
   setLayout(e: Event): void {
