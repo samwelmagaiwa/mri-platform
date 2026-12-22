@@ -101,7 +101,8 @@ function readVoi(imageId: string): { lower: number; upper: number } | null {
  */
 export class MprController {
   private readonly volumeId = `cornerstoneStreamingImageVolume:pp-mpr-${Date.now().toString(36)}`;
-  private volume: { load(cb?: unknown): void; destroy?(): void } | null = null;
+  private volume: { load(cb?: unknown): void; destroy?(): void; framesLoaded?: number } | null = null;
+  private progressTimer: ReturnType<typeof setInterval> | null = null;
   private disposed = false;
   private voi: { lower: number; upper: number } | null = null;
   private viewportIds: string[] = [];
@@ -148,7 +149,9 @@ export class MprController {
   }
 
   /** Creates the viewports and starts streaming the volume. Resolves when the planes are showing. */
-  async start(series: ViewSeries, onProgress: (done: number, total: number) => void): Promise<void> {
+  async start(
+    series: ViewSeries, onProgress: (done: number, total: number) => void, onIncomplete?: (missing: number) => void,
+  ): Promise<void> {
     const imageIds = series.images.map((i) => i.imageId);
     this.voi = readVoi(imageIds[Math.floor(imageIds.length / 2)]);
     const re = new RenderingEngine(RE_ID);
@@ -167,9 +170,18 @@ export class MprController {
     if (this.disposed) { this.freeVolume(); return; }
     this.volume = volume as unknown as typeof this.volume;
     const total = imageIds.length;
-    this.volume?.load(({ framesLoaded }: { framesLoaded: number }) => {
+    // Cornerstone reports to the load callback only once every slice has been tried, so the bar is fed by polling.
+    this.stopProgress();
+    this.progressTimer = setInterval(() => {
+      if (!this.volume || this.disposed) { this.stopProgress(); return; }
+      onProgress(Math.min(this.volume.framesLoaded ?? 0, total), total);
+    }, 250);
+    this.volume?.load(({ framesLoaded, framesProcessed }: { framesLoaded: number; framesProcessed?: number }) => {
+      this.stopProgress();
       onProgress(Math.min(framesLoaded, total), total);
       if (framesLoaded >= total) this.volumeLoaded(this.volume, this.loadToken);
+      // Every slice has been tried (the loader already retried the ones the server turned away) and some are still missing.
+      else if ((framesProcessed ?? 0) >= total) onIncomplete?.(total - framesLoaded);
     });
     await setVolumesForViewports(re, [{ volumeId: this.volumeId }], this.viewportIds);
     if (this.disposed) return;
@@ -409,6 +421,11 @@ export class MprController {
   }
 
   /** Measures the series once all its slices are in and re-applies the current preset scaled to it. */
+  private stopProgress(): void {
+    if (this.progressTimer !== null) clearInterval(this.progressTimer);
+    this.progressTimer = null;
+  }
+
   private volumeLoaded(volume: unknown, token: number, attempt = 0): void {
     if (token !== this.loadToken || this.disposed) return;
     const data = readVoxels(volume);
@@ -540,6 +557,7 @@ export class MprController {
 
   dispose(): void {
     this.disposed = true;
+    this.stopProgress();
     this.cropOn = false;
     this.loadToken++;
     this.overlayToken++;
