@@ -9,7 +9,7 @@ import { sanitizeExamListWidth, sanitizeLayout } from '../worklist/split-layout'
 import { sanitizeGridColumns } from '../worklist/grid-columns';
 import { isVrQuality } from '../viewer/mpr/vr-quality';
 import { isMprLayout } from '../viewer/mpr/mpr-layout';
-import { sanitizeIdleMinutes, sanitizePixelPitch, sanitizeWheelForward } from './prefs-limits';
+import { sanitizeIdleMinutes, sanitizePixelPitch, sanitizePrefetch, sanitizeWheelForward } from './prefs-limits';
 
 /** Loads/saves per-user preferences in localStorage and keeps every open window in sync. */
 @Injectable({ providedIn: 'root' })
@@ -79,6 +79,7 @@ export class PrefsService {
       if (merged.viewerExamWidth !== undefined) merged.viewerExamWidth = sanitizeExamListWidth(merged.viewerExamWidth);
       merged.idleMinutes = sanitizeIdleMinutes(merged.idleMinutes);
       merged.wheelForward = sanitizeWheelForward(merged.wheelForward);
+      merged.prefetch = sanitizePrefetch(merged.prefetch);
       merged.realSizePitchMm = sanitizePixelPitch(merged.realSizePitchMm);
       if (merged.vrQuality !== undefined && !isVrQuality(merged.vrQuality)) delete merged.vrQuality;
       if (merged.mprLayout !== undefined && !isMprLayout(merged.mprLayout)) delete merged.mprLayout;

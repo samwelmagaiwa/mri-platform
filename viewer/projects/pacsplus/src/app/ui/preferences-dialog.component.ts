@@ -32,6 +32,9 @@ import { IDLE_MINUTES } from '../core/prefs-limits';
           <option value="back">{{ 'prefs.wheelBack' | t }}</option>
         </select>
 
+        <label for="prefetch">{{ 'prefs.prefetch' | t }}</label>
+        <input id="prefetch" type="checkbox" class="chk" [ngModel]="p().prefetch" (ngModelChange)="prefs.patch({ prefetch: $event === true })" [title]="'prefs.prefetchHint' | t" />
+
         <label>{{ 'prefs.pitch' | t }}</label>
         <span class="v">{{ p().realSizePitchMm ? p().realSizePitchMm!.toFixed(4) + ' mm' : ('prefs.pitchNone' | t) }}</span>
       </div>
@@ -40,7 +43,7 @@ import { IDLE_MINUTES } from '../core/prefs-limits';
         <button type="button" class="pp-btn primary" (click)="ref.close()">{{ 'common.ok' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`.grid { display: grid; grid-template-columns: 250px 280px; gap: 10px 12px; align-items: center; } .num { width: 80px; } .v { color: var(--pp-text-dim); }`],
+  styles: [`.grid { display: grid; grid-template-columns: 250px 280px; gap: 10px 12px; align-items: center; } .num { width: 80px; } .v { color: var(--pp-text-dim); } .chk { justify-self: start; }`],
 })
 export class PreferencesDialogComponent {
   readonly ref = inject<DialogRef<void>>(DialogRef);

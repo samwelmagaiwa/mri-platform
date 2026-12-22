@@ -1,12 +1,13 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import {
-  Enums as CsEnums, RenderingEngine, cache, eventTarget, getRenderingEngine, metaData, utilities as csUtils, type Types,
+  Enums as CsEnums, RenderingEngine, cache, eventTarget, getRenderingEngine, imageLoader, metaData, utilities as csUtils, type Types,
 } from '@cornerstonejs/core';
 import * as csTools from '@cornerstonejs/tools';
 import { PpAuthService } from '../core/auth/pp-auth.service';
 import { PrefsService } from '../core/prefs.service';
 import { LutPreset, WlPreset } from '../core/prefs.model';
 import { initCornerstone } from './cs-init';
+import { SlicePrefetcher, estimateImageBytes } from './slice-prefetch';
 import { ViewExam, ViewImage, ViewSeries } from './exam.model';
 import {
   LayoutSpec, SINGLE, assignSlots, clampLayout, scrollFirst, slotCount, tilesPerSlot,
@@ -110,6 +111,17 @@ export class ViewerEngine {
   private readonly auth = inject(PpAuthService);
   private readonly i18n = inject(I18nService);
 
+  /** Fills the image cache with the rest of every series on screen; at low priority and without retrying, so it never competes with the reader. */
+  private readonly prefetcher = new SlicePrefetcher({
+    load: (imageId) => imageLoader.loadAndCacheImage(imageId, { priority: 10, requestType: CsEnums.RequestType.Prefetch, retry: false } as never),
+    isCached: (imageId) => cache.getImageLoadObject(imageId) !== undefined,
+  });
+  /** The series each slot is being prefetched for, so scrolling inside a series does not restart it. */
+  private readonly prefetching = new Map<string, string>();
+  private readonly stopPrefetchWhenOff = effect(() => {
+    if (!this.prefsSvc.prefs().prefetch) { this.prefetcher.cancelAll(); this.prefetching.clear(); }
+  });
+
   readonly ready = signal(false);
   readonly exams = signal<ViewExam[]>([]);
   readonly examIndex = signal(0);
@@ -193,6 +205,8 @@ export class ViewerEngine {
   }
 
   destroy(): void {
+    this.prefetcher.cancelAll();
+    this.prefetching.clear();
     this.stopCine();
     eventTarget.removeEventListener(csTools.Enums.Events.ANNOTATION_COMPLETED, this.onCompleted);
     for (const ev of ANNOTATION_CHANGE_EVENTS) eventTarget.removeEventListener(ev, this.onAnnotationChanged);
@@ -375,6 +389,21 @@ export class ViewerEngine {
       }
       this.markInfo(t.id);
     }));
+    this.prefetchSlot(slot, s.series, ids, reloadStack);
+  }
+
+  /** Queues the series shown in a slot for background loading, starting at the slice being read. */
+  private prefetchSlot(slot: number, series: ViewSeries | null, ids: string[], force: boolean): void {
+    const key = `slot${slot}`;
+    // Only server images: a folder or CD is read from disk on demand, and queueing it would only fill the cache.
+    if (!series || !ids.length || !ids[0].startsWith('wadors:') || !this.prefsSvc.prefs().prefetch) {
+      this.prefetcher.cancel(key);
+      this.prefetching.delete(key);
+      return;
+    }
+    if (!force && this.prefetching.get(key) === series.key) return;
+    this.prefetching.set(key, series.key);
+    this.prefetcher.schedule(key, ids, this.slots()[slot]?.first ?? 0, estimateImageBytes(series.images[0]?.meta));
   }
 
   private blankInfo(s: Slot): TileInfo {

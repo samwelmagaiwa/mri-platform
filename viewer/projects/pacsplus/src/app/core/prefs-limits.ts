@@ -22,6 +22,11 @@ export function sanitizePixelPitch(value: unknown): number | null {
     : null;
 }
 
+/** Background loading of the whole series on screen: on unless the user switched it off (only a real boolean counts). */
+export function sanitizePrefetch(value: unknown): boolean {
+  return typeof value === 'boolean' ? value : true;
+}
+
 /** Wheel direction: only a real boolean counts; the default is "wheel down = next image". */
 export function sanitizeWheelForward(value: unknown): boolean {
   return typeof value === 'boolean' ? value : true;
