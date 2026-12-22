@@ -96,6 +96,8 @@ export interface Prefs {
   worklistOrder?: string[];
   /** Pane sizes and folded sections of the worklist. Always passed through `sanitizeLayout`. */
   worklistLayout?: { histWidth?: number; sideWidth?: number; gridShare?: number; collapsed?: string[] };
+  /** Column widths of the worklist's tables (px). Always passed through `sanitizeGridColumns`. */
+  gridColumns?: { exams?: number[]; orders?: number[]; history?: number[] };
   /** Width in px of the viewer's exam-list panel. Always passed through `sanitizeExamListWidth`. */
   viewerExamWidth?: number;
 }

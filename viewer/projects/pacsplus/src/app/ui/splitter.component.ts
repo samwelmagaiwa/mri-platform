@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, input, output } from '@angular/core';
 
-/** Pixels a key press moves the divider (Shift = a large step). */
+/** Pixels a key press moves the divider (Shift = a large step); the edge of a table column moves in finer steps. */
 const STEP = 16;
 const BIG_STEP = 64;
+const EDGE_STEP = 8;
+const EDGE_BIG_STEP = 32;
 
 /**
  * A draggable divider between two panes. It only reports movement: `dragMove` carries the distance from where the
@@ -11,6 +13,9 @@ const BIG_STEP = 64;
  *
  * `vertical` is a vertical bar that resizes the panes beside it; `horizontal` is a horizontal bar that resizes the
  * panes above and below it.
+ *
+ * `variant="edge"` is the thin grab area on the right edge of a table's column header (the parent must be positioned):
+ * invisible until hovered, with finer keyboard steps. Its clicks never reach the header, so a drag does not sort.
  */
 @Component({
   selector: 'pp-splitter',
@@ -24,12 +29,14 @@ const BIG_STEP = 64;
     '[attr.aria-label]': 'label()',
     '[class.vertical]': 'orientation() === "vertical"',
     '[class.horizontal]': 'orientation() === "horizontal"',
+    '[class.edge]': 'variant() === "edge"',
     '[class.dragging]': 'active',
     '(pointerdown)': 'down($event)',
     '(pointermove)': 'move($event)',
     '(pointerup)': 'up($event)',
     '(pointercancel)': 'up($event)',
     '(lostpointercapture)': 'up($event)',
+    '(click)': '$event.stopPropagation()',
     '(dblclick)': 'reset.emit()',
     '(keydown)': 'key($event)',
   },
@@ -39,6 +46,9 @@ const BIG_STEP = 64;
     :host(.vertical) { width: 6px; align-self: stretch; cursor: col-resize; }
     :host(.horizontal) { height: 6px; align-self: stretch; cursor: row-resize; background: linear-gradient(#2a2b2e, #3a3b3f 45%, #2a2b2e); }
     :host(:hover), :host(.dragging) { background: #3d8fd8; }
+    :host(.edge) { position: absolute; top: 0; right: 0; bottom: 0; width: 7px; background: transparent; z-index: 2; }
+    :host(.edge:hover), :host(.edge.dragging) { background: rgba(61, 143, 216, .7); }
+    :host(.edge) .grip { display: none; }
     :host(:focus-visible) { outline: 1px solid #66b0f0; outline-offset: -1px; }
     .grip { display: block; background: rgba(255, 255, 255, .35); border-radius: 1px; pointer-events: none; }
     :host(.vertical) .grip { width: 2px; height: 28px; }
@@ -49,6 +59,7 @@ export class SplitterComponent {
   readonly orientation = input<'vertical' | 'horizontal'>('vertical');
   /** Accessible name, e.g. "Resize the report controls". */
   readonly label = input('');
+  readonly variant = input<'bar' | 'edge'>('bar');
 
   /** A drag began. */
   readonly dragStart = output<void>();
@@ -99,7 +110,8 @@ export class SplitterComponent {
     const forward = vertical ? 'ArrowRight' : 'ArrowDown';
     if (ev.key !== back && ev.key !== forward) return;
     ev.preventDefault();
-    const step = ev.shiftKey ? BIG_STEP : STEP;
+    const edge = this.variant() === 'edge';
+    const step = ev.shiftKey ? (edge ? EDGE_BIG_STEP : BIG_STEP) : (edge ? EDGE_STEP : STEP);
     this.nudge.emit(ev.key === forward ? step : -step);
   }
 }

@@ -17,13 +17,27 @@ function exam(modality: string, description: string, list: ViewSeries[]): ViewEx
 }
 
 describe('chooseOpening', () => {
-  it('opens a chest CT as one lung-window stack, preferring the lung series, at the middle image', () => {
+  it('opens a chest CT in a 2x2 grid, the lung series first and the others after it, at the middle image', () => {
     const o = chooseOpening(exam('CT', 'CT CHEST', [series('CT', 'Scout', 2), series('CT', 'Mediastinum 5mm', 80), series('CT', 'Lung 1.25mm', 40)]));
     expect(o?.protocol).toBe('chest-ct');
-    expect(o?.layout).toEqual({ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 });
-    expect(o?.slots[0].series.description).toBe('Lung 1.25mm');
+    expect(o?.layout).toEqual({ seriesRows: 2, seriesCols: 2, imageRows: 1, imageCols: 1 });
+    expect(o?.slots.map((s) => s.series.description)).toEqual(['Lung 1.25mm', 'Scout', 'Mediastinum 5mm']);
     expect(o?.slots[0].first).toBe(20);
     expect(o?.lungWindow).toBeTrue();
+  });
+
+  it('shows at most four series in the 2x2 grid and only series that have images', () => {
+    const many = ['A', 'B', 'C', 'D', 'E'].map((d) => series('MR', `Ax ${d}`, 10));
+    const o = chooseOpening(exam('MR', 'BRAIN', [series('MR', 'Empty', 0), ...many]));
+    expect(o?.slots.length).toBe(4);
+    expect(o?.slots.every((s) => s.series.images.length > 0)).toBeTrue();
+    expect(new Set(o?.slots.map((s) => s.series)).size).toBe(4);
+  });
+
+  it('keeps other modalities out of a CT chest grid', () => {
+    const o = chooseOpening(exam('CT', 'CT CHEST', [series('CT', 'Lung', 40), series('SR', 'Report', 3), series('OT', 'Dose', 1)]));
+    expect(o?.slots.map((s) => s.series.description)).toEqual(['Lung']);
+    expect(o?.layout).toEqual({ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 }); // one series fills the stage
   });
 
   it('falls back to the biggest CT series when no series is a lung series', () => {
@@ -39,7 +53,8 @@ describe('chooseOpening', () => {
   it('opens a brain study on its axial series, not on a longer sagittal one', () => {
     const o = chooseOpening(exam('MR', 'MRI BRAIN', [series('MR', 'Sag T1', 40), series('MR', 'Ax T2 FLAIR', 24)]));
     expect(o?.protocol).toBe('brain');
-    expect(o?.slots[0].series.description).toBe('Ax T2 FLAIR');
+    expect(o?.layout).toEqual({ seriesRows: 1, seriesCols: 2, imageRows: 1, imageCols: 1 }); // two series sit side by side
+    expect(o?.slots.map((s) => s.series.description)).toEqual(['Ax T2 FLAIR', 'Sag T1']);
   });
 
   it('does not mistake "max" or "relax" for an axial series', () => {

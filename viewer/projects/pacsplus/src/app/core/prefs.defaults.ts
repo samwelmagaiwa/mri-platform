@@ -34,10 +34,11 @@ export const DEFAULT_PREFS: Prefs = {
     { id: 'sh-mild', name: 'Mild sharpen', amount: 0.3 },
     { id: 'sh-unsharp', name: 'Unsharp', amount: 0.7 },
   ],
-  // The fallback when no hanging protocol applies (see viewer/hanging-protocol.ts): one viewport, as in OHIF's default.
+  // The fallback when no hanging protocol applies (see viewer/hanging-protocol.ts): CT and MR open in a 2×2 grid of
+  // series, the other rows are what the "next layout" command cycles through; everything else opens in one viewport.
   hanging: [
-    { modality: 'MR', rows: [{ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 }, { seriesRows: 2, seriesCols: 2, imageRows: 1, imageCols: 1 }] },
-    { modality: 'CT', rows: [{ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 }, { seriesRows: 1, seriesCols: 2, imageRows: 1, imageCols: 1 }] },
+    { modality: 'MR', rows: [{ seriesRows: 2, seriesCols: 2, imageRows: 1, imageCols: 1 }, { seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 }] },
+    { modality: 'CT', rows: [{ seriesRows: 2, seriesCols: 2, imageRows: 1, imageCols: 1 }, { seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 }, { seriesRows: 1, seriesCols: 2, imageRows: 1, imageCols: 1 }] },
     { modality: 'DX', rows: [{ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 }] },
     { modality: 'CR', rows: [{ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 }] },
     { modality: 'US', rows: [{ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 }] },
@@ -56,11 +57,25 @@ export const DEFAULT_PREFS: Prefs = {
   wheelForward: true,
 };
 
-/** The hanging presets of the first release, to recognise stored preferences that were never customised. */
-export const LEGACY_HANGING_JSON = JSON.stringify([
-  { modality: 'MR', rows: [{ seriesRows: 2, seriesCols: 2, imageRows: 1, imageCols: 1 }] },
-  { modality: 'CT', rows: [{ seriesRows: 1, seriesCols: 2, imageRows: 1, imageCols: 1 }] },
-  { modality: 'DX', rows: [{ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 }] },
-  { modality: 'CR', rows: [{ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 }] },
-  { modality: 'US', rows: [{ seriesRows: 1, seriesCols: 1, imageRows: 3, imageCols: 3 }] },
-]);
+/**
+ * The hanging presets of earlier releases, to recognise stored preferences that were never customised and move them
+ * to the current defaults. A preset the user edited matches none of these and is kept as it is.
+ */
+export const LEGACY_HANGING_JSONS: readonly string[] = [
+  // First release.
+  JSON.stringify([
+    { modality: 'MR', rows: [{ seriesRows: 2, seriesCols: 2, imageRows: 1, imageCols: 1 }] },
+    { modality: 'CT', rows: [{ seriesRows: 1, seriesCols: 2, imageRows: 1, imageCols: 1 }] },
+    { modality: 'DX', rows: [{ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 }] },
+    { modality: 'CR', rows: [{ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 }] },
+    { modality: 'US', rows: [{ seriesRows: 1, seriesCols: 1, imageRows: 3, imageCols: 3 }] },
+  ]),
+  // Before CT and MR opened in 2×2: one viewport first.
+  JSON.stringify([
+    { modality: 'MR', rows: [{ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 }, { seriesRows: 2, seriesCols: 2, imageRows: 1, imageCols: 1 }] },
+    { modality: 'CT', rows: [{ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 }, { seriesRows: 1, seriesCols: 2, imageRows: 1, imageCols: 1 }] },
+    { modality: 'DX', rows: [{ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 }] },
+    { modality: 'CR', rows: [{ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 }] },
+    { modality: 'US', rows: [{ seriesRows: 1, seriesCols: 1, imageRows: 1, imageCols: 1 }] },
+  ]),
+];

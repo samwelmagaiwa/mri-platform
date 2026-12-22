@@ -1,11 +1,12 @@
 import { Injectable, effect, inject, signal } from '@angular/core';
-import { DEFAULT_PREFS, LEGACY_HANGING_JSON } from './prefs.defaults';
+import { DEFAULT_PREFS, LEGACY_HANGING_JSONS } from './prefs.defaults';
 import { Prefs } from './prefs.model';
 import { PpAuthService } from './auth/pp-auth.service';
 import { I18nService } from './i18n/i18n.service';
 import { isLang } from './i18n/translate';
 import { sanitizeSectionOrder } from '../worklist/section-order';
 import { sanitizeExamListWidth, sanitizeLayout } from '../worklist/split-layout';
+import { sanitizeGridColumns } from '../worklist/grid-columns';
 import { isVrQuality } from '../viewer/mpr/vr-quality';
 import { isMprLayout } from '../viewer/mpr/mpr-layout';
 import { sanitizeIdleMinutes, sanitizePixelPitch, sanitizeWheelForward } from './prefs-limits';
@@ -46,11 +47,11 @@ export class PrefsService {
   resetAll(): void {
     // Presets go back to their defaults; the language is a personal choice, not a preset, and stays.
     // The arrangement of the windows (section order, pane sizes, folded sections) is the user's too, not a preset.
-    const { language, worklistOrder, worklistLayout, viewerExamWidth } = this.prefs();
+    const { language, worklistOrder, worklistLayout, gridColumns, viewerExamWidth } = this.prefs();
     this.prefs.set({
       ...structuredClone(DEFAULT_PREFS),
       ...(language ? { language } : {}), ...(worklistOrder ? { worklistOrder } : {}),
-      ...(worklistLayout ? { worklistLayout } : {}), ...(viewerExamWidth !== undefined ? { viewerExamWidth } : {}),
+      ...(worklistLayout ? { worklistLayout } : {}), ...(gridColumns ? { gridColumns } : {}), ...(viewerExamWidth !== undefined ? { viewerExamWidth } : {}),
     });
     this.save();
   }
@@ -74,6 +75,7 @@ export class PrefsService {
       const merged = { ...base, ...stored, overlay: { ...base.overlay, ...(stored.overlay ?? {}) } };
       if (merged.worklistOrder !== undefined) merged.worklistOrder = sanitizeSectionOrder(merged.worklistOrder);
       if (merged.worklistLayout !== undefined) merged.worklistLayout = sanitizeLayout(merged.worklistLayout);
+      if (merged.gridColumns !== undefined) merged.gridColumns = sanitizeGridColumns(merged.gridColumns);
       if (merged.viewerExamWidth !== undefined) merged.viewerExamWidth = sanitizeExamListWidth(merged.viewerExamWidth);
       merged.idleMinutes = sanitizeIdleMinutes(merged.idleMinutes);
       merged.wheelForward = sanitizeWheelForward(merged.wheelForward);
@@ -81,8 +83,8 @@ export class PrefsService {
       if (merged.vrQuality !== undefined && !isVrQuality(merged.vrQuality)) delete merged.vrQuality;
       if (merged.mprLayout !== undefined && !isMprLayout(merged.mprLayout)) delete merged.mprLayout;
       if (!isLang(merged.language)) delete merged.language; // stored values are untrusted: only a known language is kept
-      // Hanging presets that were never edited still hold the first release's defaults: move them to the current ones.
-      if (JSON.stringify(stored.hanging) === LEGACY_HANGING_JSON) merged.hanging = base.hanging;
+      // Hanging presets that were never edited still hold an earlier release's defaults: move them to the current ones.
+      if (LEGACY_HANGING_JSONS.includes(JSON.stringify(stored.hanging))) merged.hanging = base.hanging;
       return merged;
     } catch {
       return base;

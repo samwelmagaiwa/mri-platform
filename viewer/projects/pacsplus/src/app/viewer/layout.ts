@@ -32,6 +32,16 @@ export function clampLayout(l: LayoutSpec): LayoutSpec {
   return out;
 }
 
+/**
+ * The 2×2 grid shrunk to the series an exam has, so no cell is left over: one series fills the stage, two sit side by
+ * side. Any other layout is the reader's own choice and is returned as it is.
+ */
+export function fitGrid(l: LayoutSpec, seriesCount: number): LayoutSpec {
+  const isGrid = l.seriesRows === 2 && l.seriesCols === 2 && l.imageRows === 1 && l.imageCols === 1;
+  if (!isGrid || seriesCount >= 3) return l;
+  return seriesCount <= 1 ? SINGLE : { seriesRows: 1, seriesCols: 2, imageRows: 1, imageCols: 1 };
+}
+
 /** "[1 Series (1 X 1)]" – the layout text in the reference client's window title. */
 export function layoutLabel(l: LayoutSpec, t: Translate = translateEn): string {
   const images = tilesPerSlot(l) > 1 ? t('vw.layoutImages', { rows: l.imageRows, cols: l.imageCols }) : '';

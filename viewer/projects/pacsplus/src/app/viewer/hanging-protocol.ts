@@ -1,4 +1,4 @@
-import { SINGLE, LayoutSpec } from './layout';
+import { SINGLE, LayoutSpec, fitGrid } from './layout';
 import { ViewExam, ViewSeries } from './exam.model';
 import { overlayCandidates } from './mpr/fusion';
 
@@ -10,9 +10,10 @@ import { overlayCandidates } from './mpr/fusion';
  * OHIF scores the protocols against the study and falls back to its built-in `default` (one viewport).
  * Here that fallback is `null`: the caller uses the user's own hanging presets, which default to 1×1.
  *
- * Differences from OHIF, because this viewer has no volume rendering yet:
- *  - chest CT: OHIF shows axial / sagittal / coronal / 3D (2×2); here one axial stack in the lung window
- *    (OHIF's own fallback stage for studies that cannot be reformatted);
+ * Differences from OHIF:
+ *  - CT and MR open in a 2×2 grid of series (the hospital's standard) that shrinks to the series there are, the
+ *    series the protocol picks first (lung / axial) and the study's other series after it. OHIF's chest CT shows axial / sagittal / coronal / 3D instead;
+ *    the reformatted views are the MPR window here;
  *  - PET/CT: OHIF shows CT | fusion | PET; here CT | PET side by side (the stacks cannot blend two series). The fused
  *    view is the MPR / 3D window, which `Opening.fusion` tells the caller is available for this pair.
  * Priors are not looked up automatically, as in OHIF, where a prior appears only when it is in the URL.
@@ -55,6 +56,16 @@ function modalitiesOf(exam: ViewExam): Set<string> {
 const withImages = (exam: ViewExam, ...modalities: string[]): ViewSeries[] =>
   exam.series.filter((s) => s.images.length > 0 && modalities.includes(s.modality.toUpperCase()));
 
+/**
+ * The opening of a CT / MR exam: the chosen series first, then the others in study order, in a 2×2 grid that shrinks
+ * to the series there are (at most four): one series fills the stage, two sit side by side.
+ */
+function gridOpening(exam: ViewExam, key: ViewSeries, modalities: string[]): Pick<Opening, 'layout' | 'slots'> {
+  const others = withImages(exam, ...modalities).filter((s) => s !== key);
+  const slots = [key, ...others].slice(0, 4).map((series) => ({ series, first: middle(series) }));
+  return { layout: fitGrid(GRID2X2, slots.length), slots };
+}
+
 /** The series with the most images (the volume, not a scout), keeping the study order on ties. */
 function largest(list: ViewSeries[]): ViewSeries | undefined {
   return list.reduce<ViewSeries | undefined>((best, s) => (!best || s.images.length > best.images.length ? s : best), undefined);
@@ -81,13 +92,13 @@ export function chooseOpening(exam: ViewExam): Opening | null {
   if (mods.has('CT') && CHEST.test(text)) {
     const cts = withImages(exam, 'CT');
     const s = largest(cts.filter((x) => LUNG_SERIES.test(x.description))) ?? largest(cts);
-    if (s) return { protocol: 'chest-ct', layout: SINGLE, slots: [{ series: s, first: middle(s) }], lungWindow: true };
+    if (s) return { protocol: 'chest-ct', ...gridOpening(exam, s, ['CT']), lungWindow: true };
   }
 
   if ((mods.has('CT') || mods.has('MR')) && BRAIN.test(text)) {
     const list = withImages(exam, 'CT', 'MR');
     const s = largest(list.filter((x) => AXIAL.test(x.description))) ?? largest(list);
-    if (s) return { protocol: 'brain', layout: SINGLE, slots: [{ series: s, first: middle(s) }], lungWindow: false };
+    if (s) return { protocol: 'brain', ...gridOpening(exam, s, ['CT', 'MR']), lungWindow: false };
   }
 
   if (mods.has('CR') || mods.has('DX')) {

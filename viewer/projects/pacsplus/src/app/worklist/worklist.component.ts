@@ -32,6 +32,7 @@ import { SortSpec, WorklistApi, WorklistQuery } from './worklist-api.service';
 import { SectionId, moveSection, sanitizeSectionOrder } from './section-order';
 import { DEFAULT_LAYOUT, SPLIT_LIMITS, SplitKey, WorklistLayout, clampTo, sanitizeLayout, sectionGrow, splitOwner, toggleCollapsed } from './split-layout';
 import { SplitterComponent } from '../ui/splitter.component';
+import { GridColumns, GridId } from './grid-columns';
 import {
   ExamRow, MODALITIES, REPORT_FILTERS, REPORT_STATE_KEY, SORT_FIELDS, displayDateTime, displayName, displayStudyHeader, reportState,
 } from './exam.model';
@@ -56,6 +57,17 @@ interface Filters {
   search: string;
 }
 
+/** A column of one of the tables: its title, the sort it triggers, and the text of its cell (for fitting the column to it). */
+interface ColumnHead<T> {
+  id: string;
+  label: TranslationKey;
+  sort?: string;
+  center?: boolean;
+  text: (row: T) => string | null | undefined;
+}
+
+/** Rows looked at when a column is fitted to its content: enough to be representative, few enough to stay instant. */
+const MAX_FIT_ROWS = 2000;
 const PAGE_SIZE = 100;
 const ROW_HEIGHT = 20;
 const RECENT_KEY = 'pp.recent';
@@ -99,6 +111,41 @@ export class WorklistComponent implements OnInit {
   readonly layout = computed<WorklistLayout>(() => this.live() ?? sanitizeLayout(this.prefsService.prefs().worklistLayout));
   /** The section that carries the divider between the exam grid and the report. */
   readonly splitOwner = computed(() => splitOwner(this.sectionOrder(), this.layout().collapsed));
+
+  /** Adjustable column widths of the three tables (saved per user; the drag in progress shows live). */
+  private readonly storedWidths = (id: GridId) => () => this.prefsService.prefs().gridColumns?.[id];
+  private readonly saveWidths = (id: GridId) => (widths: number[]) => this.prefsService.patch({ gridColumns: { ...this.prefsService.prefs().gridColumns, [id]: widths } });
+  readonly examCols = new GridColumns('exams', this.storedWidths('exams'), this.saveWidths('exams'));
+  readonly orderCols = new GridColumns('orders', this.storedWidths('orders'), this.saveWidths('orders'));
+  readonly historyCols = new GridColumns('history', this.storedWidths('history'), this.saveWidths('history'));
+
+  readonly examHeads: readonly ColumnHead<ExamRow>[] = [
+    { id: 'patientId', label: 'wl.colPatientId', sort: 'patientId', text: (r) => r.patientId },
+    { id: 'patientName', label: 'wl.colPatientName', sort: 'patientName', text: (r) => displayName(r) },
+    { id: 'sex', label: 'wl.colSex', center: true, text: (r) => this.sex(r) },
+    { id: 'age', label: 'wl.colAge', center: true, text: (r) => this.age(r) },
+    { id: 'modality', label: 'wl.colModality', sort: 'modality', center: true, text: (r) => r.modality },
+    { id: 'description', label: 'wl.colStudyDesc', sort: 'description', text: (r) => r.description },
+    { id: 'studyDate', label: 'wl.colStudyDate', sort: 'receivedAt', center: true, text: (r) => displayDateTime(r.receivedAt) },
+    { id: 'report', label: 'wl.colReport', sort: 'status', center: true, text: (r) => this.stateLabel(reportState(r.status)) },
+    { id: 'series', label: 'wl.colSeries', sort: 'seriesCount', center: true, text: (r) => String(r.seriesCount) },
+  ];
+  readonly orderHeads: readonly ColumnHead<HisWorklistItem>[] = [
+    { id: 'patientId', label: 'wl.colPatientId', text: (o) => o.medicalRecordNumber },
+    { id: 'patientName', label: 'wl.colPatientName', text: (o) => o.patientName },
+    { id: 'sex', label: 'wl.colSex', center: true, text: (o) => o.sex },
+    { id: 'age', label: 'wl.colAge', center: true, text: (o) => o.ageDisplay },
+    { id: 'modality', label: 'wl.colModality', center: true, text: (o) => o.modality },
+    { id: 'service', label: 'wl.colService', text: (o) => o.serviceName },
+    { id: 'orderDate', label: 'wl.colOrderDate', center: true, text: (o) => `${o.orderDate ?? ''} ${o.orderTime ?? ''}` },
+    { id: 'status', label: 'wl.colStatus', center: true, text: (o) => o.orderStatusLabel },
+    { id: 'seq', label: 'wl.colSeq', center: true, text: (o) => String(o.sequenceNumber) },
+  ];
+  readonly historyHeads: readonly ColumnHead<ExamRow>[] = [
+    { id: 'patientId', label: 'wl.colPatientId', text: (r) => r.patientId },
+    { id: 'modality', label: 'wl.colModality', center: true, text: (r) => r.modality },
+    { id: 'description', label: 'wl.colStudyDesc', text: (r) => r.description },
+  ];
 
   readonly viewport = viewChild<CdkVirtualScrollViewport>('viewport');
   readonly reportBox = viewChild<ElementRef<HTMLTextAreaElement>>('reportBox');
@@ -733,6 +780,54 @@ export class WorklistComponent implements OnInit {
       this.report.set(await firstValueFrom(this.reportsApi.addAddendum(f.id, text.trim())));
       this.reportMsg.set(this.i18n.t('wl.addendumAdded'));
     } catch { this.reportMsg.set(this.i18n.t('wl.addendumFailed')); }
+  }
+
+  // ── Table columns: fit to content, reset, scroll together ──────────────────
+  /** Measures text in the font the cells use, so a fitted column shows its widest cell in full. */
+  private textMeasure(): (text: string) => number {
+    const sample = this.host.nativeElement.querySelector('.gr > span, .gh > span');
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (!ctx) return (t) => t.length * 7;
+    ctx.font = sample ? getComputedStyle(sample).font : '11px "Segoe UI", Tahoma, Arial, sans-serif';
+    return (t) => ctx.measureText(t).width;
+  }
+
+  private columnTexts<T>(heads: readonly ColumnHead<T>[], rows: readonly T[], index: number): string[] {
+    const head = heads[index];
+    return head ? [`${this.i18n.t(head.label)} ▼`, ...rows.slice(0, MAX_FIT_ROWS).map((r) => head.text(r) ?? '')] : [];
+  }
+
+  private tableOf(kind: GridId): { cols: GridColumns; texts: (index: number) => string[] } {
+    switch (kind) {
+      case 'orders': return { cols: this.orderCols, texts: (i) => this.columnTexts(this.orderHeads, this.orders(), i) };
+      case 'history': return { cols: this.historyCols, texts: (i) => this.columnTexts(this.historyHeads, this.history(), i) };
+      default: return { cols: this.examCols, texts: (i) => this.columnTexts(this.examHeads, this.rows(), i) };
+    }
+  }
+
+  /** Double-click on a header edge: the column takes the width of its widest cell, like a spreadsheet. */
+  fitColumn(kind: GridId, index: number): void {
+    const t = this.tableOf(kind);
+    t.cols.fit(index, t.texts(index), this.textMeasure());
+  }
+
+  /** Right-click on a header. */
+  headerMenu(ev: MouseEvent, kind: GridId): void {
+    ev.preventDefault();
+    const t = this.tableOf(kind);
+    this.menu.open({ x: ev.clientX, y: ev.clientY }, [
+      { id: 'fit', label: this.i18n.t('wl.fitColumns'), run: () => t.cols.fitAll(t.texts, this.textMeasure()) },
+      { id: 'reset', label: this.i18n.t('wl.resetColumns'), run: () => t.cols.reset() },
+    ]);
+  }
+
+  /** Keeps a header row over the same columns as the body that scrolls sideways under it. */
+  syncHeader(ev: Event, header: HTMLElement): void {
+    header.scrollLeft = (ev.target as HTMLElement).scrollLeft;
+  }
+
+  resizeLabel(label: TranslationKey): string {
+    return this.i18n.t('wl.resizeColumn', { name: this.i18n.t(label) });
   }
 
   // ── Template helpers for the template ──────────────────────────────────────

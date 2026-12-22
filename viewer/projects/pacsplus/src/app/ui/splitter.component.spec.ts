@@ -5,18 +5,20 @@ import { SplitterComponent } from './splitter.component';
 @Component({
   standalone: true,
   imports: [SplitterComponent],
-  template: `<pp-splitter [orientation]="orientation" label="Resize"
+  template: `<div (click)="log.push('parent click')"><pp-splitter [orientation]="orientation" [variant]="variant" label="Resize"
       (dragStart)="log.push('start')" (dragMove)="log.push('move ' + $event)" (dragEnd)="log.push('end')"
-      (nudge)="log.push('nudge ' + $event)" (reset)="log.push('reset')" />`,
+      (nudge)="log.push('nudge ' + $event)" (reset)="log.push('reset')" /></div>`,
 })
 class HostComponent {
   orientation: 'vertical' | 'horizontal' = 'vertical';
+  variant: 'bar' | 'edge' = 'bar';
   log: string[] = [];
 }
 
-function setup(orientation: 'vertical' | 'horizontal' = 'vertical') {
+function setup(orientation: 'vertical' | 'horizontal' = 'vertical', variant: 'bar' | 'edge' = 'bar') {
   const fixture = TestBed.createComponent(HostComponent);
   fixture.componentInstance.orientation = orientation;
+  fixture.componentInstance.variant = variant;
   fixture.detectChanges();
   const el = fixture.nativeElement.querySelector('pp-splitter') as HTMLElement;
   return { fixture, el, log: fixture.componentInstance.log };
@@ -70,6 +72,20 @@ describe('SplitterComponent', () => {
     h.el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     h.el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(h.log).toEqual(['nudge 16']);
+  });
+
+  it('moves in finer steps as the edge of a table column', () => {
+    const { el, log } = setup('vertical', 'edge');
+    expect(el.classList.contains('edge')).toBeTrue();
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', shiftKey: true, bubbles: true }));
+    expect(log).toEqual(['nudge 8', 'nudge -32']);
+  });
+
+  it('keeps its clicks from reaching the header it sits in, so a drag does not sort', () => {
+    const { el, log } = setup('vertical', 'edge');
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(log).toEqual([]);
   });
 
   it('asks for the default size on double-click', () => {
