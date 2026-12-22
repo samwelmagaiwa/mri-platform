@@ -218,7 +218,7 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'ec.deleteFail': 'Uchunguzi haukuweza kufutwa.',
 
   // ── Worklist: DICOM CD-R tab ─────────────────────────────────────────────
-  'cdr.pathPlaceholder': 'Chagua CD drive au folda yenye DICOMDIR',
+  'cdr.pathPlaceholder': 'Chagua CD drive, au folda yenye faili za DICOM',
   'cdr.pathAria': 'Njia ya folda',
   'cdr.browse': 'Vinjari folda',
   'cdr.pid': 'PID',
@@ -233,8 +233,13 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'cdr.empty': 'Hakuna diski iliyopakiwa. Bofya “...” kisha uchague drive.',
   'cdr.images': 'picha {n}',
   'cdr.needsDesktop': 'Kufungua DICOM CD kunahitaji programu ya kompyuta (desktop).',
-  'cdr.errNoDicomdir': 'DICOMDIR haikupatikana kwenye folda hii. Chagua mzizi wa diski.',
-  'cdr.errNoExams': 'DICOMDIR haina uchunguzi wowote.',
+  'cdr.errNoExams': 'Hakuna picha za DICOM zilizopatikana hapa. Chagua diski au folda yenye faili za DICOM.',
+  'cdr.browseFiles': 'Faili…',
+  'cdr.browseFilesTitle': 'Chagua faili za DICOM moja moja',
+  'cdr.scanning': 'Inasoma faili za DICOM… {done} / {total}',
+  'cdr.skipped': 'Faili {n} ziliachwa: si picha za DICOM, hazikusomeka, au ni nakala.',
+  'cdr.conflicts': 'Faili {n} ziliachwa: zina kitambulisho cha mgonjwa mwingine chini ya study UID ileile.',
+  'cdr.truncated': 'Folda ni kubwa sana, kwa hiyo sehemu yake tu ndiyo ilisomwa.',
   'cdr.errRead': 'Diski haikuweza kusomwa.',
 
   // ── Worklist: exam dialogs ───────────────────────────────────────────────
@@ -538,7 +543,6 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'vc.openFail': 'Uchunguzi haukuweza kufunguliwa.',
   'vc.mprMemory': 'Mfululizo huu unahitaji takriban MB {mb} za kumbukumbu kama volume. Endelea?',
   'vc.fusionAvailable': 'PET/CT fusion inapatikana: fungua MPR / 3D (Ctrl+M).',
-  'vc.noDicomdir': 'DICOMDIR haikupatikana kwenye diski hii.',
   'vc.notOnDisc': 'Uchunguzi uliochaguliwa haupo kwenye diski hii.',
   'vc.discFail': 'Diski haikuweza kusomwa.',
   'vc.noKeyImages': 'Uchunguzi huu bado hauna picha muhimu. Weka alama kwenye picha kwa zana ya Picha muhimu.',

@@ -8,6 +8,7 @@ import { DicomJson, Tag, formatPersonName, isValidUid, num, nums, str, withNumer
 import { CdPatient, CdStudy } from '../core/dicomdir';
 import { sliceNormal, signedDistance } from './sync';
 import { ViewExam, ViewImage, ViewSeries } from './exam.model';
+import { localSeriesImages } from './local-images';
 import { NON_IMAGE_MODALITIES } from './reading-docs';
 
 const REGISTER_BATCH = 64;
@@ -84,12 +85,8 @@ export class ExamLoader {
   /** One exam of a DICOMDIR read from a CD / USB folder (images load through the local file protocol). */
   loadLocalStudy(handleId: string, patient: CdPatient, study: CdStudy): ViewExam {
     const key = `l${study.uid}`;
-    const enc = (rel: string) => rel.split('/').map(encodeURIComponent).join('/');
     const series: ViewSeries[] = study.series.map((se) => {
-      const images: ViewImage[] = [...se.images].sort((a, b) => a.instanceNumber - b.instanceNumber).map((im) => ({
-        imageId: `wadouri:app://pacsplus/local/${encodeURIComponent(handleId)}/${enc(im.relPath)}`,
-        sopUid: im.sopUid, instanceNumber: im.instanceNumber, position: null, sliceLocation: null, sliceThickness: null, frames: 1,
-      }));
+      const images = localSeriesImages(handleId, se.images);
       return this.makeSeries(key, se.uid, se.number, se.modality, se.description, images, undefined);
     }).filter((s) => s.images.length > 0);
     return {

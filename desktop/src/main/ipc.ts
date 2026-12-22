@@ -5,7 +5,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { DesktopInfo, FileFilter, FolderListing, PickedLocation, ServerUrlResult, UpdateCheckResult } from '../shared/desktop-api';
 import type { Config } from './config';
-import { HandleRegistry, listFolder, MAX_WRITE_BYTES, prepareWrite, readInside, UserError, writeInside } from './handles';
+import { HandleRegistry, listFolder, MAX_WRITE_BYTES, prepareWrite, readHeadInside, readInside, UserError, validHeadBytes, writeInside } from './handles';
 import { log } from './log';
 import { isAppUrl, parsePngDataUrl, sanitizeFileName, validateApiRequest, validateViewerRequest } from './security';
 import type { SessionVault } from './session';
@@ -139,6 +139,10 @@ export function registerIpc(deps: IpcDeps): void {
   handle('desktop:list-folder', (_e, id: unknown): Promise<FolderListing> => listFolder(need(id)));
   handle('desktop:read-file', async (_e, id: unknown, rel: unknown) => {
     const buf = await readInside(need(id), str(rel, 400));
+    return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+  });
+  handle('desktop:read-file-head', async (_e, id: unknown, rel: unknown, maxBytes: unknown) => {
+    const buf = await readHeadInside(need(id), str(rel, 400), validHeadBytes(maxBytes));
     return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
   });
   handle('desktop:write-file', async (_e, id: unknown, rel: unknown, data: unknown) => {

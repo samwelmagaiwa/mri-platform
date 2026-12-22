@@ -8,7 +8,7 @@ import { DesktopBridge } from '../core/desktop-bridge.service';
 import { PpAuthService } from '../core/auth/pp-auth.service';
 import { PrefsService } from '../core/prefs.service';
 import { Macro, MacroStep, OverlayPrefs } from '../core/prefs.model';
-import { parseDicomDir } from '../core/dicomdir';
+import { loadCdPatients } from '../core/cd-source';
 import { MessageService } from '../ui/messages.service';
 import { I18nError, I18nService } from '../core/i18n/i18n.service';
 import { PreferencesDialogComponent } from '../ui/preferences-dialog.component';
@@ -124,11 +124,7 @@ export class ViewerCommands {
     this.loading.set(true);
     this.error.set('');
     try {
-      const listing = await this.bridge.listFolder(handleId);
-      const dir = listing.files.filter((f) => /(^|\/)dicomdir$/i.test(f.relPath)).sort((a, b) => a.relPath.split('/').length - b.relPath.split('/').length)[0];
-      if (!dir) throw new I18nError('vc.noDicomdir');
-      const base = dir.relPath.includes('/') ? dir.relPath.slice(0, dir.relPath.lastIndexOf('/')) : '';
-      const patients = parseDicomDir(new Uint8Array(await this.bridge.readFile(handleId, dir.relPath)), base);
+      const { patients } = await loadCdPatients(this.bridge, handleId);
       const exams: ViewExam[] = [];
       for (const p of patients) for (const s of p.studies) if (studyUids.includes(s.uid)) exams.push(this.loader.loadLocalStudy(handleId, p, s));
       if (!exams.length) throw new I18nError('vc.notOnDisc');

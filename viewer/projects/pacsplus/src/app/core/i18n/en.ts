@@ -217,7 +217,7 @@ export const EN = {
   'ec.deleteFail': 'The exam could not be deleted.',
 
   // ── Worklist: DICOM CD-R tab ─────────────────────────────────────────────
-  'cdr.pathPlaceholder': 'Choose the CD drive or the folder that holds DICOMDIR',
+  'cdr.pathPlaceholder': 'Choose the CD drive, or a folder with DICOM files',
   'cdr.pathAria': 'Folder path',
   'cdr.browse': 'Browse for folder',
   'cdr.pid': 'PID',
@@ -232,8 +232,13 @@ export const EN = {
   'cdr.empty': 'No disc loaded. Click “...” and choose the drive.',
   'cdr.images': '{n} images',
   'cdr.needsDesktop': 'Opening a DICOM CD needs the desktop app.',
-  'cdr.errNoDicomdir': 'No DICOMDIR was found in this folder. Choose the root of the disc.',
-  'cdr.errNoExams': 'The DICOMDIR has no exams.',
+  'cdr.errNoExams': 'No DICOM images were found here. Choose the disc or a folder that holds DICOM files.',
+  'cdr.browseFiles': 'Files…',
+  'cdr.browseFilesTitle': 'Choose individual DICOM files',
+  'cdr.scanning': 'Reading DICOM files… {done} / {total}',
+  'cdr.skipped': '{n} files were left out: not DICOM images, unreadable, or duplicates.',
+  'cdr.conflicts': '{n} files were left out: they have another patient’s ID under the same study UID.',
+  'cdr.truncated': 'The folder is very large, so only part of it was read.',
   'cdr.errRead': 'The disc could not be read.',
 
   // ── Worklist: exam dialogs ───────────────────────────────────────────────
@@ -553,7 +558,6 @@ export const EN = {
   'vc.openFail': 'The exam could not be opened.',
   'vc.mprMemory': 'This series needs about {mb} MB of memory as a volume. Continue?',
   'vc.fusionAvailable': 'PET/CT fusion is available: open MPR / 3D (Ctrl+M).',
-  'vc.noDicomdir': 'No DICOMDIR was found on this disc.',
   'vc.notOnDisc': 'The selected exams are not on this disc.',
   'vc.discFail': 'The disc could not be read.',
   'vc.noKeyImages': 'This exam has no key images yet. Mark images with the KeyImage tool.',

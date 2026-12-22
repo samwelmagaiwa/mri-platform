@@ -82,6 +82,11 @@ export class DesktopBridge {
     return this.api.readFile(handleId, relPath);
   }
 
+  readFileHead(handleId: string, relPath: string, maxBytes: number): Promise<ArrayBuffer> {
+    if (!this.api) return Promise.reject(new Error('Local files are only available in the desktop app.'));
+    return this.api.readFileHead(handleId, relPath, maxBytes);
+  }
+
   writeFile(handleId: string, relPath: string, data: ArrayBuffer): Promise<void> {
     if (!this.api) return Promise.reject(new Error('Local folders are only available in the desktop app.'));
     return this.api.writeFile(handleId, relPath, data);
