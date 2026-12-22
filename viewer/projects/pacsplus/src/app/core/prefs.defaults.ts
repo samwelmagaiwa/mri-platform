@@ -55,6 +55,7 @@ export const DEFAULT_PREFS: Prefs = {
   },
   realSizePitchMm: null,
   wheelForward: true,
+  prefetch: true,
 };
 
 /**

@@ -87,6 +87,8 @@ export interface Prefs {
   realSizePitchMm: number | null;
   /** Scroll direction: true = wheel down goes to the next image. */
   wheelForward: boolean;
+  /** Load the rest of the series on screen in the background, so scrolling and MPR / 3D find it ready. */
+  prefetch: boolean;
   /** Arrangement of the MPR window's views; unset = four-up. Always checked with `isMprLayout`. */
   mprLayout?: MprLayoutId;
   /** Sharpness of the MPR 3D view; unset = the default. Always checked with `isVrQuality`. */

@@ -61,6 +61,8 @@ export function backoffMs(retry: number, p: Pick<RetryPolicy, 'baseMs' | 'capMs'
 export function retryingLoader<T>(load: LoadFn<T>, policy: Partial<RetryPolicy> = {}): LoadFn<T> {
   const p: RetryPolicy = { ...DEFAULT_POLICY, ...policy };
   return (imageId, options) => {
+    // Background work (prefetching) passes `retry: false`: it simply stops when the server turns it away.
+    const attempts = (options as { retry?: unknown } | undefined)?.retry === false ? 1 : p.attempts;
     let cancelled = false;
     let current: LoadResult<T> | undefined;
     const promise = (async () => {
@@ -69,7 +71,7 @@ export function retryingLoader<T>(load: LoadFn<T>, policy: Partial<RetryPolicy> 
         try {
           return await current.promise;
         } catch (e) {
-          if (cancelled || attempt + 1 >= p.attempts || !isTransientFailure(e)) throw e;
+          if (cancelled || attempt + 1 >= attempts || !isTransientFailure(e)) throw e;
           await p.sleep(backoffMs(attempt, p));
           if (cancelled) throw e;
         }

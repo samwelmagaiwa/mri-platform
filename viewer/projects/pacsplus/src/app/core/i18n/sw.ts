@@ -317,6 +317,8 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'prefs.title': 'Mapendeleo',
   'prefs.idle': 'Toka baada ya kutotumia (dakika)',
   'prefs.wheel': 'Gurudumu la kipanya husogeza',
+  'prefs.prefetch': 'Pakia mfululizo mzima kwa nyuma',
+  'prefs.prefetchHint': 'Huleta vipande vingine vya mfululizo ulio kwenye skrini unaposoma, ili kusogeza na MPR / 3D viwe haraka. Zima ikiwa mtandao ni polepole au unashirikiwa.',
   'prefs.wheelFwd': 'Mbele (gurudumu chini = picha inayofuata)',
   'prefs.wheelBack': 'Nyuma (gurudumu chini = picha iliyotangulia)',
   'prefs.pitch': 'Pikseli ya skrini kwa Real Size',

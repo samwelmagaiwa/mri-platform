@@ -80,6 +80,12 @@ describe('retryingLoader', () => {
     expect(calls()).toBe(4);
   });
 
+  it('tries only once when the caller opts out of retrying (background loading)', async () => {
+    const { load, calls } = flaky([http(429), http(429)]);
+    await expectAsync(retryingLoader(load, noWait)('wadors:a', { retry: false }).promise).toBeRejectedWith(jasmine.objectContaining({ status: 429 }));
+    expect(calls()).toBe(1);
+  });
+
   it('does not retry a permanent failure', async () => {
     const { load, calls } = flaky([http(404)]);
     await expectAsync(retryingLoader(load, noWait)('wadors:a').promise).toBeRejectedWith(jasmine.objectContaining({ status: 404 }));

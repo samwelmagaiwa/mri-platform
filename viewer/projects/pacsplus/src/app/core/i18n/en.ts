@@ -316,6 +316,8 @@ export const EN = {
   'prefs.title': 'Preferences',
   'prefs.idle': 'Sign out after inactivity (minutes)',
   'prefs.wheel': 'Mouse wheel scrolls',
+  'prefs.prefetch': 'Load the whole series in the background',
+  'prefs.prefetchHint': 'Fetches the other slices of the series on screen while you read, so scrolling and MPR / 3D are quick. Switch off on a slow or shared network.',
   'prefs.wheelFwd': 'Forward (wheel down = next image)',
   'prefs.wheelBack': 'Backward (wheel down = previous image)',
   'prefs.pitch': 'Real Size monitor pixel',

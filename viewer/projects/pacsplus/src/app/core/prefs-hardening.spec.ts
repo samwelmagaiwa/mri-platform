@@ -37,6 +37,12 @@ describe('PrefsService stored values', () => {
     expect(p.wheelForward).toBeTrue();
   });
 
+  it('keeps background loading on unless it was switched off with a real boolean', () => {
+    expect(load({}).prefetch).toBeTrue();
+    expect(load({ prefetch: false }).prefetch).toBeFalse();
+    for (const bad of ['no', 0, null, 'false', {}]) expect(load({ prefetch: bad }).prefetch).withContext(String(bad)).toBeTrue();
+  });
+
   it('keeps a known 3D quality and drops anything else', () => {
     expect(load({ vrQuality: 'ultra' }).vrQuality).toBe('ultra');
     for (const bad of ['max', '', null, 3, { a: 1 }, '<b>x</b>']) expect(load({ vrQuality: bad }).vrQuality).withContext(String(bad)).toBeUndefined();
