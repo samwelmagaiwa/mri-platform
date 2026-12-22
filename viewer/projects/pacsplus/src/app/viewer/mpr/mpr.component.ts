@@ -155,9 +155,15 @@ const MAX_REFIT_TRIES = 100;
     }
     @if (state() === 'ready' && progress() < 100) {
       <div class="stream" role="status" aria-live="polite">
-        <span>{{ 'mpr.streaming' | t: { pct: progress() } }}</span>
-        <div class="track"><div [style.width.%]="progress()"></div></div>
-        <span class="dim">{{ 'mpr.streamHint' | t }}</span>
+        @if (missing() > 0) {
+          <span>{{ 'mpr.incomplete' | t: { n: missing() } }}</span>
+          <div class="track"><div [style.width.%]="progress()"></div></div>
+          <span class="dim">{{ 'mpr.incompleteHint' | t }}</span>
+        } @else {
+          <span>{{ 'mpr.streaming' | t: { pct: progress() } }}</span>
+          <div class="track"><div [style.width.%]="progress()"></div></div>
+          <span class="dim">{{ 'mpr.streamHint' | t }}</span>
+        }
       </div>
     }
     <div class="grid" [class.busy]="state() !== 'ready'" [style.grid-template-columns]="layout().columns" [style.grid-template-rows]="layout().rows" [style.grid-template-areas]="areas()">
@@ -282,6 +288,8 @@ export class MprComponent implements OnDestroy {
   readonly blend = signal<MprBlend>('mip');
   readonly state = signal<'loading' | 'ready' | 'error'>('loading');
   readonly progress = signal(0);
+  /** Slices that could not be loaded even after retrying; 0 while the volume is complete or still arriving. */
+  readonly missing = signal(0);
   readonly error = signal('');
   readonly preset = signal('');
   /** Whether the 3D view's crop box is on. */
@@ -337,7 +345,7 @@ export class MprComponent implements OnDestroy {
     if (host) this.watchSize(host);
     this.preset.set(this.presets()[0]?.id ?? '');
     try {
-      await c.start(this.series(), (done, total) => this.progress.set(total ? Math.round((done / total) * 100) : 0));
+      await c.start(this.series(), (done, total) => this.progress.set(total ? Math.round((done / total) * 100) : 0), (n) => this.missing.set(n));
       this.state.set('ready');
       c.setVolumeQuality(this.quality());
       this.attachMasks(panes);

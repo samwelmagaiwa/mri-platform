@@ -777,6 +777,8 @@ export const EN = {
   'mpr.close': 'Close',
   'mpr.streaming': 'Loading slices… {pct}%',
   'mpr.streamHint': 'The views fill in as slices arrive.',
+  'mpr.incomplete': '{n} slices could not be loaded.',
+  'mpr.incompleteHint': 'The views may have gaps. Close and reopen the reformat to try again.',
   'mpr.building': 'Building the volume… {pct}%',
   'mpr.keyLeft': 'Left',
   'mpr.doCrosshairs': 'crosshairs',

@@ -774,6 +774,8 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'mpr.close': 'Funga',
   'mpr.streaming': 'Inapakia vipande… {pct}%',
   'mpr.streamHint': 'Mwonekano hujaa vipande vinapofika.',
+  'mpr.incomplete': 'Vipande {n} havikuweza kupakiwa.',
+  'mpr.incompleteHint': 'Mwonekano unaweza kuwa na mapengo. Funga na ufungue tena ili ujaribu upya.',
   'mpr.building': 'Inajenga volume… {pct}%',
   'mpr.keyLeft': 'Kushoto',
   'mpr.doCrosshairs': 'mistari mtambuka',

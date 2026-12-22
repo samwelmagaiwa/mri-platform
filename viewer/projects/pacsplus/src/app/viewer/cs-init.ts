@@ -1,7 +1,8 @@
-import { cornerstoneStreamingImageVolumeLoader, getWebWorkerManager, init as coreInit, volumeLoader } from '@cornerstonejs/core';
+import { cornerstoneStreamingImageVolumeLoader, getWebWorkerManager, init as coreInit, registerImageLoader, volumeLoader } from '@cornerstonejs/core';
 import * as tools from '@cornerstonejs/tools';
 import dicomImageLoader from '@cornerstonejs/dicom-image-loader';
 import * as dicomParser from 'dicom-parser';
+import { LoadFn, retryingLoader } from './slice-retry';
 
 let initPromise: Promise<void> | null = null;
 
@@ -31,6 +32,8 @@ export function initCornerstone(authHeader: () => string | null): Promise<void> 
     dicomImageLoader.internal.setOptions(options as never);
     dicomImageLoader.wadors.register(options as never);
     dicomImageLoader.wadouri.register(options as never);
+    // A throttled or briefly unreachable server must not leave holes in a stack or a reformatted volume.
+    registerImageLoader('wadors', retryingLoader((dicomImageLoader.wadors as unknown as { loadImage: LoadFn<unknown> }).loadImage) as never);
     getWebWorkerManager().registerWorker(
       'dicomImageLoader',
       () => new Worker(new URL('workers/decode.js', document.baseURI), { type: 'module' }),
