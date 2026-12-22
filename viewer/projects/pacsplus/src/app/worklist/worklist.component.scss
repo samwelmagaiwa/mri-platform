@@ -22,6 +22,9 @@
 .ico:hover:not(:disabled) { background: linear-gradient(#5b5d62, #46474b); border-color: #1e1e20; box-shadow: var(--pp-bevel-out-soft); }
 .ico:active:not(:disabled) { box-shadow: var(--pp-bevel-in); }
 .ico pp-icon { width: 26px; height: 26px; }
+.ico.busy pp-icon { animation: ico-spin .9s linear infinite; }
+@keyframes ico-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ico.busy pp-icon { animation: none; opacity: .5; } }
 .ico:disabled { color: var(--ico, #6a6c71); opacity: .42; filter: none; }
 .ico.c-open { --ico: #f2c14e; } .ico.c-doc { --ico: #e7ecf2; } .ico.c-send { --ico: #7fd6a6; }
 .ico.c-edit { --ico: #f4a261; } .ico.c-people { --ico: #c9a6f0; } .ico.c-sys { --ico: #6cb4f2; }
