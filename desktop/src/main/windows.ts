@@ -152,8 +152,8 @@ export class WindowManager {
     for (const w of [...this.viewers]) if (!w.isDestroyed()) w.close();
   }
 
-  broadcast(channel: string): void {
-    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(channel);
+  broadcast(channel: string, payload?: unknown): void {
+    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(channel, payload);
   }
 
   focusMain(): void {

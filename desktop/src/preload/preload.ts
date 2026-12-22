@@ -4,6 +4,7 @@
  */
 import { contextBridge, ipcRenderer } from 'electron';
 import type { DesktopApi } from '../shared/desktop-api';
+import type { UpdateState } from '../shared/update-types';
 
 const call = <T>(channel: string, ...args: unknown[]): Promise<T> => ipcRenderer.invoke(channel, ...args) as Promise<T>;
 
@@ -40,7 +41,16 @@ const api: DesktopApi = {
   print: () => call('desktop:print'),
   printImage: (dataUrl, landscape) => call('desktop:print-image', dataUrl, landscape),
   clipboardWriteImage: (dataUrl) => call('desktop:clipboard-image', dataUrl),
+  getUpdateState: () => call('desktop:update-state'),
   checkForUpdates: () => call('desktop:check-updates'),
+  installUpdate: () => call('desktop:install-update'),
+  onUpdateState: (cb) => {
+    const listener = (_e: Electron.IpcRendererEvent, state: UpdateState): void => cb(state);
+    ipcRenderer.on('desktop:update-state', listener);
+    return () => {
+      ipcRenderer.removeListener('desktop:update-state', listener);
+    };
+  },
 };
 
 contextBridge.exposeInMainWorld('desktop', api);

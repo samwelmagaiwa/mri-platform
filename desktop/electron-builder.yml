@@ -22,6 +22,8 @@ win:
   # Sign with the hospital's code-signing certificate to avoid the SmartScreen warning
   # (set CSC_LINK / CSC_KEY_PASSWORD in the build environment; never commit them).
 nsis:
+  # The installer file's name (the installed product name, shortcuts and folder stay "MNH PACS").
+  artifactName: "MNH-Mloganzila PACS Setup ${version}.${ext}"
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true

@@ -4,6 +4,10 @@
  * Pure types: no Node or Electron imports, so the Angular renderer can import it.
  */
 
+import type { UpdateState } from './update-types';
+
+export type { UpdateErrorCode, UpdateState } from './update-types';
+
 export interface DesktopInfo {
   version: string;
   platform: string;
@@ -52,10 +56,6 @@ export interface OpenViewerRequest {
   localStudyUids?: string[];
 }
 
-export interface UpdateCheckResult {
-  state: 'disabled' | 'current' | 'available' | 'error';
-  message: string;
-}
 
 export interface DesktopApi {
   readonly isDesktop: true;
@@ -93,7 +93,14 @@ export interface DesktopApi {
   /** Prints a PNG sheet (data URL) through the system print dialog. Resolves false when cancelled. */
   printImage(pngDataUrl: string, landscape: boolean): Promise<boolean>;
   clipboardWriteImage(pngDataUrl: string): Promise<void>;
-  checkForUpdates(): Promise<UpdateCheckResult>;
+  /** The current state of the update service (cheap; no network). */
+  getUpdateState(): Promise<UpdateState>;
+  /** Asks the server for a newer release now (it downloads in the background) and resolves with the outcome. */
+  checkForUpdates(): Promise<UpdateState>;
+  /** Installs the downloaded update: the application closes, installs silently and starts again. */
+  installUpdate(): Promise<void>;
+  /** Called whenever the update state changes (checking, download progress, ready, error). */
+  onUpdateState(cb: (state: UpdateState) => void): () => void;
 }
 
 declare global {

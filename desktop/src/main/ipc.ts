@@ -3,12 +3,15 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import type { DesktopInfo, FileFilter, FolderListing, PickedLocation, ServerUrlResult, UpdateCheckResult } from '../shared/desktop-api';
+import type { DesktopInfo, FileFilter, FolderListing, PickedLocation, ServerUrlResult } from '../shared/desktop-api';
+import type { UpdateState } from '../shared/update-types';
 import type { Config } from './config';
 import { HandleRegistry, listFolder, MAX_WRITE_BYTES, prepareWrite, readHeadInside, readInside, UserError, validHeadBytes, writeInside } from './handles';
 import { log } from './log';
 import { isAppUrl, parsePngDataUrl, sanitizeFileName, validateApiRequest, validateViewerRequest } from './security';
 import type { SessionVault } from './session';
+import { UpdateError } from './update-manifest';
+import type { Updater } from './updater';
 import type { WindowManager } from './windows';
 
 export interface IpcDeps {
@@ -16,6 +19,7 @@ export interface IpcDeps {
   vault: SessionVault;
   handles: HandleRegistry;
   windows: WindowManager;
+  updater: Updater;
   /** Authenticated fetch against the PACS server (same proxy the renderer uses). */
   apiFetch: (apiPath: string) => Promise<Response>;
 }
@@ -32,7 +36,7 @@ const GENERIC_ERROR = 'The operation could not be completed.';
  * showing our own pages, validates its arguments, and reports failures without leaking paths.
  */
 export function registerIpc(deps: IpcDeps): void {
-  const { config, vault, handles, windows } = deps;
+  const { config, vault, handles, windows, updater } = deps;
 
   function handle<A extends unknown[], R>(channel: string, fn: (e: IpcMainInvokeEvent, ...args: A) => Promise<R> | R): void {
     ipcMain.handle(channel, async (e, ...args) => {
@@ -67,7 +71,7 @@ export function registerIpc(deps: IpcDeps): void {
     platform: process.platform,
     serverUrl: config.server,
     secureTransport: config.secure,
-    updatesEnabled: false,
+    updatesEnabled: updater.snapshot.status !== 'disabled',
     displayCount: screen.getAllDisplays().length,
   }));
 
@@ -230,8 +234,14 @@ export function registerIpc(deps: IpcDeps): void {
     await clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]);
   });
 
-  handle('desktop:check-updates', (): UpdateCheckResult => ({
-    state: 'disabled',
-    message: 'This installation is updated by the hospital IT department (new installer).',
-  }));
+  handle('desktop:update-state', (): UpdateState => updater.snapshot);
+  handle('desktop:check-updates', (): Promise<UpdateState> => updater.check());
+  handle('desktop:install-update', (): void => {
+    try {
+      updater.install();
+    } catch (e) {
+      if (e instanceof UpdateError) throw new UserError(e.code === 'hash' ? 'The downloaded update failed its integrity check and was not installed.' : 'The update could not be started.');
+      throw e;
+    }
+  });
 }
