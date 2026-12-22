@@ -26,6 +26,8 @@ export const MAX_LIST_FILES = 200_000;
 const MAX_LIST_DEPTH = 8;
 export const MAX_READ_BYTES = 512 * 1024 * 1024;
 export const MAX_WRITE_BYTES = 1024 * 1024 * 1024;
+/** Upper bound for one `readHeadInside` call: DICOM headers (even with big private tags) fit well inside it. */
+export const MAX_HEAD_BYTES = 2 * 1024 * 1024;
 
 export class HandleRegistry {
   private readonly map = new Map<string, Handle>();
@@ -76,6 +78,35 @@ export async function readInside(h: Handle, rel: string, maxBytes = MAX_READ_BYT
   const st = await fs.promises.stat(abs);
   if (st.size > maxBytes) throw new UserError('The file is too large.');
   return fs.promises.readFile(abs);
+}
+
+/** A byte count for `readHeadInside`: a whole number from 1 up to MAX_HEAD_BYTES, anything else is refused. */
+export function validHeadBytes(v: unknown): number {
+  if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < 1 || v > MAX_HEAD_BYTES) throw new UserError('Invalid argument.');
+  return v;
+}
+
+/**
+ * Reads at most the first `maxBytes` of a file (less when the file is shorter). Used to scan DICOM headers without
+ * pulling whole images through the renderer. The same traversal and symlink checks as `readInside` apply.
+ */
+export async function readHeadInside(h: Handle, rel: string, maxBytes: number): Promise<Buffer> {
+  const want = validHeadBytes(maxBytes);
+  const abs = await resolveForRead(h, rel);
+  const file = await fs.promises.open(abs, 'r');
+  try {
+    const size = (await file.stat()).size;
+    const buf = Buffer.allocUnsafe(Math.min(want, size));
+    let filled = 0;
+    while (filled < buf.length) {
+      const { bytesRead } = await file.read(buf, filled, buf.length - filled, filled);
+      if (bytesRead === 0) break;
+      filled += bytesRead;
+    }
+    return filled === buf.length ? buf : buf.subarray(0, filled);
+  } finally {
+    await file.close();
+  }
 }
 
 /** Creates the directories of a write target one level at a time, refusing symlinks and reparse points. */

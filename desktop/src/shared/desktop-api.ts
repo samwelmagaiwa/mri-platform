@@ -77,6 +77,8 @@ export interface DesktopApi {
   pickFiles(filters: FileFilter[], multi: boolean): Promise<PickedLocation | null>;
   listFolder(handleId: string): Promise<FolderListing>;
   readFile(handleId: string, relPath: string): Promise<ArrayBuffer>;
+  /** The first `maxBytes` (1 to 2 MiB) of a file, or all of it when shorter: enough to read a DICOM header. */
+  readFileHead(handleId: string, relPath: string, maxBytes: number): Promise<ArrayBuffer>;
   writeFile(handleId: string, relPath: string, data: ArrayBuffer): Promise<void>;
   /**
    * Streams a GET download from the PACS API straight to disk (never into renderer memory), into a

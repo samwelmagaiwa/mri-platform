@@ -5,6 +5,8 @@ export interface CdImage {
   relPath: string;
   sopUid: string;
   instanceNumber: number;
+  /** Number of frames of a multi-frame file; absent (one frame) for a DICOMDIR entry. */
+  frames?: number;
 }
 
 export interface CdSeries {

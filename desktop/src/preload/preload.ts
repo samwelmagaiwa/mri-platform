@@ -32,6 +32,7 @@ const api: DesktopApi = {
   pickFiles: (filters, multi) => call('desktop:pick-files', filters, multi),
   listFolder: (id) => call('desktop:list-folder', id),
   readFile: async (id, rel) => toArrayBuffer(await call<Uint8Array>('desktop:read-file', id, rel)),
+  readFileHead: async (id, rel, maxBytes) => toArrayBuffer(await call<Uint8Array>('desktop:read-file-head', id, rel, maxBytes)),
   writeFile: (id, rel, data) => call('desktop:write-file', id, rel, new Uint8Array(data)),
   downloadApiFile: (apiPath, name, folderId) => call('desktop:download-api-file', apiPath, name, folderId ?? null),
   saveFile: (name, data, filters) => call('desktop:save-file', name, new Uint8Array(data), filters),

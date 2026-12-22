@@ -3,7 +3,7 @@ import { after, before, describe, it } from 'node:test';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { HandleRegistry, listFolder, prepareWrite, readInside, writeInside } from '../main/handles';
+import { HandleRegistry, listFolder, MAX_HEAD_BYTES, prepareWrite, readHeadInside, readInside, validHeadBytes, writeInside } from '../main/handles';
 import { createAppProtocolHandler } from '../main/protocol';
 import { CSP } from '../main/security';
 
@@ -57,6 +57,62 @@ describe('folder handles', () => {
     assert.deepEqual([...fs.readFileSync(path.join(w.root, 'study', 'IM0001.dcm'))], [1, 2, 3]);
     for (const bad of ['../evil.txt', 'a/../../evil.txt', 'CON', 'C:\\evil.txt', '/evil.txt']) await assert.rejects(prepareWrite(w, bad), /./, bad);
     assert.ok(!fs.existsSync(path.join(tmp, 'evil.txt')));
+  });
+});
+
+describe('header reads', () => {
+  const big = () => path.join(cd, 'DICOM', 'big.bin');
+  before(() => fs.writeFileSync(big(), Buffer.from(Array.from({ length: 5000 }, (_, i) => i % 251))));
+
+  it('returns only the first bytes of a long file', async () => {
+    const h = new HandleRegistry().add(cd, { writable: false });
+    const head = await readHeadInside(h, 'DICOM/big.bin', 300);
+    assert.equal(head.length, 300);
+    assert.deepEqual([...head.subarray(0, 4)], [0, 1, 2, 3]);
+    assert.deepEqual([...head.subarray(296)], [296 % 251, 297 % 251, 298 % 251, 299 % 251]);
+  });
+  it('returns the whole file when it is shorter than asked', async () => {
+    const h = new HandleRegistry().add(cd, { writable: false });
+    assert.equal((await readHeadInside(h, 'DICOM/I0001', 4096)).toString(), 'img');
+  });
+  it('returns nothing for an empty file', async () => {
+    fs.writeFileSync(path.join(cd, 'empty.bin'), '');
+    const h = new HandleRegistry().add(cd, { writable: false });
+    assert.equal((await readHeadInside(h, 'empty.bin', 128)).length, 0);
+  });
+  it('accepts only whole byte counts from 1 to the cap', () => {
+    assert.equal(validHeadBytes(1), 1);
+    assert.equal(validHeadBytes(MAX_HEAD_BYTES), MAX_HEAD_BYTES);
+    for (const bad of [0, -1, 1.5, NaN, Infinity, MAX_HEAD_BYTES + 1, Number.MAX_SAFE_INTEGER + 2, '64', null, undefined, {}, [], true]) {
+      assert.throws(() => validHeadBytes(bad), /./, String(bad));
+    }
+  });
+  it('refuses a bad size before touching the disk', async () => {
+    const h = new HandleRegistry().add(cd, { writable: false });
+    for (const bad of [0, MAX_HEAD_BYTES + 1, 2.5, Number.NaN]) await assert.rejects(readHeadInside(h, 'DICOM/big.bin', bad), /./, String(bad));
+  });
+  it('refuses to read outside the folder', async () => {
+    const h = new HandleRegistry().add(cd, { writable: false });
+    for (const bad of ['../secret.txt', '..\\secret.txt', outside, 'DICOM/../../secret.txt', 'C:\\Windows\\win.ini', '']) {
+      await assert.rejects(readHeadInside(h, bad, 64), /./, bad);
+    }
+  });
+  it('does not follow a symlink out of the folder', async (t) => {
+    const link = path.join(cd, 'escape-head.txt');
+    try { fs.symlinkSync(outside, link); } catch { t.skip('symlinks not permitted on this machine'); return; }
+    const h = new HandleRegistry().add(cd, { writable: false });
+    await assert.rejects(readHeadInside(h, 'escape-head.txt', 64));
+    fs.rmSync(link);
+  });
+  it('refuses a directory and a missing file', async () => {
+    const h = new HandleRegistry().add(cd, { writable: false });
+    await assert.rejects(readHeadInside(h, 'DICOM', 64));
+    await assert.rejects(readHeadInside(h, 'DICOM/nope.dcm', 64));
+  });
+  it('only reads picked files for a file handle', async () => {
+    const h = new HandleRegistry().add(cd, { writable: false, files: ['DICOMDIR'] });
+    assert.equal((await readHeadInside(h, 'DICOMDIR', 16)).toString(), 'dir');
+    await assert.rejects(readHeadInside(h, 'DICOM/big.bin', 16));
   });
 });
 
