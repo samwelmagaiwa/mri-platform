@@ -31,6 +31,8 @@ export interface ExamMenuContext {
   templates: () => { name: string; body: string }[];
   applyTemplate: (body: string) => void;
   rememberOpened: (ids: string[]) => void;
+  /** Drops exams from the 'This computer' list (the recently opened ones), which would otherwise keep showing a deleted exam. */
+  forget: (ids: string[]) => void;
 }
 
 /** Everything the worklist can do to an exam; shared by the right-click menu, toolbar and shortcuts. */
@@ -113,6 +115,7 @@ export class ExamCommands {
     if (!ok) return;
     try {
       await firstValueFrom(this.studies.softDelete(exam.id));
+      ctx.forget([exam.id]);
       ctx.reload();
     } catch {
       await this.messages.alert(this.i18n.t('ec.deleteFail'));

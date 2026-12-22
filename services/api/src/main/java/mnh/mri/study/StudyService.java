@@ -216,6 +216,9 @@ public class StudyService {
     Study study =
         studyRepo
             .findById(id)
+            // A soft-deleted study is in the recycle bin: it must not stay reachable by its id (clients that
+            // remembered it, such as a "recently opened" list, would keep showing it). Restoring uses findById.
+            .filter(s -> s.getDeletedAt() == null)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Study not found"));
 
     // Self-healing: If study is missing metadata or DICOM UID, try enriching now
