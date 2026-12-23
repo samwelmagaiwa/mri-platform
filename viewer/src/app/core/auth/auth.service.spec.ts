@@ -139,9 +139,15 @@ describe('AuthService', () => {
     expect(svc.canReviewAi()).toBeTrue();
   });
 
-  it('canUseSlicer is true for ML_ENGINEER', () => {
-    svc['currentUser'].set({ username: 'ml', roles: ['ML_ENGINEER'] });
-    expect(svc.canUseSlicer()).toBeTrue();
+  it('canUseSlicer is true for ADMIN and RADIOLOGIST only', () => {
+    for (const role of ['ADMIN', 'RADIOLOGIST']) {
+      svc['currentUser'].set({ username: 'u', roles: [role] });
+      expect(svc.canUseSlicer()).withContext(role).toBeTrue();
+    }
+    for (const role of ['TECHNICIAN', 'CLINICIAN', 'RADIOLOGY_HOD']) {
+      svc['currentUser'].set({ username: 'u', roles: [role] });
+      expect(svc.canUseSlicer()).withContext(role).toBeFalse();
+    }
   });
 
   it('refresh returns shared observable and sets new tokens', () => {

@@ -56,7 +56,7 @@ export class AuthService {
   /** May open studies in 3D Slicer (see DicomWebTokenService.ALLOWED_ROLES in the API). */
   readonly canUseSlicer = computed(() => {
     const roles = this.currentUser()?.roles ?? [];
-    return ['ADMIN', 'RADIOLOGIST', 'ML_ENGINEER'].some(r => roles.includes(r) || roles.includes('ROLE_' + r));
+    return ['ADMIN', 'RADIOLOGIST'].some(r => roles.includes(r) || roles.includes('ROLE_' + r));
   });
 
   constructor(

@@ -53,7 +53,7 @@ public class ResearchExportController {
       @ApiResponse(responseCode = "403", description = "Role may not request research data"),
   })
   @PostMapping
-  @PreAuthorize("hasAnyRole('ADMIN', 'ML_ENGINEER', 'RADIOLOGIST')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
   public ResponseEntity<ResearchExportDto> submit(
       @Valid @RequestBody SubmitResearchExportRequest req, Authentication auth, HttpServletRequest http) {
     return ResponseEntity.status(HttpStatus.CREATED)

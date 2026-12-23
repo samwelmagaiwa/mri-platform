@@ -36,7 +36,7 @@ public class ModelVersionController {
     @ApiResponse(responseCode = "403", description = "Insufficient role"),
   })
   @GetMapping
-  @PreAuthorize("hasAnyRole('ADMIN', 'ML_ENGINEER', 'RADIOLOGIST')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
   public ResponseEntity<List<ModelVersionDto>> listAll() {
     return ResponseEntity.ok(service.listAll());
   }
@@ -53,14 +53,14 @@ public class ModelVersionController {
   }
 
   @Operation(summary = "Register a new model version",
-      description = "Creates a model version in CANDIDATE status. Only ML_ENGINEER or ADMIN may register models.")
+      description = "Creates a model version in CANDIDATE status. Only ADMIN may register models.")
   @ApiResponses({
     @ApiResponse(responseCode = "201", description = "Model version created"),
     @ApiResponse(responseCode = "409", description = "Name + version already exists"),
     @ApiResponse(responseCode = "403", description = "Insufficient role"),
   })
   @PostMapping
-  @PreAuthorize("hasAnyRole('ADMIN', 'ML_ENGINEER')")
+  @PreAuthorize("hasRole('ADMIN')")
   public ResponseEntity<ModelVersionDto> create(
       @Valid @RequestBody CreateModelVersionRequest request) {
     return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request, currentUserId()));
@@ -69,7 +69,7 @@ public class ModelVersionController {
   @Operation(summary = "Update model status",
       description = "Transitions a model: CANDIDATE→APPROVED, CANDIDATE/APPROVED→RETIRED, or "
           + "RETIRED→CANDIDATE (reinstate; the version must then be approved again before it can run). "
-          + "Approving a model is a clinical decision — only ML_ENGINEER or ADMIN may do so. "
+          + "Approving a model is a clinical decision — only ADMIN may do so. "
           + "Every change is audited.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "Status updated"),
@@ -78,7 +78,7 @@ public class ModelVersionController {
     @ApiResponse(responseCode = "409", description = "Invalid status transition"),
   })
   @PatchMapping("/{id}/status")
-  @PreAuthorize("hasAnyRole('ADMIN', 'ML_ENGINEER')")
+  @PreAuthorize("hasRole('ADMIN')")
   public ResponseEntity<ModelVersionDto> updateStatus(
       @PathVariable UUID id,
       @Valid @RequestBody UpdateModelStatusRequest request) {

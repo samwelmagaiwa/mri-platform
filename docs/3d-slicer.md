@@ -4,7 +4,7 @@ OHIF is the primary reading viewer. 3D Slicer is an optional desktop tool for
 3D volume rendering, surgical planning, and drawing or correcting segmentations.
 Both read the same images from the platform; see [ADR-009](adr/ADR-009-3d-slicer-desktop-viewer.md).
 
-Who can use it: **Admin, Radiologist and ML Engineer** accounts.
+Who can use it: **Admin and Radiologist** accounts.
 
 ---
 

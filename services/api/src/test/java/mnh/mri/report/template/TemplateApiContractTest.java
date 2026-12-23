@@ -49,7 +49,7 @@ class TemplateApiContractTest {
         String roles = rolesOf(c, m);
         assertThat(roles).as(where + " @PreAuthorize").isNotNull();
         // never reachable by technicians, clinicians or ML engineers
-        assertThat(roles).doesNotContain("TECHNICIAN", "CLINICIAN", "ML_ENGINEER", "permitAll");
+        assertThat(roles).doesNotContain("TECHNICIAN", "CLINICIAN", "permitAll");
         assertThat(roles).contains("ADMIN");
       }
       assertThat(handlers).isGreaterThan(0);

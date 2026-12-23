@@ -49,7 +49,7 @@ public class DicomWebTokenService {
   public static final String TOKEN_PREFIX = "mnhdw_";
 
   /** Roles that read images (clinicians are patient-restricted and excluded). */
-  static final Set<String> ALLOWED_ROLES = Set.of("ADMIN", "RADIOLOGIST", "ML_ENGINEER");
+  static final Set<String> ALLOWED_ROLES = Set.of("ADMIN", "RADIOLOGIST");
 
   static final int MAX_ACTIVE_PERSONAL_TOKENS = 5;
   static final Duration LAUNCH_TOKEN_LIFETIME = Duration.ofHours(1);
