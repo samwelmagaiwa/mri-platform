@@ -17,6 +17,7 @@ import java.util.UUID;
 import mnh.mri.audit.AuditService;
 import mnh.mri.common.ClientInfo;
 import mnh.mri.dicom.token.DicomWebTokenGrant;
+import mnh.mri.study.access.StudyAccessPolicy;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,14 +45,17 @@ public class DicomWebProxyController {
   private final RestTemplate restTemplate;
   private final String orthancDicomWebBase;
   private final AuditService auditService;
+  private final StudyAccessPolicy access;
 
   public DicomWebProxyController(
       AuditService auditService,
+      StudyAccessPolicy access,
       RestTemplateBuilder builder,
       @Value("${orthanc.base-url:http://orthanc:8042}") String orthancBaseUrl,
       @Value("${orthanc.username:orthanc}") String username,
       @Value("${orthanc.password:}") String password) {
     this.auditService = auditService;
+    this.access = access;
     this.orthancDicomWebBase = orthancBaseUrl + "/dicomweb";
     this.restTemplate = builder
         .basicAuthentication(username, password)
@@ -70,6 +74,7 @@ public class DicomWebProxyController {
     @ApiResponse(responseCode = "200", description = "Response from Orthanc forwarded"),
     @ApiResponse(responseCode = "401", description = "Missing or invalid JWT / DICOMweb token"),
     @ApiResponse(responseCode = "403", description = "DICOMweb token does not cover this study or method, or the login role may not store DICOM"),
+    @ApiResponse(responseCode = "404", description = "A doctor (CLINICIAN) asked for anything but a read of one study of their own patients"),
     @ApiResponse(responseCode = "413", description = "STOW-RS request larger than 64 MiB"),
     @ApiResponse(responseCode = "415", description = "STOW-RS request is not multipart/related"),
     @ApiResponse(responseCode = "502", description = "Orthanc unreachable or returned an error"),
@@ -85,6 +90,17 @@ public class DicomWebProxyController {
       return ResponseEntity.badRequest().build();
     }
     String path = raw;
+
+    // A doctor reads the images of their own patients only: read-only, and always one named study that is theirs.
+    // (A personal DICOMweb token carries its own grant, checked by DicomWebTokenFilter.)
+    var caller = SecurityContextHolder.getContext().getAuthentication();
+    if (currentTokenGrant() == null && access.isClinicianOnly(caller)) {
+      boolean read = "GET".equalsIgnoreCase(request.getMethod());
+      var studyUid = read ? DicomWebScope.singleStudyUid(path, request.getParameterMap()) : java.util.Optional.<String>empty();
+      if (studyUid.isEmpty() || !access.mayViewStudyUid(caller, studyUid.get())) {
+        return ResponseEntity.status(404).build();
+      }
+    }
     String queryString = request.getQueryString();
     String targetUrl = orthancDicomWebBase + path
         + (queryString != null ? "?" + queryString : "");

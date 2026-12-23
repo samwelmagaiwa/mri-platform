@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.UUID;
+import mnh.mri.study.access.StudyAccessPolicy;
 import mnh.mri.aimodel.AiModelService;
 import mnh.mri.aimodel.dto.AiPlanDto;
 import mnh.mri.analysis.dto.AnalysisJobDto;
@@ -23,11 +24,13 @@ import org.springframework.web.bind.annotation.*;
 @Tag(name = "Analysis Jobs", description = "AI inference job lifecycle and suggested region retrieval")
 @SecurityRequirement(name = "bearerAuth")
 public class AnalysisJobController {
+  private final StudyAccessPolicy access;
 
   private final AnalysisJobService service;
   private final AiModelService aiModelService;
 
-  public AnalysisJobController(AnalysisJobService service, AiModelService aiModelService) {
+  public AnalysisJobController(AnalysisJobService service, AiModelService aiModelService, StudyAccessPolicy access) {
+    this.access = access;
     this.service = service;
     this.aiModelService = aiModelService;
   }
@@ -82,6 +85,7 @@ public class AnalysisJobController {
   @GetMapping("/latest")
   @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'CLINICIAN')")
   public ResponseEntity<AnalysisJobDto> getLatestJob(@PathVariable UUID studyId) {
+    access.requireStudy(studyId);
     return ResponseEntity.ok(service.getLatestJob(studyId));
   }
 
@@ -99,7 +103,8 @@ public class AnalysisJobController {
   public ResponseEntity<List<SuggestedRegionDto>> getRegions(
       @PathVariable UUID studyId,
       @PathVariable UUID jobId) {
-    return ResponseEntity.ok(service.getRegions(jobId));
+    access.requireStudy(studyId);
+    return ResponseEntity.ok(service.getRegions(studyId, jobId));
   }
 
   private UUID currentUserId() {

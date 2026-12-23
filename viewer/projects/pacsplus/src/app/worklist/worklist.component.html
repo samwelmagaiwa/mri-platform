@@ -103,7 +103,9 @@
               <button type="button" role="tab" class="srctab" [class.active]="source() === 'his'" [attr.aria-selected]="source() === 'his'" (click)="setSource('his')"><pp-icon name="series" /> {{ 'wl.srcHis' | t }}</button>
               <button type="button" role="tab" class="srctab" [class.active]="source() === 'local'" [attr.aria-selected]="source() === 'local'" (click)="setSource('local')"><pp-icon name="series" /> {{ 'wl.srcLocal' | t }}</button>
               <button type="button" role="tab" class="srctab" (click)="setSource('backup')"><pp-icon name="cd" /> {{ 'wl.srcBackup' | t }}</button>
-              <button type="button" role="tab" class="srctab" [class.active]="source() === 'orders'" [attr.aria-selected]="source() === 'orders'" (click)="setSource('orders')"><pp-icon name="report" /> {{ 'wl.srcOrders' | t }}</button>
+              @if (!doctorOnly()) {
+                <button type="button" role="tab" class="srctab" [class.active]="source() === 'orders'" [attr.aria-selected]="source() === 'orders'" (click)="setSource('orders')"><pp-icon name="report" /> {{ 'wl.srcOrders' | t }}</button>
+              }
             </div>
             <span class="spacer"></span>
             @if (error()) { <span class="err" role="alert">{{ error() }}</span> }
@@ -138,7 +140,7 @@
                   }
                 </div>
               </cdk-virtual-scroll-viewport>
-              @if (!rows().length && !loading()) { <div class="empty">{{ (source() === 'local' ? 'wl.emptyLocal' : 'wl.emptyNone') | t }}</div> }
+              @if (!rows().length && !loading()) { <div class="empty">{{ (source() === 'local' ? 'wl.emptyLocal' : doctorOnly() ? 'wl.emptyDoctor' : 'wl.emptyNone') | t }}</div> }
             } @else {
               <div class="gh ocols" #ohead role="row" (contextmenu)="headerMenu($event, 'orders')">
                 <span></span>

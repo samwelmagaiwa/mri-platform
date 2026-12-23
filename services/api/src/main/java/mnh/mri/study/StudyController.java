@@ -6,8 +6,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import java.util.Collection;
 import java.util.UUID;
+import mnh.mri.study.access.StudyAccessPolicy;
 import mnh.mri.study.dto.ScanStartedRequest;
 import mnh.mri.study.dto.StudyCreateDto;
 import mnh.mri.study.dto.StudyDetailDto;
@@ -21,7 +21,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -32,8 +31,11 @@ public class StudyController {
 
   private final StudyService studyService;
 
-  public StudyController(StudyService studyService) {
+  private final StudyAccessPolicy access;
+
+  public StudyController(StudyService studyService, StudyAccessPolicy access) {
     this.studyService = studyService;
+    this.access = access;
   }
 
   @Operation(
@@ -59,22 +61,21 @@ public class StudyController {
       Authentication authentication) {
 
     UUID userId = (UUID) authentication.getPrincipal();
-    boolean clinicianOnly = hasRole(authentication.getAuthorities(), "ROLE_CLINICIAN")
-        && !hasRole(authentication.getAuthorities(), "ROLE_ADMIN")
-        && !hasRole(authentication.getAuthorities(), "ROLE_RADIOLOGIST")
-        && !hasRole(authentication.getAuthorities(), "ROLE_TECHNICIAN");
+    boolean clinicianOnly = access.isClinicianOnly(authentication);
 
     return ResponseEntity.ok(
         studyService.getWorklist(status, modality, q, priority, departmentId, patientId, fromDate, toDate, userId, clinicianOnly, pageable));
   }
 
-  @Operation(summary = "Get study detail", description = "Full study with series list and FHIR status")
+  @Operation(summary = "Get study detail",
+      description = "Full study with series list and FHIR status. A doctor (CLINICIAN) gets 404 for a patient who is not assigned to them.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "Study detail"),
     @ApiResponse(responseCode = "404", description = "Study not found"),
   })
   @GetMapping("/{id}")
   public ResponseEntity<StudyDetailDto> getStudy(@PathVariable UUID id) {
+    access.requireStudy(id); // a doctor gets 404 for a patient who is not assigned to them
     return ResponseEntity.ok(studyService.getStudy(id));
   }
 
@@ -149,9 +150,5 @@ public class StudyController {
   @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN')")
   public ResponseEntity<StudySummaryDto> scanStarted(@Valid @RequestBody ScanStartedRequest request) {
     return ResponseEntity.ok(studyService.markScanStarted(request.accessionNumber(), request.modality()));
-  }
-
-  private boolean hasRole(Collection<? extends GrantedAuthority> authorities, String role) {
-    return authorities.stream().anyMatch(a -> role.equals(a.getAuthority()));
   }
 }

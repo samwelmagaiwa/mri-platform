@@ -113,6 +113,7 @@ export const EN = {
   'wl.loading': 'Loading…',
   'wl.emptyLocal': 'No exam has been opened on this computer yet.',
   'wl.emptyNone': 'No exams match the filters.',
+  'wl.emptyDoctor': 'No exams to show. You see only the patients an administrator has assigned to you.',
   'wl.emptyOrders': 'No radiology orders for the selected date.',
   'wl.patientExams': "Patient's exams",
   'wl.impression': 'Impression',

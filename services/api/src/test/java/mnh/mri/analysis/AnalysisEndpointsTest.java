@@ -94,7 +94,7 @@ class AnalysisEndpointsTest {
   void jobControllerDelegatesWithTheSignedInUserAndOptionalModelChoice() {
     AnalysisJobService jobs = mock(AnalysisJobService.class);
     AiModelService models = mock(AiModelService.class);
-    AnalysisJobController c = new AnalysisJobController(jobs, models);
+    AnalysisJobController c = new AnalysisJobController(jobs, models, mock(mnh.mri.study.access.StudyAccessPolicy.class));
     UUID study = UUID.randomUUID();
     UUID job = UUID.randomUUID();
 
@@ -109,7 +109,7 @@ class AnalysisEndpointsTest {
     c.getLatestJob(study);
     verify(jobs).getLatestJob(study);
     c.getRegions(study, job);
-    verify(jobs).getRegions(job);
+    verify(jobs).getRegions(study, job);
   }
 
   // ── Lookups in AnalysisJobService ─────────────────────────────────────────
@@ -154,5 +154,32 @@ class AnalysisEndpointsTest {
     when(jobRepo.existsById(missing)).thenReturn(false);
     assertThatThrownBy(() -> s.getRegions(missing)).isInstanceOf(ResponseStatusException.class);
     verify(regionRepo, org.mockito.Mockito.never()).findByJobIdOrderByCreatedAtAsc(missing);
+  }
+
+  @Test
+  void aJobsRegionsAreOnlyReadableThroughTheStudyItBelongsTo() {
+    AnalysisJobService s = jobService();
+    mnh.mri.study.entity.Study own = new mnh.mri.study.entity.Study();
+    own.setId(UUID.randomUUID());
+    AnalysisJob job = new AnalysisJob();
+    job.setId(UUID.randomUUID());
+    job.setStudy(own);
+    SuggestedRegion r = new SuggestedRegion();
+    r.setId(UUID.randomUUID());
+    r.setJob(job);
+    r.setLabel("nodule");
+    when(jobRepo.findById(job.getId())).thenReturn(Optional.of(job));
+    when(jobRepo.existsById(job.getId())).thenReturn(true);
+    when(regionRepo.findByJobIdOrderByCreatedAtAsc(job.getId())).thenReturn(List.of(r));
+
+    assertThat(s.getRegions(own.getId(), job.getId())).hasSize(1);
+
+    // Another study's id in the URL (for example one a doctor is allowed to open) must not unlock this job's regions.
+    UUID other = UUID.randomUUID();
+    assertThatThrownBy(() -> s.getRegions(other, job.getId())).isInstanceOfSatisfying(ResponseStatusException.class,
+        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+    UUID unknownJob = UUID.randomUUID();
+    when(jobRepo.findById(unknownJob)).thenReturn(Optional.empty());
+    assertThatThrownBy(() -> s.getRegions(own.getId(), unknownJob)).isInstanceOf(ResponseStatusException.class);
   }
 }

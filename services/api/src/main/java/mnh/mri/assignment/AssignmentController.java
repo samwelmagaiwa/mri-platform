@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.UUID;
+import mnh.mri.study.access.StudyAccessPolicy;
 import mnh.mri.assignment.dto.AssignRequest;
 import mnh.mri.assignment.dto.AssignmentDto;
 import org.springframework.http.HttpStatus;
@@ -23,8 +24,11 @@ public class AssignmentController {
 
   private final AssignmentService assignmentService;
 
-  public AssignmentController(AssignmentService assignmentService) {
+  private final StudyAccessPolicy access;
+
+  public AssignmentController(AssignmentService assignmentService, StudyAccessPolicy access) {
     this.assignmentService = assignmentService;
+    this.access = access;
   }
 
   @Operation(summary = "Get active assignment for a study")
@@ -34,6 +38,7 @@ public class AssignmentController {
   })
   @GetMapping("/active")
   public ResponseEntity<AssignmentDto> getActiveAssignment(@PathVariable UUID studyId) {
+    access.requireStudy(studyId);
     return ResponseEntity.ok(assignmentService.getActiveAssignment(studyId));
   }
 

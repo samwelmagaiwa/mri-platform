@@ -135,6 +135,16 @@ public class AnalysisJobService {
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No analysis job found for study"));
   }
 
+  /** Regions of a job, only if the job belongs to the study named in the URL (otherwise any job id would be readable). */
+  @Transactional(readOnly = true)
+  public List<SuggestedRegionDto> getRegions(UUID studyId, UUID jobId) {
+    boolean belongs = jobRepo.findById(jobId).map(j -> j.getStudy().getId().equals(studyId)).orElse(false);
+    if (!belongs) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Analysis job not found");
+    }
+    return getRegions(jobId);
+  }
+
   @Transactional(readOnly = true)
   public List<SuggestedRegionDto> getRegions(UUID jobId) {
     if (!jobRepo.existsById(jobId)) {
