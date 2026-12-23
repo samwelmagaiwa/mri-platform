@@ -2,6 +2,7 @@ import type { Lang } from './i18n/translate';
 import type { VrQuality } from '../viewer/mpr/vr-quality';
 import type { MprLayoutId } from '../viewer/mpr/mpr-layout';
 import type { GridLayouts } from '../worklist/grid-columns';
+import type { WorklistConfig } from '../worklist/worklist-config';
 
 /** Per-user viewer preferences. None of this is patient data; it is stored locally per username. */
 
@@ -89,6 +90,10 @@ export interface Prefs {
   wheelForward: boolean;
   /** Load the rest of the series on screen in the background, so scrolling and MPR / 3D find it ready. */
   prefetch: boolean;
+  /** What the worklist shows and what Enter and a double click do. Always passed through `sanitizeWorklistConfig`. */
+  worklistConfig?: WorklistConfig;
+  /** Batch Import: also take the files in sub-folders. Unset until the user saves their choice there (then on). */
+  importRecursive?: boolean;
   /** Arrangement of the MPR window's views; unset = four-up. Always checked with `isMprLayout`. */
   mprLayout?: MprLayoutId;
   /** Sharpness of the MPR 3D view; unset = the default. Always checked with `isVrQuality`. */

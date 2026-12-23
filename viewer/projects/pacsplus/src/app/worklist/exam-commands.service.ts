@@ -14,6 +14,7 @@ import {
   ExamDialogData, MatchingExamDialogComponent, MergeExamDialogComponent, MergePatientDialogComponent,
   ModifyExamDialogComponent, ReferDialogComponent, SendScpDialogComponent, SplitExamDialogComponent,
 } from './exam-dialogs.component';
+import { BatchImportDialogComponent, BatchImportResult } from './batch-import-dialog.component';
 import { displayName } from './exam.model';
 import type { ViewerMode } from '@desktop/desktop-api';
 
@@ -21,6 +22,8 @@ const READ_ROLES = ['ADMIN', 'RADIOLOGIST', 'TECHNICIAN', 'CLINICIAN'];
 const SEND_ROLES = ['ADMIN', 'TECHNICIAN', 'RADIOLOGIST'];
 const FIX_ROLES = ['ADMIN', 'TECHNICIAN'];
 const SIGN_ROLES = ['ADMIN', 'RADIOLOGIST'];
+/** Who may send DICOM files to the PACS (the API's upload endpoint is for these two). */
+export const IMPORT_ROLES = ['ADMIN', 'TECHNICIAN'];
 
 /** Callbacks the worklist gives the commands so they can refresh or drive its panels. */
 export interface ExamMenuContext {
@@ -120,6 +123,13 @@ export class ExamCommands {
     } catch {
       await this.messages.alert(this.i18n.t('ec.deleteFail'));
     }
+  }
+
+  /** Batch Import: the folder icon. Reloads the list when files reached the PACS. */
+  openBatchImport(ctx: Pick<ExamMenuContext, 'reload'>): void {
+    if (!this.auth.hasRole(...IMPORT_ROLES)) return;
+    const ref = this.dialog.open<BatchImportResult>(BatchImportDialogComponent, { hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop', autoFocus: 'first-tabbable' });
+    ref.closed.subscribe((imported) => { if (imported && imported > 0) ctx.reload(); });
   }
 
   private open<T>(component: new (...a: never[]) => T, exam: StudySummary, ctx: ExamMenuContext, reloadOn: boolean): void {

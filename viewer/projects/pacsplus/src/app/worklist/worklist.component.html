@@ -7,18 +7,44 @@
   @if (tab() === 'db') {
     <div class="icons" role="toolbar" [attr.aria-label]="'wl.actionsAria' | t">
       <button type="button" class="ico c-sys" [class.busy]="loading()" [attr.aria-busy]="loading()" [title]="('wl.refresh' | t) + ' (F5)'" (click)="run('refresh')"><pp-icon name="refresh" /></button>
-      <button type="button" class="ico c-open" [title]="('cm.open' | t) + ' (Enter)'" [disabled]="!focused()" (click)="run('open')"><pp-icon name="folder" /></button>
-      <button type="button" class="ico c-open" [title]="'cm.openCompare' | t" [disabled]="!focused()" (click)="run('compare')"><pp-icon name="compare" /></button>
-      <button type="button" class="ico c-doc" [title]="('cm.report' | t) + ' (F2)'" [disabled]="!focused()" (click)="run('report')"><pp-icon name="report" /></button>
-      <button type="button" class="ico c-doc" [title]="'cm.reportPrint' | t" [disabled]="!focused()" (click)="run('pdf')"><pp-icon name="print" /></button>
-      <button type="button" class="ico c-send" [title]="'cm.sendScp' | t" [disabled]="!focused()" (click)="run('scp')"><pp-icon name="send" /></button>
-      <button type="button" class="ico c-open" [title]="'cm.sendFolder' | t" [disabled]="!focused()" (click)="run('folder')"><pp-icon name="export" /></button>
-      <button type="button" class="ico c-edit" [title]="'cm.modify' | t" [disabled]="!focused()" (click)="run('modify')"><pp-icon name="edit" /></button>
-      <button type="button" class="ico c-edit" [title]="'cm.mergeExam' | t" [disabled]="!focused()" (click)="run('merge')"><pp-icon name="merge" /></button>
-      <button type="button" class="ico c-edit" [title]="'cm.splitExam' | t" [disabled]="!focused()" (click)="run('split')"><pp-icon name="split" /></button>
-      <button type="button" class="ico c-people" [title]="'cm.refer' | t" [disabled]="!focused()" (click)="run('refer')"><pp-icon name="user" /></button>
+      @if (showButton('open')) {
+        <button type="button" class="ico c-open" [title]="('cm.open' | t) + (config().enterKey === 'open' ? ' (Enter)' : '')" [disabled]="!focused()" (click)="run('open')"><pp-icon name="folder" /></button>
+      }
+      @if (showButton('compare')) {
+        <button type="button" class="ico c-open" [title]="'cm.openCompare' | t" [disabled]="!focused()" (click)="run('compare')"><pp-icon name="compare" /></button>
+      }
+      @if (showButton('report')) {
+        <button type="button" class="ico c-doc" [title]="('cm.report' | t) + ' (F2)'" [disabled]="!focused()" (click)="run('report')"><pp-icon name="report" /></button>
+      }
+      @if (showButton('print')) {
+        <button type="button" class="ico c-doc" [title]="'cm.reportPrint' | t" [disabled]="!focused()" (click)="run('pdf')"><pp-icon name="print" /></button>
+      }
+      @if (showButton('scp')) {
+        <button type="button" class="ico c-send" [title]="'cm.sendScp' | t" [disabled]="!focused()" (click)="run('scp')"><pp-icon name="send" /></button>
+      }
+      @if (showButton('folder')) {
+        <button type="button" class="ico c-open" [title]="'cm.sendFolder' | t" [disabled]="!focused()" (click)="run('folder')"><pp-icon name="export" /></button>
+      }
+      @if (canImport() && showButton('import')) {
+        <button type="button" class="ico c-open" [title]="'cm.import' | t" (click)="run('import')"><pp-icon name="import" /></button>
+      }
+      @if (showButton('modify')) {
+        <button type="button" class="ico c-edit" [title]="'cm.modify' | t" [disabled]="!focused()" (click)="run('modify')"><pp-icon name="edit" /></button>
+      }
+      @if (showButton('merge')) {
+        <button type="button" class="ico c-edit" [title]="'cm.mergeExam' | t" [disabled]="!focused()" (click)="run('merge')"><pp-icon name="merge" /></button>
+      }
+      @if (showButton('split')) {
+        <button type="button" class="ico c-edit" [title]="'cm.splitExam' | t" [disabled]="!focused()" (click)="run('split')"><pp-icon name="split" /></button>
+      }
+      @if (showButton('refer')) {
+        <button type="button" class="ico c-people" [title]="'cm.refer' | t" [disabled]="!focused()" (click)="run('refer')"><pp-icon name="user" /></button>
+      }
+      <button type="button" class="ico c-sys" [title]="'cm.config' | t" (click)="run('config')"><pp-icon name="wrench" /></button>
       <button type="button" class="ico c-sys" [title]="'cm.prefs' | t" (click)="run('prefs')"><pp-icon name="settings" /></button>
-      <button type="button" class="ico c-sys" [title]="'cm.help' | t" (click)="run('help')"><pp-icon name="info" /></button>
+      @if (showButton('help')) {
+        <button type="button" class="ico c-sys" [title]="'cm.help' | t" (click)="run('help')"><pp-icon name="info" /></button>
+      }
       <button type="button" class="ico c-sys" [title]="'cm.logoff' | t" (click)="logout()"><pp-icon name="lock" /></button>
     </div>
   }
@@ -45,45 +71,63 @@
             @case ('filters') {
           <section class="filters" [attr.aria-label]="'wl.filtersAria' | t">
             <div class="frow">
-              <div class="cell">
-                <input class="fin" [placeholder]="'* ' + ('wl.colPatientId' | t)" [ngModel]="filters().patientId" (ngModelChange)="setFilter('patientId', $event)" [attr.aria-label]="'wl.colPatientId' | t" />
-                <button type="button" class="arrow" tabindex="-1" [attr.aria-label]="'wl.history' | t" (click)="showHistory('patientId', $event)">▾</button>
-              </div>
-              <div class="cell">
-                <input class="fin" [placeholder]="'* ' + ('wl.colPatientName' | t)" [ngModel]="filters().patientName" (ngModelChange)="setFilter('patientName', $event)" [attr.aria-label]="'wl.colPatientName' | t" />
-                <button type="button" class="arrow" tabindex="-1" [attr.aria-label]="'wl.history' | t" (click)="showHistory('patientName', $event)">▾</button>
-              </div>
-              <div class="cell">
-                <input class="fin" [placeholder]="'* ' + ('wl.colModality' | t)" readonly [value]="filters().modality" [attr.aria-label]="'wl.colModality' | t" (click)="choice('modality', $event)" />
-                <button type="button" class="arrow" tabindex="-1" [attr.aria-label]="'wl.chooseModality' | t" (click)="choice('modality', $event)">▾</button>
-              </div>
-              <div class="cell">
-                <input class="fin" [placeholder]="'* ' + ('wl.colStudyDesc' | t)" [ngModel]="filters().studyDesc" (ngModelChange)="setFilter('studyDesc', $event)" [attr.aria-label]="'wl.colStudyDesc' | t" />
-                <button type="button" class="arrow" tabindex="-1" [attr.aria-label]="'wl.history' | t" (click)="showHistory('studyDesc', $event)">▾</button>
-              </div>
-              <div class="cell">
-                <input class="fin" [placeholder]="'* ' + ('wl.colReport' | t)" readonly [value]="choiceLabel('report')" [attr.aria-label]="'wl.colReport' | t" (click)="choice('report', $event)" />
-                <button type="button" class="arrow" tabindex="-1" [attr.aria-label]="'wl.chooseReport' | t" (click)="choice('report', $event)">▾</button>
-              </div>
-              <div class="cell">
-                <input class="fin" [placeholder]="'* ' + ('wl.colPriority' | t)" readonly [value]="filters().priority" [attr.aria-label]="'wl.colPriority' | t" (click)="choice('priority', $event)" />
-                <button type="button" class="arrow" tabindex="-1" [attr.aria-label]="'wl.choosePriority' | t" (click)="choice('priority', $event)">▾</button>
-              </div>
-              <div class="cell">
-                <input class="fin" [placeholder]="'* ' + ('wl.colAccession' | t)" [ngModel]="filters().accession" (ngModelChange)="setFilter('accession', $event)" [attr.aria-label]="'wl.colAccession' | t" />
-                <button type="button" class="arrow" tabindex="-1" [attr.aria-label]="'wl.history' | t" (click)="showHistory('accession', $event)">▾</button>
-              </div>
-              <div class="cell">
-                <input class="fin" [placeholder]="'* ' + ('wl.colDept' | t)" readonly [value]="choiceLabel('dept')" [attr.aria-label]="'wl.colDept' | t" (click)="choice('dept', $event)" />
-                <button type="button" class="arrow" tabindex="-1" [attr.aria-label]="'wl.chooseDept' | t" (click)="choice('dept', $event)">▾</button>
-              </div>
+              @if (showFilter('patientId')) {
+                <div class="cell">
+                  <input class="fin" [placeholder]="'* ' + ('wl.colPatientId' | t)" [ngModel]="filters().patientId" (ngModelChange)="setFilter('patientId', $event)" [attr.aria-label]="'wl.colPatientId' | t" />
+                  <button type="button" class="arrow" tabindex="-1" [attr.aria-label]="'wl.history' | t" (click)="showHistory('patientId', $event)">▾</button>
+                </div>
+              }
+              @if (showFilter('patientName')) {
+                <div class="cell">
+                  <input class="fin" [placeholder]="'* ' + ('wl.colPatientName' | t)" [ngModel]="filters().patientName" (ngModelChange)="setFilter('patientName', $event)" [attr.aria-label]="'wl.colPatientName' | t" />
+                  <button type="button" class="arrow" tabindex="-1" [attr.aria-label]="'wl.history' | t" (click)="showHistory('patientName', $event)">▾</button>
+                </div>
+              }
+              @if (showFilter('modality')) {
+                <div class="cell">
+                  <input class="fin" [placeholder]="'* ' + ('wl.colModality' | t)" readonly [value]="filters().modality" [attr.aria-label]="'wl.colModality' | t" (click)="choice('modality', $event)" />
+                  <button type="button" class="arrow" tabindex="-1" [attr.aria-label]="'wl.chooseModality' | t" (click)="choice('modality', $event)">▾</button>
+                </div>
+              }
+              @if (showFilter('studyDesc')) {
+                <div class="cell">
+                  <input class="fin" [placeholder]="'* ' + ('wl.colStudyDesc' | t)" [ngModel]="filters().studyDesc" (ngModelChange)="setFilter('studyDesc', $event)" [attr.aria-label]="'wl.colStudyDesc' | t" />
+                  <button type="button" class="arrow" tabindex="-1" [attr.aria-label]="'wl.history' | t" (click)="showHistory('studyDesc', $event)">▾</button>
+                </div>
+              }
+              @if (showFilter('report')) {
+                <div class="cell">
+                  <input class="fin" [placeholder]="'* ' + ('wl.colReport' | t)" readonly [value]="choiceLabel('report')" [attr.aria-label]="'wl.colReport' | t" (click)="choice('report', $event)" />
+                  <button type="button" class="arrow" tabindex="-1" [attr.aria-label]="'wl.chooseReport' | t" (click)="choice('report', $event)">▾</button>
+                </div>
+              }
+              @if (showFilter('priority')) {
+                <div class="cell">
+                  <input class="fin" [placeholder]="'* ' + ('wl.colPriority' | t)" readonly [value]="filters().priority" [attr.aria-label]="'wl.colPriority' | t" (click)="choice('priority', $event)" />
+                  <button type="button" class="arrow" tabindex="-1" [attr.aria-label]="'wl.choosePriority' | t" (click)="choice('priority', $event)">▾</button>
+                </div>
+              }
+              @if (showFilter('accession')) {
+                <div class="cell">
+                  <input class="fin" [placeholder]="'* ' + ('wl.colAccession' | t)" [ngModel]="filters().accession" (ngModelChange)="setFilter('accession', $event)" [attr.aria-label]="'wl.colAccession' | t" />
+                  <button type="button" class="arrow" tabindex="-1" [attr.aria-label]="'wl.history' | t" (click)="showHistory('accession', $event)">▾</button>
+                </div>
+              }
+              @if (showFilter('dept')) {
+                <div class="cell">
+                  <input class="fin" [placeholder]="'* ' + ('wl.colDept' | t)" readonly [value]="choiceLabel('dept')" [attr.aria-label]="'wl.colDept' | t" (click)="choice('dept', $event)" />
+                  <button type="button" class="arrow" tabindex="-1" [attr.aria-label]="'wl.chooseDept' | t" (click)="choice('dept', $event)">▾</button>
+                </div>
+              }
             </div>
             <div class="frow dates">
-              <label class="radio"><input type="radio" [checked]="filters().dateOn" (click)="setFilter('dateOn', !filters().dateOn, true)" /> {{ 'wl.colStudyDate' | t }}</label>
-              <label class="datebox"><input type="checkbox" [checked]="filters().fromOn" (change)="setFilter('fromOn', $any($event.target).checked, true)" />
-                <input class="pp-input date" type="date" [ngModel]="filters().from" (ngModelChange)="setFilter('from', $event, true)" [disabled]="!filters().dateOn || !filters().fromOn" [attr.aria-label]="'wl.fromDate' | t" /></label>
-              <label class="datebox"><input type="checkbox" [checked]="filters().toOn" (change)="setFilter('toOn', $any($event.target).checked, true)" />
-                <input class="pp-input date" type="date" [ngModel]="filters().to" (ngModelChange)="setFilter('to', $event, true)" [disabled]="!filters().dateOn || !filters().toOn" [attr.aria-label]="'wl.toDate' | t" /></label>
+              @if (config().showDateFilter) {
+                <label class="radio"><input type="radio" [checked]="filters().dateOn" (click)="setFilter('dateOn', !filters().dateOn, true)" /> {{ 'wl.colStudyDate' | t }}</label>
+                <label class="datebox"><input type="checkbox" [checked]="filters().fromOn" (change)="setFilter('fromOn', $any($event.target).checked, true)" />
+                  <input class="pp-input date" type="date" [ngModel]="filters().from" (ngModelChange)="setFilter('from', $event, true)" [disabled]="!filters().dateOn || !filters().fromOn" [attr.aria-label]="'wl.fromDate' | t" /></label>
+                <label class="datebox"><input type="checkbox" [checked]="filters().toOn" (change)="setFilter('toOn', $any($event.target).checked, true)" />
+                  <input class="pp-input date" type="date" [ngModel]="filters().to" (ngModelChange)="setFilter('to', $event, true)" [disabled]="!filters().dateOn || !filters().toOn" [attr.aria-label]="'wl.toDate' | t" /></label>
+              }
               <span class="spacer"></span>
               <button type="button" class="sideico" [title]="('cm.report' | t) + ' (F2)'" [disabled]="!focused()" (click)="run('report')"><pp-icon name="report" /></button>
               <button type="button" class="sideico" [title]="'common.search' | t" (click)="reload()"><pp-icon name="search" /></button>
@@ -131,7 +175,7 @@
               <cdk-virtual-scroll-viewport #viewport class="vp" [itemSize]="rowHeight" minBufferPx="400" maxBufferPx="800" (scrolledIndexChange)="onScrolled()" (scroll)="syncHeader($event, ghead)">
                 <div *cdkVirtualFor="let r of rows(); let i = index; trackBy: trackRow" class="gr gcols" role="row" [class.alt]="i % 2 === 1"
                      [class.sel]="selectedIds().has(r.id)" [class.focus]="focused()?.id === r.id" [class.stat]="r.priority === 'STAT'" [class.urgent]="r.priority === 'URGENT'"
-                     (click)="select(r, i, $event)" (dblclick)="open('normal')" (contextmenu)="rowMenu($event, r, i)">
+                     (click)="rowClick(r, i, $event)" (dblclick)="rowDoubleClick()" (contextmenu)="rowMenu($event, r, i)">
                   <span class="ic"><pp-icon name="image" /></span>
                   @for (c of examVisible(); track c.id) {
                     <span [class.t]="!c.center" [class.c]="c.center" [class.key]="c.key" [class.rep]="!!c.state" [attr.data-state]="c.state ? c.state(r) : null">{{ c.text(r) }}</span>
@@ -176,7 +220,7 @@
               </div>
               <div class="hbody" (scroll)="syncHeader($event, hhead)">
                 @for (h of history(); track h.id) {
-                  <div class="gr hcols" [class.sel]="focused()?.id === h.id" (click)="selectHistory(h)" (dblclick)="open('normal')">
+                  <div class="gr hcols" [class.sel]="focused()?.id === h.id" (click)="selectHistory(h)" (dblclick)="rowDoubleClick()">
                     <span class="ic"><pp-icon name="image" /></span>
                     @for (c of historyVisible(); track c.id) {
                       <span [class.t]="!c.center" [class.c]="c.center">{{ c.text(h) }}</span>

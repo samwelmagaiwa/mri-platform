@@ -54,6 +54,7 @@ export const ICONS: Readonly<Record<string, string>> = {
   split: '<path d="M12 3v7M9 7l3-3 3 3"/><path d="M12 10c0 4-7 4-7 10M12 10c0 4 7 4 7 10"/>',
   edit: '<path data-fill="1" d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M14 6l4 4"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.500v.5"/>',
+  wrench: '<path d="M14.700 6.300a4 4 0 005.400 5.100l-.600.600L9 21.500a2 2 0 01-3-3L16.500 8l.700-.700a4 4 0 00-2.500-1z"/><path d="M7 18.500l.5.500"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
   fullscreen: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   play: '<path d="M7 4l13 8-13 8z" fill="currentColor"/>',

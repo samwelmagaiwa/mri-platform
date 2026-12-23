@@ -24,7 +24,9 @@ import { MessageService } from '../ui/messages.service';
 import { IconComponent } from '../ui/icon.component';
 import { TitlebarComponent } from '../ui/titlebar.component';
 import { MenuItem } from '../ui/menu.model';
-import { ExamCommands, ExamMenuContext } from './exam-commands.service';
+import { ExamCommands, ExamMenuContext, IMPORT_ROLES } from './exam-commands.service';
+import { WorklistConfigDialogComponent, WorklistConfigDialogData, WorklistConfigResult } from './worklist-config-dialog.component';
+import { ConfigButton, ConfigFilter, DEFAULT_WORKLIST_CONFIG, dateRange, sameConfig, sanitizeWorklistConfig } from './worklist-config';
 import { ReportAuthoring } from './report-authoring.service';
 import { applyTemplateTo, expandMacro, forModality, insertAt, templateModality, unfilledPlaceholders } from './report-composer';
 import { CdrTabComponent } from './cdr-tab.component';
@@ -222,6 +224,18 @@ export class WorklistComponent implements OnInit {
     });
   });
   readonly canWriteDicom = computed(() => this.auth.hasRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN'));
+  readonly canImport = computed(() => this.auth.hasRole(...IMPORT_ROLES));
+  /** What the user chose in Worklist Configuration (the standard worklist when nothing was chosen). */
+  readonly config = computed(() => sanitizeWorklistConfig(this.prefsService.prefs().worklistConfig));
+  /** The filters as they are applied: a field hidden in the configuration cannot hold exams back without being seen. */
+  private readonly activeFilters = computed<Filters>(() => {
+    const f = this.filters();
+    const hidden = this.config().hiddenFilters;
+    if (!hidden.length) return f;
+    const shown = { ...f };
+    for (const k of hidden) shown[k] = '';
+    return shown;
+  });
 
   constructor() {
     this.refilter.pipe(debounceTime(350), takeUntilDestroyed()).subscribe(() => void this.reload());
@@ -303,7 +317,7 @@ export class WorklistComponent implements OnInit {
 
   // ── Loading ────────────────────────────────────────────────────────────────
   private buildQuery(page: number): WorklistQuery {
-    const f = this.filters();
+    const f = this.activeFilters();
     const q = f.search.trim() || f.patientId.trim() || f.patientName.trim() || f.accession.trim() || f.studyDesc.trim();
     return {
       q: q || undefined,
@@ -311,15 +325,14 @@ export class WorklistComponent implements OnInit {
       modality: f.modality || undefined,
       priority: f.priority || undefined,
       departmentId: f.dept || undefined,
-      fromDate: f.dateOn && f.fromOn ? f.from : undefined,
-      toDate: f.dateOn && f.toOn ? f.to : undefined,
+      ...dateRange(this.config(), f),
       page, size: PAGE_SIZE, sorts: this.sorts(),
     };
   }
 
   /** Text filters the API cannot express are applied to the rows that arrive. */
   private matchesLocalFilters(r: ExamRow): boolean {
-    const f = this.filters();
+    const f = this.activeFilters();
     const has = (hay: string | null, needle: string) => !needle.trim() || (hay ?? '').toLowerCase().includes(needle.trim().toLowerCase());
     return has(r.patientId, f.patientId) && has(r.patientName?.replace(/\^/g, ' ') ?? '', f.patientName) && has(r.description, f.studyDesc);
   }
@@ -390,8 +403,8 @@ export class WorklistComponent implements OnInit {
   private async loadOrders(gen: number): Promise<void> {
     this.loading.set(true);
     try {
-      const f = this.filters();
-      const page = await firstValueFrom(this.studies.getHisWorklist(f.dateOn && f.toOn ? f.to : undefined));
+      const f = this.activeFilters();
+      const page = await firstValueFrom(this.studies.getHisWorklist(dateRange(this.config(), f).toDate));
       if (gen !== this.generation) return;
       const needle = (f.search || f.patientName || f.patientId).trim().toLowerCase();
       const list = page.content.filter((o) => (!f.modality || o.modality === f.modality)
@@ -569,7 +582,7 @@ export class WorklistComponent implements OnInit {
       this.viewport()?.scrollToIndex(Math.max(0, n - 3));
     } else if (ev.key === 'Enter' && i >= 0) {
       ev.preventDefault();
-      void this.open('normal');
+      this.enterAction();
     } else if (ev.key === 'F2' && i >= 0) {
       ev.preventDefault();
       this.focusReport();
@@ -672,12 +685,14 @@ export class WorklistComponent implements OnInit {
     this.prefsService.patch({ worklistOrder: sanitizeSectionOrder(undefined) });
   }
 
-  run(command: 'refresh' | 'open' | 'compare' | 'report' | 'pdf' | 'scp' | 'folder' | 'modify' | 'merge' | 'split' | 'refer' | 'prefs' | 'help'): void {
+  run(command: 'refresh' | 'import' | 'config' | 'open' | 'compare' | 'report' | 'pdf' | 'scp' | 'folder' | 'modify' | 'merge' | 'split' | 'refer' | 'prefs' | 'help'): void {
     const f = this.focused();
     const ctx = this.context();
     const via = (id: string) => f && this.commands.menuFor(f, ctx).find((m) => m.id === id)?.run?.();
     switch (command) {
       case 'refresh': void this.reload(); break;
+      case 'import': this.commands.openBatchImport(ctx); break;
+      case 'config': this.openConfig(); break;
       case 'open': void this.open('normal'); break;
       case 'compare': void this.open('compare'); break;
       case 'report': this.focusReport(); break;
@@ -691,6 +706,48 @@ export class WorklistComponent implements OnInit {
       case 'prefs': this.dialog.open(PreferencesDialogComponent, { hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop' }); break;
       case 'help': void this.messages.alert(this.i18n.t('wl.helpBody', { version: this.bridge.info()?.version ?? '', server: this.bridge.info()?.serverUrl ?? '' }), this.i18n.t('common.about')); break;
     }
+  }
+
+  // ── Worklist Configuration ─────────────────────────────────────────────────
+  showButton(b: ConfigButton): boolean { return !this.config().hiddenButtons.includes(b); }
+
+  showFilter(f: ConfigFilter): boolean { return !this.config().hiddenFilters.includes(f); }
+
+  openConfig(): void {
+    const data: WorklistConfigDialogData = { config: this.config(), canImport: this.canImport(), chooseColumns: (list) => this.chooseColumns(list) };
+    const ref = this.dialog.open<WorklistConfigResult, WorklistConfigDialogData>(WorklistConfigDialogComponent, { data, hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop' });
+    ref.closed.subscribe((chosen) => {
+      if (!chosen) return;
+      const clean = sanitizeWorklistConfig(chosen);
+      this.prefsService.patch({ worklistConfig: sameConfig(clean, DEFAULT_WORKLIST_CONFIG as typeof clean) ? undefined : clean });
+      this.search$.next(); // the date range or a hidden filter may change what is listed
+    });
+  }
+
+  /** The "Enter" key on the selected exam. */
+  private enterAction(): void {
+    switch (this.config().enterKey) {
+      case 'open': void this.open('normal'); break;
+      case 'new-old': void this.open('new-old'); break;
+      case 'search': void this.reload(); break;
+      default: break;
+    }
+  }
+
+  rowDoubleClick(): void {
+    switch (this.config().doubleClick) {
+      case 'open': void this.open('normal'); break;
+      case 'new-old': void this.open('new-old'); break;
+      default: break;
+    }
+  }
+
+  rowClick(row: ExamRow, index: number, ev: MouseEvent): void {
+    this.select(row, index, ev);
+    // "Clicking on an unread exam moves the cursor to the report input": a plain click only (a range or a pick keeps the grid
+    // in hand), and only for those who write reports.
+    if (this.config().unreadGoesToReport && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey
+        && this.auth.hasRole('ADMIN', 'RADIOLOGIST') && reportState(row.status) === 'Unread') this.focusReport();
   }
 
   // ── Report panel ───────────────────────────────────────────────────────────
