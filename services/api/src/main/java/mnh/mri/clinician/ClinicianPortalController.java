@@ -85,18 +85,24 @@ public class ClinicianPortalController {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User is not a CLINICIAN");
     }
 
-    if (accessRepo.findByClinicianIdAndPatientId(req.clinicianId(), req.patientId()).isPresent()) {
+    // Stored without surrounding spaces: access is matched against the patient ID of the study exactly.
+    String patientId = req.patientId().trim();
+    if (patientId.isEmpty()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Patient ID is empty");
+    }
+
+    if (accessRepo.findByClinicianIdAndPatientId(req.clinicianId(), patientId).isPresent()) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Access already granted");
     }
 
     ClinicianPatientAccess access = new ClinicianPatientAccess();
     access.setClinicianId(req.clinicianId());
-    access.setPatientId(req.patientId());
+    access.setPatientId(patientId);
     access.setGrantedBy(adminId);
     PatientAccessDto dto = PatientAccessDto.from(accessRepo.save(access));
 
     auditService.log("CLINICIAN_ACCESS_GRANTED", "SUCCESS", adminId, "clinician_access",
-        req.clinicianId() + ":" + req.patientId(), null, null);
+        req.clinicianId() + ":" + patientId, null, null);
     return ResponseEntity.ok(dto);
   }
 

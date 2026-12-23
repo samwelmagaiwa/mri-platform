@@ -15,6 +15,7 @@ import mnh.mri.his.source.JeevaHisOrderSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -53,8 +54,11 @@ public class ExternalWorklistController {
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Worklist items (hisAvailable=false when Jeeva cannot be read)"),
         @ApiResponse(responseCode = "401", description = "Unauthenticated"),
+        @ApiResponse(responseCode = "403", description = "A doctor (CLINICIAN without a radiology role) may not read the day's orders"),
     })
     @GetMapping
+    // Radiology orders list every patient of the day: not for a doctor who only has a few assigned patients.
+    @PreAuthorize("!hasRole('CLINICIAN') or hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN', 'RADIOLOGY_HOD')")
     public ResponseEntity<ExternalWorklistPageDto> getExternalWorklist(
             @RequestParam(required = false) String date) {
 

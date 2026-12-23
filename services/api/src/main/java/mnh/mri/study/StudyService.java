@@ -97,16 +97,20 @@ public class StudyService {
       Pageable pageable) {
 
     List<String> allowedPatientIds = null;
-    if (patientId != null && !patientId.isBlank()) {
-      allowedPatientIds = List.of(patientId);
-    } else if (clinicianOnly && requestingUserId != null) {
-      allowedPatientIds = clinicianAccessRepo.findByClinicianId(requestingUserId)
-          .stream()
-          .map(a -> a.getPatientId())
-          .toList();
+    if (clinicianOnly) {
+      // A doctor sees only the patients assigned to them. A patientId filter can only narrow that list, never widen
+      // it, and a doctor without a known user id sees nothing.
+      List<String> granted = requestingUserId == null
+          ? List.of()
+          : clinicianAccessRepo.findByClinicianId(requestingUserId).stream().map(a -> a.getPatientId()).toList();
+      allowedPatientIds = patientId != null && !patientId.isBlank()
+          ? granted.stream().filter(patientId::equals).toList()
+          : granted;
       if (allowedPatientIds.isEmpty()) {
         return Page.empty(pageable);
       }
+    } else if (patientId != null && !patientId.isBlank()) {
+      allowedPatientIds = List.of(patientId);
     }
 
     final List<String> patientIdFilter = allowedPatientIds;

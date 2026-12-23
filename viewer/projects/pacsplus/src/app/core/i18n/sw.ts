@@ -114,6 +114,7 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'wl.loading': 'Inapakia…',
   'wl.emptyLocal': 'Hakuna uchunguzi uliofunguliwa kwenye kompyuta hii bado.',
   'wl.emptyNone': 'Hakuna uchunguzi unaolingana na vichujio.',
+  'wl.emptyDoctor': 'Hakuna uchunguzi wa kuonyesha. Unaona wagonjwa ambao msimamizi amekuandikishia tu.',
   'wl.emptyOrders': 'Hakuna maombi ya radiolojia kwa tarehe iliyochaguliwa.',
   'wl.patientExams': 'Uchunguzi wa mgonjwa',
   'wl.impression': 'Hitimisho',

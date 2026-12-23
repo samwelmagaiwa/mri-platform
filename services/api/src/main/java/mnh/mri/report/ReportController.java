@@ -11,6 +11,8 @@ import java.util.UUID;
 import mnh.mri.common.ClientInfo;
 import mnh.mri.report.dto.AddendumRequest;
 import mnh.mri.report.dto.ReportDto;
+import mnh.mri.report.entity.ReportStatus;
+import mnh.mri.study.access.StudyAccessPolicy;
 import mnh.mri.report.dto.ReportSaveRequest;
 import mnh.mri.report.pdf.PdfReportService;
 import org.springframework.http.CacheControl;
@@ -30,21 +32,30 @@ public class ReportController {
 
   private final ReportService reportService;
   private final PdfReportService pdfService;
+  private final StudyAccessPolicy access;
 
-  public ReportController(ReportService reportService, PdfReportService pdfService) {
+  public ReportController(ReportService reportService, PdfReportService pdfService, StudyAccessPolicy access) {
+    this.access = access;
     this.reportService = reportService;
     this.pdfService = pdfService;
   }
 
   @Operation(summary = "Get report for a study",
-      description = "204 when no report has been written yet — the normal state of a new study.")
+      description = "204 when no report has been written yet — the normal state of a new study. "
+          + "A referring doctor (CLINICIAN) receives 204 until the report is signed, and 404 for a patient "
+          + "who is not assigned to them.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "Report with addenda"),
-    @ApiResponse(responseCode = "204", description = "No report written for this study yet"),
+    @ApiResponse(responseCode = "204", description = "No report written for this study yet (or, for a doctor, not signed yet)"),
+    @ApiResponse(responseCode = "404", description = "Study not found, or not one of the signed-in doctor's patients"),
   })
   @GetMapping
   public ResponseEntity<ReportDto> getReport(@PathVariable UUID studyId) {
+    access.requireStudy(studyId);
+    boolean doctor = access.isClinicianOnly();
     return reportService.findReport(studyId)
+        // A referring doctor sees only the signed report, never the radiologist's unfinished draft.
+        .filter(r -> !doctor || r.status() == ReportStatus.SIGNED)
         .map(ResponseEntity::ok)
         .orElseGet(() -> ResponseEntity.noContent().build());
   }
@@ -101,13 +112,14 @@ public class ReportController {
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "PDF file"),
     @ApiResponse(responseCode = "400", description = "Report is not signed yet"),
-    @ApiResponse(responseCode = "404", description = "No report for this study"),
+    @ApiResponse(responseCode = "404", description = "No report for this study, or not one of the signed-in doctor's patients"),
   })
   @GetMapping(value = "/pdf", produces = "application/pdf")
   public ResponseEntity<byte[]> downloadPdf(
       @PathVariable UUID studyId,
       @RequestParam(defaultValue = "false") boolean inline,
       HttpServletRequest request) {
+    access.requireStudy(studyId);
     byte[] pdf = reportService.generatePdf(
         studyId, pdfService, currentUserId(), inline, ClientInfo.ip(request), ClientInfo.userAgent(request));
     String filename = "report-" + studyId + ".pdf";

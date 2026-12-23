@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+import mnh.mri.study.access.StudyAccessPolicy;
 import mnh.mri.critical.dto.CriticalDtos.CancelRequest;
 import mnh.mri.critical.dto.CriticalDtos.CriticalResultDto;
 import mnh.mri.critical.dto.CriticalDtos.FlagRequest;
@@ -30,8 +31,11 @@ public class CriticalResultController {
 
   private final CriticalResultService service;
 
-  public CriticalResultController(CriticalResultService service) {
+  private final StudyAccessPolicy access;
+
+  public CriticalResultController(CriticalResultService service, StudyAccessPolicy access) {
     this.service = service;
+    this.access = access;
   }
 
   @Operation(summary = "Flag a critical result on a study",
@@ -55,6 +59,7 @@ public class CriticalResultController {
   @GetMapping("/api/v1/studies/{studyId}/critical-results")
   @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN', 'CLINICIAN')")
   public List<CriticalResultDto> forStudy(@PathVariable UUID studyId) {
+    access.requireStudy(studyId);
     return service.forStudy(studyId);
   }
 

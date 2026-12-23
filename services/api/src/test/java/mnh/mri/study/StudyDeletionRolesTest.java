@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.util.List;
 import java.util.UUID;
+import mnh.mri.study.access.StudyAccessPolicy;
 import mnh.mri.study.correction.StudyCorrectionController;
 import mnh.mri.study.correction.StudyCorrectionService;
 import org.junit.jupiter.api.AfterAll;
@@ -40,7 +41,8 @@ class StudyDeletionRolesTest {
   @EnableMethodSecurity(prePostEnabled = true)
   static class MethodSecurityOnly {
     @Bean StudyService studyService() { return Mockito.mock(StudyService.class); }
-    @Bean StudyController studyController(StudyService s) { return new StudyController(s); }
+    @Bean StudyAccessPolicy studyAccessPolicy() { return Mockito.mock(StudyAccessPolicy.class); }
+    @Bean StudyController studyController(StudyService s, StudyAccessPolicy access) { return new StudyController(s, access); }
     @Bean StudyCorrectionService correctionService() { return Mockito.mock(StudyCorrectionService.class); }
     @Bean StudyCorrectionController correctionController(StudyCorrectionService s) { return new StudyCorrectionController(s); }
   }
