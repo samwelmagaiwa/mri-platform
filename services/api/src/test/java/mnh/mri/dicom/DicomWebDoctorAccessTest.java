@@ -25,7 +25,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 /**
- * The images proxy for a doctor. Orthanc is deliberately unreachable (port 1): a request the policy lets through ends
+ * The images proxy for a doctor limited to their assigned patients. Orthanc is deliberately unreachable (port 1): a request the policy lets through ends
  * as 502 "Orthanc unreachable", a request it refuses ends as 404 without any call being made. So 404 means "refused here".
  */
 class DicomWebDoctorAccessTest {
@@ -41,7 +41,7 @@ class DicomWebDoctorAccessTest {
 
   @BeforeEach
   void doctorWithOnePatient() {
-    var policy = new StudyAccessPolicy(grants, studies);
+    var policy = new StudyAccessPolicy(grants, studies, true);
     proxy = new DicomWebProxyController(audit, policy, new RestTemplateBuilder(), "http://127.0.0.1:1", "orthanc", "x");
 
     var access = new ClinicianPatientAccess();

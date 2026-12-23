@@ -52,7 +52,7 @@ public class ReportController {
   @GetMapping
   public ResponseEntity<ReportDto> getReport(@PathVariable UUID studyId) {
     access.requireStudy(studyId);
-    boolean doctor = access.isClinicianOnly();
+    boolean doctor = access.isDoctor();
     return reportService.findReport(studyId)
         // A referring doctor sees only the signed report, never the radiologist's unfinished draft.
         .filter(r -> !doctor || r.status() == ReportStatus.SIGNED)

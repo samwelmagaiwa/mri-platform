@@ -222,8 +222,6 @@ export class WorklistComponent implements OnInit {
     });
   });
   readonly canWriteDicom = computed(() => this.auth.hasRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN'));
-  /** A referring doctor: sees only the patients an administrator assigned, so the day's radiology orders (every patient) are not theirs. */
-  readonly doctorOnly = computed(() => this.auth.hasRole('CLINICIAN') && !this.auth.hasRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN', 'RADIOLOGY_HOD'));
 
   constructor() {
     this.refilter.pipe(debounceTime(350), takeUntilDestroyed()).subscribe(() => void this.reload());

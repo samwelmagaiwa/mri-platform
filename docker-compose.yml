@@ -101,6 +101,8 @@ services:
       MWL_EXPIRE_AFTER_HOURS: ${MWL_EXPIRE_AFTER_HOURS:-36}
       # Missed-study safety net and AI job timeout
       ORTHANC_RECONCILE_ENABLED: ${ORTHANC_RECONCILE_ENABLED:-true}
+      # Doctors see every patient by default; true limits each doctor to the patients assigned to them
+      MRI_DOCTORS_RESTRICTED_TO_ASSIGNED_PATIENTS: ${MRI_DOCTORS_RESTRICTED_TO_ASSIGNED_PATIENTS:-false}
       INFERENCE_JOB_TIMEOUT_MINUTES: ${INFERENCE_JOB_TIMEOUT_MINUTES:-360}
       # First admin on an EMPTY database only (none is created if unset)
       ADMIN_DEFAULT_PASSWORD: ${ADMIN_DEFAULT_PASSWORD:-}

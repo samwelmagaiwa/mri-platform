@@ -45,15 +45,16 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * What a signed-in doctor gets from each endpoint that returns study data, with the real access policy and mocked
- * services: their own patient's study and signed report yes, everything else "not found".
+ * What a signed-in doctor gets from each endpoint that returns study data when the hospital limits doctors to their
+ * assigned patients, with the real access policy and mocked services: their own patient's study and signed report yes,
+ * everything else "not found".
  */
 class DoctorEndpointAccessTest {
 
   private final UUID doctor = UUID.randomUUID();
   private final StudyRepository studies = mock(StudyRepository.class);
   private final ClinicianPatientAccessRepository grants = mock(ClinicianPatientAccessRepository.class);
-  private final StudyAccessPolicy policy = new StudyAccessPolicy(grants, studies);
+  private final StudyAccessPolicy policy = new StudyAccessPolicy(grants, studies, true);
 
   private final StudyService studyService = mock(StudyService.class);
   private final ReportService reportService = mock(ReportService.class);
