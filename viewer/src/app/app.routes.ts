@@ -94,7 +94,7 @@ export const routes: Routes = [
         path: 'ai-findings/:studyId',
         loadComponent: () =>
           import('./features/ai-findings/ai-findings.component').then((m) => m.AiFindingsComponent),
-        canActivate: [roleGuard('ADMIN', 'RADIOLOGIST', 'ML_ENGINEER', 'CLINICIAN')],
+        canActivate: [roleGuard('ADMIN', 'RADIOLOGIST', 'CLINICIAN')],
       },
       // ── Clinician portal ─────────────────────────────────────────────────
       {
@@ -154,19 +154,19 @@ export const routes: Routes = [
           import('./features/models/model-versions.component').then(
             (m) => m.ModelVersionsComponent,
           ),
-        canActivate: [roleGuard('ADMIN', 'ML_ENGINEER', 'RADIOLOGIST')],
+        canActivate: [roleGuard('ADMIN', 'RADIOLOGIST')],
       },
       {
         path: 'ai-analytics',
         loadComponent: () =>
           import('./features/ai-analytics/ai-analytics.component').then((m) => m.AiAnalyticsComponent),
-        canActivate: [roleGuard('ADMIN', 'ML_ENGINEER')],
+        canActivate: [roleGuard('ADMIN')],
       },
       {
         path: 'research-exports',
         loadComponent: () =>
           import('./features/research-export/research-export.component').then((m) => m.ResearchExportComponent),
-        canActivate: [roleGuard('ADMIN', 'ML_ENGINEER', 'RADIOLOGIST')],
+        canActivate: [roleGuard('ADMIN', 'RADIOLOGIST')],
       },
       {
         path: 'slicer-access',

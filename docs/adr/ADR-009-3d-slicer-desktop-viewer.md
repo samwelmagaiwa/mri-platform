@@ -25,6 +25,9 @@ RADIOLOGIST and ML_ENGINEER roles, re-checked against the owner's account on eve
 request, revocable, and audited (creation, revocation, one entry per study accessed
 per 15 minutes, every store).
 
+> Update 2026-12-23: the ML_ENGINEER role was retired (migration V40); tokens are limited to
+> ADMIN and RADIOLOGIST.
+
 Sending studies to Slicer by DICOM C-STORE (registering the workstation as a DICOM
 node) remains possible on the internal network but is **not** the supported path,
 because it bypasses the API's audit trail.

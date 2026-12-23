@@ -70,7 +70,7 @@ class StudyAccessPolicyTest {
   @Test
   void aDoctorWhoIsNotAlsoStaffIsRestricted() {
     assertThat(policy.isClinicianOnly(as(doctor, "CLINICIAN"))).isTrue();
-    assertThat(policy.isClinicianOnly(as(doctor, "CLINICIAN", "ML_ENGINEER"))).isTrue();
+    assertThat(policy.isClinicianOnly(as(doctor, "CLINICIAN", "SOME_OTHER_ROLE"))).isTrue();
   }
 
   @Test
@@ -83,7 +83,7 @@ class StudyAccessPolicyTest {
 
   @Test
   void usersWithoutTheDoctorRoleAreNotTreatedAsDoctors() {
-    assertThat(policy.isClinicianOnly(as(doctor, "ML_ENGINEER"))).isFalse();
+    assertThat(policy.isClinicianOnly(as(doctor, "SOME_OTHER_ROLE"))).isFalse();
     assertThat(policy.isClinicianOnly(as(doctor))).isFalse();
     assertThat(policy.isClinicianOnly(null)).isFalse();
   }

@@ -125,7 +125,7 @@ export class ShellComponent {
   /** Main role shown under the avatar. */
   readonly primaryRole = computed<string>(() => {
     const roles = this.userRoles();
-    const order = ['ADMIN', 'RADIOLOGY_HOD', 'RADIOLOGIST', 'ML_ENGINEER', 'TECHNICIAN', 'CLINICIAN'];
+    const order = ['ADMIN', 'RADIOLOGY_HOD', 'RADIOLOGIST', 'TECHNICIAN', 'CLINICIAN'];
     return order.find(r => roles.includes(r)) ?? roles[0] ?? '';
   });
 

@@ -88,7 +88,7 @@ public class ModelVersionService {
     List<ModelVersion> approved = repo.findByStatusOrderByCreatedAtDesc(ModelStatus.APPROVED);
     if (approved.isEmpty()) {
       throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
-          "No APPROVED model version found. An ML_ENGINEER must approve a model before analysis can run.");
+          "No APPROVED model version found. An administrator must approve a model before analysis can run.");
     }
     return approved.get(0);
   }

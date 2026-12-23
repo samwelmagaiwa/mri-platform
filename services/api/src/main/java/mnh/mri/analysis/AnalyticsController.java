@@ -27,7 +27,7 @@ public class AnalyticsController {
   @Operation(summary = "AI job analytics", description = "Returns overall and per-model AI acceptance and turnaround stats.")
   @ApiResponse(responseCode = "200", description = "Analytics data")
   @GetMapping("/analytics")
-  @PreAuthorize("hasAnyRole('ADMIN', 'ML_ENGINEER')")
+  @PreAuthorize("hasRole('ADMIN')")
   public Map<String, Object> analytics() {
     List<Object[]> rows = repo.analyticsPerModel();
     long overallTotal    = rows.stream().mapToLong(r -> ((Number) r[1]).longValue()).sum();

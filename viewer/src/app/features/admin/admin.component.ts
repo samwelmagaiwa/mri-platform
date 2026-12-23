@@ -57,12 +57,12 @@ export const FEATURES: FeatureMeta[] = [
   { featureKey: 'audit_log',                                  label: 'Audit Log',                 icon: 'assignment'         },
 ];
 
-export const ALL_ROLES = ['ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'TECHNICIAN', 'ML_ENGINEER', 'CLINICIAN'] as const;
+export const ALL_ROLES = ['ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'TECHNICIAN', 'CLINICIAN'] as const;
 export type AppRole = typeof ALL_ROLES[number];
 
 const ROLE_LABELS: Record<AppRole, string> = {
   ADMIN: 'Admin', RADIOLOGIST: 'Radiologist', RADIOLOGY_HOD: 'R.HOD',
-  TECHNICIAN: 'Technician', ML_ENGINEER: 'ML Engineer', CLINICIAN: 'Clinician',
+  TECHNICIAN: 'Technician', CLINICIAN: 'Clinician',
 };
 
 interface SyncResult {
@@ -251,7 +251,6 @@ export class AdminComponent implements OnInit {
       case 'RADIOLOGIST':   return 'role-radiologist';
       case 'RADIOLOGY_HOD': return 'role-hod';
       case 'TECHNICIAN':    return 'role-technician';
-      case 'ML_ENGINEER':   return 'role-ml';
       default:              return 'role-other';
     }
   }

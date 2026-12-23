@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 @SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/v1/dicomweb-tokens")
-@PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'ML_ENGINEER')")
+@PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
 public class DicomWebTokenController {
 
   private final DicomWebTokenService service;
