@@ -227,7 +227,8 @@ public class OrthancClient {
 
   /**
    * Uploads a single DICOM instance to Orthanc (POST /instances).
-   * Returns the Orthanc instance ID assigned on success.
+   * Returns the Orthanc instance ID assigned on success, or {@code null} when Orthanc already held this exact
+   * instance and changed nothing (status {@code AlreadyStored}).
    * Throws {@link OrthancUploadException} on any failure so callers can surface a specific message.
    */
   public String uploadInstance(byte[] dicomBytes) {
@@ -241,7 +242,7 @@ public class OrthancClient {
       if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
         throw new OrthancUploadException("Orthanc returned HTTP " + response.getStatusCode().value());
       }
-      return (String) response.getBody().get("ID");
+      return idOfNewInstance(response.getBody());
     } catch (OrthancUploadException e) {
       throw e;
     } catch (org.springframework.web.client.ResourceAccessException e) {
@@ -251,6 +252,11 @@ public class OrthancClient {
       log.warn("Failed to upload DICOM instance to Orthanc: {}", e.getMessage());
       throw new OrthancUploadException("PACS error: " + e.getMessage());
     }
+  }
+
+  /** The instance ID from Orthanc's answer to POST /instances, or null when the answer says it was already stored. */
+  static String idOfNewInstance(java.util.Map<?, ?> answer) {
+    return "AlreadyStored".equals(answer.get("Status")) ? null : (String) answer.get("ID");
   }
 
   /**

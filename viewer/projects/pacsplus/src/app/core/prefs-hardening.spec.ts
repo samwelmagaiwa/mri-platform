@@ -43,6 +43,13 @@ describe('PrefsService stored values', () => {
     for (const bad of ['no', 0, null, 'false', {}]) expect(load({ prefetch: bad }).prefetch).withContext(String(bad)).toBeTrue();
   });
 
+  it('keeps the Batch Import sub-folder choice only when it is a real boolean', () => {
+    expect(load({ importRecursive: false }).importRecursive).toBeFalse();
+    expect(load({ importRecursive: true }).importRecursive).toBeTrue();
+    expect(load({}).importRecursive).toBeUndefined();
+    for (const bad of ['no', 0, null, {}]) expect(load({ importRecursive: bad }).importRecursive).withContext(String(bad)).toBeUndefined();
+  });
+
   it('keeps a known 3D quality and drops anything else', () => {
     expect(load({ vrQuality: 'ultra' }).vrQuality).toBe('ultra');
     for (const bad of ['max', '', null, 3, { a: 1 }, '<b>x</b>']) expect(load({ vrQuality: bad }).vrQuality).withContext(String(bad)).toBeUndefined();

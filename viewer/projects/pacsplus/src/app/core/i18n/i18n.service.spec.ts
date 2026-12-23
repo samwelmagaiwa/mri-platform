@@ -19,6 +19,12 @@ describe('I18nService', () => {
     TestBed.resetTestingModule();
   });
 
+  // Specs run in random order: leave no language behind for the ones that read English labels.
+  afterEach(() => {
+    localStorage.removeItem('pp.lang');
+    document.documentElement.lang = 'en';
+  });
+
   it('starts in English', () => {
     const i18n = TestBed.inject(I18nService);
     expect(i18n.lang()).toBe('en');

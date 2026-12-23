@@ -7,6 +7,7 @@ import { isLang } from './i18n/translate';
 import { sanitizeSectionOrder } from '../worklist/section-order';
 import { sanitizeExamListWidth, sanitizeLayout } from '../worklist/split-layout';
 import { sanitizeGridColumns } from '../worklist/grid-columns';
+import { sanitizeWorklistConfig } from '../worklist/worklist-config';
 import { isVrQuality } from '../viewer/mpr/vr-quality';
 import { isMprLayout } from '../viewer/mpr/mpr-layout';
 import { sanitizeIdleMinutes, sanitizePixelPitch, sanitizePrefetch, sanitizeWheelForward } from './prefs-limits';
@@ -47,11 +48,11 @@ export class PrefsService {
   resetAll(): void {
     // Presets go back to their defaults; the language is a personal choice, not a preset, and stays.
     // The arrangement of the windows (section order, pane sizes, folded sections) is the user's too, not a preset.
-    const { language, worklistOrder, worklistLayout, gridColumns, viewerExamWidth } = this.prefs();
+    const { language, worklistOrder, worklistLayout, gridColumns, viewerExamWidth, worklistConfig } = this.prefs();
     this.prefs.set({
       ...structuredClone(DEFAULT_PREFS),
       ...(language ? { language } : {}), ...(worklistOrder ? { worklistOrder } : {}),
-      ...(worklistLayout ? { worklistLayout } : {}), ...(gridColumns ? { gridColumns } : {}), ...(viewerExamWidth !== undefined ? { viewerExamWidth } : {}),
+      ...(worklistLayout ? { worklistLayout } : {}), ...(gridColumns ? { gridColumns } : {}), ...(viewerExamWidth !== undefined ? { viewerExamWidth } : {}), ...(worklistConfig ? { worklistConfig } : {}),
     });
     this.save();
   }
@@ -80,6 +81,8 @@ export class PrefsService {
       merged.idleMinutes = sanitizeIdleMinutes(merged.idleMinutes);
       merged.wheelForward = sanitizeWheelForward(merged.wheelForward);
       merged.prefetch = sanitizePrefetch(merged.prefetch);
+      if (merged.worklistConfig !== undefined) merged.worklistConfig = sanitizeWorklistConfig(merged.worklistConfig);
+      if (merged.importRecursive !== undefined && typeof merged.importRecursive !== 'boolean') delete merged.importRecursive;
       merged.realSizePitchMm = sanitizePixelPitch(merged.realSizePitchMm);
       if (merged.vrQuality !== undefined && !isVrQuality(merged.vrQuality)) delete merged.vrQuality;
       if (merged.mprLayout !== undefined && !isMprLayout(merged.mprLayout)) delete merged.mprLayout;
