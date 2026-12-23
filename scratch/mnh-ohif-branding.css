@@ -1,0 +1,100 @@
+/* ═══════════════════════════════════════════════════════════════════
+   MNH Mloganzila PACS — OHIF Viewer Custom Branding
+   Injected via index.html <style> tag. No rebuild required.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Hide original OHIF logo SVG (img tag with src=ohif-logo.svg) ── */
+img[src*="ohif-logo"] {
+  display: none !important;
+}
+
+/* ── 2. Hide "Open Health Imaging Foundation" text nodes ──
+   These appear in p/span tags near the logo.
+   We hide the whole small info block at the bottom of the left sidebar. */
+.mt-5.text-center.text-xs,
+.text-center.text-xs.text-white,
+.mt-3.flex.flex-col.items-center > p,
+.flex.flex-col.items-center > p {
+  display: none !important;
+}
+
+/* ── 3. MNH Logo replacement ──
+   The logo img sits inside a flex-col centered container.
+   We use ::before to inject the MNH logo in its place. */
+.mt-3.flex.flex-col.items-center,
+.flex.flex-col.items-center.text-center {
+  position: relative;
+}
+
+/* Show MNH logo BEFORE the (now-hidden) OHIF SVG */
+.mt-3.flex.flex-col.items-center::before {
+  content: '';
+  display: block;
+  width: 64px;
+  height: 64px;
+  background-image: url('/assets/mnh-logo.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  margin: 0 auto 6px;
+  mix-blend-mode: normal;
+  filter: drop-shadow(0 0 1px rgba(0,0,0,0.3));
+}
+
+/* ── 4. Toolbar split-button dropdown: horizontal grid ──
+   OHIF 3.x uses these Tailwind classes for the annotation tools dropdown.
+   Convert from vertical list to horizontal icon+label grid. */
+
+/* The dropdown panel itself */
+.absolute.top-0.right-0.mt-\[36px\],
+.absolute.top-0.mt-\[36px\],
+[class*="dropdown-menu"],
+/* Generic: any absolute-positioned flex-col block inside a toolbar button */
+.flex.flex-col.gap-0\.5.rounded.bg-\[\#2D3245\],
+.flex.flex-col.gap-0\.5.rounded,
+.flex.flex-col.gap-1.rounded {
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  min-width: 300px !important;
+  max-width: 400px !important;
+  padding: 8px !important;
+  gap: 6px !important;
+  align-items: flex-start !important;
+}
+
+/* Each button item in the dropdown */
+.flex.flex-col.gap-0\.5.rounded > button,
+.flex.flex-col.gap-0\.5.rounded.bg-\[\#2D3245\] > button,
+.flex.flex-col.gap-1.rounded > button {
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  width: 68px !important;
+  min-height: 72px !important;
+  height: auto !important;
+  padding: 8px 4px 6px !important;
+  border-radius: 6px !important;
+  gap: 4px !important;
+}
+
+/* Icon svg within each dropdown button */
+.flex.flex-col.gap-0\.5.rounded > button svg,
+.flex.flex-col.gap-0\.5.rounded.bg-\[\#2D3245\] > button svg,
+.flex.flex-col.gap-1.rounded > button svg {
+  width: 22px !important;
+  height: 22px !important;
+  flex-shrink: 0 !important;
+}
+
+/* Label text within each dropdown button */
+.flex.flex-col.gap-0\.5.rounded > button span,
+.flex.flex-col.gap-0\.5.rounded.bg-\[\#2D3245\] > button span,
+.flex.flex-col.gap-1.rounded > button span {
+  display: block !important;
+  font-size: 0.6rem !important;
+  text-align: center !important;
+  line-height: 1.2 !important;
+  white-space: normal !important;
+  max-width: 60px !important;
+  word-break: break-word !important;
+}

@@ -1,0 +1,154 @@
+/* ══════════════════════════════════════════════════════════════════════
+   MNH Mloganzila PACS — OHIF Viewer Custom Branding & Dropdown Layout
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Brand Logo: Replace Open Health with MNH Logo (No background color) ── */
+[data-cy="return-to-work-list"] svg,
+svg[id*="toolbar-branding-open-health"],
+g#toolbar-branding-open-health-imaging-foundation,
+#toolbar-branding-open-health-imaging-foundation {
+  display: none !important;
+  visibility: hidden !important;
+}
+
+[data-cy="return-to-work-list"] .ml-1 {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  height: 40px !important;
+  min-width: 40px !important;
+}
+
+/* Rendered MNH Logo Image */
+[data-cy="return-to-work-list"] .ml-1 img,
+.mnh-header-logo {
+  height: 38px !important;
+  max-height: 38px !important;
+  width: auto !important;
+  object-fit: contain !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  display: block !important;
+}
+
+/* CSS ::after fallback if img tag is not in DOM */
+[data-cy="return-to-work-list"] .ml-1:not(:has(img))::after {
+  content: '' !important;
+  display: block !important;
+  width: 40px !important;
+  height: 40px !important;
+  background-image: url('/assets/mnh-logo.png') !important;
+  background-size: contain !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+  background-color: transparent !important;
+}
+
+/* Hide any OHIF logo in the left study browser panel or elsewhere */
+img[src*="ohif-logo"],
+.mt-3.flex.flex-col.items-center > p,
+.flex.flex-col.items-center > p {
+  display: none !important;
+}
+
+/* Replace sidebar bottom logo with MNH logo */
+.mt-3.flex.flex-col.items-center::before {
+  content: '' !important;
+  display: block !important;
+  width: 56px !important;
+  height: 56px !important;
+  background-image: url('/assets/mnh-logo.png') !important;
+  background-size: contain !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+  background-color: transparent !important;
+  margin: 0 auto 6px !important;
+}
+
+/* ── 2. Measurement Tools Dropdown Menu: Horizontal Row Layout ──────────── */
+/* The Radix dropdown popover container for measurement tools */
+div[role="menu"][data-radix-menu-content] {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 4px !important;
+  padding: 6px 10px !important;
+  background-color: #0b1120 !important;
+  border: 1px solid #1e293b !important;
+  border-radius: 8px !important;
+  box-shadow: 0 16px 36px -4px rgba(0, 0, 0, 0.95), 0 6px 16px -2px rgba(0, 0, 0, 0.8) !important;
+  z-index: 99999 !important;
+  min-width: unset !important;
+  width: auto !important;
+  max-width: calc(100vw - 40px) !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+}
+
+/* Each item in the dropdown: vertical card/tile with icon on top and labeled name below */
+div[role="menuitem"] {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 70px !important;
+  width: 70px !important;
+  height: 62px !important;
+  padding: 6px 4px 4px !important;
+  border-radius: 6px !important;
+  border: 1px solid transparent !important;
+  cursor: pointer !important;
+  gap: 4px !important;
+  text-align: center !important;
+  transition: all 0.15s ease !important;
+  background: rgba(15, 23, 42, 0.6) !important;
+  flex-shrink: 0 !important;
+  user-select: none !important;
+}
+
+div[role="menuitem"]:hover,
+div[role="menuitem"][data-highlighted] {
+  background-color: #1e3a8a !important;
+  border-color: #3b82f6 !important;
+  color: #ffffff !important;
+  transform: translateY(-1px) !important;
+}
+
+/* Tool icon inside dropdown item: prominent and clearly visible */
+div[role="menuitem"] svg {
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  min-height: 24px !important;
+  flex-shrink: 0 !important;
+  color: #60a5fa !important;
+  margin: 0 auto !important;
+}
+
+div[role="menuitem"]:hover svg,
+div[role="menuitem"][data-highlighted] svg {
+  color: #ffffff !important;
+}
+
+/* Tool label text below the icon: clearly visible labeled name */
+div[role="menuitem"] span,
+div[role="menuitem"] {
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  line-height: 1.15 !important;
+  color: #e2e8f0 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  max-width: 66px !important;
+  margin: 0 !important;
+  display: block !important;
+}
+
+div[role="menuitem"]:hover span {
+  color: #ffffff !important;
+}
