@@ -24,7 +24,7 @@
   "DicomPort": 4242,
   // Our AE title, from ORTHANC_AET in .env (default ORTHANC). Scanners must use exactly this as
   // the called AE title; the platform reads it live (DICOM Nodes → PACS-to-scanner settings).
-  "DicomAet": "${ORTHANC_AET}",
+  "DicomAet": "MLG_PACS",
   // Scanners must address us by our AE title.
   "DicomCheckCalledAet": true,
   // Only modalities registered in the DICOM Nodes admin screen may push images,
