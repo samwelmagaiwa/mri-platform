@@ -20,7 +20,6 @@ import { PermissionsService, FeaturePermission } from '../../core/services/permi
 import { UserSummary } from '../../core/models/user.model';
 import { AddUserDialogComponent } from './add-user-dialog.component';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
-import { ClinicianPatientsDialogComponent } from './clinician-patients-dialog.component';
 import { EditRolesDialogComponent } from './edit-roles-dialog.component';
 import { SyncResultDialogComponent, SyncResultDialogData } from './sync-result-dialog.component';
 import { PacsImportDialogComponent } from './pacs-import-dialog.component';
@@ -262,10 +261,6 @@ export class AdminComponent implements OnInit {
       .afterClosed().subscribe((user: UserSummary | undefined) => {
         if (user) { this.users.update((list) => [...list, user]); this.clampUserPage(); }
       });
-  }
-
-  openPatientsDialog(user: UserSummary): void {
-    this.dialog.open(ClinicianPatientsDialogComponent, { width: '520px', data: { user } });
   }
 
   openEditRolesDialog(user: UserSummary): void {

@@ -164,13 +164,6 @@
                         [disabled]="busyUserId() === user.id">
                   <mat-icon>manage_accounts</mat-icon>
                 </button>
-                @if (user.roles.includes('CLINICIAN')) {
-                  <button mat-icon-button (click)="openPatientsDialog(user)"
-                          matTooltip="Patients this doctor may see" aria-label="Patients this doctor may see"
-                          [disabled]="busyUserId() === user.id">
-                    <mat-icon>medical_information</mat-icon>
-                  </button>
-                }
                 @if (busyUserId() === user.id) {
                   <mat-spinner diameter="20"></mat-spinner>
                 } @else if (user.active) {

@@ -6,6 +6,7 @@ import java.util.stream.Collectors;
 import mnh.mri.clinician.repository.ClinicianPatientAccessRepository;
 import mnh.mri.study.entity.Study;
 import mnh.mri.study.repository.StudyRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -16,13 +17,16 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * Which studies a signed-in user may see.
  *
- * <p>Radiology staff (administrator, radiologist, technician, head of radiology) see every study. A doctor, that is
- * a user whose only clinical role is {@code CLINICIAN}, sees only the studies of patients an administrator has
- * assigned to them (table {@code clinician_patient_access}). Every endpoint that returns or streams study data
- * (details, reports, images, AI results) asks this one class, so the rule cannot drift between endpoints.
+ * <p>By default every signed-in user, doctors included, sees every study: a doctor (a user whose only clinical role is
+ * {@code CLINICIAN}) reads the studies, images and signed reports of all patients, read-only.
  *
- * <p>A refused study is reported as "not found", never "forbidden", so a doctor cannot use the API to find out which
- * studies exist.
+ * <p>A hospital that wants doctors limited to their own patients switches that on with
+ * {@code mri.doctors.restricted-to-assigned-patients=true} (env {@code MRI_DOCTORS_RESTRICTED_TO_ASSIGNED_PATIENTS}).
+ * A restricted doctor then sees only the studies of patients an administrator assigned to them (table
+ * {@code clinician_patient_access}), and radiology staff (administrator, radiologist, technician, head of radiology)
+ * still see everything. Every endpoint that returns or streams study data (details, reports, images, AI results)
+ * asks this one class, so the rule cannot drift between endpoints. A refused study is reported as "not found",
+ * never "forbidden", so a doctor cannot use the API to find out which studies exist.
  */
 @Component
 public class StudyAccessPolicy {
@@ -33,20 +37,34 @@ public class StudyAccessPolicy {
 
   private final ClinicianPatientAccessRepository grants;
   private final StudyRepository studies;
+  private final boolean restrictDoctors;
 
-  public StudyAccessPolicy(ClinicianPatientAccessRepository grants, StudyRepository studies) {
+  public StudyAccessPolicy(
+      ClinicianPatientAccessRepository grants,
+      StudyRepository studies,
+      @Value("${mri.doctors.restricted-to-assigned-patients:false}") boolean restrictDoctors) {
     this.grants = grants;
     this.studies = studies;
+    this.restrictDoctors = restrictDoctors;
   }
 
-  /** True for a doctor who is not also radiology staff: the only kind of user restricted to assigned patients. */
-  public boolean isClinicianOnly(Authentication auth) {
+  /** A doctor who is not also radiology staff, whatever the hospital's setting for patient access. */
+  public boolean isDoctor(Authentication auth) {
     if (auth == null || !auth.isAuthenticated()) {
       return false;
     }
     Set<String> roles = auth.getAuthorities().stream()
         .map(GrantedAuthority::getAuthority).collect(Collectors.toSet());
     return roles.contains("ROLE_CLINICIAN") && STAFF_ROLES.stream().noneMatch(roles::contains);
+  }
+
+  public boolean isDoctor() {
+    return isDoctor(SecurityContextHolder.getContext().getAuthentication());
+  }
+
+  /** True for a doctor who must be held to their assigned patients: only when the hospital switched that on. */
+  public boolean isClinicianOnly(Authentication auth) {
+    return restrictDoctors && isDoctor(auth);
   }
 
   public boolean isClinicianOnly() {

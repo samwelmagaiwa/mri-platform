@@ -16,7 +16,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-/** The live worklist stream carries every arriving study's patient name and ID, so a doctor must not receive it. */
+/** With doctors limited to their patients: the live stream carries every arriving study's patient name and ID, so a doctor must not receive it. */
 class WorklistEventsDoctorTest {
 
   /** Remembers what was sent instead of writing to a connection. */
@@ -35,7 +35,7 @@ class WorklistEventsDoctorTest {
 
   private final List<Recording> handedOut = new ArrayList<>();
   private final WorklistSseController controller = new WorklistSseController(
-      new StudyAccessPolicy(mock(ClinicianPatientAccessRepository.class), mock(StudyRepository.class))) {
+      new StudyAccessPolicy(mock(ClinicianPatientAccessRepository.class), mock(StudyRepository.class), true)) {
     @Override
     SseEmitter newEmitter() {
       Recording r = new Recording();
@@ -74,5 +74,23 @@ class WorklistEventsDoctorTest {
     controller.subscribe(as("CLINICIAN"));
     controller.heartbeat();
     assertThat(handedOut.get(0).sent).hasSize(1);
+  }
+
+  @Test
+  void byDefaultADoctorReceivesTheStreamLikeAnyoneElse() {
+    var open = new WorklistSseController(
+        new StudyAccessPolicy(mock(ClinicianPatientAccessRepository.class), mock(StudyRepository.class), false)) {
+      @Override
+      SseEmitter newEmitter() {
+        Recording r = new Recording();
+        handedOut.add(r);
+        return r;
+      }
+    };
+    open.subscribe(as("CLINICIAN"));
+
+    open.broadcast(new WorklistSseController.WorklistEvent("worklist-updated", "PAYLOAD"));
+
+    assertThat(handedOut.get(0).sent).anyMatch(s -> s.contains("PAYLOAD"));
   }
 }

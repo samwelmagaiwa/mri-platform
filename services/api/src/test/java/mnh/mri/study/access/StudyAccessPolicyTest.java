@@ -26,11 +26,12 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
+/** The policy with the hospital setting "limit doctors to their assigned patients" switched on. */
 class StudyAccessPolicyTest {
 
   private final ClinicianPatientAccessRepository grants = mock(ClinicianPatientAccessRepository.class);
   private final StudyRepository studies = mock(StudyRepository.class);
-  private final StudyAccessPolicy policy = new StudyAccessPolicy(grants, studies);
+  private final StudyAccessPolicy policy = new StudyAccessPolicy(grants, studies, true);
   private final UUID doctor = UUID.randomUUID();
 
   @BeforeEach
@@ -185,5 +186,27 @@ class StudyAccessPolicyTest {
   void grantedPatientIds_listsTheDoctorsPatients() {
     assertThat(policy.grantedPatientIds(doctor)).containsExactly("A");
     assertThat(policy.grantedPatientIds(UUID.randomUUID())).isEmpty();
+  }
+
+  // ── The hospital's default: doctors are not limited ──────────────────────
+
+  @Test
+  void withTheLimitSwitchedOff_aDoctorIsRecognisedButNotRestricted() {
+    var open = new StudyAccessPolicy(grants, studies, false);
+    Authentication me = as(doctor, "CLINICIAN");
+
+    assertThat(open.isDoctor(me)).isTrue();
+    assertThat(open.isClinicianOnly(me)).isFalse();
+    assertThat(open.mayViewPatient(me, "B")).isTrue();
+    assertThat(open.mayViewStudyUid(me, "any.uid")).isTrue();
+    SecurityContextHolder.getContext().setAuthentication(me);
+    assertThatCode(() -> open.requireStudy(UUID.randomUUID())).doesNotThrowAnyException();
+    verifyNoInteractions(studies);
+  }
+
+  @Test
+  void aDoctorWhoIsAlsoStaffIsNotAdoctorForTheReportRule() {
+    assertThat(policy.isDoctor(as(doctor, "CLINICIAN", "TECHNICIAN"))).isFalse();
+    assertThat(policy.isDoctor(as(doctor, "RADIOLOGIST"))).isFalse();
   }
 }
