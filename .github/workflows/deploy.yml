@@ -17,7 +17,13 @@ jobs:
   # ── Job 1: Build all custom images and push to Docker Hub ────────────────────
   build-and-push:
     name: Build and push images to Docker Hub
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    # Only a successful CI run of a push to this repository may reach the server. This workflow holds the Docker Hub
+    # and Watchtower secrets and runs the checked-out code's build, and "branches: [main]" above also matches a pull
+    # request whose source branch is merely named "main", including one from someone's fork.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
 
     steps:

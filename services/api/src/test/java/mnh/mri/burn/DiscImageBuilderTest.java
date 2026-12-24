@@ -52,11 +52,11 @@ class DiscImageBuilderTest {
     study = new Study();
     study.setId(UUID.randomUUID());
     study.setOrthancId("o-1");
-    study.setAccessionNumber("A836344");
-    study.setPatientName("BENEDICT^MATHIAS");
+    study.setAccessionNumber("X000001");
+    study.setPatientName("DOE^JANE");
     study.setPatientId("MRN-1");
     study.setModality("CT");
-    study.setStudyDate(LocalDate.of(2026, 9, 8));
+    study.setStudyDate(LocalDate.of(2026, 1, 15));
     when(orthanc.studyStatistics("o-1")).thenReturn(new StudyStatistics(2, 10_000));
     when(reports.signedReportPdf(eq(study.getId()), any()))
         .thenReturn(Optional.of(new SignedReportPdf(reportId, "%PDF-1.4 report".getBytes(StandardCharsets.US_ASCII))));
@@ -95,10 +95,10 @@ class DiscImageBuilderTest {
     assertThat(tree.fileCount()).isEqualTo(5);   // + REPORT.PDF + README.TXT
     assertThat(tree.reportId()).isEqualTo(reportId);
     assertThat(tree.root().resolve("REPORT.PDF")).hasContent("%PDF-1.4 report");
-    assertThat(tree.volumeId()).isEqualTo("MNH_A836344");
+    assertThat(tree.volumeId()).isEqualTo("MNH_X000001");
     assertThat(tree.footprintBytes()).isGreaterThan(tree.contentBytes());
     String readme = Files.readString(tree.root().resolve("README.TXT"), StandardCharsets.UTF_8);
-    assertThat(readme).contains("BENEDICT MATHIAS").contains("08 Sep 2026").contains("DICOMDIR")
+    assertThat(readme).contains("DOE JANE").contains("15 Jan 2026").contains("DICOMDIR")
         .contains("REPORT.PDF  The signed radiology report").contains("CONFIDENTIAL");
     assertThat(progress).isSorted().last().isEqualTo(1.0);
     assertThat(progress).allMatch(p -> p <= 1.0);
@@ -158,9 +158,9 @@ class DiscImageBuilderTest {
   void volumeIdIsIsoSafeAndHasNoPatientName() {
     study.setAccessionNumber("acc-2026/11 #7 with a very long suffix indeed");
     String id = DiscImageBuilder.volumeId(study);
-    assertThat(id).matches("[A-Z0-9_]{1,32}").startsWith("MNH_ACC_2026_11").doesNotContain("BENEDICT");
+    assertThat(id).matches("[A-Z0-9_]{1,32}").startsWith("MNH_ACC_2026_11").doesNotContain("DOE");
 
     study.setAccessionNumber(null);
-    assertThat(DiscImageBuilder.volumeId(study)).isEqualTo("MNH_2026_09_08");
+    assertThat(DiscImageBuilder.volumeId(study)).isEqualTo("MNH_2026_01_15");
   }
 }

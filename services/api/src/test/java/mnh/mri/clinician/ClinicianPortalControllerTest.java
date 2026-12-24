@@ -56,9 +56,9 @@ class ClinicianPortalControllerTest {
 
   @Test
   void grantsAPatientToADoctor_andRecordsWhoDidIt() {
-    var dto = controller.grantAccess(new GrantAccessRequest(doctor, "A836344"), admin).getBody();
+    var dto = controller.grantAccess(new GrantAccessRequest(doctor, "X000001"), admin).getBody();
 
-    assertThat(dto.patientId()).isEqualTo("A836344");
+    assertThat(dto.patientId()).isEqualTo("X000001");
     ArgumentCaptor<ClinicianPatientAccess> saved = ArgumentCaptor.forClass(ClinicianPatientAccess.class);
     verify(access).save(saved.capture());
     assertThat(saved.getValue().getClinicianId()).isEqualTo(doctor);
@@ -68,12 +68,12 @@ class ClinicianPortalControllerTest {
 
   @Test
   void storesThePatientIdWithoutSurroundingSpaces_soItMatchesTheStudy() {
-    controller.grantAccess(new GrantAccessRequest(doctor, "  A836344 "), admin);
+    controller.grantAccess(new GrantAccessRequest(doctor, "  X000001 "), admin);
 
     ArgumentCaptor<ClinicianPatientAccess> saved = ArgumentCaptor.forClass(ClinicianPatientAccess.class);
     verify(access).save(saved.capture());
-    assertThat(saved.getValue().getPatientId()).isEqualTo("A836344");
-    verify(access).findByClinicianIdAndPatientId(doctor, "A836344"); // the duplicate check uses the same trimmed value
+    assertThat(saved.getValue().getPatientId()).isEqualTo("X000001");
+    verify(access).findByClinicianIdAndPatientId(doctor, "X000001"); // the duplicate check uses the same trimmed value
   }
 
   @Test
@@ -86,18 +86,18 @@ class ClinicianPortalControllerTest {
   void onlyADoctorCanBeGivenPatients() {
     UUID tech = UUID.randomUUID();
     when(users.findById(tech)).thenReturn(Optional.of(userWith(tech, "TECHNICIAN")));
-    assertStatus(() -> controller.grantAccess(new GrantAccessRequest(tech, "A836344"), admin), HttpStatus.BAD_REQUEST);
+    assertStatus(() -> controller.grantAccess(new GrantAccessRequest(tech, "X000001"), admin), HttpStatus.BAD_REQUEST);
 
     UUID nobody = UUID.randomUUID();
     when(users.findById(nobody)).thenReturn(Optional.empty());
-    assertStatus(() -> controller.grantAccess(new GrantAccessRequest(nobody, "A836344"), admin), HttpStatus.NOT_FOUND);
+    assertStatus(() -> controller.grantAccess(new GrantAccessRequest(nobody, "X000001"), admin), HttpStatus.NOT_FOUND);
     verify(access, never()).save(any());
   }
 
   @Test
   void theSameGrantTwiceIsAConflict() {
-    when(access.findByClinicianIdAndPatientId(doctor, "A836344")).thenReturn(Optional.of(new ClinicianPatientAccess()));
-    assertStatus(() -> controller.grantAccess(new GrantAccessRequest(doctor, " A836344"), admin), HttpStatus.CONFLICT);
+    when(access.findByClinicianIdAndPatientId(doctor, "X000001")).thenReturn(Optional.of(new ClinicianPatientAccess()));
+    assertStatus(() -> controller.grantAccess(new GrantAccessRequest(doctor, " X000001"), admin), HttpStatus.CONFLICT);
     verify(access, never()).save(any());
   }
 
@@ -109,7 +109,7 @@ class ClinicianPortalControllerTest {
 
     var grant = new ClinicianPatientAccess();
     grant.setClinicianId(doctor);
-    grant.setPatientId("A836344");
+    grant.setPatientId("X000001");
     UUID existing = UUID.randomUUID();
     when(access.findById(existing)).thenReturn(Optional.of(grant));
     assertThat(controller.revokeAccess(existing, admin).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
