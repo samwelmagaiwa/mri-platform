@@ -188,7 +188,6 @@ jobs:
           ORTHANC_DB_PASSWORD: ci_password
           ORTHANC_WEBHOOK_SECRET: ci-only-webhook-secret-not-used-in-production
           GRAFANA_ADMIN_PASSWORD: ci_password
-          WATCHTOWER_TOKEN: ci_placeholder
 
   desktop:
     name: Desktop — unit tests & Electron e2e

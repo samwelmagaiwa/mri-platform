@@ -50,7 +50,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-mri_platform}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-mri_app}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       JWT_SECRET: ${JWT_SECRET}
       JWT_ACCESS_EXPIRY_MINUTES: ${JWT_ACCESS_EXPIRY_MINUTES:-30}
       JWT_REFRESH_EXPIRY_HOURS: ${JWT_REFRESH_EXPIRY_HOURS:-8}
@@ -395,8 +395,8 @@ services:
     restart: unless-stopped
 
   # ── Watchtower — watches Docker Hub and restarts containers on new images ───────
-  # Primary trigger: GitHub Actions HTTP API immediately after a Docker Hub push.
-  # Fallback: periodic poll every 5 minutes catches any deploy where the curl failed.
+  # It only polls (every 5 minutes). It has no HTTP API on purpose: it holds the Docker socket, so nothing outside
+  # this host, CI included, may be able to talk to it.
   watchtower:
     image: containrrr/watchtower:1.7.1
     container_name: mri_watchtower
@@ -406,10 +406,6 @@ services:
       # Create on the host with: docker login -u samwelmagaiwa
       - /root/.docker/config.json:/config.json:ro
     environment:
-      WATCHTOWER_HTTP_API_UPDATE: "true"
-      WATCHTOWER_HTTP_API_TOKEN: ${WATCHTOWER_TOKEN:?WATCHTOWER_TOKEN must be set in secrets.env}
-      # Also poll every 5 min as a fallback in case the GitHub Actions curl fails.
-      WATCHTOWER_HTTP_API_PERIODIC_POLLS: "true"
       WATCHTOWER_POLL_INTERVAL: 300
       # Remove the replaced image layer after each update to keep disk usage low.
       WATCHTOWER_CLEANUP: "true"

@@ -214,11 +214,13 @@ hospital:
   address: ${HOSPITAL_ADDRESS:P.O. Box 65000, Dar es Salaam, Tanzania}
 
 # ── OpenAPI / Swagger UI ──────────────────────────────────────────────────────
+# Off unless a profile turns it on (only "dev" does): a server must not publish its API description by default.
 springdoc:
   api-docs:
     path: /v3/api-docs
-    enabled: true
+    enabled: false
   swagger-ui:
+    enabled: false
     path: /swagger-ui/index.html
     operations-sorter: alpha
     tags-sorter: alpha
@@ -265,6 +267,11 @@ spring:
       on-profile: dev
   jpa:
     show-sql: true
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
 logging:
   level:
     mnh.mri: DEBUG

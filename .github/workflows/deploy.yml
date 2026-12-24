@@ -66,7 +66,6 @@ jobs:
           ORTHANC_DB_PASSWORD: build-placeholder
           ORTHANC_WEBHOOK_SECRET: build-placeholder
           GRAFANA_ADMIN_PASSWORD: build-placeholder
-          WATCHTOWER_TOKEN: build-placeholder
 
       # The server is not called from here: Watchtower on it checks Docker Hub every 5 minutes and updates itself.
       - name: Deployment summary
