@@ -3,10 +3,12 @@ package mnh.mri.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -30,6 +32,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
@@ -54,7 +57,8 @@ class AuthServiceTest {
     encoder = mock(PasswordEncoder.class);
     jwt = mock(JwtTokenProvider.class);
     audit = mock(AuditService.class);
-    service = new AuthService(users, tokens, encoder, jwt, audit);
+    when(encoder.encode(anyString())).thenReturn("no-account-hash");
+    service = new AuthService(users, tokens, encoder, jwt, audit, new PasswordPolicy(encoder));
     ReflectionTestUtils.setField(service, "accessExpiryMinutes", 30L);
     ReflectionTestUtils.setField(service, "refreshExpiryHours", 8L);
 
@@ -64,7 +68,7 @@ class AuthServiceTest {
     user.setEmail("rad@mnh.example");
     user.setPasswordHash("hash");
     user.setRoles(Set.of(new Role("RADIOLOGIST")));
-    when(jwt.generateAccessToken(any(), anyString(), any())).thenReturn("access-jwt");
+    when(jwt.generateAccessToken(any(), anyString(), any(), anyBoolean())).thenReturn("access-jwt");
     when(jwt.generateRefreshToken(any())).thenReturn("refresh-jwt");
   }
 
@@ -114,12 +118,13 @@ class AuthServiceTest {
   }
 
   @Test
-  void inactiveAccountIsRefusedWithoutCheckingThePassword() {
+  void inactiveAccountIsRefusedWithoutCheckingItsPassword() {
     user.setActive(false);
     when(users.findByUsernameCaseInsensitive("radiologist")).thenReturn(Optional.of(user));
 
     assertUnauthorized(() -> service.login(new LoginRequest("radiologist", "correct-password"), IP, UA));
-    verify(encoder, never()).matches(any(), any());
+    verify(encoder, never()).matches(any(), eq("hash"));
+    verify(encoder).matches("correct-password", "no-account-hash"); // takes as long as a wrong password
     verify(tokens, never()).save(any());
   }
 
@@ -154,12 +159,26 @@ class AuthServiceTest {
   }
 
   @Test
-  void mustChangePasswordIsPassedToTheClient() {
+  void mustChangePasswordIsPassedToTheClientAndSealedIntoTheToken() {
     user.setMustChangePassword(true);
     when(users.findByUsernameCaseInsensitive("radiologist")).thenReturn(Optional.of(user));
     when(encoder.matches(any(), any())).thenReturn(true);
 
     assertThat(service.login(new LoginRequest("radiologist", "correct-password"), IP, UA).mustChangePassword()).isTrue();
+    verify(jwt).generateAccessToken(eq(user.getId()), eq("radiologist"), any(), eq(true));
+  }
+
+  @Test
+  void anUnknownUserCostsARealBcryptComparison() {
+    // A malformed stand-in hash is rejected at once, which tells an attacker the account does not exist.
+    PasswordEncoder bcrypt = spy(new BCryptPasswordEncoder(4));
+    AuthService real = new AuthService(users, tokens, bcrypt, jwt, audit, new PasswordPolicy(bcrypt));
+    when(users.findByUsernameCaseInsensitive("ghost")).thenReturn(Optional.empty());
+
+    assertUnauthorized(() -> real.login(new LoginRequest("ghost", "whatever-pw"), IP, UA));
+    ArgumentCaptor<String> hash = ArgumentCaptor.forClass(String.class);
+    verify(bcrypt).matches(eq("whatever-pw"), hash.capture());
+    assertThat(hash.getValue()).matches("\\$2a\\$04\\$[./0-9A-Za-z]{53}");
   }
 
   // ── Refresh ───────────────────────────────────────────────────────────────
@@ -257,14 +276,45 @@ class AuthServiceTest {
   }
 
   @Test
-  void changePasswordWithAWrongCurrentPasswordChangesNothing() {
+  void changePasswordWithAWrongCurrentPasswordChangesNothingAndCountsTheAttempt() {
     when(users.findById(user.getId())).thenReturn(Optional.of(user));
     when(encoder.matches("bad-password", "hash")).thenReturn(false);
 
-    assertUnauthorized(() ->
-        service.changePassword(user.getId(), new ChangePasswordRequest("bad-password", "new-password-1"), IP, UA));
+    for (int i = 0; i < 5; i++) {
+      assertRefused(HttpStatus.BAD_REQUEST, "bad-password", "new-password-1");
+    }
+    assertThat(user.isLocked()).isTrue();
     assertThat(user.getPasswordHash()).isEqualTo("hash");
     verify(tokens, never()).deleteAllByUserId(any());
+  }
+
+  @Test
+  void aLockedAccountCannotChangeItsPasswordEvenWithTheRightOne() {
+    user.setLockedUntil(Instant.now().plusSeconds(600));
+    when(users.findById(user.getId())).thenReturn(Optional.of(user));
+    when(encoder.matches("old-password", "hash")).thenReturn(true);
+
+    assertRefused(HttpStatus.TOO_MANY_REQUESTS, "old-password", "new-password-1");
+    assertThat(user.getPasswordHash()).isEqualTo("hash");
+  }
+
+  @Test
+  void theNewPasswordMustDifferAndBeLongEnough() {
+    user.setMustChangePassword(true);
+    when(users.findById(user.getId())).thenReturn(Optional.of(user));
+    when(encoder.matches("old-password-1", "hash")).thenReturn(true);
+
+    assertRefused(HttpStatus.BAD_REQUEST, "old-password-1", "old-password-1");
+    assertRefused(HttpStatus.BAD_REQUEST, "old-password-1", "too-short");
+    assertThat(user.isMustChangePassword()).isTrue();
+    verify(tokens, never()).deleteAllByUserId(any());
+  }
+
+  private void assertRefused(HttpStatus status, String current, String next) {
+    assertThatThrownBy(
+            () -> service.changePassword(user.getId(), new ChangePasswordRequest(current, next), IP, UA))
+        .isInstanceOf(ResponseStatusException.class)
+        .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(status));
   }
 
   @Test

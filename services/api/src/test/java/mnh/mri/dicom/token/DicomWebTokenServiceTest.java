@@ -137,6 +137,14 @@ class DicomWebTokenServiceTest {
   }
 
   @Test
+  void ownerWhoMustChangeTheirPasswordCannotUseTheToken() {
+    IssuedDicomWebTokenDto issued = issueStored(radiologist);
+
+    radiologist.setMustChangePassword(true);
+    assertThat(service.authenticate(issued.secret())).isEmpty();
+  }
+
+  @Test
   void personalTokenLimitIsEnforced() {
     List<DicomWebToken> five = Collections.nCopies(
         DicomWebTokenService.MAX_ACTIVE_PERSONAL_TOKENS, new DicomWebToken());

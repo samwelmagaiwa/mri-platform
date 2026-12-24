@@ -110,15 +110,11 @@ export class AuthService {
     return this.refreshInFlight$;
   }
 
+  /** The server ends every session on a password change, so the user signs in again with the new one. */
   changePassword(request: ChangePasswordRequest): Observable<void> {
     return this.http
       .post<void>(`${this.apiBase}/change-password`, request)
-      .pipe(
-        tap(() => {
-          this.mustChangePassword.set(false);
-          this.router.navigate(['/worklist']);
-        }),
-      );
+      .pipe(tap(() => this.logout()));
   }
 
   logout(): void {

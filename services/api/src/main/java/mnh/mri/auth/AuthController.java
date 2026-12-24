@@ -82,7 +82,9 @@ public class AuthController {
           + "Also revokes all refresh tokens for the user.")
   @ApiResponses({
     @ApiResponse(responseCode = "204", description = "Password changed successfully"),
-    @ApiResponse(responseCode = "401", description = "Current password is incorrect"),
+    @ApiResponse(responseCode = "400",
+        description = "Current password is incorrect, or the new one is unchanged, too short or publicly known"),
+    @ApiResponse(responseCode = "429", description = "Account locked after too many wrong passwords"),
     @ApiResponse(responseCode = "422", description = "Validation error"),
   })
   @PostMapping("/change-password")

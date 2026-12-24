@@ -27,6 +27,13 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @EnableMethodSecurity(prePostEnabled = true)
 public class SecurityConfig {
 
+  /**
+   * The roles that may use the application. An account holding none of them (for example one left with only a retired
+   * role) can sign out and change its password, and nothing else.
+   */
+  static final String[] APPLICATION_ROLES =
+      {"ADMIN", "RADIOLOGIST", "RADIOLOGY_HOD", "TECHNICIAN", "CLINICIAN"};
+
   private final JwtAuthFilter jwtAuthFilter;
   private final DicomWebTokenFilter dicomWebTokenFilter;
   private final JwtAuthEntryPoint jwtAuthEntryPoint;
@@ -93,8 +100,11 @@ public class SecurityConfig {
             .requestMatchers("/api/v1/burn-agent/**").permitAll()
             // Swagger UI + OpenAPI spec — accessible without auth (internal network only)
             .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
-            // All other endpoints require authentication (includes /change-password, /dicomweb/**)
-            .anyRequest().authenticated())
+            // Any signed-in account may end its session or change its password
+            .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout", "/api/v1/auth/change-password").authenticated()
+            // Everything else (includes /dicomweb/**) needs one of the application's roles; endpoints narrow this
+            // further with @PreAuthorize
+            .anyRequest().hasAnyRole(APPLICATION_ROLES))
 
         // ── 401 handler: returns JSON, not a redirect to /login ──────────────────
         .exceptionHandling(ex -> ex.authenticationEntryPoint(jwtAuthEntryPoint))

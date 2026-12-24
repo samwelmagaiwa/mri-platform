@@ -138,4 +138,26 @@ describe('authInterceptor', () => {
 
     expect(authSvc.logout).toHaveBeenCalled();
   });
+
+  it('sends a user who must change their password to that screen', () => {
+    tokenSvc.getAccessToken.and.returnValue(makeJwt(600));
+    let failed: HttpErrorResponse | undefined;
+    httpClient.get('/api/v1/studies').subscribe({ error: (e) => (failed = e) });
+
+    httpCtrl.expectOne('/api/v1/studies')
+      .flush({ code: 'PASSWORD_CHANGE_REQUIRED' }, { status: 403, statusText: 'Forbidden' });
+
+    expect(router.navigate).toHaveBeenCalledWith(['/change-password']);
+    expect(failed?.status).toBe(403);
+    expect(authSvc.logout).not.toHaveBeenCalled();
+  });
+
+  it('leaves any other refusal to the caller', () => {
+    tokenSvc.getAccessToken.and.returnValue(makeJwt(600));
+    httpClient.get('/api/v1/studies').subscribe({ error: () => {} });
+
+    httpCtrl.expectOne('/api/v1/studies').flush({}, { status: 403, statusText: 'Forbidden' });
+
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
 });

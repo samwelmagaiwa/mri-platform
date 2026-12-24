@@ -37,13 +37,18 @@ public class JwtTokenProvider {
     this.refreshExpiryMs = refreshHours * 3600 * 1000L;
   }
 
-  public String generateAccessToken(UUID userId, String username, List<String> roles) {
+  /** Claim present only while the user still has to replace their password; {@link JwtAuthFilter} enforces it. */
+  private static final String PASSWORD_CHANGE_CLAIM = "pwc";
+
+  public String generateAccessToken(
+      UUID userId, String username, List<String> roles, boolean mustChangePassword) {
     Instant now = Instant.now();
     return Jwts.builder()
         .subject(userId.toString())
         .claim("username", username)
         .claim("roles", roles)
         .claim("type", "access")
+        .claim(PASSWORD_CHANGE_CLAIM, mustChangePassword ? Boolean.TRUE : null)
         .issuedAt(Date.from(now))
         .expiration(Date.from(now.plusMillis(accessExpiryMs)))
         .signWith(signingKey, Jwts.SIG.HS256)
@@ -73,6 +78,10 @@ public class JwtTokenProvider {
 
   public boolean isAccessToken(Claims claims) {
     return "access".equals(claims.get("type", String.class));
+  }
+
+  public boolean requiresPasswordChange(Claims claims) {
+    return Boolean.TRUE.equals(claims.get(PASSWORD_CHANGE_CLAIM, Boolean.class));
   }
 
   public boolean isRefreshToken(Claims claims) {

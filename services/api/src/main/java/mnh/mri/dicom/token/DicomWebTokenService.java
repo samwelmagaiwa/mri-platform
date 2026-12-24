@@ -175,7 +175,7 @@ public class DicomWebTokenService {
     return tokenRepo.findByTokenHash(sha256(rawToken))
         .filter(t -> t.isUsable(now))
         .flatMap(t -> userRepo.findById(t.getUserId())
-            .filter(u -> u.isActive() && !u.isLocked())
+            .filter(u -> u.isActive() && !u.isLocked() && !u.isMustChangePassword())
             .map(u -> new DicomWebTokenGrant(
                 t.getId(), u.getId(), roleNames(u), t.getStudyUid(),
                 splitSeries(t.getSeriesUids()), t.getLastUsedAt())))

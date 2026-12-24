@@ -40,7 +40,7 @@ export class ChangePasswordComponent {
   readonly form = this.fb.group(
     {
       currentPassword: ['', [Validators.required]],
-      newPassword: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(100)]],
+      newPassword: ['', [Validators.required, Validators.minLength(12), Validators.maxLength(72)]],
       confirmPassword: ['', [Validators.required]],
     },
     { validators: passwordMatchValidator }
@@ -63,7 +63,7 @@ export class ChangePasswordComponent {
       .subscribe({
         next: () => {
           this.loading.set(false);
-          this.snackBar.open('Your password has been updated successfully', 'OK', { panelClass: 'snack-success' });
+          this.snackBar.open('Password updated. Sign in with your new password.', 'OK', { panelClass: 'snack-success' });
         },
         error: (err) => {
           this.loading.set(false);

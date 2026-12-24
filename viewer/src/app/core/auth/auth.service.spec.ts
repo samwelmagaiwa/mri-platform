@@ -103,6 +103,17 @@ describe('AuthService', () => {
     expect(svc.mustChangePassword()).toBeTrue();
   });
 
+  it('changing the password ends the session, so the user signs in with the new one', () => {
+    tokenSvc.getRefreshToken.and.returnValue('rt');
+    svc['handleAuthSuccess']({ ...MOCK_AUTH_RESPONSE, mustChangePassword: true });
+    svc.changePassword({ currentPassword: 'a', newPassword: 'b' }).subscribe();
+    http.expectOne('/api/v1/auth/change-password').flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(tokenSvc.clearTokens).toHaveBeenCalled();
+    expect(router.navigate).toHaveBeenCalledWith(['/login']);
+    http.expectOne('/api/v1/auth/logout').flush(null, { status: 204, statusText: 'No Content' });
+  });
+
   it('logout clears tokens and signals then navigates to /login', () => {
     // Seed a logged-in state
     tokenSvc.getRefreshToken.and.returnValue('rt');

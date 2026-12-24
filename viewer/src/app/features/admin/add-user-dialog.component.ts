@@ -48,12 +48,12 @@ import { UserSummary } from '../../core/models/user.model';
         <mat-form-field appearance="outline" class="full-width">
           <mat-label>Password</mat-label>
           <mat-icon matPrefix>lock</mat-icon>
-          <input matInput formControlName="password" type="password" placeholder="Min 8 characters" autocomplete="new-password">
+          <input matInput formControlName="password" type="password" placeholder="Min 12 characters" autocomplete="new-password">
           @if (form.controls.password.hasError('required') && form.controls.password.touched) {
             <mat-error>Password is required</mat-error>
           }
           @if (form.controls.password.hasError('minlength') && form.controls.password.touched) {
-            <mat-error>Minimum 8 characters</mat-error>
+            <mat-error>Minimum 12 characters</mat-error>
           }
         </mat-form-field>
         <div class="role-section">
@@ -110,7 +110,7 @@ export class AddUserDialogComponent {
   readonly form = this.fb.nonNullable.group({
     username: ['', [Validators.required, Validators.maxLength(50)]],
     email:    ['', [Validators.required, Validators.email, Validators.maxLength(255)]],
-    password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(100)]],
+    password: ['', [Validators.required, Validators.minLength(12), Validators.maxLength(72)]],
     roles:    [['RADIOLOGIST'] as string[]],
   });
 

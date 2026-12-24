@@ -37,6 +37,10 @@ public class AuthService {
   private final PasswordEncoder passwordEncoder;
   private final JwtTokenProvider jwtProvider;
   private final AuditService auditService;
+  private final PasswordPolicy passwordPolicy;
+
+  /** Compared against when there is no account to check, so that a refusal takes as long as a wrong password. */
+  private final String noAccountHash;
 
   @Value("${jwt.access-expiry-minutes:30}")
   private long accessExpiryMinutes;
@@ -49,12 +53,15 @@ public class AuthService {
       RefreshTokenRepository refreshTokenRepo,
       PasswordEncoder passwordEncoder,
       JwtTokenProvider jwtProvider,
-      AuditService auditService) {
+      AuditService auditService,
+      PasswordPolicy passwordPolicy) {
     this.userRepo = userRepo;
     this.refreshTokenRepo = refreshTokenRepo;
     this.passwordEncoder = passwordEncoder;
     this.jwtProvider = jwtProvider;
     this.auditService = auditService;
+    this.passwordPolicy = passwordPolicy;
+    this.noAccountHash = passwordEncoder.encode(UUID.randomUUID().toString());
   }
 
   @Transactional(noRollbackFor = ResponseStatusException.class)
@@ -64,17 +71,19 @@ public class AuthService {
         : userRepo.findByUsernameCaseInsensitive(request.login()).orElse(null);
 
     if (user == null) {
-      passwordEncoder.matches(request.password(), "$2a$12$dummyhashtopreventtimingattack0000000000000");
+      passwordEncoder.matches(request.password(), noAccountHash);
       auditService.log("LOGIN_FAILURE", "FAILURE", null, "auth", null, ipAddress, userAgent);
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS);
     }
 
     if (!user.isActive()) {
+      passwordEncoder.matches(request.password(), noAccountHash);
       auditService.log("LOGIN_FAILURE", "FAILURE", user.getId(), "auth", null, ipAddress, userAgent);
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS);
     }
 
     if (user.isLocked()) {
+      passwordEncoder.matches(request.password(), noAccountHash);
       auditService.log("LOGIN_LOCKED", "FAILURE", user.getId(), "auth", null, ipAddress, userAgent);
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS);
     }
@@ -90,7 +99,8 @@ public class AuthService {
     userRepo.save(user);
 
     List<String> roles = user.getRoles().stream().map(r -> r.getName()).toList();
-    String accessToken  = jwtProvider.generateAccessToken(user.getId(), user.getUsername(), roles);
+    String accessToken  = jwtProvider.generateAccessToken(
+        user.getId(), user.getUsername(), roles, user.isMustChangePassword());
     String refreshToken = jwtProvider.generateRefreshToken(user.getId());
 
     storeRefreshToken(user.getId(), refreshToken);
@@ -132,7 +142,8 @@ public class AuthService {
     }
 
     List<String> roles = user.getRoles().stream().map(r -> r.getName()).toList();
-    String newAccess  = jwtProvider.generateAccessToken(user.getId(), user.getUsername(), roles);
+    String newAccess  = jwtProvider.generateAccessToken(
+        user.getId(), user.getUsername(), roles, user.isMustChangePassword());
     String newRefresh = jwtProvider.generateRefreshToken(user.getId());
 
     storeRefreshToken(user.getId(), newRefresh);
@@ -153,18 +164,32 @@ public class AuthService {
     });
   }
 
-  @Transactional
+  @Transactional(noRollbackFor = ResponseStatusException.class) // keeps the failed-attempt count
   public void changePassword(UUID userId, ChangePasswordRequest request, String ipAddress, String userAgent) {
     User user = userRepo.findById(userId)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
-    if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
-      auditService.log("PASSWORD_CHANGE_FAILURE", "FAILURE", userId, "user", userId.toString(), ipAddress, userAgent);
-      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Current password is incorrect");
+    if (user.isLocked()) {
+      throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts; try again later");
     }
+
+    if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+      // Same lockout as sign-in: a stolen session must not allow unlimited guesses of the password.
+      user.incrementFailedAttempts(MAX_FAILED_ATTEMPTS, LOCK_MINUTES);
+      userRepo.save(user);
+      auditService.log("PASSWORD_CHANGE_FAILURE", "FAILURE", userId, "user", userId.toString(), ipAddress, userAgent);
+      // 400, not 401: the session is fine, and clients answer a 401 by refreshing the token or signing out
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password is incorrect");
+    }
+
+    if (passwordEncoder.matches(request.newPassword(), user.getPasswordHash())) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The new password must differ from the current one");
+    }
+    passwordPolicy.check(request.newPassword());
 
     user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
     user.setMustChangePassword(false);
+    user.resetFailedAttempts();
     userRepo.save(user);
 
     // Invalidate all sessions — the user must log in again with the new password.

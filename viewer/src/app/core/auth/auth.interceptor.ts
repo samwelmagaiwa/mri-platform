@@ -3,9 +3,11 @@ import {
   HttpRequest,
   HttpHandlerFn,
   HttpErrorResponse,
+  HttpEvent,
 } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, switchMap, throwError } from 'rxjs';
+import { Router } from '@angular/router';
+import { catchError, switchMap, tap, throwError } from 'rxjs';
 import { TokenService } from './token.service';
 import { AuthService } from './auth.service';
 
@@ -18,6 +20,17 @@ export const authInterceptor: HttpInterceptorFn = (
 ) => {
   const tokenService = inject(TokenService);
   const authService = inject(AuthService);
+  const router = inject(Router);
+
+  // The server lets an account that still has to change its password do nothing else; take the user there. This
+  // also covers a reloaded page, which no longer remembers the flag from sign-in.
+  const toPasswordScreen = tap<HttpEvent<unknown>>({
+    error: (error: HttpErrorResponse) => {
+      if (error.status === 403 && error.error?.code === 'PASSWORD_CHANGE_REQUIRED') {
+        router.navigate(['/change-password']);
+      }
+    },
+  });
 
   // Skip auth header only for login and refresh to avoid circular loops
   const url = req.url;
@@ -37,6 +50,7 @@ export const authInterceptor: HttpInterceptorFn = (
         return throwError(() => err);
       }),
       switchMap((res) => next(addBearerToken(req, res.accessToken))),
+      toPasswordScreen,
     );
   }
 
@@ -61,6 +75,7 @@ export const authInterceptor: HttpInterceptorFn = (
       }
       return throwError(() => error);
     }),
+    toPasswordScreen,
   );
 };
 
