@@ -47,8 +47,8 @@ public class OrthancSyncService {
     this.studyRepo = studyRepo;
     this.restTemplate = builder
         .basicAuthentication(username, password)
-        .setConnectTimeout(java.time.Duration.ofSeconds(10))
-        .setReadTimeout(java.time.Duration.ofSeconds(30))
+        .connectTimeout(java.time.Duration.ofSeconds(10))
+        .readTimeout(java.time.Duration.ofSeconds(30))
         .build();
   }
 

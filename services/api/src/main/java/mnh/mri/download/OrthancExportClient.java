@@ -41,8 +41,8 @@ public class OrthancExportClient {
     this.baseUrl = baseUrl;
     this.rest = builder
         .basicAuthentication(username, password)
-        .setConnectTimeout(Duration.ofSeconds(15))
-        .setReadTimeout(Duration.ofMinutes(15))   // Orthanc may compress a large study before the first byte
+        .connectTimeout(Duration.ofSeconds(15))
+        .readTimeout(Duration.ofMinutes(15))   // Orthanc may compress a large study before the first byte
         .build();
   }
 

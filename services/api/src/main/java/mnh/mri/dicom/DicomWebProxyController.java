@@ -59,7 +59,7 @@ public class DicomWebProxyController {
     this.orthancDicomWebBase = orthancBaseUrl + "/dicomweb";
     this.restTemplate = builder
         .basicAuthentication(username, password)
-        .setReadTimeout(java.time.Duration.ofSeconds(300))
+        .readTimeout(java.time.Duration.ofSeconds(300))
         .build();
   }
 

@@ -33,8 +33,8 @@ public class FhirService {
     this.fhirBaseUrl = fhirBaseUrl;
     this.configured = fhirBaseUrl != null && !fhirBaseUrl.isBlank();
     this.restTemplate = builder
-        .setConnectTimeout(java.time.Duration.ofSeconds(5))
-        .setReadTimeout(java.time.Duration.ofSeconds(10))
+        .connectTimeout(java.time.Duration.ofSeconds(5))
+        .readTimeout(java.time.Duration.ofSeconds(10))
         .build();
   }
 
