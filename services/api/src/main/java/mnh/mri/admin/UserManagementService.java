@@ -11,6 +11,7 @@ import mnh.mri.admin.dto.UpdateUserRequest;
 import mnh.mri.admin.dto.UserSummaryDto;
 import mnh.mri.audit.AuditService;
 import mnh.mri.auth.AuthService;
+import mnh.mri.auth.PasswordPolicy;
 import mnh.mri.auth.entity.Role;
 import mnh.mri.auth.entity.User;
 import mnh.mri.auth.repository.UserRepository;
@@ -27,6 +28,7 @@ public class UserManagementService {
   private final PasswordEncoder passwordEncoder;
   private final AuditService auditService;
   private final AuthService authService;
+  private final PasswordPolicy passwordPolicy;
 
   @PersistenceContext private EntityManager em;
 
@@ -34,11 +36,13 @@ public class UserManagementService {
       UserRepository userRepo,
       PasswordEncoder passwordEncoder,
       AuditService auditService,
-      AuthService authService) {
+      AuthService authService,
+      PasswordPolicy passwordPolicy) {
     this.userRepo = userRepo;
     this.passwordEncoder = passwordEncoder;
     this.auditService = auditService;
     this.authService = authService;
+    this.passwordPolicy = passwordPolicy;
   }
 
   @Transactional(readOnly = true)
@@ -62,6 +66,7 @@ public class UserManagementService {
     if (userRepo.existsByEmailIgnoreCase(request.email())) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
     }
+    passwordPolicy.check(request.password());
 
     User user = new User();
     user.setUsername(request.username());
