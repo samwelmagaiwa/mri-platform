@@ -62,6 +62,10 @@ jobs:
       JWT_SECRET: ci-only-secret-not-used-in-production-replace-before-deploy
       JWT_EXPIRATION_MS: 1800000
       JWT_REFRESH_EXPIRATION_MS: 604800000
+      # Opts MigrationsOnPostgresTest in: it runs every Flyway migration on the empty database above.
+      MIGRATION_TEST_DB_URL: jdbc:postgresql://localhost:5432/mri_test
+      MIGRATION_TEST_DB_USER: test
+      MIGRATION_TEST_DB_PASSWORD: test
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
