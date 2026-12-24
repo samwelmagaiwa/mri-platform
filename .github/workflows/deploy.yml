@@ -1,7 +1,7 @@
 name: Deploy
 
 # Triggers only after every CI job on the main branch passes.
-# Flow: build images → push to Docker Hub → Watchtower pulls and restarts on the pilot server.
+# Flow: owner approves → build images → push to Docker Hub → Watchtower on the server pulls and restarts.
 on:
   workflow_run:
     workflows: [CI]
@@ -12,31 +12,37 @@ concurrency:
   group: deploy-pilot
   cancel-in-progress: false   # never abort a deploy that is already running
 
+permissions:
+  contents: read
+
 jobs:
 
   # ── Job 1: Build all custom images and push to Docker Hub ────────────────────
   build-and-push:
     name: Build and push images to Docker Hub
     # Only a successful CI run of a push to this repository may reach the server. This workflow holds the Docker Hub
-    # and Watchtower secrets and runs the checked-out code's build, and "branches: [main]" above also matches a pull
+    # credentials and runs the checked-out code's build, and "branches: [main]" above also matches a pull
     # request whose source branch is merely named "main", including one from someone's fork.
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository
+    # The "production" environment requires the repository owner's approval: nothing is built or published to the
+    # server's image tags until someone clicks "Approve" on the run.
+    environment: production
     runs-on: ubuntu-latest
 
     steps:
       - name: Check out the commit that passed CI
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
       - name: Log in to Docker Hub
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_TOKEN }}
@@ -45,7 +51,7 @@ jobs:
       # cache-from/cache-to reuse GHA layer cache so only changed layers rebuild.
       # Unchanged images (e.g. inference) finish in seconds instead of minutes.
       - name: Build and push images (with layer cache)
-        uses: docker/bake-action@v5
+        uses: docker/bake-action@4a9a8d494466d37134e2bfca2d3a8de8fb2681ad # v5
         with:
           files: ./docker-compose.yml
           targets: web,api,ohif,inference
@@ -62,28 +68,9 @@ jobs:
           GRAFANA_ADMIN_PASSWORD: build-placeholder
           WATCHTOWER_TOKEN: build-placeholder
 
-  # ── Job 2: Tell Watchtower on the pilot server to pull the new images ─────────
-  trigger-deploy:
-    name: Trigger Watchtower deployment on pilot server
-    needs: build-and-push
-    runs-on: ubuntu-latest
-
-    steps:
-      # POST to the Watchtower HTTP API exposed through nginx on the pilot server.
-      # Watchtower pulls the new images from Docker Hub and restarts each container.
-      - name: Trigger Watchtower update
-        # Non-fatal: if the HTTP trigger fails Watchtower's 5-min fallback poll catches up.
-        # The step is marked as a warning (not a failure) so the deploy job still succeeds.
-        continue-on-error: true
-        run: |
-          curl --fail --silent --show-error \
-            --request POST \
-            --header "Authorization: Bearer ${{ secrets.WATCHTOWER_TOKEN }}" \
-            "${{ secrets.DEPLOY_SERVER_URL }}/watchtower/v1/update"
-
+      # The server is not called from here: Watchtower on it checks Docker Hub every 5 minutes and updates itself.
       - name: Deployment summary
         run: |
-          echo "Images pushed and Watchtower notified (or will poll within 5 min)"
-          echo "Server : ${{ secrets.DEPLOY_SERVER_URL }}"
+          echo "Images published; the server picks them up within about 5 minutes."
           echo "Commit : ${{ github.event.workflow_run.head_sha }}"
           echo "Time   : $(date -u +%Y-%m-%dT%H:%M:%SZ)"
