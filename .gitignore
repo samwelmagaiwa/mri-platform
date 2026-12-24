@@ -76,3 +76,9 @@ viewer/projects/pacsplus/public/wasm/
 # Playwright e2e output
 desktop/test-results/
 desktop/playwright-report/
+
+# Local debugging material and generated reports: never committed (may hold screenshots, logs, host details)
+/scratch/
+/viewer/coverage/
+# Unused third-party admin template, removed from the repository (it carried another project's API keys)
+/admin-view/
