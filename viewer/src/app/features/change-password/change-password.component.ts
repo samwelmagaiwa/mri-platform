@@ -67,7 +67,8 @@ export class ChangePasswordComponent {
         },
         error: (err) => {
           this.loading.set(false);
-          const msg = err?.error?.message || 'Failed to change password. Please verify current password.';
+          // the API puts its reason (wrong current password, publicly known password, …) in `error`
+          const msg = err?.error?.error || 'Failed to change password. Please verify current password.';
           this.errorMessage.set(msg);
           this.snackBar.open(msg, 'Dismiss', { panelClass: 'snack-error' });
         },

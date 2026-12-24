@@ -17,6 +17,8 @@ export interface AuthResponse {
 export interface SessionUser {
   username: string;
   roles: string[];
+  /** The server allows nothing else until the password has been replaced. */
+  mustChangePassword?: boolean;
 }
 
 const USER_KEY = 'pp.user';
@@ -85,7 +87,21 @@ export class PpAuthService {
     return this.refreshInFlight$;
   }
 
-  logout(reason: 'signed-out' | 'idle' = 'signed-out'): void {
+  /** The server ends every session on a password change, so this signs out: the user returns with the new one. */
+  changePassword(currentPassword: string, newPassword: string): Observable<void> {
+    return this.http
+      .post<void>('/api/v1/auth/change-password', { currentPassword, newPassword })
+      .pipe(tap(() => this.logout('password-changed')));
+  }
+
+  /** The server said this account must change its password first (e.g. the flag was set after sign-in). */
+  requirePasswordChange(): void {
+    const user = this.user();
+    if (user) this.remember({ ...user, mustChangePassword: true });
+    void this.router.navigate(['/change-password']);
+  }
+
+  logout(reason: 'signed-out' | 'idle' | 'password-changed' = 'signed-out'): void {
     const refreshToken = this.refreshToken ?? '';
     // Best effort: revoke server side. Inside Electron the main process substitutes the real token.
     this.http.post('/api/v1/auth/logout', { refreshToken }).subscribe({ error: () => undefined });
@@ -93,7 +109,7 @@ export class PpAuthService {
   }
 
   /** Clears local state and returns to the login screen. */
-  endSession(reason: 'signed-out' | 'expired' | 'idle'): void {
+  endSession(reason: 'signed-out' | 'expired' | 'idle' | 'password-changed'): void {
     this.accessToken = null;
     this.refreshToken = null;
     if (this.devPersist) { sessionStorage.removeItem('pp.dev.at'); sessionStorage.removeItem('pp.dev.rt'); }
@@ -109,7 +125,10 @@ export class PpAuthService {
       sessionStorage.setItem('pp.dev.at', this.accessToken ?? '');
       sessionStorage.setItem('pp.dev.rt', this.refreshToken ?? '');
     }
-    const user: SessionUser = { username: res.username, roles: res.roles };
+    this.remember({ username: res.username, roles: res.roles, mustChangePassword: res.mustChangePassword === true });
+  }
+
+  private remember(user: SessionUser): void {
     this.user.set(user);
     try { localStorage.setItem(USER_KEY, JSON.stringify(user)); } catch { /* storage unavailable */ }
   }
