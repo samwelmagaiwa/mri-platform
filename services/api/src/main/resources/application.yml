@@ -173,8 +173,8 @@ pacs:
 
 # ── HIS (Hospital Information System) integration ────────────────────────────
 his:
-  # stub → StubHisOrderSource (dev default); jeeva → JeevaHisOrderSource (production)
-  source: ${HIS_SOURCE:stub}
+  # noop → no orders (default); jeeva → JeevaHisOrderSource (the hospital's live HIS)
+  source: ${HIS_SOURCE:noop}
   api:
     base-url: ${HIS_API_BASE_URL:}
     username: ${DASHBOARD_API_USERNAME:}
