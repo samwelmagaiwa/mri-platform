@@ -53,7 +53,7 @@ public class ShareLinkResolveController {
     @ApiResponse(responseCode = "410", description = "Link expired or revoked"),
   })
   @PostMapping("/resolve")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN', 'CLINICIAN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'TECHNICIAN', 'CLINICIAN')")
   public ResponseEntity<ResolvedShare> resolve(@Valid @RequestBody ResolveRequest request) {
     UUID userId = (UUID) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
     return ResponseEntity.ok(new ResolvedShare(shareService.resolve(request.token(), userId)));

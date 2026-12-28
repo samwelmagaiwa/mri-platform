@@ -68,7 +68,7 @@ public class ReportController {
     @ApiResponse(responseCode = "409", description = "Report already signed"),
   })
   @PutMapping
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD')")
   public ResponseEntity<ReportDto> saveReport(
       @PathVariable UUID studyId, @RequestBody ReportSaveRequest request) {
     return ResponseEntity.ok(reportService.saveReport(studyId, request, currentUserId()));
@@ -85,7 +85,7 @@ public class ReportController {
     @ApiResponse(responseCode = "409", description = "Already signed"),
   })
   @PostMapping("/sign")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD')")
   public ResponseEntity<ReportDto> signReport(@PathVariable UUID studyId) {
     return ResponseEntity.ok(reportService.signReport(studyId, currentUserId()));
   }
@@ -99,7 +99,7 @@ public class ReportController {
     @ApiResponse(responseCode = "404", description = "No report found"),
   })
   @PostMapping("/addenda")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD')")
   public ResponseEntity<ReportDto> addAddendum(
       @PathVariable UUID studyId, @Valid @RequestBody AddendumRequest request) {
     return ResponseEntity.ok(reportService.addAddendum(studyId, request, currentUserId()));

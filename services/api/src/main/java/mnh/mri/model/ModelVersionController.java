@@ -36,7 +36,7 @@ public class ModelVersionController {
     @ApiResponse(responseCode = "403", description = "Insufficient role"),
   })
   @GetMapping
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD')")
   public ResponseEntity<List<ModelVersionDto>> listAll() {
     return ResponseEntity.ok(service.listAll());
   }

@@ -2,7 +2,8 @@
 
   <!-- ══ Blue toolbar header (cdk-admin template) ═════════════════════════ -->
   <mat-toolbar class="table-header">
-    <button mat-icon-button (click)="back()" matTooltip="Back to the report" aria-label="Back to the report">
+    <button mat-icon-button (click)="back()" [matTooltip]="canEditReport() ? 'Back to the report' : 'Back to the study'"
+            [attr.aria-label]="canEditReport() ? 'Back to the report' : 'Back to the study'">
       <mat-icon>arrow_back</mat-icon>
     </button>
     <mat-icon class="header-icon">auto_awesome</mat-icon>
@@ -22,7 +23,7 @@
       <mat-icon>visibility</mat-icon><span class="btn-label">DICOM Viewer</span>
     </a>
     <button mat-stroked-button class="header-btn" (click)="back()">
-      <mat-icon>description</mat-icon><span class="btn-label">Report</span>
+      <mat-icon>description</mat-icon><span class="btn-label">{{ canEditReport() ? 'Report' : 'Study' }}</span>
     </button>
   </mat-toolbar>
 

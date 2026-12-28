@@ -21,6 +21,8 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { AnalysisService } from '../../core/services/analysis.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { hasAccess } from '../../core/auth/feature-access';
 import { ModelStatus, ModelVersion } from '../../core/models/analysis.model';
 import { AiModelSwitchesComponent } from './ai-model-switches.component';
 import { RegisterModelDialogComponent } from './register-model-dialog.component';
@@ -57,6 +59,10 @@ export class ModelVersionsComponent implements OnInit {
   private readonly service = inject(AnalysisService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
+  private readonly auth = inject(AuthService);
+
+  /** Register, approve, retire and reinstate (API: ModelVersionController). */
+  readonly canManage = computed(() => hasAccess(this.auth.currentUser()?.roles, 'ai_model_management'));
 
   readonly models = signal<ModelVersion[]>([]);
   readonly loading = signal(false);

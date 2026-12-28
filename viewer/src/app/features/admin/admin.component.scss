@@ -211,40 +211,18 @@
   background: #f9fafc;
 }
 
-.perm-actions {
+.perm-note {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 6px 16px;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 16px;
   background: #f0f4fb;
   border-bottom: 1px solid #dde4f0;
-}
-
-.perm-save-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: .8rem;
-  height: 32px;
-  line-height: 32px;
-  padding: 0 14px;
-  border-color: #327ebd;
-  color: #327ebd;
-
-  mat-spinner { display: inline-block; }
-}
-
-// "Saved" flash inside the panel toolbar
-.saved-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: #2e7d32;
   font-size: .82rem;
-  animation: fade-in-out 3s ease forwards;
+  color: #455a64;
 
-  mat-icon { font-size: 18px; width: 18px; height: 18px; color: #66bb6a; }
+  mat-icon { font-size: 18px; width: 18px; height: 18px; flex-shrink: 0; color: #327ebd; }
 }
 
 .perm-scroll {
@@ -308,44 +286,11 @@
   flex-shrink: 0;
 }
 
-// Toggleable permission cell button
-.perm-cell {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  cursor: pointer;
-  transition: background .15s, transform .1s;
-
-  mat-icon {
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
-    color: #cfd8dc;
-    transition: color .15s;
-  }
-
-  &.perm-on mat-icon { color: #2e7d32; }
-
-  &:not(.perm-locked):hover {
-    background: rgba(50, 126, 189, .1);
-    mat-icon { color: #327ebd; }
-    &.perm-on mat-icon { color: #ef5350; }
-  }
-
-  &.perm-locked {
-    cursor: default;
-    mat-icon { color: #2e7d32 !important; }
-  }
+.perm-yes, .perm-no {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
 }
-
-@keyframes fade-in-out {
-  0%   { opacity: 0; }
-  10%  { opacity: 1; }
-  80%  { opacity: 1; }
-  100% { opacity: 0; }
-}
+.perm-yes { color: #2e7d32; }
+.perm-no  { color: #cfd8dc; }

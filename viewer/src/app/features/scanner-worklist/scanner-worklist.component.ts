@@ -10,6 +10,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../core/auth/auth.service';
+import { hasAccess } from '../../core/auth/feature-access';
 import { BookExamDialogComponent } from './book-exam-dialog.component';
 import { CancelExamDialogComponent } from './cancel-exam-dialog.component';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../shared/components/confirm-dialog/confirm-dialog.component';
@@ -40,10 +41,8 @@ export class ScannerWorklistComponent implements OnInit {
   readonly syncing = signal(false);
   readonly scannerHealth = signal<ScannerHealth[]>([]);
   readonly sseStatus = signal<SseStatus>('connecting');
-  readonly canBook = computed(() => {
-    const roles = this.auth.currentUser()?.roles ?? [];
-    return roles.includes('ADMIN') || roles.includes('TECHNICIAN');
-  });
+  /** Book, cancel and push to the scanners (API: ScannerWorklistController). */
+  readonly canBook = computed(() => hasAccess(this.auth.currentUser()?.roles, 'scanner_booking'));
   readonly counts = computed(() => {
     const list = this.entries();
     return {

@@ -40,7 +40,7 @@ public class RegionReviewController {
     @ApiResponse(responseCode = "403", description = "Insufficient role"),
   })
   @PatchMapping("/{regionId}/review")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD')")
   public ResponseEntity<SuggestedRegionDto> review(
       @PathVariable UUID regionId,
       @Valid @RequestBody ReviewRegionRequest request) {

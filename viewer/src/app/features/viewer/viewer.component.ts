@@ -23,6 +23,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { StudyService } from '../../core/services/study.service';
 import { AnalysisService } from '../../core/services/analysis.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { hasAccess } from '../../core/auth/feature-access';
 import { StudyDetail } from '../../core/models/study.model';
 import { AnalysisJob, SuggestedRegion } from '../../core/models/analysis.model';
 import { ScanLoaderComponent } from '../../shared/components/scan-loader/scan-loader.component';
@@ -198,7 +199,8 @@ export class ViewerComponent implements OnInit, OnDestroy {
     const j = this.job();
     // PENDING_REVIEW = earlier AI results exist; re-running (e.g. other models) is allowed.
     const triggerableStatuses = new Set(['RECEIVED', 'ASSIGNED', 'IN_REVIEW', 'PENDING_REVIEW']);
-    return s != null && triggerableStatuses.has(s.status) && (j == null || (!IN_FLIGHT_STATUSES.has(j.status)));
+    return this.auth.canReviewAi()
+      && s != null && triggerableStatuses.has(s.status) && (j == null || (!IN_FLIGHT_STATUSES.has(j.status)));
   });
 
   readonly pendingRegionCount = computed(() =>
@@ -514,7 +516,9 @@ export class ViewerComponent implements OnInit, OnDestroy {
   }
 
   back(): void {
-    this.router.navigate(['/report', this.studyId()]);
+    // The report page admits report authors only; everyone else returns to the worklist, as the button says.
+    const toReport = hasAccess(this.auth.currentUser()?.roles, 'report_editor');
+    this.router.navigate(toReport ? ['/report', this.studyId()] : ['/worklist']);
   }
 
   getRoiStyle(box: [number, number, number, number] | null | undefined): Record<string, string> {

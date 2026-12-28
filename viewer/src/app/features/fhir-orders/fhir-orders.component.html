@@ -45,7 +45,7 @@
               </span>
             </td>
             <td class="col-match" data-label="Match">
-              @if (o.status === 'PENDING') {
+              @if (o.status === 'PENDING' && canMatch()) {
                 <div class="match-row">
                   <mat-form-field appearance="outline" class="match-field">
                     <input matInput [formControl]="matchStudyId" placeholder="Study UUID">

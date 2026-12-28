@@ -45,7 +45,7 @@ public class ScannerWorklistController {
       description = "All worklist entries scheduled on the given day (hospital time zone), any status.")
   @ApiResponses({ @ApiResponse(responseCode = "200", description = "Entries ordered by scheduled time") })
   @GetMapping
-  @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN', 'RADIOLOGIST')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN', 'RADIOLOGIST', 'RADIOLOGY_HOD')")
   public ResponseEntity<List<WorklistEntryDto>> list(
       @Parameter(description = "Day (yyyy-MM-dd); defaults to today")
           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day) {
@@ -124,7 +124,7 @@ public class ScannerWorklistController {
           + "if no scanner nodes are registered or health check has not run yet)")
   })
   @GetMapping("/health")
-  @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN', 'RADIOLOGIST')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN', 'RADIOLOGIST', 'RADIOLOGY_HOD')")
   public ResponseEntity<List<ScannerHealthDto>> health() {
     return ResponseEntity.ok(healthService.map(OrthancHealthService::getAll)
         .orElseGet(java.util.List::of));

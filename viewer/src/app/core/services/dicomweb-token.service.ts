@@ -7,9 +7,6 @@ import {
   IssuedDicomWebToken,
 } from '../models/dicomweb-token.model';
 
-/** Roles allowed to use desktop viewers (mirrors DicomWebTokenService.ALLOWED_ROLES). */
-export const SLICER_ROLES = ['ADMIN', 'RADIOLOGIST'];
-
 /**
  * DICOMweb tokens for 3D Slicer: personal tokens for Slicer's DICOMweb browser,
  * and one-study launch tokens behind the "Open in 3D Slicer" button.

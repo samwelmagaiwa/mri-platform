@@ -1,7 +1,6 @@
 import { Component, inject, signal, OnInit, ChangeDetectionStrategy } from '@angular/core';
 
 import { HttpClient } from '@angular/common/http';
-import { Router } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -9,6 +8,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTableModule } from '@angular/material/table';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatDividerModule } from '@angular/material/divider';
+import { ReportOutputService } from '../../core/services/report-output.service';
 
 interface PatientAccess { id: string; patientId: string; grantedAt: string; }
 interface StudySummary {
@@ -93,8 +93,8 @@ interface StudySummary {
             <th mat-header-cell *matHeaderCellDef></th>
             <td mat-cell *matCellDef="let s">
               @if (s.status === 'REPORTED') {
-                <button mat-stroked-button (click)="viewReport(s.id)">
-                  <mat-icon>description</mat-icon> Report
+                <button mat-stroked-button (click)="downloadReport(s.id)">
+                  <mat-icon>picture_as_pdf</mat-icon> Report PDF
                 </button>
               }
             </td>
@@ -150,7 +150,7 @@ interface StudySummary {
 })
 export class ClinicianPortalComponent implements OnInit {
   private readonly http = inject(HttpClient);
-  private readonly router = inject(Router);
+  private readonly reportOutput = inject(ReportOutputService);
 
   readonly loading = signal(false);
   readonly studiesLoading = signal(false);
@@ -176,8 +176,9 @@ export class ClinicianPortalComponent implements OnInit {
     });
   }
 
-  viewReport(studyId: string): void {
-    this.router.navigate(['/report', studyId]);
+  /** Doctors read the signed report as a PDF: the report editor admits its authors only. */
+  downloadReport(studyId: string): void {
+    this.reportOutput.downloadPdf(studyId);
   }
 
   formatDate(d: string): string {

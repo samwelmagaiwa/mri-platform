@@ -16,7 +16,7 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { UserService } from '../../core/services/user.service';
-import { PermissionsService, FeaturePermission } from '../../core/services/permissions.service';
+import { APP_ROLES, AppRole, Feature, rolesFor } from '../../core/auth/feature-access';
 import { UserSummary } from '../../core/models/user.model';
 import { AddUserDialogComponent } from './add-user-dialog.component';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
@@ -24,41 +24,63 @@ import { EditRolesDialogComponent } from './edit-roles-dialog.component';
 import { SyncResultDialogComponent, SyncResultDialogData } from './sync-result-dialog.component';
 import { PacsImportDialogComponent } from './pacs-import-dialog.component';
 
-/** Display metadata for each feature row in the matrix. */
+/** How each row of the access table is named on screen. */
 interface FeatureMeta {
-  featureKey: string;
   section?: string;
   label: string;
   icon: string;
 }
 
-/** All features in display order — section marks a new group header above this row. */
-export const FEATURES: FeatureMeta[] = [
-  { featureKey: 'statistics_dashboard', section: 'Overview', label: 'Statistics / Dashboard',   icon: 'insights'           },
-  { featureKey: 'platform_monitoring',                        label: 'Platform Monitoring',       icon: 'monitor_heart'      },
-  { featureKey: 'worklist',             section: 'Clinical', label: 'Worklist',                  icon: 'list'               },
-  { featureKey: 'study_viewer',                               label: 'Study Details & DICOM Viewer', icon: 'medical_information' },
-  { featureKey: 'report_editor',                              label: 'Report Editor',             icon: 'edit_note'          },
-  { featureKey: 'critical_results',                           label: 'Critical Results',          icon: 'priority_high'      },
-  { featureKey: 'scanner_worklist',                           label: 'Scanner Worklist',          icon: 'event_note'         },
-  { featureKey: 'intake',                                     label: 'Intake (24 h View)',         icon: 'inbox'              },
-  { featureKey: 'fhir_orders',                                label: 'FHIR Orders',               icon: 'medication'         },
-  { featureKey: 'report_templates',                           label: 'Report Templates',          icon: 'description'        },
-  { featureKey: 'upload_studies',                             label: 'Upload Studies',            icon: 'cloud_upload'       },
-  { featureKey: 'disc_burn',                                  label: 'Disc Burn (CD/DVD)',        icon: 'album'              },
-  { featureKey: 'ai_findings',          section: 'AI & Research', label: 'AI Findings Review',   icon: 'biotech'            },
-  { featureKey: 'ai_models',                                  label: 'AI Model Management',       icon: 'memory'             },
-  { featureKey: 'ai_analytics',                               label: 'AI Analytics',              icon: 'analytics'          },
-  { featureKey: 'research_export',                            label: 'Research Export',           icon: 'science'            },
-  { featureKey: 'slicer_access',                              label: '3D Slicer Access',          icon: 'view_in_ar'         },
-  { featureKey: 'user_management',      section: 'Administration', label: 'User Management',     icon: 'people'             },
-  { featureKey: 'departments',                                label: 'Departments',               icon: 'business'           },
-  { featureKey: 'dicom_nodes',                                label: 'DICOM Nodes',               icon: 'wifi'               },
-  { featureKey: 'audit_log',                                  label: 'Audit Log',                 icon: 'assignment'         },
-];
+/**
+ * Rows in display order; `section` starts a new group above its row. Typed by `Feature`, so a capability added to
+ * `access-matrix.json` does not compile until it has a name here.
+ */
+const FEATURE_META: Record<Feature, FeatureMeta> = {
+  statistics_dashboard:       { section: 'Overview', label: 'Statistics dashboard', icon: 'insights' },
+  platform_monitoring:        { label: 'Platform monitoring', icon: 'monitor_heart' },
 
-export const ALL_ROLES = ['ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'TECHNICIAN', 'CLINICIAN'] as const;
-export type AppRole = typeof ALL_ROLES[number];
+  worklist:                   { section: 'Clinical', label: 'Worklist', icon: 'list' },
+  study_viewer:               { label: 'Study details & DICOM viewer', icon: 'medical_information' },
+  study_triage:               { label: 'Set priority & see corrections', icon: 'low_priority' },
+  study_export:               { label: 'Download & send DICOM images', icon: 'download' },
+  disc_burn:                  { label: 'Burn CD/DVD', icon: 'album' },
+  remote_retrieve:            { label: 'Retrieve from other PACS', icon: 'move_to_inbox' },
+  dicom_annotate:             { label: 'Save measurements & annotations', icon: 'straighten' },
+  report_editor:              { label: 'Write & sign reports', icon: 'edit_note' },
+  report_templates:           { label: 'Use report templates', icon: 'description' },
+  report_template_management: { label: 'Create & edit report templates', icon: 'note_add' },
+  critical_results:           { label: 'Critical results', icon: 'priority_high' },
+  peer_review:                { label: 'Peer review', icon: 'rate_review' },
+  peer_review_oversight:      { label: 'Oversee all peer reviews', icon: 'supervisor_account' },
+  scanner_worklist:           { label: 'Scanner worklist', icon: 'event_note' },
+  scanner_booking:            { label: 'Book scanner exams', icon: 'event_available' },
+  intake:                     { label: 'Intake (24 h view)', icon: 'inbox' },
+  fhir_orders:                { label: 'FHIR orders', icon: 'medication' },
+  fhir_order_management:      { label: 'Create & match orders', icon: 'link' },
+  upload_studies:             { label: 'Upload studies', icon: 'cloud_upload' },
+  study_correction:           { label: 'Correct, merge & split studies', icon: 'build' },
+  pacs_connection:            { label: 'PACS connection status & tests', icon: 'settings_ethernet' },
+  clinician_portal:           { label: 'My Patients portal', icon: 'people_outline' },
+
+  ai_findings:                { section: 'AI & Research', label: 'View AI findings', icon: 'biotech' },
+  ai_review:                  { label: 'Run & review AI', icon: 'fact_check' },
+  ai_models:                  { label: 'AI model registry', icon: 'memory' },
+  ai_model_management:        { label: 'Register & approve AI models', icon: 'verified' },
+  ai_analytics:               { label: 'AI analytics', icon: 'analytics' },
+  research_export:            { label: 'Research export', icon: 'science' },
+  research_export_review:     { label: 'Approve research exports', icon: 'task_alt' },
+  slicer_access:              { label: '3D Slicer', icon: 'view_in_ar' },
+
+  departments:                { section: 'Administration', label: 'Departments', icon: 'business' },
+  audit_log:                  { label: 'Audit log', icon: 'assignment' },
+  user_management:            { label: 'User management', icon: 'people' },
+  study_delete:               { label: 'Delete studies', icon: 'delete_forever' },
+  dicom_nodes:                { label: 'DICOM nodes', icon: 'wifi' },
+  system_settings:            { label: 'System settings', icon: 'settings' },
+};
+
+export const FEATURES = (Object.keys(FEATURE_META) as Feature[])
+  .map((featureKey) => ({ featureKey, ...FEATURE_META[featureKey] }));
 
 const ROLE_LABELS: Record<AppRole, string> = {
   ADMIN: 'Admin', RADIOLOGIST: 'Radiologist', RADIOLOGY_HOD: 'R.HOD',
@@ -96,62 +118,22 @@ type UserSortKey = 'username' | 'email' | 'status' | 'createdAt';
 })
 export class AdminComponent implements OnInit {
   private readonly userService = inject(UserService);
-  private readonly permSvc = inject(PermissionsService);
   private readonly http = inject(HttpClient);
   private readonly fb = inject(FormBuilder);
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
 
-  // ── Permission matrix ──────────────────────────────────────────────────────
+  // ── Role permissions (read-only) ───────────────────────────────────────────
+  // What each role can do is fixed by the server; access changes by giving a user a role.
   readonly features = FEATURES;
-  readonly allRoles = ALL_ROLES;
+  readonly allRoles = APP_ROLES;
   readonly roleLabels = ROLE_LABELS;
-
-  /** Local draft of the matrix — editable by admin; starts from the PermissionsService. */
-  readonly draft = signal<FeaturePermission[]>([]);
   readonly showPermMatrix = signal(false);
-  readonly permDirty = signal(false);
-  readonly permSaving = signal(false);
-  readonly permSaved = signal(false);
 
   togglePermMatrix(): void { this.showPermMatrix.update(v => !v); }
 
-  isAllowed(featureKey: string, role: string): boolean {
-    return this.draft().some((p) => p.featureKey === featureKey && p.role === role && p.allowed);
-  }
-
-  togglePerm(featureKey: string, role: string): void {
-    if (role === 'ADMIN') return; // Admin always has full access
-    this.draft.update((list) => {
-      const existing = list.find((p) => p.featureKey === featureKey && p.role === role);
-      if (existing) {
-        return list.map((p) =>
-          p.featureKey === featureKey && p.role === role ? { ...p, allowed: !p.allowed } : p,
-        );
-      }
-      // Row absent from DB (e.g. new role not yet migrated) — add it as granted
-      return [...list, { featureKey, role, allowed: true }];
-    });
-    this.permDirty.set(true);
-    this.permSaved.set(false);
-  }
-
-  savePermissions(): void {
-    this.permSaving.set(true);
-    this.permSvc.saveAll(this.draft()).subscribe({
-      next: (saved) => {
-        this.draft.set(saved);
-        this.permSaving.set(false);
-        this.permDirty.set(false);
-        this.permSaved.set(true);
-        setTimeout(() => this.permSaved.set(false), 3000);
-        this.snackBar.open('Role permissions saved', 'OK', { panelClass: 'snack-success' });
-      },
-      error: () => {
-        this.permSaving.set(false);
-        this.snackBar.open('Failed to save permissions', 'Dismiss', { panelClass: 'snack-error' });
-      },
-    });
+  isAllowed(featureKey: Feature, role: AppRole): boolean {
+    return rolesFor(featureKey).includes(role);
   }
 
   // ── Users ──────────────────────────────────────────────────────────────────
@@ -213,12 +195,6 @@ export class AdminComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadUsers();
-    this.permSvc.load().subscribe(() => {
-      this.draft.set([...this.permSvc.permissions()]);
-    });
-    if (this.draft().length === 0) {
-      this.draft.set([...this.permSvc.permissions()]);
-    }
   }
 
   loadUsers(): void {

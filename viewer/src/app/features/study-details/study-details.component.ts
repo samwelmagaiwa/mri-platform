@@ -18,6 +18,7 @@ import { DicomWebTokenService } from '../../core/services/dicomweb-token.service
 import { ReportOutputService } from '../../core/services/report-output.service';
 import { MatMenuModule } from '@angular/material/menu';
 import { AuthService } from '../../core/auth/auth.service';
+import { hasAccess } from '../../core/auth/feature-access';
 import { StudyDetail } from '../../core/models/study.model';
 import { AnalysisJob, SuggestedRegion } from '../../core/models/analysis.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
@@ -74,10 +75,12 @@ export class StudyDetailsComponent implements OnInit {
   private readonly auth = inject(AuthService);
 
   private readonly roles = computed(() => this.auth.currentUser()?.roles ?? []);
-  /** Radiologists and admins flag critical results. */
-  readonly canFlagCritical = computed(() => this.roles().includes('ADMIN') || this.roles().includes('RADIOLOGIST'));
-  /** Admins and technicians correct, merge and split studies. */
-  readonly canCorrect = computed(() => this.roles().includes('ADMIN') || this.roles().includes('TECHNICIAN'));
+  // Each control is offered only to the roles the API accepts for it (access-matrix.json).
+  readonly canFlagCritical = computed(() => hasAccess(this.roles(), 'critical_results'));
+  readonly canCorrect = computed(() => hasAccess(this.roles(), 'study_correction'));
+  readonly canEditReport = computed(() => hasAccess(this.roles(), 'report_editor'));
+  readonly canViewAi = computed(() => hasAccess(this.roles(), 'ai_findings'));
+  readonly canReviewAi = inject(AuthService).canReviewAi;
   readonly criticalResults = signal<CriticalResult[]>([]);
   readonly corrections = signal<CorrectionRecord[]>([]);
   readonly dueText = (r: CriticalResult) => dueText(r);
@@ -179,19 +182,21 @@ export class StudyDetailsComponent implements OnInit {
     this.http.get<CriticalResult[]>(`/api/v1/studies/${id}/critical-results`)
       .pipe(catchError(() => of([] as CriticalResult[])), takeUntilDestroyed(this.destroyRef))
       .subscribe(r => this.criticalResults.set(r));
-    if (this.canCorrect() || this.roles().includes('RADIOLOGIST')) {
+    if (hasAccess(this.roles(), 'study_triage')) {
       this.http.get<CorrectionRecord[]>(`/api/v1/studies/${id}/corrections`)
         .pipe(catchError(() => of([] as CorrectionRecord[])), takeUntilDestroyed(this.destroyRef))
         .subscribe(c => this.corrections.set(c));
     }
-    this.analysis.getLatestJob(id).pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef))
-      .subscribe(j => {
-        this.job.set(j);
-        if (j?.status === 'DONE') {
-          this.analysis.getRegions(id, j.id).pipe(catchError(() => of([] as SuggestedRegion[])))
-            .subscribe(r => this.regions.set(r));
-        }
-      });
+    if (this.canViewAi()) {
+      this.analysis.getLatestJob(id).pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef))
+        .subscribe(j => {
+          this.job.set(j);
+          if (j?.status === 'DONE') {
+            this.analysis.getRegions(id, j.id).pipe(catchError(() => of([] as SuggestedRegion[])))
+              .subscribe(r => this.regions.set(r));
+          }
+        });
+    }
   }
 
   // ── Critical results & corrections ─────────────────────────────────────────

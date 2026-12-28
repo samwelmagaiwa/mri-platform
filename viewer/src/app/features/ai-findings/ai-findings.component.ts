@@ -16,6 +16,7 @@ import { StudyService } from '../../core/services/study.service';
 import { AnalysisService } from '../../core/services/analysis.service';
 import { DicomWebTokenService } from '../../core/services/dicomweb-token.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { hasAccess } from '../../core/auth/feature-access';
 import { StudyDetail } from '../../core/models/study.model';
 import { AnalysisJob, RegionReviewStatus, SuggestedRegion } from '../../core/models/analysis.model';
 import { AiGeometry, parseGeometry } from '../report-editor/ai-report-draft';
@@ -81,6 +82,7 @@ export class AiFindingsComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
 
   readonly canReview = this.auth.canReviewAi;
+  readonly canEditReport = computed(() => hasAccess(this.auth.currentUser()?.roles, 'report_editor'));
   readonly canUseSlicer = this.auth.canUseSlicer;
 
   readonly studyId = signal('');
@@ -457,7 +459,7 @@ export class AiFindingsComponent implements OnInit, OnDestroy {
   }
 
   back(): void {
-    this.router.navigate(['/report', this.studyId()]);
+    this.router.navigate([this.canEditReport() ? '/report' : '/study', this.studyId()]);
   }
 }
 

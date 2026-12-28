@@ -43,10 +43,10 @@ class RetiredRolesTest {
   }
 
   @Test
-  void the3dSlicerTokenIsForAdminAndRadiologistOnly() throws Exception {
+  void the3dSlicerTokenIsForTheRolesThatReadImages() throws Exception {
     Field f = DicomWebTokenService.class.getDeclaredField("ALLOWED_ROLES");
     f.setAccessible(true);
-    assertThat((Set<?>) f.get(null)).isEqualTo(Set.of("ADMIN", "RADIOLOGIST"));
+    assertThat((Set<?>) f.get(null)).isEqualTo(Set.of("ADMIN", "RADIOLOGIST", "RADIOLOGY_HOD"));
   }
 
   private static void collect(String where, PreAuthorize rule, List<String> offenders) {

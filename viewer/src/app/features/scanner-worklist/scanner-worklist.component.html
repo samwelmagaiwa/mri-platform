@@ -4,11 +4,11 @@
     <h1 class="header-title">Scanner Worklist</h1>
     <span class="header-count">{{ counts().waiting }} waiting · {{ counts().done }} done</span>
     <span class="spacer"></span>
-    <button mat-icon-button (click)="syncNow()" [disabled]="syncing()" matTooltip="Synchronise with scanners now"
-            aria-label="Synchronise with scanners now">
-      <mat-icon>sync</mat-icon>
-    </button>
     @if (canBook()) {
+      <button mat-icon-button (click)="syncNow()" [disabled]="syncing()" matTooltip="Synchronise with scanners now"
+              aria-label="Synchronise with scanners now">
+        <mat-icon>sync</mat-icon>
+      </button>
       <button mat-stroked-button class="header-btn" (click)="book()">
         <mat-icon>add</mat-icon><span class="btn-label">Book exam</span>
       </button>

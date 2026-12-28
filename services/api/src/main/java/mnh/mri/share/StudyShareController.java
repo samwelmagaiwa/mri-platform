@@ -32,7 +32,7 @@ public class StudyShareController {
     @ApiResponse(responseCode = "404", description = "Study not found"),
   })
   @PostMapping
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'TECHNICIAN')")
   public ResponseEntity<ShareLinkDto> create(@PathVariable UUID studyId) {
     UUID userId = (UUID) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
     return ResponseEntity.status(HttpStatus.CREATED).body(shareService.create(studyId, userId));
@@ -40,14 +40,14 @@ public class StudyShareController {
 
   @Operation(summary = "List share links for a study")
   @GetMapping
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'TECHNICIAN')")
   public ResponseEntity<List<ShareLinkDto>> list(@PathVariable UUID studyId) {
     return ResponseEntity.ok(shareService.listByStudy(studyId));
   }
 
   @Operation(summary = "Revoke a share link")
   @DeleteMapping("/{linkId}")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'TECHNICIAN')")
   public ResponseEntity<Void> revoke(@PathVariable UUID studyId, @PathVariable UUID linkId) {
     UUID userId = (UUID) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
     shareService.revoke(linkId, userId);

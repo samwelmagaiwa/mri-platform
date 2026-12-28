@@ -50,6 +50,7 @@ import { ToolbarSlotService } from '../../core/services/toolbar-slot.service';
 import { HisWorklistItem, HisWorklistPage, StudySummary, StudyPriority, StudyWorklist } from '../../core/models/study.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { AuthService } from '../../core/auth/auth.service';
+import { hasAccess } from '../../core/auth/feature-access';
 import { ReportOutputService } from '../../core/services/report-output.service';
 import { WorklistEventsService } from '../../core/services/worklist-events.service';
 import { BurnDiscDialogComponent, BurnDiscData } from '../disc-burn/burn-disc-dialog.component';
@@ -121,6 +122,8 @@ export class WorklistComponent implements OnInit, AfterViewInit, OnDestroy {
 
   readonly isAdmin = this.authService.isAdmin;
   readonly canDownloadDicom = this.authService.canDownloadDicom;
+  readonly canEditReport = computed(() => hasAccess(this.authService.currentUser()?.roles, 'report_editor'));
+  readonly canSetPriority = computed(() => hasAccess(this.authService.currentUser()?.roles, 'study_triage'));
   private readonly reportOutput = inject(ReportOutputService);
   readonly deletingStudyId = signal<string | null>(null);
   readonly studyToDelete = signal<StudySummary | null>(null);

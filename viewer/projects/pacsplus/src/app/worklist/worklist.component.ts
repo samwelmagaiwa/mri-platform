@@ -25,7 +25,8 @@ import { MessageService } from '../ui/messages.service';
 import { IconComponent } from '../ui/icon.component';
 import { TitlebarComponent } from '../ui/titlebar.component';
 import { MenuItem } from '../ui/menu.model';
-import { ExamCommands, ExamMenuContext, IMPORT_ROLES } from './exam-commands.service';
+import { rolesFor } from '@mri/core/auth/feature-access';
+import { ExamCommands, ExamMenuContext, IMPORT_ROLES, SIGN_ROLES } from './exam-commands.service';
 import { WorklistConfigDialogComponent, WorklistConfigDialogData, WorklistConfigResult } from './worklist-config-dialog.component';
 import { ConfigButton, ConfigFilter, DEFAULT_WORKLIST_CONFIG, dateRange, sameConfig, sanitizeWorklistConfig } from './worklist-config';
 import { ReportAuthoring } from './report-authoring.service';
@@ -231,7 +232,8 @@ export class WorklistComponent implements OnInit {
   private readonly refilter = new Subject<void>();
   private readonly search$ = new Subject<void>();
 
-  readonly canEditReport = computed(() => this.auth.hasRole('ADMIN', 'RADIOLOGIST') && this.report()?.status !== 'SIGNED' && this.focused() !== null && !this.reportFailed());
+  readonly canSign = computed(() => this.auth.hasRole(...SIGN_ROLES));
+  readonly canEditReport = computed(() => this.canSign() && this.report()?.status !== 'SIGNED' && this.focused() !== null && !this.reportFailed());
   readonly visibleTemplates = computed(() => {
     const cat = this.tplCategory();
     const kw = this.tplKeyword().trim().toLowerCase();
@@ -248,10 +250,10 @@ export class WorklistComponent implements OnInit {
       exam: idx >= 0 ? idx + 1 : 0, total: exam, series: f ? 1 : 0, seriesCount: f?.seriesCount ?? 0, image: f ? 1 : 0, imageCount: f?.imageCount ?? 0,
     });
   });
-  readonly canWriteDicom = computed(() => this.auth.hasRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN'));
+  readonly canWriteDicom = computed(() => this.auth.hasRole(...rolesFor('dicom_annotate')));
   readonly canImport = computed(() => this.auth.hasRole(...IMPORT_ROLES));
   /** The roles the server lets search and retrieve from other DICOM servers. */
-  readonly canRetrieve = computed(() => this.auth.hasRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN'));
+  readonly canRetrieve = computed(() => this.auth.hasRole(...rolesFor('remote_retrieve')));
   /** What the user chose in Worklist Configuration (the standard worklist when nothing was chosen). */
   readonly config = computed(() => sanitizeWorklistConfig(this.prefsService.prefs().worklistConfig));
   /** The filters as they are applied: a field hidden in the configuration cannot hold exams back without being seen. */
@@ -988,7 +990,7 @@ export class WorklistComponent implements OnInit {
     // "Clicking on an unread exam moves the cursor to the report input": a plain click only (a range or a pick keeps the grid
     // in hand), and only for those who write reports.
     if (this.config().unreadGoesToReport && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey
-        && this.auth.hasRole('ADMIN', 'RADIOLOGIST') && reportState(row.status) === 'Unread') this.focusReport();
+        && this.canSign() && reportState(row.status) === 'Unread') this.focusReport();
   }
 
   // ── Report panel ───────────────────────────────────────────────────────────
@@ -1103,7 +1105,7 @@ export class WorklistComponent implements OnInit {
 
   async addAddendum(): Promise<void> {
     const f = this.focused();
-    if (!f || this.report()?.status !== 'SIGNED' || !this.auth.hasRole('ADMIN', 'RADIOLOGIST')) return;
+    if (!f || this.report()?.status !== 'SIGNED' || !this.canSign()) return;
     const text = await this.messages.prompt(this.i18n.t('wl.addendumPrompt'), this.i18n.t('wl.addendum'));
     if (!text?.trim()) return;
     try {

@@ -31,11 +31,11 @@ public class StudySendController {
   @ApiResponses({
     @ApiResponse(responseCode = "202", description = "Send job accepted"),
     @ApiResponse(responseCode = "400", description = "The node cannot receive studies (printer)"),
-    @ApiResponse(responseCode = "403", description = "Admin, radiologist or technician only"),
+    @ApiResponse(responseCode = "403", description = "Admin, radiologist, Radiology HOD or technician only"),
     @ApiResponse(responseCode = "404", description = "Study or node not found"),
   })
   @PostMapping
-  @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN', 'RADIOLOGIST')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN', 'RADIOLOGIST', 'RADIOLOGY_HOD')")
   public ResponseEntity<StudySendJobDto> send(
       @PathVariable UUID studyId, @RequestParam String nodeName) {
     UUID userId = (UUID) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
@@ -46,10 +46,10 @@ public class StudySendController {
   @Operation(summary = "List C-STORE jobs for a study")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "Jobs, newest first"),
-    @ApiResponse(responseCode = "403", description = "Admin, radiologist or technician only"),
+    @ApiResponse(responseCode = "403", description = "Admin, radiologist, Radiology HOD or technician only"),
   })
   @GetMapping
-  @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN', 'RADIOLOGIST')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN', 'RADIOLOGIST', 'RADIOLOGY_HOD')")
   public ResponseEntity<List<StudySendJobDto>> list(@PathVariable UUID studyId) {
     return ResponseEntity.ok(sendService.listByStudy(studyId).stream().map(StudySendJobDto::of).toList());
   }

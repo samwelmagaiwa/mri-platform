@@ -11,7 +11,7 @@
       <mat-icon>refresh</mat-icon>
     </button>
     <button mat-stroked-button class="header-btn" [class.btn-active]="showPermMatrix()"
-            (click)="togglePermMatrix()" matTooltip="View and configure role permissions">
+            (click)="togglePermMatrix()" matTooltip="See what each role can do">
       <mat-icon>security</mat-icon>
       <span class="btn-label">Access Rights</span>
     </button>
@@ -34,20 +34,11 @@
   <!-- ── Role Permissions Matrix (collapsed by default) ──────────────────── -->
   @if (showPermMatrix()) {
     <div class="perm-panel">
-      @if (permDirty() || permSaved()) {
-        <div class="perm-actions">
-          @if (permSaved()) {
-            <span class="saved-hint"><mat-icon>check_circle</mat-icon> Saved</span>
-          }
-          @if (permDirty()) {
-            <button mat-stroked-button class="perm-save-btn" (click)="savePermissions()"
-                    [disabled]="permSaving()">
-              @if (permSaving()) { <mat-spinner diameter="14"></mat-spinner> } @else { <mat-icon>save</mat-icon> }
-              {{ permSaving() ? 'Saving…' : 'Save Changes' }}
-            </button>
-          }
-        </div>
-      }
+      <p class="perm-note">
+        <mat-icon>info</mat-icon>
+        <span>This table shows what each role can do. It cannot be edited here: to change someone's access,
+          change the roles they hold.</span>
+      </p>
       <div class="perm-scroll">
         <table class="rtable perm-table">
           <thead>
@@ -74,15 +65,13 @@
                 </td>
                 @for (role of allRoles; track role) {
                   <td class="col-role" [class.col-role-locked]="role === 'ADMIN'">
-                    <button type="button" class="perm-cell"
-                            [class.perm-on]="isAllowed(feat.featureKey, role)"
-                            [class.perm-locked]="role === 'ADMIN'"
-                            [disabled]="role === 'ADMIN'"
-                            (click)="togglePerm(feat.featureKey, role)"
-                            [matTooltip]="role === 'ADMIN' ? 'Admin always has full access' :
-                              (isAllowed(feat.featureKey, role) ? 'Click to revoke' : 'Click to grant')">
-                      <mat-icon>{{ isAllowed(feat.featureKey, role) ? 'check_circle' : 'remove' }}</mat-icon>
-                    </button>
+                    @if (isAllowed(feat.featureKey, role)) {
+                      <mat-icon class="perm-yes" role="img" aria-hidden="false"
+                                [attr.aria-label]="roleLabels[role] + ': allowed'">check_circle</mat-icon>
+                    } @else {
+                      <mat-icon class="perm-no" role="img" aria-hidden="false"
+                                [attr.aria-label]="roleLabels[role] + ': not allowed'">remove</mat-icon>
+                    }
                   </td>
                 }
               </tr>

@@ -15,7 +15,8 @@ import org.springframework.security.core.GrantedAuthority;
 final class StowPolicy {
 
   /** Roles that read exams and may also store reading data; clinicians are read-only. */
-  static final Set<String> WRITE_ROLES = Set.of("ROLE_ADMIN", "ROLE_RADIOLOGIST", "ROLE_TECHNICIAN");
+  static final Set<String> WRITE_ROLES =
+      Set.of("ROLE_ADMIN", "ROLE_RADIOLOGIST", "ROLE_RADIOLOGY_HOD", "ROLE_TECHNICIAN");
 
   /** Largest STOW-RS request accepted from a login session (an SR/KO is a few kilobytes). */
   static final long MAX_BYTES = 64L * 1024 * 1024;
