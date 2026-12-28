@@ -40,15 +40,19 @@ public interface AnalysisJobRepository extends JpaRepository<AnalysisJob, UUID> 
   @Query("DELETE FROM AnalysisJob aj WHERE aj.study.id = :studyId")
   int deleteByStudyId(@Param("studyId") UUID studyId);
 
+  /**
+   * One row per model name, across its versions: name, jobs, accepted jobs, mean turnaround in ms. AVG skips the
+   * NULL of a job that has not completed, and is 0 when none has.
+   */
   @Query(value = """
-      SELECT COALESCE(mv.model_id, 'unknown')                 AS model_name,
+      SELECT COALESCE(mv.name, 'unknown')                     AS model_name,
              COUNT(aj.id)                                      AS total,
              COUNT(aj.id) FILTER (WHERE aj.accepted = true)   AS accepted,
-             COALESCE(AVG(EXTRACT(EPOCH FROM (aj.completed_at - aj.requested_at)) * 1000
-               FILTER (WHERE aj.completed_at IS NOT NULL)), 0) AS avg_turnaround_ms
+             COALESCE(AVG(EXTRACT(EPOCH FROM (aj.completed_at - aj.requested_at)) * 1000), 0)
+                                                               AS avg_turnaround_ms
         FROM analysis_jobs aj
         LEFT JOIN model_versions mv ON mv.id = aj.model_version_id
-       GROUP BY mv.model_id
+       GROUP BY mv.name
       """, nativeQuery = true)
   List<Object[]> analyticsPerModel();
 }
