@@ -27,7 +27,9 @@ services:
 
   # ── Angular frontend — static files served by Nginx ──────────────────────────
   web:
-    image: samwelmagaiwa/mri-platform:web-latest
+    # web, api, ohif and inference run the newest release. MRI_RELEASE in the env file puts all four back on an
+    # earlier one to undo a bad release (docs/runbook.md "Rolling back a release").
+    image: samwelmagaiwa/mri-platform:web-${MRI_RELEASE:-latest}
     build:
       context: ./viewer
       dockerfile: Dockerfile
@@ -41,7 +43,7 @@ services:
 
   # ── Spring Boot API — business logic, auth, orchestration ────────────────────
   api:
-    image: samwelmagaiwa/mri-platform:api-latest
+    image: samwelmagaiwa/mri-platform:api-${MRI_RELEASE:-latest}
     build:
       context: ./services/api
       dockerfile: Dockerfile
@@ -197,7 +199,7 @@ services:
       context: ./infra/ohif
       args:
         NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
-    image: samwelmagaiwa/mri-platform:ohif-latest
+    image: samwelmagaiwa/mri-platform:ohif-${MRI_RELEASE:-latest}
     container_name: mri_ohif
     volumes:
       # Runtime settings, compressed at container start: after editing, docker compose restart ohif
@@ -211,7 +213,7 @@ services:
 
   # ── MONAI inference — Python FastAPI + MONAI + PyTorch (internal only) ────────
   inference:
-    image: samwelmagaiwa/mri-platform:inference-latest
+    image: samwelmagaiwa/mri-platform:inference-${MRI_RELEASE:-latest}
     build:
       context: ./services/inference
       dockerfile: Dockerfile

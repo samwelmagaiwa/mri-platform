@@ -495,3 +495,88 @@ sub-folder so its files cannot clash with `DICOMDIR`, `IMAGES/` or `README.TXT`.
 
 Development only: `BURNER_MODE=simulated` (with `BURNER_SIM_FAIL_STAGE=write` or `verify` to
 see the failure display), or `BURNER_MODE=agent` with an agent started with `-TestDrive`.
+
+## 15. Rolling back a release
+
+Each approved **Deploy** run publishes `web`, `api`, `ohif` and `inference` under two tags:
+`<service>-latest`, which Watchtower installs within minutes, and `<service>-<release>`, which never
+moves. `<release>` is the first 7 characters of the released commit. Watchtower follows the tag a
+container was started from, so it leaves a container on a release tag alone.
+
+### Be ready
+
+1. **Once:** copy the current `docker-compose.yml` to the server. An older one ignores `MRI_RELEASE`.
+   Copying it changes no container. Check that `grep -c 'image:.*MRI_RELEASE' docker-compose.yml`
+   prints `4`.
+2. **Before approving a release that adds files** under `services/api/src/main/resources/db/migration`,
+   back up the database on the server (the file holds patient data):
+   ```bash
+   mkdir -p ~/mri-backups
+   (umask 077; sudo -u postgres /www/server/pgsql/bin/pg_dump -Fc mri_platform > ~/mri-backups/before-<new release>.dump)
+   ```
+3. **Releases made before release tags existed** have none. Their image digests are in their Deploy
+   run log (search for `pushing manifest for`; GitHub deletes old logs, by default after 90 days).
+   Tag them once, for each of the four services, from a computer that can push to Docker Hub:
+   ```bash
+   docker buildx imagetools create --tag samwelmagaiwa/mri-platform:api-<release> samwelmagaiwa/mri-platform@sha256:<api digest>
+   ```
+
+### Roll back
+
+1. **Pick the release to return to:** GitHub → Actions → **Deploy** → the last good run. Its
+   *Deployment summary* step prints the commit.
+2. **If the bad release ran database migrations**, read
+   [the database section](#when-the-bad-release-changed-the-database) first.
+3. **On the server**, stop Watchtower, then add the line `MRI_RELEASE=<release>` to `env/secrets.env`
+   with an editor:
+   ```bash
+   cd /www/wwwroot/mri-platform
+   docker stop mri_watchtower
+   nano env/secrets.env
+   ```
+4. **Switch the four containers.** Use the `--env-file` and `-f` options the stack was started with:
+   ```bash
+   dc="docker compose --env-file env/secrets.env -f docker-compose.yml -f docker-compose.prod.yml"
+   $dc config --images | grep mri-platform    # all four must end in -<release>
+   $dc pull web api ohif inference            # a missing tag stops here; no container has changed
+   $dc up -d --no-deps --no-build web api ohif inference
+   ```
+5. **Check:** `$dc ps` shows `api` healthy after about a minute; sign in and open a study.
+6. `docker start mri_watchtower`. It leaves the four pinned containers alone.
+
+**While `MRI_RELEASE` is set, new releases are not installed.** Once a fixed release's Deploy run has
+succeeded, delete the line and run the `pull` and `up` commands again.
+
+Rolling back images does not restore compose or `infra/` files copied by hand: if the bad release
+needed some, put the previous ones back (keep the `MRI_RELEASE` image lines) and restart what uses them.
+
+### When the bad release changed the database
+
+Rolling back images does **not** undo migrations: Flyway only moves forward. See what ran:
+
+```bash
+sudo -u postgres /www/server/pgsql/bin/psql -d mri_platform -c \
+  "SELECT version, description, installed_on FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 5;"
+```
+
+| The bad release's migrations | What to do |
+|---|---|
+| None | Roll back as above. |
+| Only additions: a new table, a non-unique index, or a column that is optional or has a default | Roll back as above. The older API starts and logs that the schema is *newer than the latest available migration*. |
+| Anything else: drop, rename, type change, new constraint or required column, rewritten data | The older API may not start (`Schema-validation: …` in `docker logs mri_api`) or may fail in use, and changed data stays changed. **Fix forward:** correct the fault in a new commit and approve that release. Restore only if that cannot be done. |
+
+**Restore (last resort).** It **loses everything recorded since the backup**: reports, signatures,
+assignments, settings and audit entries. Images stay in Orthanc, and studies received since are
+listed again within minutes. Without a backup from before the release, do not restore. Run this
+between the `pull` and `up` commands of step 4:
+
+```bash
+docker stop mri_api mri_postgres_exporter
+sudo -u postgres /www/server/pgsql/bin/psql -c "ALTER DATABASE mri_platform RENAME TO mri_platform_bad;"
+sudo -u postgres /www/server/pgsql/bin/pg_restore --create --exit-on-error -d postgres < ~/mri-backups/before-<bad release>.dump
+docker start mri_postgres_exporter
+```
+
+The replaced database is kept as `mri_platform_bad`, so later records can be recovered from it. If
+the rename is refused, something is still connected: stop it and repeat. The next release will run
+the removed migrations again, so make sure it corrects them first.
