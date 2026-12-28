@@ -55,8 +55,8 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
     .prior-row {
       padding: 8px 4px; cursor: pointer; border-radius: 4px;
       &:hover { background: #f5f5f5; }
-      &--current { background: #e8eaf6; }
     }
+    .prior-row--current { background: #e8eaf6; }
     .prior-row__meta { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
     .prior-row__date { color: #546e7a; font-size: .78rem; }
     .prior-row__desc { color: #263238; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }

@@ -270,9 +270,9 @@ import { HisWorklistItem } from '../../core/models/study.model';
   font-size: .76rem;
   background: rgba(255,255,255,.18);
   mat-icon { font-size: 14px; width: 14px; height: 14px; opacity: .85; }
-
-  &--modality { padding: 2px 11px; font-weight: 700; color: #{$indigo-dark}; background: #fff; }
 }
+
+.hod-chip--modality { padding: 2px 11px; font-weight: 700; color: #283593; background: #fff; }
 
 .hod-banner-actions {
   display: flex;
@@ -322,16 +322,17 @@ import { HisWorklistItem } from '../../core/models/study.model';
   color: #fff;
 
   mat-icon { font-size: 28px; width: 28px; height: 28px; opacity: .9; flex: none; }
-  &__value { display: block; font-size: 1.1rem; font-weight: 600; line-height: 1.1; }
-  &__label { display: block; font-size: .72rem; opacity: .85; margin-top: 3px; text-transform: uppercase; letter-spacing: .4px; }
-
-  &--indigo { background: #3f51b5; }
-  &--blue   { background: #327ebd; }
-  &--teal   { background: #00897b; }
-  &--green  { background: #388e3c; }
-  &--orange { background: #f57c00; }
-  &--grey   { background: #78849e; }
 }
+
+.hod-tile__value { display: block; font-size: 1.1rem; font-weight: 600; line-height: 1.1; }
+.hod-tile__label { display: block; font-size: .72rem; opacity: .85; margin-top: 3px; text-transform: uppercase; letter-spacing: .4px; }
+
+.hod-tile--indigo { background: #3f51b5; }
+.hod-tile--blue   { background: #327ebd; }
+.hod-tile--teal   { background: #00897b; }
+.hod-tile--green  { background: #388e3c; }
+.hod-tile--orange { background: #f57c00; }
+.hod-tile--grey   { background: #78849e; }
 
 /* ── Info cards grid ─────────────────────────────────────────────────────── */
 .hod-grid {
