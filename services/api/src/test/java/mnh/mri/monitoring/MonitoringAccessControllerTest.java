@@ -69,7 +69,7 @@ class MonitoringAccessControllerTest {
     when(users.findById(userId)).thenReturn(Optional.of(user("ad min\r\nX-Evil: 1", true, null)));
     ResponseEntity<Void> r = controller.check();
     assertThat(r.getStatusCode().value()).isEqualTo(403);
-    assertThat(r.getHeaders().containsKey(MonitoringAccessController.USER_HEADER)).isFalse();
+    assertThat(r.getHeaders().containsHeader(MonitoringAccessController.USER_HEADER)).isFalse();
   }
 
   @Test
