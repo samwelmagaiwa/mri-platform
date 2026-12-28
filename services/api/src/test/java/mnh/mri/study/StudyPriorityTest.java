@@ -35,6 +35,7 @@ class StudyPriorityTest {
   @Mock mnh.mri.assignment.repository.AssignmentRepository assignmentRepo;
   @Mock mnh.mri.fhir.FhirService fhirService;
   @Mock mnh.mri.webhook.OrthancClient orthancClient;
+  @Mock mnh.mri.mwl.OrderPriorityResolver orderPriority;
 
   StudyService studyService;
 
@@ -43,7 +44,7 @@ class StudyPriorityTest {
   void setUp() {
     studyService = new StudyService(studyRepo, seriesRepo, clinicianAccessRepo, fhirService,
         analysisJobRepo, suggestedRegionRepo, assignmentRepo, reportRepo, orthancClient,
-        worklistSse, notificationService, java.util.Optional.empty());
+        worklistSse, notificationService, orderPriority, java.util.Optional.empty());
   }
 
   @Test
@@ -65,11 +66,9 @@ class StudyPriorityTest {
 
   @Test
   void aStatStudyIsAnnouncedOnlyAfterItIsCommitted() {
-    given(studyRepo.save(any())).willAnswer(inv -> {
-      Study saved = inv.getArgument(0);
-      saved.setPriority(StudyPriority.STAT);
-      return saved;
-    });
+    given(orderPriority.priorityOf(null, "ACC-1")).willReturn(StudyPriority.STAT);
+    given(studyRepo.save(any())).willAnswer(inv -> inv.getArgument(0));
+    given(studyRepo.claimStatNotification(any(), any())).willReturn(1);
 
     TransactionSynchronizationManager.initSynchronization();
     try {

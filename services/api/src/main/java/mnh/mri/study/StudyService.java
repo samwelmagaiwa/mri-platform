@@ -22,6 +22,7 @@ import mnh.mri.series.repository.SeriesRepository;
 import java.util.Optional;
 import mnh.mri.common.AfterCommit;
 import mnh.mri.config.PhiMasker;
+import mnh.mri.mwl.OrderPriorityResolver;
 import mnh.mri.study.dto.StudyCreateDto;
 import mnh.mri.study.dto.StudyDetailDto;
 import mnh.mri.study.dto.StudySummaryDto;
@@ -58,6 +59,7 @@ public class StudyService {
   private final OrthancClient orthancClient;
   private final WorklistSseController worklistSse;
   private final NotificationService notificationService;
+  private final OrderPriorityResolver orderPriority;
   private final Optional<PhiMasker> phiMasker;
 
   @Value("${fhir.cache-ttl-minutes:60}")
@@ -75,6 +77,7 @@ public class StudyService {
       OrthancClient orthancClient,
       WorklistSseController worklistSse,
       NotificationService notificationService,
+      OrderPriorityResolver orderPriority,
       Optional<PhiMasker> phiMasker) {
     this.studyRepo = studyRepo;
     this.seriesRepo = seriesRepo;
@@ -87,6 +90,7 @@ public class StudyService {
     this.orthancClient = orthancClient;
     this.worklistSse = worklistSse;
     this.notificationService = notificationService;
+    this.orderPriority = orderPriority;
     this.phiMasker = phiMasker;
   }
 
@@ -333,17 +337,28 @@ public class StudyService {
     study.setSeriesCount(seriesCount);
     study.setImageCount(imageCount);
     study.setStatus(initialStatus != null ? initialStatus : StudyStatus.RECEIVED);
+    study.setPriority(orderPriority.priorityOf(studyInstanceUid, dto.accessionNumber()));
     Study saved = studyRepo.save(study);
     StudySummaryDto result = StudySummaryDto.from(saved);
     // Broadcast SSE event so connected worklist clients refresh
     worklistSse.broadcast(new WorklistSseController.WorklistEvent("worklist-updated", result));
-    // Notify users if STAT
-    if (saved.getPriority() == StudyPriority.STAT) {
-      var notice = new NotificationService.StatStudyNotice(
-          saved.getPatientId(), saved.getPatientName(), saved.getModality(), saved.getAccessionNumber());
-      AfterCommit.run(() -> notificationService.notifyStatArrived(notice));
-    }
+    announceIfStat(saved);
     return result;
+  }
+
+  /** E-mails the STAT notice after the commit, once per study however often it is called. */
+  private void announceIfStat(Study study) {
+    if (study.getPriority() != StudyPriority.STAT
+        || studyRepo.claimStatNotification(study.getId(), Instant.now()) == 0) {
+      return;
+    }
+    var notice = new NotificationService.StatStudyNotice(
+        study.getPatientId(), study.getPatientName(), study.getModality(), study.getAccessionNumber());
+    UUID studyId = study.getId();
+    AfterCommit.run(() -> {
+      log.info("STAT study id={} arrived; sending the e-mail notice", studyId);
+      notificationService.notifyStatArrived(notice);
+    });
   }
 
   @Transactional
@@ -357,6 +372,8 @@ public class StudyService {
       log.warn("Enrichment: Could not fetch study info from Orthanc for orthancId={}", orthancId);
       return;
     }
+    // Registered before its DICOM identity could be read: only now can it be matched to its order.
+    boolean newlyIdentified = study.getStudyInstanceUid() == null && info.studyInstanceUid() != null;
 
     if (info.patientId() != null) study.setPatientId(info.patientId());
     if (info.patientName() != null) study.setPatientName(info.patientName());
@@ -371,7 +388,15 @@ public class StudyService {
     if (study.getStatus() == StudyStatus.PROCESSING) {
       study.setStatus(StudyStatus.RECEIVED);
     }
+    // A priority someone has already raised by hand is left alone.
+    boolean takesOrderPriority = newlyIdentified && study.getPriority() == StudyPriority.ROUTINE;
+    if (takesOrderPriority) {
+      study.setPriority(orderPriority.priorityOf(study.getStudyInstanceUid(), study.getAccessionNumber()));
+    }
     studyRepo.save(study);
+    if (takesOrderPriority) {
+      announceIfStat(study);
+    }
     syncSeries(study);
     log.info("Enrichment complete for study id={} orthancId={} patient='{}' instances={}",
         study.getId(), orthancId, study.getPatientName(), study.getImageCount());

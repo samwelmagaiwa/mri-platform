@@ -1,17 +1,21 @@
 package mnh.mri.notification;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import mnh.mri.auth.entity.Role;
 import mnh.mri.auth.entity.User;
 import mnh.mri.auth.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -43,7 +47,7 @@ class NotificationServiceTest {
 
     var study = new NotificationService.StatStudyNotice("P-1", "John Doe", "MR", "ACC-1");
 
-    User user = enabledUser("radiologist@mnh.go.tz");
+    User user = withRole(enabledUser("radiologist@mnh.go.tz"), "RADIOLOGIST");
 
     NotificationPreference pref = new NotificationPreference();
     pref.setEmailOnStatArrived(true);
@@ -63,7 +67,7 @@ class NotificationServiceTest {
 
     var study = new NotificationService.StatStudyNotice("P-2", null, "MR", null);
 
-    User user = enabledUser("optout@mnh.go.tz");
+    User user = withRole(enabledUser("optout@mnh.go.tz"), "RADIOLOGIST");
 
     NotificationPreference pref = new NotificationPreference();
     pref.setEmailOnStatArrived(false);
@@ -74,6 +78,29 @@ class NotificationServiceTest {
     service.notifyStatArrived(study);
 
     verify(mailSender, never()).send(any(SimpleMailMessage.class));
+  }
+
+  @Test
+  void notifyStatArrived_goesOnlyToRadiologyStaffAndAdministrators() {
+    given(userRepo.findAll()).willReturn(List.of(
+        withRole(enabledUser("radiologist@example.test"), "RADIOLOGIST"),
+        withRole(enabledUser("hod@example.test"), "RADIOLOGY_HOD"),
+        withRole(enabledUser("admin@example.test"), "ADMIN"),
+        withRole(enabledUser("technician@example.test"), "TECHNICIAN"),
+        withRole(enabledUser("doctor@example.test"), "CLINICIAN"),
+        enabledUser("no-role@example.test")));
+
+    service.notifyStatArrived(new NotificationService.StatStudyNotice("P-4", "John Doe", "MR", "ACC-4"));
+
+    var sent = ArgumentCaptor.forClass(SimpleMailMessage.class);
+    verify(mailSender, times(3)).send(sent.capture());
+    assertThat(sent.getAllValues()).extracting(m -> m.getTo()[0])
+        .containsExactly("radiologist@example.test", "hod@example.test", "admin@example.test");
+  }
+
+  private static User withRole(User user, String role) {
+    user.getRoles().add(new Role(role));
+    return user;
   }
 
   @Test

@@ -38,7 +38,7 @@ class StudyWorklistAccessTest {
         mock(mnh.mri.assignment.repository.AssignmentRepository.class),
         mock(mnh.mri.report.repository.ReportRepository.class), mock(mnh.mri.webhook.OrthancClient.class),
         mock(mnh.mri.worklist.WorklistSseController.class), mock(mnh.mri.notification.NotificationService.class),
-        java.util.Optional.empty());
+        mock(mnh.mri.mwl.OrderPriorityResolver.class), java.util.Optional.empty());
     when(studyRepo.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(new Study())));
     var a = new ClinicianPatientAccess();
     a.setClinicianId(doctor);

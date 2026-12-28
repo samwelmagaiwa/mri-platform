@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -49,6 +50,11 @@ public class Study {
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 10)
   private StudyPriority priority = StudyPriority.ROUTINE;
+
+  /** When the STAT e-mail was queued. Written only by {@code StudyRepository.claimStatNotification}. */
+  @Setter(AccessLevel.NONE)
+  @Column(name = "stat_notified_at", insertable = false, updatable = false)
+  private Instant statNotifiedAt;
 
   @Column(name = "department_id")
   private UUID departmentId;
