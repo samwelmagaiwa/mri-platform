@@ -19,9 +19,8 @@ public class NotificationPreference {
   @Column(name = "user_id", nullable = false)
   private UUID userId;
 
-  @Column(name = "email_on_report_signed", nullable = false)
-  private boolean emailOnReportSigned = true;
-
+  // The table still has email_on_report_signed (V14, defaults to true): unused since that e-mail was removed, and
+  // kept so that a rollback to the previous release still finds it.
   @Column(name = "email_on_stat_arrived", nullable = false)
   private boolean emailOnStatArrived = true;
 

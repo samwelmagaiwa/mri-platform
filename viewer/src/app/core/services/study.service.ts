@@ -240,11 +240,11 @@ export class NotificationPrefService {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/v1/me/notification-preferences';
 
-  get(): Observable<{ emailOnReportSigned: boolean; emailOnStatArrived: boolean }> {
+  get(): Observable<{ emailOnStatArrived: boolean }> {
     return this.http.get<any>(this.base);
   }
 
-  update(req: { emailOnReportSigned: boolean; emailOnStatArrived: boolean }): Observable<unknown> {
+  update(req: { emailOnStatArrived: boolean }): Observable<unknown> {
     return this.http.put(this.base, req);
   }
 }

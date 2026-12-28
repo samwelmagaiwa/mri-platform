@@ -72,7 +72,7 @@ services:
       SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: 2GB
       # Public web address: printed in the QR code on report PDFs (/verify/report/…)
       APP_BASE_URL: ${APP_BASE_URL:-https://localhost}
-      # Email (report notifications, critical results). Empty MAIL_HOST = no email:
+      # Email (STAT study alerts, critical results). Empty MAIL_HOST = no email:
       # critical results then record "NOT notified" and ask the radiologist to phone.
       MAIL_HOST: ${MAIL_HOST:-}
       MAIL_PORT: ${MAIL_PORT:-587}

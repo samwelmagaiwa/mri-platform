@@ -14,3 +14,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and 
 - Nginx reverse proxy with TLS
 - Pre-commit hooks blocking patient data files
 - Git LFS configuration for model weights
+
+### Removed
+- The e-mail sent when a report is signed, and its setting on the Email Notifications screen

@@ -75,24 +75,4 @@ class NotificationServiceTest {
 
     verify(mailSender, never()).send(any(SimpleMailMessage.class));
   }
-
-  @Test
-  void notifyReportSigned_sendsEmailToRecipients() {
-    ReflectionTestUtils.setField(service, "fromAddress", "noreply@mnh.go.tz");
-    ReflectionTestUtils.setField(service, "baseUrl", "http://localhost");
-
-    var report = new NotificationService.ReportSignedNotice(UUID.randomUUID(), "P-3", "Jane Smith", "dr.osei");
-
-    User user = enabledUser("clinician@mnh.go.tz");
-
-    NotificationPreference pref = new NotificationPreference();
-    pref.setEmailOnReportSigned(true);
-
-    given(userRepo.findAll()).willReturn(List.of(user));
-    given(prefRepo.findById(user.getId())).willReturn(Optional.of(pref));
-
-    service.notifyReportSigned(report);
-
-    verify(mailSender).send(any(SimpleMailMessage.class));
-  }
 }
