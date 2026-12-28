@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -17,12 +17,12 @@ import { RecordCallDialogComponent } from './record-call-dialog.component';
 
 /** Critical results awaiting acknowledgement (overdue first), with their communication record. */
 @Component({
-  selector: 'app-critical-results',
-  standalone: true,
-  imports: [DatePipe, RouterLink, MatButtonModule, MatButtonToggleModule, MatIconModule, MatProgressBarModule,
-    MatToolbarModule, MatTooltipModule],
-  templateUrl: './critical-results.component.html',
-  styleUrl: './critical-results.component.scss',
+    selector: 'app-critical-results',
+    imports: [DatePipe, RouterLink, MatButtonModule, MatButtonToggleModule, MatIconModule, MatProgressBarModule,
+        MatToolbarModule, MatTooltipModule],
+    templateUrl: './critical-results.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './critical-results.component.scss'
 })
 export class CriticalResultsComponent implements OnInit {
   private readonly http = inject(HttpClient);

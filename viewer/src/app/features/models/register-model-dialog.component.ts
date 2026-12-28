@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -11,14 +11,13 @@ import { signal } from '@angular/core';
 import { AnalysisService } from '../../core/services/analysis.service';
 
 @Component({
-  selector: 'app-register-model-dialog',
-  standalone: true,
-  imports: [
-    ReactiveFormsModule,
-    MatButtonModule, MatDialogModule, MatFormFieldModule,
-    MatIconModule, MatInputModule, MatProgressSpinnerModule,
-  ],
-  template: `
+    selector: 'app-register-model-dialog',
+    imports: [
+        ReactiveFormsModule,
+        MatButtonModule, MatDialogModule, MatFormFieldModule,
+        MatIconModule, MatInputModule, MatProgressSpinnerModule,
+    ],
+    template: `
     <div class="dlg-header">
       <mat-icon>cloud_upload</mat-icon>
       <h2 mat-dialog-title>Register Model Version</h2>
@@ -56,7 +55,8 @@ import { AnalysisService } from '../../core/services/analysis.service';
       </button>
     </mat-dialog-actions>
   `,
-  styles: [`
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .dlg-header {
       display: flex; align-items: center; gap: 10px;
       padding: 20px 24px 0;
@@ -68,7 +68,7 @@ import { AnalysisService } from '../../core/services/analysis.service';
     .dlg-form { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; }
     .full-width { width: 100%; }
     mat-dialog-actions { padding: 8px 24px 20px !important; gap: 8px; }
-  `],
+  `]
 })
 export class RegisterModelDialogComponent {
   private readonly fb = inject(FormBuilder);

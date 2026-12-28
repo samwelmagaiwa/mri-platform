@@ -1,5 +1,5 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -12,14 +12,16 @@ import { NotificationPrefService } from '../../core/services/study.service';
 interface NotifPrefs { emailOnReportSigned: boolean; emailOnStatArrived: boolean; }
 
 @Component({
-  selector: 'app-notification-prefs',
-  standalone: true,
-  imports: [
-    CommonModule,
-    MatButtonModule, MatCardModule, MatIconModule,
-    MatSlideToggleModule, MatProgressBarModule, MatToolbarModule,
-  ],
-  template: `
+    selector: 'app-notification-prefs',
+    imports: [
+    MatButtonModule,
+    MatCardModule,
+    MatIconModule,
+    MatSlideToggleModule,
+    MatProgressBarModule,
+    MatToolbarModule
+],
+    template: `
     <div class="table-holder">
       <mat-toolbar class="table-header">
         <mat-icon class="header-icon">notifications</mat-icon>
@@ -50,7 +52,8 @@ interface NotifPrefs { emailOnReportSigned: boolean; emailOnStatArrived: boolean
       </div>
     </div>
   `,
-  styles: [`
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     :host { display: block; }
     .table-holder { background: #fff; border: 1px solid #327ebd; margin-bottom: 24px; }
     .table-header {
@@ -72,7 +75,7 @@ interface NotifPrefs { emailOnReportSigned: boolean; emailOnStatArrived: boolean
     }
     .notif-desc strong { font-size: .92rem; color: #263238; font-weight: 600; }
     .notif-desc span   { font-size: .82rem; color: #78909c; }
-  `],
+  `]
 })
 export class NotificationPrefsComponent implements OnInit {
   private readonly svc = inject(NotificationPrefService);

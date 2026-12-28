@@ -1,7 +1,7 @@
 /**
  * Angular dev-server proxy configuration (ESM module format).
  *
- * Uses http-proxy-middleware v3 (bundled with Angular 18 / @angular-devkit).
+ * Read by the Angular dev server.
  * The JS format lets us set socket-level keepAlive and timeout options that
  * the plain JSON format does not support — these are essential for large DICOM
  * uploads that take longer than the default 2-second socket idle timeout.
@@ -22,7 +22,6 @@ const keepAliveAgent = new http.Agent({
   maxSockets: 50,
 });
 
-/** @type {import('@angular-devkit/build-angular').ProxyConfig} */
 export default [
   // ── Spring Boot API (all /api/** routes, including /api/v1/upload) ──────────
   {

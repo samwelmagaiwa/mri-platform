@@ -15,7 +15,7 @@ import { ServerErrors, ServerForm, emptyServer, formOf, toSaveRequest, validateS
   selector: 'pp-dicom-servers-dialog',
   standalone: true,
   imports: [FormsModule, DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <pp-dialog-frame [title]="'ds.title' | t" (closed)="ref.close()">
       <div class="cols">

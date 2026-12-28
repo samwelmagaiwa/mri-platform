@@ -3,11 +3,21 @@
   "compilerOptions": {
     "outDir": "../../out-tsc/pacsplus-spec",
     "types": ["jasmine"],
-    "baseUrl": ".",
     "paths": {
       "@mri/*": ["../../src/app/*"],
       "@desktop/*": ["../../../desktop/src/shared/*"]
     }
   },
-  "include": ["src/**/*.spec.ts", "src/**/*.d.ts"]
+  "include": [
+    "src/**/*.spec.ts",
+    "src/**/*.d.ts"
+  ],
+  "angularCompilerOptions": {
+    "extendedDiagnostics": {
+      "checks": {
+        "nullishCoalescingNotNullable": "suppress",
+        "optionalChainNotNullable": "suppress"
+      }
+    }
+  }
 }

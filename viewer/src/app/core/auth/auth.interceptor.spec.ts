@@ -8,6 +8,7 @@ import {
   HttpErrorResponse,
   provideHttpClient,
   withInterceptors,
+  withXhr
 } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { AuthService, AuthResponse } from './auth.service';
@@ -54,7 +55,7 @@ describe('authInterceptor', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClient(withXhr(), withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         { provide: TokenService, useValue: tokenSvc },
         { provide: AuthService, useValue: authSvc },

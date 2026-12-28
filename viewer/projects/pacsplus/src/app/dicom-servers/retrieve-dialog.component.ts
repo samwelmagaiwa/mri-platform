@@ -21,7 +21,7 @@ const POLL_MS = 2000;
   selector: 'pp-retrieve-dialog',
   standalone: true,
   imports: [FormsModule, DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <pp-dialog-frame [title]="'ret.title' | t" (closed)="close()">
       @if (!loading() && !sources().length) { <div class="warn">{{ 'ret.noServers' | t }}</div> }

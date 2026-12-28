@@ -1,5 +1,5 @@
-import { Component, input, computed } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, input, computed, ChangeDetectionStrategy } from '@angular/core';
+
 import { StudyStatus } from '../../../core/models/study.model';
 
 interface StatusMeta {
@@ -22,10 +22,9 @@ const STATUS_CONFIG: Record<StudyStatus, StatusMeta> = {
 };
 
 @Component({
-  selector: 'app-status-badge',
-  standalone: true,
-  imports: [CommonModule],
-  template: `
+    selector: 'app-status-badge',
+    imports: [],
+    template: `
     <span class="status-badge"
           [style.color]="meta().color"
           [style.background]="meta().bg"
@@ -34,7 +33,8 @@ const STATUS_CONFIG: Record<StudyStatus, StatusMeta> = {
       {{ meta().label }}
     </span>
   `,
-  styles: [`
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .status-badge {
       display: inline-flex;
       align-items: center;
@@ -61,7 +61,7 @@ const STATUS_CONFIG: Record<StudyStatus, StatusMeta> = {
       0%,100% { transform: scale(.9); opacity: .7; }
       50% { transform: scale(1.4); opacity: 1; }
     }
-  `],
+  `]
 })
 export class StatusBadgeComponent {
   readonly status = input.required<StudyStatus>();

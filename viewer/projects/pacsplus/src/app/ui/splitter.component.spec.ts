@@ -1,13 +1,13 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { SplitterComponent } from './splitter.component';
 
 @Component({
-  standalone: true,
-  imports: [SplitterComponent],
-  template: `<div (click)="log.push('parent click')"><pp-splitter [orientation]="orientation" [variant]="variant" label="Resize"
+    imports: [SplitterComponent],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `<div (click)="log.push('parent click')"><pp-splitter [orientation]="orientation" [variant]="variant" label="Resize"
       (dragStart)="log.push('start')" (dragMove)="log.push('move ' + $event)" (dragEnd)="log.push('end')"
-      (nudge)="log.push('nudge ' + $event)" (reset)="log.push('reset')" /></div>`,
+      (nudge)="log.push('nudge ' + $event)" (reset)="log.push('reset')" /></div>`
 })
 class HostComponent {
   orientation: 'vertical' | 'horizontal' = 'vertical';

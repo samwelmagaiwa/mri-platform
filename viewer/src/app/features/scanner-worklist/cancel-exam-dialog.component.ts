@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
@@ -13,11 +13,10 @@ export interface CancelExamDialogData {
 
 /** Collects a mandatory cancellation reason before removing an exam from the scanner worklist. */
 @Component({
-  selector: 'app-cancel-exam-dialog',
-  standalone: true,
-  imports: [ReactiveFormsModule, MatButtonModule, MatDialogModule,
-    MatFormFieldModule, MatIconModule, MatInputModule],
-  template: `
+    selector: 'app-cancel-exam-dialog',
+    imports: [ReactiveFormsModule, MatButtonModule, MatDialogModule,
+        MatFormFieldModule, MatIconModule, MatInputModule],
+    template: `
     <!-- coloured top banner -->
     <div class="banner">
       <div class="banner-icon"><mat-icon>cancel_schedule_send</mat-icon></div>
@@ -59,7 +58,8 @@ export interface CancelExamDialogData {
       </button>
     </mat-dialog-actions>
   `,
-  styles: [`
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     /* ── Banner ─────────────────────────────────────────────────────── */
     .banner {
       display: flex;
@@ -115,7 +115,7 @@ export interface CancelExamDialogData {
       mat-icon { font-size: 18px; width: 18px; height: 18px; }
     }
     .cancel-btn:disabled { background: #bdbdbd !important; }
-  `],
+  `]
 })
 export class CancelExamDialogComponent {
   readonly data = inject<CancelExamDialogData>(MAT_DIALOG_DATA);
