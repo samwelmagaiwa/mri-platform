@@ -51,7 +51,61 @@ class DicomNodeServiceTest {
 
   private static SaveDicomNodeRequest req(String name, DicomNodeType type, Boolean allowFind) {
     return new SaveDicomNodeRequest(name, "SIEMENS_MR1", "10.0.5.30", 104, "Siemens Vida", type,
-        null, null, allowFind, null, null, null);
+        null, null, allowFind, null, null, null, null, null);
+  }
+
+  private static DicomNodeMetadata stored(String name, DicomNodeType type, String location, boolean autoSearch) {
+    DicomNodeMetadata m = new DicomNodeMetadata();
+    m.setName(name);
+    m.setNodeType(type);
+    m.setLocation(location);
+    m.setAutoSearch(autoSearch);
+    return m;
+  }
+
+  @Test
+  void retrieveSourcesAreOnlyRemoteNodesWithoutNetworkDetails() {
+    when(orthanc.listModalities()).thenReturn(List.of("CLV", "MR1", "UNTYPED"));
+    when(metaRepo.findById("CLV")).thenReturn(Optional.of(stored("CLV", DicomNodeType.REMOTE_PACS, "MLG", false)));
+    when(metaRepo.findById("MR1")).thenReturn(Optional.of(stored("MR1", DicomNodeType.SCANNER, "MLG", true)));
+
+    assertThat(service.listRetrieveSources())
+        .containsExactly(new mnh.mri.dicomnode.dto.RetrieveSourceDto("CLV", "MLG", false));
+  }
+
+  @Test
+  void sendDestinationsAreEveryNodeButPrinters() {
+    when(orthanc.listModalities()).thenReturn(List.of("CLV", "MR1", "FILM", "UNTYPED"));
+    when(metaRepo.findById("CLV")).thenReturn(Optional.of(stored("CLV", DicomNodeType.REMOTE_PACS, "MLG", false)));
+    when(metaRepo.findById("MR1")).thenReturn(Optional.of(stored("MR1", DicomNodeType.MRI_SCANNER, null, true)));
+    when(metaRepo.findById("FILM")).thenReturn(Optional.of(stored("FILM", DicomNodeType.PRINTER, "MLG", true)));
+
+    assertThat(service.listSendDestinations()).containsExactly(
+        new mnh.mri.dicomnode.dto.SendDestinationDto("CLV", "MLG"),
+        new mnh.mri.dicomnode.dto.SendDestinationDto("MR1", null),
+        new mnh.mri.dicomnode.dto.SendDestinationDto("UNTYPED", null));
+  }
+
+  @Test
+  void onlyARegisteredNodeThatCanReceiveIsASendTarget() {
+    when(orthanc.listModalities()).thenReturn(List.of("CLV", "FILM"));
+    when(metaRepo.findById("FILM")).thenReturn(Optional.of(stored("FILM", DicomNodeType.PRINTER, null, true)));
+
+    service.requireSendDestination("CLV");
+    assertThatThrownBy(() -> service.requireSendDestination("FILM")).hasMessageContaining("400");
+    for (String name : new String[] {"NOPE", "clv", "", "../tools/reset#", "CLV/../FILM"}) {
+      assertThatThrownBy(() -> service.requireSendDestination(name)).as(name).hasMessageContaining("404");
+    }
+  }
+
+  @Test
+  void aSaveWithoutLocationKeepsItAlsoAcrossARename() {
+    when(metaRepo.findById("OLD")).thenReturn(Optional.of(stored("OLD", DicomNodeType.REMOTE_PACS, "MLG", false)));
+
+    var dto = service.save("OLD", req("NEW", DicomNodeType.REMOTE_PACS, null), admin);
+
+    assertThat(dto.location()).isEqualTo("MLG");
+    assertThat(dto.autoSearch()).isFalse();
   }
 
   @Test

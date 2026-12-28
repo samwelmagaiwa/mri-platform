@@ -34,5 +34,7 @@ public record SaveDicomNodeRequest(
     @Schema(description = "Override: may search the archive (C-FIND)") Boolean allowFind,
     @Schema(description = "Override: may ask for studies to be sent (C-MOVE)") Boolean allowMove,
     @Schema(description = "Override: may pull studies (C-GET)") Boolean allowGet,
-    @Schema(description = "Override: may request Storage Commitment") Boolean allowStorageCommitment
+    @Schema(description = "Override: may request Storage Commitment") Boolean allowStorageCommitment,
+    @Size(max = 64) @Schema(description = "Where the node is, e.g. MLG (null = keep, blank = clear)") String location,
+    @Schema(description = "Include in retrieve searches by default (null = keep)") Boolean autoSearch
 ) {}

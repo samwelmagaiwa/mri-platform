@@ -9,5 +9,7 @@ public record DicomNodeDto(
     int port,
     String manufacturer,
     String nodeType,  // "SCANNER" | "REMOTE_PACS" | "PRINTER" | "WORKSTATION"
-    DicomNodePermissions permissions
+    DicomNodePermissions permissions,
+    String location,
+    boolean autoSearch
 ) {}

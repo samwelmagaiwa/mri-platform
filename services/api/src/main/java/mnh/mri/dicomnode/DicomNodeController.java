@@ -17,7 +17,9 @@ import mnh.mri.dicomnode.dto.EchoResultDto;
 import mnh.mri.dicomnode.dto.RemoteStudyDto;
 import mnh.mri.dicomnode.dto.RemoteStudyQuery;
 import mnh.mri.dicomnode.dto.RetrieveJobDto;
+import mnh.mri.dicomnode.dto.RetrieveSourceDto;
 import mnh.mri.dicomnode.dto.SaveDicomNodeRequest;
+import mnh.mri.dicomnode.dto.SendDestinationDto;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -46,6 +48,32 @@ public class DicomNodeController {
   @PreAuthorize("hasRole('ADMIN')")
   public List<DicomNodeDto> list() {
     return service.listAll();
+  }
+
+  @Operation(summary = "Servers studies can be retrieved from",
+      description = "Remote PACS and workstation nodes: name and location only, so radiologists and "
+          + "technicians can choose one without seeing its network details.")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Retrieve sources"),
+      @ApiResponse(responseCode = "403", description = "Admin, radiologist or technician only"),
+  })
+  @GetMapping("/sources")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN')")
+  public List<RetrieveSourceDto> sources() {
+    return service.listRetrieveSources();
+  }
+
+  @Operation(summary = "Nodes studies can be sent to",
+      description = "Every node except printers: name and location only, so radiologists and technicians "
+          + "can choose a C-STORE destination without seeing its network details or permissions.")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Send destinations"),
+      @ApiResponse(responseCode = "403", description = "Admin, radiologist or technician only"),
+  })
+  @GetMapping("/destinations")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN')")
+  public List<SendDestinationDto> destinations() {
+    return service.listSendDestinations();
   }
 
   @Operation(summary = "Get a single DICOM node by name")
@@ -116,7 +144,7 @@ public class DicomNodeController {
 
   @Operation(summary = "Search a remote PACS for studies (C-FIND)",
       description = "Only for REMOTE_PACS and WORKSTATION nodes. At least one criterion is required; "
-          + "at most 200 results. Each result says whether we already hold the study. Audited.")
+          + "every match is returned. Each result says whether we already hold the study. Audited.")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "Matching studies"),
       @ApiResponse(responseCode = "400", description = "No criteria, invalid criteria, or wrong node type"),
