@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and 
 
 ### Fixed
 - Orders cancelled in the Jeeva HIS are no longer sent to the scanners, and one already there is withdrawn.
+- A Jeeva answer without its `status` or `total` number is read again; since the Spring Boot 4.2 upgrade it was
+  rejected, orders and all.
 
 ### Removed
 - Manual booking on the scanner worklist (the "Book exam" button and `POST /api/v1/scanner-worklist`).
