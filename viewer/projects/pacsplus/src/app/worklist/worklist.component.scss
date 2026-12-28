@@ -106,7 +106,11 @@
 .rep[data-state='Confirmed'], .rep[data-state='REPORTED'], .rep[data-state='VERIFIED'] { color: #9be39b; }
 .rep[data-state='Failed'], .rep[data-state='CANCELLED'] { color: #ff9a96; }
 .gr.focus .rep { color: #101012; font-weight: 600; }
-.empty { position: absolute; top: 44px; left: 0; right: 0; text-align: center; color: #e4e5e8; }
+.empty { position: absolute; top: 44px; left: 0; right: 0; padding: 0 24px; text-align: center; color: #e4e5e8; }
+.empty.problem, .hnote.problem { color: #ff9a96; }
+.ehint { margin-top: 4px; font-size: 11px; color: #c4c5ca; }
+.hnote { padding: 8px 10px; text-align: center; font-size: 11px; color: #e4e5e8; }
+.pp-input.date.bad { outline: 1px solid #ff6b66; }
 
 /* ── Bottom: patient's exams | report | report controls ─────────────────── */
 .bottom { display: flex; gap: 0; margin: 4px 6px 0; flex: 1 1 0; min-height: 60px; min-width: 0; }

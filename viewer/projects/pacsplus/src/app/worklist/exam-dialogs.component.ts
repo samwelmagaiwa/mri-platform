@@ -1,36 +1,41 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { firstValueFrom } from 'rxjs';
-import type { FhirOrder, StudyDetail, StudySummary } from '@mri/core/models/study.model';
+import {
+  EMPTY, Observable, ReplaySubject, catchError, exhaustMap, filter, firstValueFrom, map, of, switchMap, take, takeUntil, timer,
+} from 'rxjs';
+import type { FhirOrder, StudyDetail, StudySendJob, StudySummary } from '@mri/core/models/study.model';
 import { FhirOrderService, StudyService } from '@mri/core/services/study.service';
-import type { DicomNode } from '@mri/features/dicom-nodes/dicom-nodes.component';
+import { DicomServersApi, SendDestination } from '../dicom-servers/dicom-servers.api';
 import { DialogFrameComponent } from '../ui/dialog-frame.component';
+import { allPages } from '../core/all-pages';
+import { apiError } from '../core/api-error';
+import { PpAuthService } from '../core/auth/pp-auth.service';
 import { CorrectionService } from '../core/correction.service';
 import { DicomWebService } from '../core/dicomweb.service';
 import { Tag, str, formatPersonName } from '../core/dicom-json';
 import { displayName, displayDateTime } from './exam.model';
 import { I18nService } from '../core/i18n/i18n.service';
 import { TPipe } from '../core/i18n/t.pipe';
-import type { TranslationKey } from '../core/i18n/en';
 
 export interface ExamDialogData { exam: StudySummary; serverUrl?: string | null }
 
-/** The server's own message when it sent one (backend text, not translated), else the translated fallback. */
-function apiError(e: unknown, i18n: I18nService, fallback: TranslationKey): string {
-  const err = e as HttpErrorResponse;
-  const msg = (err?.error as { error?: string; message?: string } | undefined);
-  return msg?.error ?? msg?.message ?? (err?.status === 403 ? i18n.t('msg.forbidden') : i18n.t(fallback));
-}
-
 // ── Send to DICOM Storage SCP ────────────────────────────────────────────────
+/** How often, and how many times, the send dialog asks how a job went before leaving it to run. */
+const SEND_POLL_MS = 2000;
+const SEND_POLL_LIMIT = 60;
+
+/** `continues`: the job was accepted but had not finished when the dialog stopped asking. */
+type SendState = 'idle' | 'sending' | 'sent' | 'continues' | 'failed';
+
+const isFinished = (job: StudySendJob | undefined): job is StudySendJob & { status: 'DONE' | 'FAILED' } =>
+  job?.status === 'DONE' || job?.status === 'FAILED';
+
 @Component({
-  selector: 'pp-send-scp-dialog',
-  standalone: true,
-  imports: [FormsModule, DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-send-scp-dialog',
+    imports: [FormsModule, DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <pp-dialog-frame [title]="'xd.scpTitle' | t" (closed)="ref.close()">
       <div class="info">{{ name(data.exam) }} – {{ data.exam.description }}</div>
       @if (loading()) { <div>{{ 'xd.scpLoading' | t }}</div> }
@@ -38,57 +43,90 @@ function apiError(e: unknown, i18n: I18nService, fallback: TranslationKey): stri
       @else {
         <label>{{ 'xd.scpDestination' | t }}
           <select class="pp-select wide" [(ngModel)]="node">
-            @for (n of nodes(); track n.name) { <option [value]="n.name">{{ n.name }} ({{ n.aet }} &#64; {{ n.host }}:{{ n.port }})</option> }
+            @for (n of nodes(); track n.name) { <option [value]="n.name">{{ label(n) }}</option> }
           </select>
         </label>
       }
       @if (error()) { <div class="err" role="alert">{{ error() }}</div> }
-      @if (done()) { <div class="ok">{{ 'xd.scpQueued' | t }}</div> }
+      @switch (state()) {
+        @case ('sending') { <div class="status" role="status">{{ 'xd.scpSending' | t }}</div> }
+        @case ('sent') { <div class="status ok" role="status">{{ 'xd.scpSent' | t }}</div> }
+        @case ('continues') { <div class="status warn" role="status">{{ 'xd.scpContinues' | t }}</div> }
+        @case ('failed') { <div class="err" role="alert">{{ 'xd.scpNotDelivered' | t }}</div> }
+      }
       <ng-container footer>
         <button class="pp-btn" (click)="ref.close()">{{ 'common.close' | t }}</button>
-        <button class="pp-btn primary" [disabled]="!node || busy() || done()" (click)="send()">{{ 'common.send' | t }}</button>
+        <button class="pp-btn primary" [disabled]="!node || (state() !== 'idle' && state() !== 'failed')" (click)="send()">{{ 'common.send' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`.info { margin-bottom: 10px; color: var(--pp-text-dim); } label { display: flex; flex-direction: column; gap: 3px; min-width: 380px; } .wide { width: 100%; }
-            .err { color: #ff8e8a; margin-top: 8px; } .ok { color: var(--pp-ok); margin-top: 8px; } .warn { color: var(--pp-warn); }`],
+    styles: [`.info { margin-bottom: 10px; color: var(--pp-text-dim); } label { display: flex; flex-direction: column; gap: 3px; min-width: 380px; } .wide { width: 100%; }
+            .err { color: #ff8e8a; margin-top: 8px; max-width: 380px; } .status { margin-top: 8px; max-width: 380px; } .ok { color: var(--pp-ok); } .warn { color: var(--pp-warn); }`]
 })
-export class SendScpDialogComponent implements OnInit {
+export class SendScpDialogComponent implements OnInit, OnDestroy {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);
   private readonly i18n = inject(I18nService);
   readonly ref = inject<DialogRef<void>>(DialogRef);
-  private readonly http = inject(HttpClient);
+  private readonly servers = inject(DicomServersApi);
+  private readonly auth = inject(PpAuthService);
   private readonly studies = inject(StudyService);
-  readonly nodes = signal<DicomNode[]>([]);
+  readonly nodes = signal<SendDestination[]>([]);
   readonly loading = signal(true);
-  readonly busy = signal(false);
-  readonly done = signal(false);
+  readonly state = signal<SendState>('idle');
   readonly error = signal('');
   node = '';
   readonly name = displayName;
+  /** Replays, so polling that would start after the dialog closed does not start. */
+  private readonly closed = new ReplaySubject<void>(1);
 
   ngOnInit(): void {
-    this.http.get<DicomNode[]>('/api/v1/dicom-nodes').subscribe({
+    this.servers.destinations(this.auth.hasRole('ADMIN')).subscribe({
       next: (n) => { this.nodes.set(n); this.node = n[0]?.name ?? ''; this.loading.set(false); },
       error: (e) => { this.error.set(apiError(e, this.i18n, 'xd.apiFallbackLoad')); this.loading.set(false); },
     });
   }
 
+  label(n: SendDestination): string {
+    const detail = n.address ?? n.location;
+    return detail ? `${n.name} (${detail})` : n.name;
+  }
+
+  ngOnDestroy(): void {
+    this.closed.next();
+  }
+
   send(): void {
-    this.busy.set(true);
-    this.studies.sendStudy(this.data.exam.id, this.node).subscribe({
-      next: () => { this.busy.set(false); this.done.set(true); },
-      error: (e) => { this.busy.set(false); this.error.set(apiError(e, this.i18n, 'xd.scpFail')); },
+    this.state.set('sending');
+    this.error.set('');
+    const studyId = this.data.exam.id;
+    // Closing the dialog ends the polling only: the request that queues the send is left to finish.
+    this.studies.sendStudy(studyId, this.node).pipe(switchMap((job) => this.outcome(studyId, job))).subscribe({
+      next: (job) => this.state.set(job.status === 'DONE' ? 'sent' : 'failed'),
+      error: (e) => { this.state.set('idle'); this.error.set(apiError(e, this.i18n, 'xd.scpFail')); },
+      complete: () => { if (this.state() === 'sending') this.state.set('continues'); },
     });
+  }
+
+  /** The job once it has finished; completes without a value if it is still running when asking stops. */
+  private outcome(studyId: string, queued: StudySendJob): Observable<StudySendJob> {
+    if (isFinished(queued)) return of(queued);
+    return timer(SEND_POLL_MS, SEND_POLL_MS).pipe(
+      takeUntil(this.closed),
+      take(SEND_POLL_LIMIT),
+      // A failed status request says nothing about the send: ask again next time.
+      exhaustMap(() => this.studies.listSendJobs(studyId).pipe(catchError(() => EMPTY))),
+      map((jobs) => jobs.find((job) => job.id === queued.id)),
+      filter(isFinished),
+      take(1),
+    );
   }
 }
 
 // ── Modify Exam (correct the patient on stored images) ───────────────────────
 @Component({
-  selector: 'pp-modify-exam-dialog',
-  standalone: true,
-  imports: [FormsModule, DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-modify-exam-dialog',
+    imports: [FormsModule, DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <pp-dialog-frame [title]="'xd.modifyTitle' | t" (closed)="ref.close(false)">
       <div class="grid">
         <label>{{ 'xd.patientId' | t }}<input class="pp-input" [(ngModel)]="f.patientId" maxlength="64" /></label>
@@ -109,8 +147,8 @@ export class SendScpDialogComponent implements OnInit {
         <button class="pp-btn primary" [disabled]="busy() || !valid()" (click)="apply()">{{ 'common.update' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-width: 460px; } label { display: flex; flex-direction: column; gap: 3px; } .full { grid-column: 1 / -1; }
-            .note { color: var(--pp-text-dim); margin: 10px 0 0; max-width: 460px; } .err { color: #ff8e8a; margin-top: 8px; }`],
+    styles: [`.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-width: 460px; } label { display: flex; flex-direction: column; gap: 3px; } .full { grid-column: 1 / -1; }
+            .note { color: var(--pp-text-dim); margin: 10px 0 0; max-width: 460px; } .err { color: #ff8e8a; margin-top: 8px; }`]
 })
 export class ModifyExamDialogComponent implements OnInit {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);
@@ -157,11 +195,10 @@ export class ModifyExamDialogComponent implements OnInit {
 
 // ── Merge Exam (another exam of the same patient into this one) ──────────────
 @Component({
-  selector: 'pp-merge-exam-dialog',
-  standalone: true,
-  imports: [FormsModule, DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-merge-exam-dialog',
+    imports: [FormsModule, DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <pp-dialog-frame [title]="'xd.mergeTitle' | t" (closed)="ref.close(false)">
       <div class="info">{{ 'xd.mergeInto' | t: { name: name(data.exam), description: data.exam.description ?? '', date: when(data.exam.receivedAt) } }}</div>
       @if (loading()) { <div>{{ 'xd.mergeLoading' | t }}</div> }
@@ -181,8 +218,8 @@ export class ModifyExamDialogComponent implements OnInit {
         <button class="pp-btn primary danger" [disabled]="busy() || !sourceId || reason.trim().length < 10" (click)="merge()">{{ 'xd.mergeBtn' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`label { display: flex; flex-direction: column; gap: 3px; min-width: 460px; margin-top: 8px; } .wide { width: 100%; } .info { color: var(--pp-text-dim); }
-            .note { color: var(--pp-text-dim); max-width: 460px; } .err { color: #ff8e8a; } .warn { color: var(--pp-warn); }`],
+    styles: [`label { display: flex; flex-direction: column; gap: 3px; min-width: 460px; margin-top: 8px; } .wide { width: 100%; } .info { color: var(--pp-text-dim); }
+            .note { color: var(--pp-text-dim); max-width: 460px; } .err { color: #ff8e8a; } .warn { color: var(--pp-warn); }`]
 })
 export class MergeExamDialogComponent implements OnInit {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);
@@ -201,14 +238,14 @@ export class MergeExamDialogComponent implements OnInit {
 
   ngOnInit(): void {
     if (!this.data.exam.patientId) { this.loading.set(false); return; }
-    this.studies.getWorklist({ patientId: this.data.exam.patientId, size: 100 }).subscribe({
-      next: (p) => {
-        this.candidates.set(p.content.filter((s) => s.id !== this.data.exam.id));
+    const patientId = this.data.exam.patientId;
+    allPages((page) => this.studies.getWorklist({ patientId, page, size: 500 }))
+      .then((all) => {
+        this.candidates.set(all.filter((s) => s.id !== this.data.exam.id));
         this.sourceId = this.candidates()[0]?.id ?? '';
         this.loading.set(false);
-      },
-      error: (e) => { this.error.set(apiError(e, this.i18n, 'xd.mergeLoadFail')); this.loading.set(false); },
-    });
+      })
+      .catch((e) => { this.error.set(apiError(e, this.i18n, 'xd.mergeLoadFail')); this.loading.set(false); });
   }
 
   merge(): void {
@@ -222,11 +259,10 @@ export class MergeExamDialogComponent implements OnInit {
 
 // ── Split Exam (series into a new exam) ──────────────────────────────────────
 @Component({
-  selector: 'pp-split-exam-dialog',
-  standalone: true,
-  imports: [FormsModule, DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-split-exam-dialog',
+    imports: [FormsModule, DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <pp-dialog-frame [title]="'xd.splitTitle' | t" (closed)="ref.close(false)">
       <div class="info">{{ name(data.exam) }} – {{ data.exam.description }}</div>
       @if (loading()) { <div>{{ 'xd.splitLoading' | t }}</div> }
@@ -246,9 +282,9 @@ export class MergeExamDialogComponent implements OnInit {
         <button class="pp-btn primary" [disabled]="busy() || !chosen().size || reason.trim().length < 10" (click)="split()">{{ 'xd.splitBtn' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`.list { min-width: 460px; max-height: 260px; overflow: auto; background: var(--pp-bg-input); border: 1px solid #1c1c1e; margin: 8px 0; }
+    styles: [`.list { min-width: 460px; max-height: 260px; overflow: auto; background: var(--pp-bg-input); border: 1px solid #1c1c1e; margin: 8px 0; }
             .row { display: flex; gap: 8px; padding: 3px 6px; align-items: center; } .row:hover { background: var(--pp-bg-hover); } .n { width: 28px; text-align: right; color: var(--pp-text-dim); } .d { flex: 1; } .c { color: var(--pp-text-dim); }
-            .reason { display: flex; flex-direction: column; gap: 3px; } .info { color: var(--pp-text-dim); } .note { color: var(--pp-text-dim); max-width: 460px; } .err { color: #ff8e8a; }`],
+            .reason { display: flex; flex-direction: column; gap: 3px; } .info { color: var(--pp-text-dim); } .note { color: var(--pp-text-dim); max-width: 460px; } .err { color: #ff8e8a; }`]
 })
 export class SplitExamDialogComponent implements OnInit {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);
@@ -286,11 +322,10 @@ export class SplitExamDialogComponent implements OnInit {
 
 // ── Merge Patient (give this exam another patient's identity) ────────────────
 @Component({
-  selector: 'pp-merge-patient-dialog',
-  standalone: true,
-  imports: [FormsModule, DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-merge-patient-dialog',
+    imports: [FormsModule, DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <pp-dialog-frame [title]="'xd.mpTitle' | t" (closed)="ref.close(false)">
       <div class="info">{{ 'xd.mpThisExam' | t: { id: data.exam.patientId ?? '', name: name(data.exam) } }}</div>
       <label>{{ 'xd.mpFind' | t }}
@@ -311,9 +346,9 @@ export class SplitExamDialogComponent implements OnInit {
         <button class="pp-btn primary" [disabled]="busy() || !target() || reason.trim().length < 10" (click)="merge()">{{ 'xd.mergeBtn' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`label { display: flex; flex-direction: column; gap: 3px; min-width: 460px; margin-top: 8px; } .find { display: flex; gap: 6px; } .find .pp-input { flex: 1; } .wide { width: 100%; }
+    styles: [`label { display: flex; flex-direction: column; gap: 3px; min-width: 460px; margin-top: 8px; } .find { display: flex; gap: 6px; } .find .pp-input { flex: 1; } .wide { width: 100%; }
             .list { max-height: 160px; overflow: auto; background: var(--pp-bg-input); border: 1px solid #1c1c1e; margin-top: 6px; } .row { padding: 3px 6px; } .row:hover { background: var(--pp-bg-hover); } .row.sel { background: var(--pp-accent); }
-            .info, .note { color: var(--pp-text-dim); max-width: 460px; } .err { color: #ff8e8a; } .warn { color: var(--pp-warn); margin-top: 6px; }`],
+            .info, .note { color: var(--pp-text-dim); max-width: 460px; } .err { color: #ff8e8a; } .warn { color: var(--pp-warn); margin-top: 6px; }`]
 })
 export class MergePatientDialogComponent {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);
@@ -333,19 +368,19 @@ export class MergePatientDialogComponent {
 
   search(): void {
     if (!this.query.trim()) return;
-    this.studies.getWorklist({ q: this.query.trim(), size: 50 }).subscribe({
-      next: (p) => {
+    const q = this.query.trim();
+    allPages((page) => this.studies.getWorklist({ q, page, size: 500 }))
+      .then((all) => {
         const seen = new Map<string, { id: string; name: string; studyUid: string | null }>();
-        for (const s of p.content) {
+        for (const s of all) {
           if (s.patientId && s.patientId !== this.data.exam.patientId && !seen.has(s.patientId)) {
             seen.set(s.patientId, { id: s.patientId, name: s.patientName ?? '', studyUid: s.studyInstanceUid });
           }
         }
         this.results.set([...seen.values()]);
         this.searched.set(true);
-      },
-      error: (e) => this.error.set(apiError(e, this.i18n, 'xd.mpSearchFail')),
-    });
+      })
+      .catch((e) => this.error.set(apiError(e, this.i18n, 'xd.mpSearchFail')));
   }
 
   merge(): void {
@@ -372,11 +407,10 @@ export class MergePatientDialogComponent {
 
 // ── Refer To (secure share link for the referring clinician) ─────────────────
 @Component({
-  selector: 'pp-refer-dialog',
-  standalone: true,
-  imports: [DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-refer-dialog',
+    imports: [DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <pp-dialog-frame [title]="'xd.referTitle' | t" (closed)="ref.close()">
       <div class="info">{{ name(data.exam) }} – {{ data.exam.description }}</div>
       @if (!link()) { <p>{{ 'xd.referIntro' | t }}</p> }
@@ -391,7 +425,7 @@ export class MergePatientDialogComponent {
         @else { <button class="pp-btn primary" (click)="copy()">{{ copied() ? ('common.copied' | t) : ('common.copy' | t) }}</button> }
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`.wide { width: 440px; } .info, .note { color: var(--pp-text-dim); } p { max-width: 440px; line-height: 1.4; } .err { color: #ff8e8a; }`],
+    styles: [`.wide { width: 440px; } .info, .note { color: var(--pp-text-dim); } p { max-width: 440px; line-height: 1.4; } .err { color: #ff8e8a; }`]
 })
 export class ReferDialogComponent {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);
@@ -426,11 +460,10 @@ export class ReferDialogComponent {
 
 // ── Matching Exam (attach this exam to a pending order) ──────────────────────
 @Component({
-  selector: 'pp-matching-exam-dialog',
-  standalone: true,
-  imports: [DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-matching-exam-dialog',
+    imports: [DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <pp-dialog-frame [title]="'xd.matchTitle' | t" (closed)="ref.close(false)">
       <div class="info">{{ name(data.exam) }} – {{ data.exam.description }}</div>
       @if (loading()) { <div>{{ 'xd.matchLoading' | t }}</div> }
@@ -450,8 +483,8 @@ export class ReferDialogComponent {
         <button class="pp-btn primary" [disabled]="!picked() || busy()" (click)="match()">{{ 'xd.matchBtn' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`.list { min-width: 480px; max-height: 220px; overflow: auto; background: var(--pp-bg-input); border: 1px solid #1c1c1e; margin-top: 8px; } .row { padding: 3px 6px; } .row:hover { background: var(--pp-bg-hover); } .row.sel { background: var(--pp-accent); }
-            .info { color: var(--pp-text-dim); } .err { color: #ff8e8a; margin-top: 6px; } .warn { color: var(--pp-warn); margin-top: 6px; }`],
+    styles: [`.list { min-width: 480px; max-height: 220px; overflow: auto; background: var(--pp-bg-input); border: 1px solid #1c1c1e; margin-top: 8px; } .row { padding: 3px 6px; } .row:hover { background: var(--pp-bg-hover); } .row.sel { background: var(--pp-accent); }
+            .info { color: var(--pp-text-dim); } .err { color: #ff8e8a; margin-top: 6px; } .warn { color: var(--pp-warn); margin-top: 6px; }`]
 })
 export class MatchingExamDialogComponent implements OnInit {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);

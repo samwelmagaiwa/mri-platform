@@ -1,7 +1,5 @@
 package mnh.mri.study.correction;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,6 +28,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Changes to the identity of stored images: correct the patient on a study, merge two
@@ -55,11 +55,11 @@ public class StudyCorrectionService {
   private final OrthancClient orthanc;
   private final StudyCorrectionRepository corrections;
   private final AuditService audit;
-  private final ObjectMapper json;
+  private final JsonMapper json;
 
   public StudyCorrectionService(StudyRepository studyRepo, SeriesRepository seriesRepo,
       ReportRepository reportRepo, StudyService studyService, StudyIngestionService ingestion,
-      OrthancClient orthanc, StudyCorrectionRepository corrections, AuditService audit, ObjectMapper json) {
+      OrthancClient orthanc, StudyCorrectionRepository corrections, AuditService audit, JsonMapper json) {
     this.studyRepo = studyRepo;
     this.seriesRepo = seriesRepo;
     this.reportRepo = reportRepo;
@@ -275,7 +275,7 @@ public class StudyCorrectionService {
   private String toJson(Map<String, ?> m) {
     try {
       return json.writeValueAsString(m);
-    } catch (JsonProcessingException e) {
+    } catch (JacksonException e) {
       return "{}";
     }
   }

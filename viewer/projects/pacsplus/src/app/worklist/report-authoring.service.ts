@@ -28,12 +28,16 @@ export class ReportAuthoring {
   private readonly store = inject(ReadingStore);
 
   readonly phrases = signal<ReportPhrase[]>([]);
+  /** The phrases could not be read, which is not the same as having none. */
+  readonly phrasesFailed = signal(false);
 
   async loadPhrases(): Promise<void> {
     try {
       this.phrases.set(await firstValueFrom(this.phraseApi.list()));
+      this.phrasesFailed.set(false);
     } catch {
       this.phrases.set([]); // macros are a convenience: reporting works without them
+      this.phrasesFailed.set(true);
     }
   }
 

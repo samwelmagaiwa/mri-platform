@@ -1,50 +1,47 @@
 package mnh.mri.send;
 
-import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import mnh.mri.audit.AuditService;
 import mnh.mri.auth.repository.UserRepository;
 import mnh.mri.dicomnode.DicomNodeService;
 import mnh.mri.study.repository.StudyRepository;
-import mnh.mri.webhook.OrthancClient;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class StudySendService {
 
-  private static final Logger log = LoggerFactory.getLogger(StudySendService.class);
-
   private final StudySendJobRepository jobRepo;
   private final StudyRepository studyRepo;
   private final UserRepository userRepo;
   private final DicomNodeService nodeService;
-  private final OrthancClient orthancClient;
+  private final StudySendWorker worker;
   private final AuditService auditService;
 
   public StudySendService(StudySendJobRepository jobRepo, StudyRepository studyRepo,
       UserRepository userRepo, DicomNodeService nodeService,
-      OrthancClient orthancClient, AuditService auditService) {
+      StudySendWorker worker, AuditService auditService) {
     this.jobRepo = jobRepo;
     this.studyRepo = studyRepo;
     this.userRepo = userRepo;
     this.nodeService = nodeService;
-    this.orthancClient = orthancClient;
+    this.worker = worker;
     this.auditService = auditService;
   }
 
   @Transactional
   public StudySendJob enqueue(UUID studyId, String nodeName, UUID requestingUserId) {
     var study = studyRepo.findById(studyId)
+        // A study in the recycle bin must not leave the hospital's PACS.
+        .filter(s -> s.getDeletedAt() == null)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Study not found"));
-    // Validate that the DICOM node exists in Orthanc
-    nodeService.get(nodeName);
+    nodeService.requireSendDestination(nodeName);
 
     StudySendJob job = new StudySendJob();
     job.setStudy(study);
@@ -53,9 +50,9 @@ public class StudySendService {
     job = jobRepo.save(job);
 
     auditService.log("STUDY_SEND_QUEUED", "SUCCESS", requestingUserId,
-        "STUDY", studyId.toString(), null, null);
+        "STUDY", studyId.toString(), null, null, Map.of("node", nodeName));
 
-    executeSend(job.getId());
+    startAfterCommit(job.getId());
     return job;
   }
 
@@ -64,24 +61,13 @@ public class StudySendService {
     return jobRepo.findByStudyIdOrderByCreatedAtDesc(studyId);
   }
 
-  @Async
-  protected void executeSend(UUID jobId) {
-    StudySendJob job = jobRepo.findById(jobId).orElse(null);
-    if (job == null) return;
-    job.setStatus(StudySendJob.Status.IN_PROGRESS);
-    jobRepo.save(job);
-    try {
-      String orthancId = job.getStudy().getOrthancId();
-      orthancClient.sendStudyToModality(orthancId, job.getNodeName());
-      job.setStatus(StudySendJob.Status.DONE);
-      job.setCompletedAt(Instant.now());
-      log.info("C-STORE sent study={} to node={}", orthancId, job.getNodeName());
-    } catch (Exception e) {
-      job.setStatus(StudySendJob.Status.FAILED);
-      job.setErrorMessage(e.getMessage());
-      job.setCompletedAt(Instant.now());
-      log.warn("C-STORE failed study={} node={}: {}", job.getStudy().getOrthancId(), job.getNodeName(), e.getMessage());
-    }
-    jobRepo.save(job);
+  private void startAfterCommit(UUID jobId) {
+    // The worker reads the row on its own thread: hand it over only once the job is committed.
+    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+      @Override
+      public void afterCommit() {
+        worker.submit(jobId);
+      }
+    });
   }
 }

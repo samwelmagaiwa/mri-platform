@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
@@ -11,11 +11,10 @@ import { CriticalResult } from './critical-results.models';
 
 /** Document a phone / in-person handover. Read-back by the clinician is required. */
 @Component({
-  selector: 'app-record-call-dialog',
-  standalone: true,
-  imports: [ReactiveFormsModule, MatButtonModule, MatCheckboxModule, MatDialogModule, MatFormFieldModule,
-    MatIconModule, MatInputModule],
-  template: `
+    selector: 'app-record-call-dialog',
+    imports: [ReactiveFormsModule, MatButtonModule, MatCheckboxModule, MatDialogModule, MatFormFieldModule,
+        MatIconModule, MatInputModule],
+    template: `
     <h2 mat-dialog-title>Record direct communication</h2>
     <mat-dialog-content>
       <p class="finding"><strong>{{ data.severity }}</strong> — {{ data.finding }}</p>
@@ -40,12 +39,13 @@ import { CriticalResult } from './critical-results.models';
       </button>
     </mat-dialog-actions>
   `,
-  styles: [`
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     mat-dialog-content { width: min(520px, 100%); }
     .finding { background: #fff3e0; padding: 10px 12px; border-radius: 4px; margin: 0 0 12px; }
     .form { display: flex; flex-direction: column; gap: 8px; }
     .err { color: #c62828; background: #ffebee; padding: 8px 10px; border-radius: 4px; }
-  `],
+  `]
 })
 export class RecordCallDialogComponent {
   private readonly http = inject(HttpClient);

@@ -4,11 +4,10 @@ import { MenuItem } from './menu.model';
 
 /** One column of menu entries; entries with children open a flyout on hover. */
 @Component({
-  selector: 'pp-menu-panel',
-  standalone: true,
-  imports: [IconComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'pp-menu-panel',
+    imports: [IconComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="panel" role="menu" (contextmenu)="$event.preventDefault()">
       @for (item of items(); track $index) {
         @if (item.separator) {
@@ -32,7 +31,7 @@ import { MenuItem } from './menu.model';
         }
       }
     </div>`,
-  styles: [`
+    styles: [`
     :host { display: block; }
     .panel { background: var(--pp-bg-menu); border: 1px solid #000; box-shadow: 0 4px 14px rgba(0,0,0,.6);
              padding: 2px 0; min-width: 190px; color: var(--pp-text); }
@@ -47,7 +46,7 @@ import { MenuItem } from './menu.model';
     .arrow { width: 14px; font-size: 10px; display: inline-flex; justify-content: flex-end; }
     .sep { height: 1px; background: #4a4b4f; margin: 3px 6px; }
     .flyout { position: absolute; left: 100%; top: -3px; z-index: 5; }
-  `],
+  `]
 })
 export class MenuPanelComponent {
   readonly items = input.required<MenuItem[]>();

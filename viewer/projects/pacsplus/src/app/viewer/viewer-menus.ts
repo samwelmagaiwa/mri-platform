@@ -257,6 +257,7 @@ export function buildMenus(c: ViewerCommands, e: ViewerEngine, prefsSvc: PrefsSe
 
   const optionMenu = (): MenuItem[] => [
     item('m.prefs', 'opt.prefs'),
+    ...(c.canManageServers() ? [item('m.servers', 'opt.servers')] : []),
     item('m.conference', 'opt.conference'),
     item('m.toolbarCfg', 'opt.toolbar'),
     SEP,

@@ -1,12 +1,12 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { I18nError, I18nService } from './i18n.service';
 import { TPipe } from './t.pipe';
 
 @Component({
-  standalone: true,
-  imports: [TPipe],
-  template: `<p id="a">{{ 'common.cancel' | t }}</p><p id="b">{{ 'xd.mpThisExam' | t: { id: id, name: name } }}</p>`,
+    imports: [TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `<p id="a">{{ 'common.cancel' | t }}</p><p id="b">{{ 'xd.mpThisExam' | t: { id: id, name: name } }}</p>`
 })
 class HostComponent {
   id = '1';

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -54,12 +54,12 @@ interface InfoRow {
  * (Moved out of the report page so the report editor can use the full width.)
  */
 @Component({
-  selector: 'app-study-details',
-  standalone: true,
-  imports: [CommonModule, RouterLink, MatIconModule, MatButtonModule, MatToolbarModule,
-            MatTooltipModule, MatProgressBarModule, MatMenuModule, StatusBadgeComponent],
-  templateUrl: './study-details.component.html',
-  styleUrl: './study-details.component.scss',
+    selector: 'app-study-details',
+    imports: [CommonModule, RouterLink, MatIconModule, MatButtonModule, MatToolbarModule,
+        MatTooltipModule, MatProgressBarModule, MatMenuModule, StatusBadgeComponent],
+    templateUrl: './study-details.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './study-details.component.scss'
 })
 export class StudyDetailsComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);

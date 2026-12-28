@@ -8,7 +8,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.util.List;
@@ -34,6 +33,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.json.JsonMapper;
 
 /** The analysis REST controllers and the job/region lookups behind them. */
 class AnalysisEndpointsTest {
@@ -66,19 +66,22 @@ class AnalysisEndpointsTest {
   @Test
   void analyticsTotalsAndAveragesPerModel() {
     AnalysisJobRepository repo = mock(AnalysisJobRepository.class);
+    // Columns: model, jobs, accepted jobs, mean turnaround in ms, completed jobs, fully reviewed jobs.
     when(repo.analyticsPerModel()).thenReturn(List.of(
-        new Object[] {"lung", 10L, 7L, 2000.0},
-        new Object[] {"brain", 4, 1, new BigDecimal("4000")}));
+        new Object[] {"lung", 10L, 7L, 2000.0, 9L, 8L},
+        new Object[] {"brain", 4, 1, new BigDecimal("4000"), 1, 2},
+        new Object[] {"new-model", 2L, 0L, BigDecimal.ZERO, 0L, 0L}));
 
     Map<String, Object> r = new AnalyticsController(repo).analytics();
 
-    assertThat(r).containsEntry("overallTotal", 14L).containsEntry("overallAccepted", 8L)
-        .containsEntry("avgTurnaroundMs", 3000.0);
+    // Over the 10 completed jobs, (9 × 2000 + 1 × 4000) / 10; the model with none does not pull it down.
+    assertThat(r).containsEntry("overallTotal", 16L).containsEntry("overallReviewed", 10L)
+        .containsEntry("overallAccepted", 8L).containsEntry("avgTurnaroundMs", 2200.0);
     @SuppressWarnings("unchecked")
     List<Map<String, Object>> byModel = (List<Map<String, Object>>) r.get("byModel");
-    assertThat(byModel).hasSize(2);
-    assertThat(byModel.get(1)).containsEntry("model", "brain").containsEntry("total", 4L)
-        .containsEntry("accepted", 1L).containsEntry("avgTurnaroundMs", 4000.0);
+    assertThat(byModel).hasSize(3);
+    assertThat(byModel.get(1)).containsOnly(Map.entry("model", "brain"), Map.entry("total", 4L),
+        Map.entry("reviewed", 2L), Map.entry("accepted", 1L), Map.entry("avgTurnaroundMs", 4000.0));
   }
 
   @Test
@@ -87,7 +90,8 @@ class AnalysisEndpointsTest {
     when(repo.analyticsPerModel()).thenReturn(List.of());
 
     assertThat(new AnalyticsController(repo).analytics())
-        .containsEntry("overallTotal", 0L).containsEntry("avgTurnaroundMs", 0.0);
+        .containsEntry("overallTotal", 0L).containsEntry("overallReviewed", 0L)
+        .containsEntry("avgTurnaroundMs", 0.0);
   }
 
   @Test
@@ -121,7 +125,7 @@ class AnalysisEndpointsTest {
     jobRepo = mock(AnalysisJobRepository.class);
     regionRepo = mock(SuggestedRegionRepository.class);
     return new AnalysisJobService(jobRepo, regionRepo, mock(StudyRepository.class), mock(ModelVersionService.class),
-        mock(InferenceClient.class), new ObjectMapper(), mock(AiModelService.class),
+        mock(InferenceClient.class), new JsonMapper(), mock(AiModelService.class),
         TransactionOperations.withoutTransaction(), new SimpleMeterRegistry(), mnh.mri.settings.SystemSettings.defaults());
   }
 

@@ -9,11 +9,10 @@ import { TPipe } from '../core/i18n/t.pipe';
  * bottom-right corner resizes it, so a popup can be pushed aside to see the image or report behind it.
  */
 @Component({
-  selector: 'pp-dialog-frame',
-  standalone: true,
-  imports: [IconComponent, TPipe, CdkDrag, CdkDragHandle],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'pp-dialog-frame',
+    imports: [IconComponent, TPipe, CdkDrag, CdkDragHandle],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div #frame class="frame" role="dialog" aria-modal="true" [attr.aria-label]="title()"
          cdkDrag cdkDragRootElement=".cdk-overlay-pane" cdkDragBoundary=".cdk-global-overlay-wrapper">
       <div class="title" cdkDragHandle [title]="'dlg.moveHint' | t" (dblclick)="recentre()">
@@ -23,7 +22,7 @@ import { TPipe } from '../core/i18n/t.pipe';
       <div class="body"><ng-content /></div>
       <div class="footer"><ng-content select="[footer]" /></div>
     </div>`,
-  styles: [`
+    styles: [`
     .frame { background: #3c3d41; border: 1px solid #000; box-shadow: 0 8px 30px rgba(0,0,0,.7); color: var(--pp-text); min-width: 280px;
              display: flex; flex-direction: column; resize: both; overflow: hidden; max-width: 100vw; max-height: 100vh; }
     .title { display: flex; align-items: center; justify-content: center; position: relative; height: 22px;
@@ -34,7 +33,7 @@ import { TPipe } from '../core/i18n/t.pipe';
     .body { padding: 12px 14px; flex: 1 1 auto; min-height: 0; overflow: auto; }
     .footer { flex: none; display: flex; justify-content: flex-end; gap: 8px; padding: 0 14px 12px; }
     .footer:empty { display: none; }
-  `],
+  `]
 })
 export class DialogFrameComponent {
   readonly title = input.required<string>();

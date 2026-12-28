@@ -13,6 +13,8 @@ export interface WorklistConfigDialogData {
   config: WorklistConfig;
   /** The import button only exists for those who may import, so it is not offered to the rest. */
   canImport: boolean;
+  /** Likewise for retrieving from another server. */
+  canRetrieve: boolean;
   /** Opens the dialog that chooses the columns of a list. */
   chooseColumns: (list: 'exams' | 'orders') => void;
 }
@@ -22,7 +24,7 @@ export type WorklistConfigResult = WorklistConfig | undefined;
 
 const BUTTON_LABEL: Record<ConfigButton, TranslationKey> = {
   open: 'cm.open', compare: 'cm.openCompare', report: 'cm.report', print: 'cm.reportPrint', scp: 'cm.sendScp', folder: 'cm.sendFolder',
-  import: 'cm.import', modify: 'cm.modify', merge: 'cm.mergeExam', split: 'cm.splitExam', refer: 'cm.refer', help: 'cm.help',
+  import: 'cm.import', retrieve: 'ret.title', modify: 'cm.modify', merge: 'cm.mergeExam', split: 'cm.splitExam', refer: 'cm.refer', help: 'cm.help',
 };
 const FILTER_LABEL: Record<ConfigFilter, TranslationKey> = {
   patientId: 'wl.colPatientId', patientName: 'wl.colPatientName', modality: 'wl.colModality', studyDesc: 'wl.colStudyDesc',
@@ -33,11 +35,10 @@ const CLICK_LABEL: Record<ClickAction, TranslationKey> = { open: 'wc.actOpen', '
 
 /** "Worklist Configuration" (the wrench icon of the worklist toolbar). Nothing changes until OK. */
 @Component({
-  selector: 'pp-worklist-config-dialog',
-  standalone: true,
-  imports: [FormsModule, DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-worklist-config-dialog',
+    imports: [FormsModule, DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <pp-dialog-frame [title]="'wc.title' | t" (closed)="ref.close(undefined)">
       <div class="cols3">
         <fieldset>
@@ -98,7 +99,7 @@ const CLICK_LABEL: Record<ClickAction, TranslationKey> = { open: 'wc.actOpen', '
         <button type="button" class="pp-btn primary" (click)="ref.close(cfg())">{{ 'common.ok' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`
+    styles: [`
     :host { display: block; }
     .cols3 { display: grid; grid-template-columns: 250px 220px 220px; gap: 10px; }
     fieldset { border: 1px solid #55565b; margin: 0 0 10px; padding: 6px 10px 8px; min-width: 0; }
@@ -111,14 +112,14 @@ const CLICK_LABEL: Record<ClickAction, TranslationKey> = { open: 'wc.actOpen', '
     .opts .pick { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
     .opts .pick label { width: 190px; flex: none; } .opts .pick select { flex: 1; max-width: 240px; }
     .spacer { flex: 1; }
-  `],
+  `]
 })
 export class WorklistConfigDialogComponent {
   readonly ref = inject<DialogRef<WorklistConfigResult>>(DialogRef);
   readonly data = inject<WorklistConfigDialogData>(DIALOG_DATA);
 
   readonly cfg = signal<WorklistConfig>(sanitizeWorklistConfig(this.data.config));
-  readonly buttons = computed(() => CONFIG_BUTTONS.filter((b) => b !== 'import' || this.data.canImport));
+  readonly buttons = computed(() => CONFIG_BUTTONS.filter((b) => (b !== 'import' || this.data.canImport) && (b !== 'retrieve' || this.data.canRetrieve)));
   readonly filters = CONFIG_FILTERS;
   readonly enterActions = ENTER_ACTIONS;
   readonly clickActions = CLICK_ACTIONS;

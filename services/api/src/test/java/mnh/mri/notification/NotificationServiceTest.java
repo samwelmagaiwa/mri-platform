@@ -10,9 +10,6 @@ import java.util.Optional;
 import java.util.UUID;
 import mnh.mri.auth.entity.User;
 import mnh.mri.auth.repository.UserRepository;
-import mnh.mri.report.entity.Report;
-import mnh.mri.study.entity.Study;
-import mnh.mri.study.entity.StudyPriority;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -44,10 +41,7 @@ class NotificationServiceTest {
     ReflectionTestUtils.setField(service, "fromAddress", "noreply@mnh.go.tz");
     ReflectionTestUtils.setField(service, "baseUrl", "http://localhost");
 
-    Study study = new Study();
-    study.setId(UUID.randomUUID());
-    study.setPatientName("John Doe");
-    study.setPriority(StudyPriority.STAT);
+    var study = new NotificationService.StatStudyNotice("P-1", "John Doe", "MR", "ACC-1");
 
     User user = enabledUser("radiologist@mnh.go.tz");
 
@@ -67,9 +61,7 @@ class NotificationServiceTest {
     ReflectionTestUtils.setField(service, "fromAddress", "noreply@mnh.go.tz");
     ReflectionTestUtils.setField(service, "baseUrl", "http://localhost");
 
-    Study study = new Study();
-    study.setId(UUID.randomUUID());
-    study.setPriority(StudyPriority.STAT);
+    var study = new NotificationService.StatStudyNotice("P-2", null, "MR", null);
 
     User user = enabledUser("optout@mnh.go.tz");
 
@@ -89,15 +81,7 @@ class NotificationServiceTest {
     ReflectionTestUtils.setField(service, "fromAddress", "noreply@mnh.go.tz");
     ReflectionTestUtils.setField(service, "baseUrl", "http://localhost");
 
-    Study study = new Study();
-    study.setId(UUID.randomUUID());
-    study.setPatientName("Jane Smith");
-
-    Report report = new Report();
-    report.setStudy(study);
-    User author = new User();
-    author.setUsername("dr.osei");
-    report.setAuthor(author);
+    var report = new NotificationService.ReportSignedNotice(UUID.randomUUID(), "P-3", "Jane Smith", "dr.osei");
 
     User user = enabledUser("clinician@mnh.go.tz");
 

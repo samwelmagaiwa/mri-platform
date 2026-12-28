@@ -14,9 +14,12 @@ import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import mnh.mri.audit.dto.AuditLogDto;
 import mnh.mri.auth.entity.AuditLog;
 import mnh.mri.auth.repository.AuditLogRepository;
 import mnh.mri.common.ClientInfo;
@@ -26,6 +29,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 class AuditServiceTest {
@@ -115,6 +119,26 @@ class AuditServiceTest {
     var page = service.query(null, null, null, null, null, PageRequest.of(0, 10));
 
     assertThat(page.getContent()).singleElement().satisfies(d -> assertThat(d.action()).isEqualTo("LOGIN_SUCCESS"));
+  }
+
+  @Test
+  void detailsAreStoredAsJson() {
+    service.log("STUDY_SEND_QUEUED", "SUCCESS", null, "STUDY", "s-1", null, null, Map.of("node", "CL\"V"));
+
+    ArgumentCaptor<AuditLog> saved = ArgumentCaptor.forClass(AuditLog.class);
+    verify(repo).save(saved.capture());
+    assertThat(saved.getValue().getDetails()).isEqualTo("{\"node\":\"CL\\\"V\"}");
+  }
+
+  @Test
+  void theApiCarriesDetailsAsAnObjectNotAsQuotedText() throws Exception {
+    ObjectMapper json = Jackson2ObjectMapperBuilder.json().build();
+    AuditLog sent = AuditLog.builder().action("STUDY_SEND_QUEUED").details("{\"node\": \"CLV\"}").build();
+    AuditLog plain = AuditLog.builder().action("LOGOUT").build();
+
+    assertThat(json.readTree(json.writeValueAsString(AuditLogDto.from(sent))).at("/details/node").asText())
+        .isEqualTo("CLV");
+    assertThat(json.readTree(json.writeValueAsString(AuditLogDto.from(plain))).get("details").isNull()).isTrue();
   }
 
   // ── ClientInfo: the address that ends up in the audit log ────────────────

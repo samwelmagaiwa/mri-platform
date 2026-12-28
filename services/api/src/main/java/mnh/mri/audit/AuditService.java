@@ -1,9 +1,12 @@
 package mnh.mri.audit;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.criteria.Predicate;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import mnh.mri.audit.dto.AuditLogDto;
 import mnh.mri.auth.entity.AuditLog;
@@ -18,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuditService {
+
+  private static final ObjectMapper JSON = new ObjectMapper();
 
   private final AuditLogRepository auditRepo;
 
@@ -35,6 +40,26 @@ public class AuditService {
       String resourceId,
       String ipAddress,
       String userAgent) {
+    save(action, outcome, userId, resourceType, resourceId, ipAddress, userAgent, null);
+  }
+
+  /** As above, with what else the action involved (for example the destination of a transfer). */
+  @Async
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  public void log(
+      String action,
+      String outcome,
+      UUID userId,
+      String resourceType,
+      String resourceId,
+      String ipAddress,
+      String userAgent,
+      Map<String, String> details) {
+    save(action, outcome, userId, resourceType, resourceId, ipAddress, userAgent, toJson(details));
+  }
+
+  private void save(String action, String outcome, UUID userId, String resourceType,
+      String resourceId, String ipAddress, String userAgent, String details) {
     auditRepo.save(
         AuditLog.builder()
             .action(action)
@@ -44,7 +69,16 @@ public class AuditService {
             .resourceId(resourceId)
             .ipAddress(ipAddress)
             .userAgent(sanitizeUserAgent(userAgent))
+            .details(details)
             .build());
+  }
+
+  private static String toJson(Map<String, String> details) {
+    try {
+      return JSON.writeValueAsString(details);
+    } catch (JsonProcessingException e) {
+      throw new IllegalStateException("Audit details could not be written", e);
+    }
   }
 
   @Transactional(readOnly = true)

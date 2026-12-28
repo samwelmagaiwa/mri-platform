@@ -1,5 +1,5 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
@@ -16,15 +16,21 @@ import { ReportTemplateDialogComponent } from './report-template-dialog.componen
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
-  selector: 'app-report-templates',
-  standalone: true,
-  imports: [
-    CommonModule,
-    MatButtonModule, MatCardModule, MatChipsModule, MatDialogModule,
-    MatIconModule, MatSnackBarModule, MatToolbarModule, MatTooltipModule, MatProgressBarModule,
-  ],
-  templateUrl: './report-templates.component.html',
-  styleUrl: './report-templates.component.scss',
+    selector: 'app-report-templates',
+    imports: [
+    MatButtonModule,
+    MatCardModule,
+    MatChipsModule,
+    MatDialogModule,
+    MatIconModule,
+    MatSnackBarModule,
+    MatToolbarModule,
+    MatTooltipModule,
+    MatProgressBarModule
+],
+    templateUrl: './report-templates.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './report-templates.component.scss'
 })
 export class ReportTemplatesComponent implements OnInit {
   private readonly service = inject(ReportTemplateService);

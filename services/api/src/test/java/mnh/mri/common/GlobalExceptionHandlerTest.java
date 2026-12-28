@@ -51,7 +51,7 @@ class GlobalExceptionHandlerTest {
       throw switch (how) {
         case "status" -> new ResponseStatusException(HttpStatus.CONFLICT, "Already booked");
         case "denied" -> new AccessDeniedException("secret rule");
-        case "missing" -> new NoResourceFoundException(HttpMethod.GET, "nothing");
+        case "missing" -> new NoResourceFoundException(HttpMethod.GET, "nothing", "nothing");
         default -> new IllegalStateException("jdbc password is hunter2");
       };
     }
