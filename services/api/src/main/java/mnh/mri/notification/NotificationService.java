@@ -1,11 +1,9 @@
 package mnh.mri.notification;
 
 import java.util.List;
+import java.util.UUID;
 import mnh.mri.auth.entity.User;
 import mnh.mri.auth.repository.UserRepository;
-import mnh.mri.report.entity.Report;
-import mnh.mri.study.entity.Study;
-import mnh.mri.study.entity.StudyPriority;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -36,33 +34,43 @@ public class NotificationService {
     this.prefRepo = prefRepo;
   }
 
+  /*
+   * The notices below carry plain values, never entities: the @Async methods run on another thread, and entities
+   * belong to the caller's Hibernate session, which is not thread safe. Callers send them after their commit.
+   */
+
+  /** What the STAT e-mail says about the study. */
+  public record StatStudyNotice(String patientId, String patientName, String modality, String accessionNumber) {}
+
+  /** What the signed-report e-mail says; {@code radiologist} is the author's username. */
+  public record ReportSignedNotice(UUID studyId, String patientId, String patientName, String radiologist) {}
+
   /** Notify all RADIOLOGIST and ADMIN users when a STAT study arrives. */
   @Async
-  public void notifyStatArrived(Study study) {
+  public void notifyStatArrived(StatStudyNotice study) {
     List<User> recipients = userRepo.findAll().stream()
         .filter(u -> u.isActive() && hasStatNotification(u.getId()))
         .toList();
     for (User u : recipients) {
       if (u.getEmail() == null || u.getEmail().isBlank()) continue;
       trySend(u.getEmail(),
-          "STAT Study Arrived — " + patientLabel(study),
+          "STAT Study Arrived — " + patientLabel(study.patientName(), study.patientId()),
           "A STAT priority study has been received.\n\n"
-              + "Patient: " + study.getPatientName() + "\n"
-              + "Modality: " + study.getModality() + "\n"
-              + "Accession: " + study.getAccessionNumber() + "\n"
+              + "Patient: " + study.patientName() + "\n"
+              + "Modality: " + study.modality() + "\n"
+              + "Accession: " + study.accessionNumber() + "\n"
               + "View: " + baseUrl + "/worklist\n");
     }
   }
 
   /** Notify the report author and admins when a report is signed. */
   @Async
-  public void notifyReportSigned(Report report) {
-    Study study = report.getStudy();
-    String subject = "Report Signed — " + patientLabel(study);
+  public void notifyReportSigned(ReportSignedNotice report) {
+    String subject = "Report Signed — " + patientLabel(report.patientName(), report.patientId());
     String body = "A radiology report has been signed.\n\n"
-        + "Patient: " + study.getPatientName() + "\n"
-        + "Radiologist: " + fullName(report.getAuthor()) + "\n"
-        + "Download PDF: " + baseUrl + "/studies/" + study.getId() + "/report/pdf\n";
+        + "Patient: " + report.patientName() + "\n"
+        + "Radiologist: " + report.radiologist() + "\n"
+        + "Download PDF: " + baseUrl + "/studies/" + report.studyId() + "/report/pdf\n";
 
     List<User> recipients = userRepo.findAll().stream()
         .filter(u -> u.isActive() && hasReportSignedNotification(u.getId()))
@@ -73,11 +81,11 @@ public class NotificationService {
     }
   }
 
-  private boolean hasStatNotification(java.util.UUID userId) {
+  private boolean hasStatNotification(UUID userId) {
     return prefRepo.findById(userId).map(NotificationPreference::isEmailOnStatArrived).orElse(true);
   }
 
-  private boolean hasReportSignedNotification(java.util.UUID userId) {
+  private boolean hasReportSignedNotification(UUID userId) {
     return prefRepo.findById(userId).map(NotificationPreference::isEmailOnReportSigned).orElse(true);
   }
 
@@ -95,11 +103,7 @@ public class NotificationService {
     }
   }
 
-  private String patientLabel(Study s) {
-    return s.getPatientName() != null ? s.getPatientName() : s.getPatientId();
-  }
-
-  private String fullName(User u) {
-    return u.getUsername();
+  private String patientLabel(String patientName, String patientId) {
+    return patientName != null ? patientName : patientId;
   }
 }
