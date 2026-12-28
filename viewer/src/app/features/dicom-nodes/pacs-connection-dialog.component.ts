@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -38,11 +38,10 @@ const HOST = /^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-
  * published one; an admin keeps the server address up to date here when the server moves.
  */
 @Component({
-  selector: 'app-pacs-connection-dialog',
-  standalone: true,
-  imports: [DatePipe, ReactiveFormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule,
-    MatInputModule, MatProgressSpinnerModule, MatTooltipModule],
-  template: `
+    selector: 'app-pacs-connection-dialog',
+    imports: [DatePipe, ReactiveFormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule,
+        MatInputModule, MatProgressSpinnerModule, MatTooltipModule],
+    template: `
     <div class="dlg-header">
       <mat-icon>settings_input_antenna</mat-icon>
       <div>
@@ -147,7 +146,8 @@ const HOST = /^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-
       }
     </mat-dialog-actions>
   `,
-  styles: [`
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .dlg-header { display: flex; align-items: center; gap: 12px; padding: 20px 24px 0;
       mat-icon { color: #327ebd; flex-shrink: 0; } h2 { margin: 0; padding: 0 !important; font-size: 1.15rem; font-weight: 600; }
       .sub { margin: 2px 0 0; color: #607d8b; font-size: .82rem; } }
@@ -173,7 +173,7 @@ const HOST = /^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-
     .small { color: #78909c; font-size: .78rem; margin: 6px 0 0; }
     mat-dialog-actions { padding: 8px 24px 20px !important; gap: 8px; flex-wrap: wrap; }
     @media (max-width: 600px) { mat-dialog-content { padding: 12px 16px !important; } .settings th { width: 45%; } }
-  `],
+  `]
 })
 export class PacsConnectionDialogComponent implements OnInit {
   private readonly http = inject(HttpClient);

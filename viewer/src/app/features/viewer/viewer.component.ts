@@ -7,8 +7,9 @@ import {
   computed,
   effect,
   NgZone,
+  ChangeDetectionStrategy
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { interval, Subscription, switchMap, of, catchError, map, timeout } from 'rxjs';
@@ -24,7 +25,6 @@ import { AnalysisService } from '../../core/services/analysis.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { StudyDetail } from '../../core/models/study.model';
 import { AnalysisJob, SuggestedRegion } from '../../core/models/analysis.model';
-import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { ScanLoaderComponent } from '../../shared/components/scan-loader/scan-loader.component';
 import { isBrainStudy, pickPriorStudy } from './prior-study';
 import { OhifHeaderBridge } from './ohif-header-bridge';
@@ -34,21 +34,19 @@ const IN_FLIGHT_STATUSES = new Set(['QUEUED', 'RUNNING']);
 import { AiPlan, fallbackPlan } from '../../core/ai/ai-functions';
 
 @Component({
-  selector: 'app-viewer',
-  standalone: true,
-  imports: [
-    CommonModule,
-    StatusBadgeComponent,
+    selector: 'app-viewer',
+    imports: [
     ScanLoaderComponent,
     MatCardModule,
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
     MatTooltipModule,
-    RouterLink,
-  ],
-  templateUrl: './viewer.component.html',
-  styleUrl: './viewer.component.scss',
+    RouterLink
+],
+    templateUrl: './viewer.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './viewer.component.scss'
 })
 export class ViewerComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
@@ -151,7 +149,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
     } else {
       this.loaderHideTimer = setTimeout(() => this.loaderVisible.set(false), 450);
     }
-  }, { allowSignalWrites: true });
+  });
   private ohifLoadTimer?: ReturnType<typeof setTimeout>;
   /** Listener ref kept so we can removeEventListener on destroy */
   private ohifMessageListener?: (e: MessageEvent) => void;
@@ -465,7 +463,8 @@ export class ViewerComponent implements OnInit, OnDestroy {
   toggleAiFunction(id: string): void {
     this.aiSelected.update(s => {
       const next = new Set(s);
-      next.has(id) ? next.delete(id) : next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   }

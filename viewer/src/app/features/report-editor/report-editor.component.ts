@@ -4,8 +4,9 @@ import {
   inject,
   signal,
   computed,
+  ChangeDetectionStrategy
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -36,10 +37,8 @@ import { buildAiDraft, collectFindings } from './ai-report-draft';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 
 @Component({
-  selector: 'app-report-editor',
-  standalone: true,
-  imports: [
-    CommonModule,
+    selector: 'app-report-editor',
+    imports: [
     ReactiveFormsModule,
     StatusBadgeComponent,
     RouterLink,
@@ -52,10 +51,11 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
     MatTooltipModule,
     MatSelectModule,
     MatSnackBarModule,
-    MatDialogModule,
-  ],
-  templateUrl: './report-editor.component.html',
-  styleUrl: './report-editor.component.scss',
+    MatDialogModule
+],
+    templateUrl: './report-editor.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './report-editor.component.scss'
 })
 export class ReportEditorComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);

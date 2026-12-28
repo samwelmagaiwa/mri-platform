@@ -10,6 +10,9 @@ import { Readable } from 'node:stream';
 import { HandleRegistry, resolveForRead, UserError } from './handles';
 import { CSP, isUuid, mimeFor, resolveStaticPath, safeSegments } from './security';
 
+/** Angular's content-hashed build files. Hashes are base64url, so they may hold lower case, `-` and `_`. */
+const HASHED_BUNDLE = /[\\/](main|chunk|polyfills|styles)-[\w-]{8}\.(js|css)$/;
+
 const BASE_HEADERS = {
   'x-content-type-options': 'nosniff',
   'cross-origin-opener-policy': 'same-origin',
@@ -51,7 +54,7 @@ export function createAppProtocolHandler(deps: ProtocolDeps): (req: Request) => 
       headers['cache-control'] = 'no-cache';
     } else {
       // Only content-hashed bundles may be cached forever; the rest (workers, wasm) can change with an update.
-      headers['cache-control'] = /-[A-Z0-9]{8}\.(js|css)$/.test(file) ? 'public, max-age=31536000, immutable' : 'no-cache';
+      headers['cache-control'] = HASHED_BUNDLE.test(file) ? 'public, max-age=31536000, immutable' : 'no-cache';
     }
     return new Response(Readable.toWeb(fs.createReadStream(file)) as ReadableStream, { status: 200, headers });
   }

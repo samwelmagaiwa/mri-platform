@@ -1,4 +1,4 @@
-import { Component, signal, OnInit, inject } from '@angular/core';
+import { Component, signal, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder } from '@angular/forms';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -36,24 +36,24 @@ interface PageResponse<T> {
 }
 
 @Component({
-  selector: 'app-audit',
-  standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatInputModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatButtonModule,
-    MatProgressSpinnerModule,
-    MatTooltipModule,
-    MatToolbarModule,
-    MatProgressBarModule,
-    MatSortModule,
-    MatPaginatorModule,
-  ],
-  templateUrl: './audit.component.html',
-  styleUrl: './audit.component.scss',
+    selector: 'app-audit',
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        MatInputModule,
+        MatFormFieldModule,
+        MatIconModule,
+        MatButtonModule,
+        MatProgressSpinnerModule,
+        MatTooltipModule,
+        MatToolbarModule,
+        MatProgressBarModule,
+        MatSortModule,
+        MatPaginatorModule,
+    ],
+    templateUrl: './audit.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './audit.component.scss'
 })
 export class AuditComponent implements OnInit {
   private readonly fb = inject(FormBuilder);

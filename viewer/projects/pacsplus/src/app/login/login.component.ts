@@ -13,11 +13,10 @@ import { IconComponent } from '../ui/icon.component';
 import { AUTH_CARD_STYLES } from './auth-card.styles';
 
 @Component({
-  selector: 'pp-login',
-  standalone: true,
-  imports: [FormsModule, TitlebarComponent, IconComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-login',
+    imports: [FormsModule, TitlebarComponent, IconComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <pp-titlebar [title]="'login.title' | t" />
     <div class="page">
       <!-- The hospital's own photo (projects/pacsplus/public/login-background.jpg). Without one the screen stays plain. -->
@@ -56,12 +55,12 @@ import { AUTH_CARD_STYLES } from './auth-card.styles';
         }
       </div>
     </div>`,
-  styles: [AUTH_CARD_STYLES, `
+    styles: [AUTH_CARD_STYLES, `
     .page { position: relative; overflow: hidden; }
     .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
     .page > :not(.bg) { position: relative; }
     .lang { padding: 3px 10px; border-radius: 3px; background: rgba(30, 30, 32, .75); }
-  `],
+  `]
 })
 export class LoginComponent implements OnInit {
   readonly bridge = inject(DesktopBridge);

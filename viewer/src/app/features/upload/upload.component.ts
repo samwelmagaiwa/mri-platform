@@ -1,5 +1,5 @@
-import { Component, ElementRef, ViewChild, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, ElementRef, ViewChild, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+
 import { HttpClient, HttpEventType, HttpRequest, HttpErrorResponse } from '@angular/common/http';
 import { timeout, catchError } from 'rxjs/operators';
 import { throwError, TimeoutError } from 'rxjs';
@@ -22,20 +22,19 @@ type UploadState = 'idle' | 'uploading' | 'done' | 'error';
 type UploadMode = 'file' | 'folder';
 
 @Component({
-  selector: 'app-upload',
-  standalone: true,
-  imports: [
-    CommonModule,
+    selector: 'app-upload',
+    imports: [
     MatButtonModule,
     MatIconModule,
     MatProgressBarModule,
     MatProgressSpinnerModule,
     MatToolbarModule,
     MatButtonToggleModule,
-    MatTooltipModule,
-  ],
-  templateUrl: './upload.component.html',
-  styleUrl: './upload.component.scss',
+    MatTooltipModule
+],
+    templateUrl: './upload.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './upload.component.scss'
 })
 export class UploadComponent {
   private readonly http = inject(HttpClient);

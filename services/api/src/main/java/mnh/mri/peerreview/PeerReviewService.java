@@ -66,7 +66,7 @@ public class PeerReviewService {
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Report not found"));
 
     if (report.getStatus() != ReportStatus.SIGNED) {
-      throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Only signed reports can be peer-reviewed");
+      throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Only signed reports can be peer-reviewed");
     }
 
     if (peerReviewRepo.findByReportId(reportId).isPresent()) {
@@ -85,7 +85,7 @@ public class PeerReviewService {
           .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Assigned radiologist not found"));
       // Prevent self-review
       if (assignee.getId().equals(report.getAuthor().getId())) {
-        throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Cannot assign the original report author as peer reviewer");
+        throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Cannot assign the original report author as peer reviewer");
       }
       pr.setAssignedTo(assignee);
     }
@@ -106,7 +106,7 @@ public class PeerReviewService {
     }
 
     if (req.outcome() == PeerReviewStatus.PENDING) {
-      throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Outcome must be AGREED or DISAGREED");
+      throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Outcome must be AGREED or DISAGREED");
     }
 
     // If assigned, only the assignee can complete it (unless no assignee yet)

@@ -125,6 +125,14 @@ public class ReportService {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot sign an empty report");
     }
 
+    User signer =
+        userRepo
+            .findById(authorId)
+            .orElseThrow(
+                () ->
+                    new ResponseStatusException(
+                        HttpStatus.INTERNAL_SERVER_ERROR, "Signer not found"));
+
     report.setStatus(ReportStatus.SIGNED);
     report.setSignedAt(Instant.now());
 
@@ -139,7 +147,7 @@ public class ReportService {
         "REPORT_SIGNED", "SUCCESS", authorId, "report", saved.getId().toString(), null, null);
 
     // Generate DICOM SR in Orthanc (non-fatal — sign succeeds even if SR creation fails).
-    dicomSrService.createForReport(saved, addenda);
+    dicomSrService.createForReport(saved, addenda, signer.getUsername());
 
     // Notify assigned radiologist / requesters that report is ready
     var notice = new NotificationService.ReportSignedNotice(

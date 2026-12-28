@@ -3,6 +3,7 @@ package mnh.mri.report;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -101,6 +102,9 @@ class ReportSigningNotificationTest {
     recipient.setId(UUID.randomUUID());
     recipient.setEmail("reader@example.test");
     when(users.findAll()).thenReturn(List.of(recipient));
+    User signer = new User();
+    signer.setUsername("dr.reader");
+    when(users.findById(authorId)).thenReturn(Optional.of(signer));
     doAnswer(call -> {
       mail.set(call.getArgument(0));
       mailSent.countDown();
@@ -155,6 +159,18 @@ class ReportSigningNotificationTest {
     assertThatThrownBy(() -> service.signReport(studyId, authorId))
         .isInstanceOf(TransactionSystemException.class);
     verify(mailSender, after(500).never()).send(any(SimpleMailMessage.class));
+  }
+
+  @Test
+  void theSrNamesWhoeverSignedNotWhoeverWroteTheDraft() {
+    UUID signerId = UUID.randomUUID();
+    User signer = new User();
+    signer.setUsername("dr.signer");
+    when(ctx.getBean(UserRepository.class).findById(signerId)).thenReturn(Optional.of(signer));
+
+    service.signReport(studyId, signerId);
+
+    verify(ctx.getBean(DicomSrService.class)).createForReport(any(), any(), eq("dr.signer"));
   }
 
   /** A draft whose entities note every thread that reads them, as a lazy proxy would be initialised by it. */

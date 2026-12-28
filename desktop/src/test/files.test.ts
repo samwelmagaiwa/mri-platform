@@ -125,6 +125,8 @@ describe('app protocol', () => {
     fs.mkdirSync(path.join(renderer, 'wasm'), { recursive: true });
     fs.writeFileSync(path.join(renderer, 'index.html'), '<!doctype html><title>x</title>');
     fs.writeFileSync(path.join(renderer, 'main-ABCDEFGH.js'), 'export {}');
+    fs.writeFileSync(path.join(renderer, 'chunk-B-4vT_h9.js'), 'export {}');
+    fs.writeFileSync(path.join(renderer, 'decode-settings.js'), 'export {}');
     fs.writeFileSync(path.join(renderer, 'wasm', 'a.wasm'), Buffer.from([0, 0x61, 0x73, 0x6d]));
     handler = createAppProtocolHandler({ rendererDir: renderer, handles, api: async () => new Response('api') });
   });
@@ -137,6 +139,11 @@ describe('app protocol', () => {
     assert.equal((await get('/wasm/a.wasm')).headers.get('content-type'), 'application/wasm');
     assert.match((await get('/main-ABCDEFGH.js')).headers.get('cache-control') ?? '', /immutable/);
     assert.equal((await get('/wasm/a.wasm')).headers.get('cache-control'), 'no-cache');
+  });
+  it('caches only content-hashed build files forever', async () => {
+    assert.match((await get('/chunk-B-4vT_h9.js')).headers.get('cache-control') ?? '', /immutable/);
+    // "-settings" is eight characters long too, but the file is not a build output.
+    assert.equal((await get('/decode-settings.js')).headers.get('cache-control'), 'no-cache');
   });
   it('falls back to index.html for client routes but 404s missing assets', async () => {
     assert.equal((await get('/worklist')).status, 200);

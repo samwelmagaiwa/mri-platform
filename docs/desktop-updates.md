@@ -57,12 +57,12 @@ under a **higher** version number: clients never install a lower or equal versio
 ## Server side (one-time)
 
 The CI deploy (Watchtower) only refreshes Docker images; it does not change `nginx.conf` or `docker-compose.yml` on the
-server. On the server, once:
+server. Once, copy them from a developer's computer with `./scripts/deploy.sh sync` (Git Bash). Never run `git` in the
+server's project folder: see [why](server-security-checklist.md#2-update-the-servers-files). Then, on the server:
 
-```powershell
-git pull
-mkdir updates   # if missing
-docker compose up -d nginx
+```bash
+mkdir -p updates
+docker compose up -d --force-recreate nginx
 ```
 
 nginx then serves `/updates/` read-only: `GET`/`HEAD` only, no directory listing, no caching.

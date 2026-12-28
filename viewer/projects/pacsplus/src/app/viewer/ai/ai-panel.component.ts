@@ -7,11 +7,10 @@ import { TPipe } from '../../core/i18n/t.pipe';
 
 /** Right-hand panel listing the AI findings of the exam with per-finding visibility, locate and overlay style. */
 @Component({
-  selector: 'pp-ai-panel',
-  standalone: true,
-  imports: [IconComponent, DecimalPipe, TPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'pp-ai-panel',
+    imports: [IconComponent, DecimalPipe, TPipe],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <header>
       <span class="badge"><pp-icon name="ai" /></span>
       <div class="ht">
@@ -76,7 +75,7 @@ import { TPipe } from '../../core/i18n/t.pipe';
       <span>{{ 'ai.disclaimer' | t }}</span>
     </footer>
   `,
-  styles: [`
+    styles: [`
     :host { display: flex; flex-direction: column; width: 262px; flex: none; background: #3a3b3e; border-left: 1px solid #000; min-height: 0; overflow: hidden; }
     header { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: linear-gradient(#55565b, #3c3d41); border-bottom: 1px solid #000; }
     .badge { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; font-size: 16px; color: #fff; background: linear-gradient(135deg, #3d8fd8, #7a5cff); box-shadow: 0 0 0 1px rgba(255, 255, 255, .15) inset, 0 2px 8px rgba(61, 143, 216, .45); }
@@ -124,7 +123,7 @@ import { TPipe } from '../../core/i18n/t.pipe';
     .empty { padding: 18px 12px; color: var(--pp-text-dim); text-align: center; }
     footer { display: flex; align-items: flex-start; gap: 6px; padding: 7px 10px; border-top: 1px solid #000; background: #2f3033; color: #e8c27a; font-size: 10.5px; line-height: 1.35; }
     footer pp-icon { font-size: 13px; flex: none; margin-top: 1px; }
-  `],
+  `]
 })
 export class AiPanelComponent {
   readonly ai = inject(AiFindings);

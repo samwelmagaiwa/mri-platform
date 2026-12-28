@@ -28,11 +28,10 @@ export type BatchImportResult = number;
  * path), the upload through the API, which only administrators and technicians may call.
  */
 @Component({
-  selector: 'pp-batch-import-dialog',
-  standalone: true,
-  imports: [FormsModule, ScrollingModule, DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-batch-import-dialog',
+    imports: [FormsModule, ScrollingModule, DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <pp-dialog-frame [title]="'bi.title' | t" (closed)="close()">
       <fieldset class="opts">
         <legend>{{ 'bi.options' | t }}</legend>
@@ -71,7 +70,7 @@ export type BatchImportResult = number;
         <button type="button" class="pp-btn" (click)="close()">{{ 'common.close' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`
+    styles: [`
     :host { display: block; }
     fieldset { border: 1px solid #55565b; margin: 0 0 10px; padding: 8px 10px; min-width: 0; }
     legend { padding: 0 6px; color: var(--pp-text-dim); font-size: 11px; }
@@ -94,7 +93,7 @@ export type BatchImportResult = number;
     .bar div { height: 100%; background: #4a90d9; transition: width .2s; }
     .msg { margin-top: 6px; } .err { color: #ff9b97; } .warn { color: var(--pp-warn); }
     .hint { color: var(--pp-text-dim); font-size: 11px; }
-  `],
+  `]
 })
 export class BatchImportDialogComponent implements OnDestroy {
   readonly ref = inject<DialogRef<BatchImportResult>>(DialogRef);
