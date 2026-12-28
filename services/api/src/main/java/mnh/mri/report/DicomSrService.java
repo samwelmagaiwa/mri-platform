@@ -57,10 +57,9 @@ public class DicomSrService {
     String contentDate = DATE_FMT.format(now);
     String contentTime = TIME_FMT.format(now);
 
-    var study = report.getStudy();
-    String studyDateStr = study.getStudyDate() != null
-        ? study.getStudyDate().format(DATE_FMT) : contentDate;
-
+    // No patient or study tags (name, ID, accession number, study UID, date, time): with a Parent, Orthanc copies
+    // them from the study. It refuses the request if some of them are sent, and lets the others replace the study's
+    // own values (a different PatientID even files the report under another study).
     Map<String, Object> tags = new LinkedHashMap<>();
     tags.put("SOPClassUID",        SR_SOP_CLASS);
     tags.put("Modality",           "SR");
@@ -69,15 +68,8 @@ public class DicomSrService {
     tags.put("InstanceNumber",     "1");
     tags.put("ContentDate",        contentDate);
     tags.put("ContentTime",        contentTime);
-    tags.put("StudyDate",          studyDateStr);
-    tags.put("StudyTime",          "000000");
     tags.put("CompletionFlag",     "COMPLETE");
     tags.put("VerificationFlag",   "VERIFIED");
-
-    if (study.getAccessionNumber() != null) tags.put("AccessionNumber", study.getAccessionNumber());
-    if (study.getPatientName()     != null) tags.put("PatientName",     study.getPatientName());
-    if (study.getPatientId()       != null) tags.put("PatientID",       study.getPatientId());
-    if (study.getStudyInstanceUid()!= null) tags.put("StudyInstanceUID", study.getStudyInstanceUid());
 
     tags.put("ConceptNameCodeSequence", List.of(Map.of(
         "CodeValue",             "11528-7",
@@ -88,7 +80,7 @@ public class DicomSrService {
 
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("Tags",   tags);
-    body.put("Parent", study.getOrthancId());
+    body.put("Parent", report.getStudy().getOrthancId());
     return body;
   }
 
