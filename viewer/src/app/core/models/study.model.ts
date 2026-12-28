@@ -30,6 +30,22 @@ export interface HisWorklistPage {
   failedDays?: string[];
 }
 
+/** A report as the HIS holds it. */
+export interface HisReport {
+  findings: string | null;
+  impression: string | null;
+  reportedBy: string | null;
+  reportedAt: string | null;   // ISO date-time
+  verifiedBy: string | null;
+  verifiedAt: string | null;
+  verified: boolean;           // false: preliminary, not signed off
+}
+
+export interface HisReportAnswer {
+  state: 'AVAILABLE' | 'NOT_CONNECTED' | 'NOT_FOUND' | 'NOT_VERIFIED' | 'UNREACHABLE';
+  report: HisReport | null;    // present only when AVAILABLE
+}
+
 export type StudyStatus =
   | 'PROCESSING'
   | 'RECEIVED'

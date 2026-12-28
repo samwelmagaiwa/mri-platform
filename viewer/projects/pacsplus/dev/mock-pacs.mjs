@@ -27,11 +27,14 @@ function hisOrders(params) {
   const content = [];
   for (let t = Date.parse(last); t >= Date.parse(first); t -= 86_400_000) {
     const day = new Date(t).toISOString().slice(0, 10);
-    for (const [n, modality, serviceName] of [[1, 'CT', 'CT CHEST (SYNTHETIC)'], [2, 'MR', 'MRI BRAIN (SYNTHETIC)']]) {
+    // One order still waiting and one reported, under names that show the A-to-Z order.
+    for (const [n, modality, serviceName, patientName, orderStatus, orderStatusLabel] of [
+      [1, 'CT', 'CT CHEST (SYNTHETIC)', 'Zawadi Testpatient', 'P', 'PENDING'],
+      [2, 'MR', 'MRI BRAIN (SYNTHETIC)', 'Asha Testpatient', 'R', 'REPORTED']]) {
       content.push({
-        orderNumber: `MOCK-${day}-${n}`, medicalRecordNumber: `MOCK-${n}`, registrationNumber: '', patientName: `Test Patient ${n}`,
+        orderNumber: `MOCK-${day}-${n}`, medicalRecordNumber: `MOCK-${n}`, registrationNumber: '', patientName,
         ageDisplay: '40 yrs', sex: n === 1 ? 'F' : 'M', orderDate: day, orderTime: `${String(8 + n).padStart(2, '0')}:00:00`, orderType: 'R', serviceName,
-        modality, orderStatus: 'P', orderStatusLabel: 'PENDING', sequenceNumber: n, testCode: 'T1', serviceCode: 'S1', department: 'Radiology',
+        modality, orderStatus, orderStatusLabel, sequenceNumber: n, testCode: 'T1', serviceCode: 'S1', department: 'Radiology',
       });
     }
   }
@@ -357,6 +360,16 @@ const server = http.createServer(async (req, res) => {
   }
   if (p === '/api/v1/worklist/modality-counts') return send(res, 200, []);
   if (p === '/api/v1/worklist/external') return send(res, 200, hisOrders(url.searchParams));
+  // What the report view will show once a HIS report service is connected; the real server says NOT_CONNECTED today.
+  if (p === '/api/v1/worklist/external/report') {
+    return send(res, 200, {
+      state: 'AVAILABLE',
+      report: {
+        findings: 'Synthetic findings. No real patient.', impression: 'Synthetic impression.', reportedBy: 'Dr Test',
+        reportedAt: '2026-12-01T10:30:00', verifiedBy: null, verifiedAt: null, verified: false,
+      },
+    });
+  }
   if (p === '/api/v1/departments') return send(res, 200, [{ id: randomUUID(), name: 'Radiology', code: 'RAD' }]);
   if (p.startsWith('/api/v1/dicomweb-tokens')) return send(res, 200, []);
 

@@ -99,6 +99,11 @@
 .gr.stat > span.key { color: #ff9c98; font-weight: 600; }
 .gr.urgent > span.key { color: #ffcf7a; }
 .gr.focus.stat > span.key { color: #a01914; }
+/* The report button of an order: bright when there is a report to read, faint when there is none. */
+.eye { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 17px; padding: 0; border: 0;
+       background: transparent; color: #6cc3ff; font-size: 13px; vertical-align: middle; cursor: pointer; }
+.eye:hover:not(:disabled) { color: #fff; }
+.eye:disabled { color: #cfd0d4; opacity: .22; cursor: default; }
 .gr .ic { display: flex; align-items: center; justify-content: center; color: #cfd0d4; font-size: 10px; line-height: 1; }
 .gr.focus .ic { color: #2d2e31; }
 .rep[data-state='Unread'], .rep[data-state='PENDING'] { color: #f0f0f2; }

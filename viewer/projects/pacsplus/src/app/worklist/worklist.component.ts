@@ -34,7 +34,9 @@ import { CdrTabComponent } from './cdr-tab.component';
 import { PreferencesDialogComponent } from '../ui/preferences-dialog.component';
 import { RetrieveDialogComponent } from '../dicom-servers/retrieve-dialog.component';
 import { SortSpec, WorklistApi, WorklistQuery } from './worklist-api.service';
-import { DayStretch, dayCount, dayStretches, orderQuery } from './order-range';
+import { DayStretch, dayCount, dayStretches, missingDays, orderQuery } from './order-range';
+import { byPatientName, hasHisReport } from './his-orders';
+import { HisReportDialogComponent, HisReportDialogData } from './his-report-dialog.component';
 import { allPages } from '../core/all-pages';
 import { AskedDates, emptyNote, failureReason } from './list-messages';
 import { SectionId, moveSection, sanitizeSectionOrder } from './section-order';
@@ -145,6 +147,7 @@ export class WorklistComponent implements OnInit {
     orderDate: { label: 'wl.colOrderDate', center: true, text: (o) => `${o.orderDate ?? ''} ${o.orderTime ?? ''}` },
     status: { label: 'wl.colStatus', center: true, text: (o) => o.orderStatusLabel, state: (o) => o.orderStatusLabel },
     seq: { label: 'wl.colSeq', center: true, text: (o) => String(o.sequenceNumber) },
+    view: { label: 'wl.colView', center: true, text: () => '' },
     orderNumber: { label: 'wl.colOrderNo', text: (o) => o.orderNumber },
     registrationNumber: { label: 'wl.colRegNo', text: (o) => o.registrationNumber },
     department: { label: 'wl.colDepartment', text: (o) => o.department },
@@ -185,7 +188,8 @@ export class WorklistComponent implements OnInit {
     const f = this.activeFilters();
     const needle = (f.search || f.patientName || f.patientId).trim().toLowerCase();
     return this.fetchedOrders().filter((o) => (!f.modality || o.modality === f.modality)
-      && (!needle || `${o.patientName} ${o.medicalRecordNumber} ${o.serviceName}`.toLowerCase().includes(needle)));
+      && (!needle || `${o.patientName} ${o.medicalRecordNumber} ${o.serviceName}`.toLowerCase().includes(needle)))
+      .sort(byPatientName);
   });
   readonly total = signal(0);
   readonly loading = signal(false);
@@ -573,7 +577,7 @@ export class WorklistComponent implements OnInit {
   private async loadOrderRange(gen: number, stretches: DayStretch[]): Promise<void> {
     const total = stretches.reduce((n, s) => n + dayCount(s), 0);
     let done = 0;
-    let unread = 0;
+    const unread: string[] = [];
     for (const [i, stretch] of stretches.entries()) {
       if (total > dayCount(stretches[0])) this.progress.set({ done, total });
       let page: HisWorklistPage;
@@ -600,8 +604,8 @@ export class WorklistComponent implements OnInit {
         this.fetchedOrders.update((all) => [...all, ...page.content]);
       }
       done += dayCount(stretch);
-      unread += page.failedDays.length;
-      if (unread) this.error.set(this.i18n.t('wl.errOrdersPartial', { count: unread }));
+      unread.push(...page.failedDays);
+      if (unread.length) this.error.set(this.i18n.t('wl.errOrdersPartial', { days: missingDays(unread) }));
     }
     this.progress.set(null);
   }
@@ -1189,6 +1193,14 @@ export class WorklistComponent implements OnInit {
 
   logout(): void {
     void this.messages.confirm(this.i18n.t('msg.signOutQ'), this.i18n.t('msg.logOff'), this.i18n.t('msg.signOut')).then((ok) => { if (ok) this.auth.logout(); });
+  }
+
+  // ── HIS reports ────────────────────────────────────────────────────────────
+  readonly hasReport = hasHisReport;
+
+  viewReport(order: HisWorklistItem): void {
+    if (!hasHisReport(order)) return;
+    this.dialog.open<void, HisReportDialogData>(HisReportDialogComponent, { data: { order }, hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop', autoFocus: 'first-tabbable' });
   }
 
   trackRow = (_: number, r: ExamRow) => r.id;

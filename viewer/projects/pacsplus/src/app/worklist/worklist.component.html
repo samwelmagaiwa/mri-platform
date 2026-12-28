@@ -190,7 +190,7 @@
               <div class="gh ocols" #ohead role="row" (contextmenu)="headerMenu($event, 'orders')">
                 <span></span>
                 @for (c of orderVisible(); track c.id; let i = $index) {
-                  <span role="columnheader" [class.c]="c.center">{{ c.label | t }}<pp-splitter variant="edge" [label]="resizeLabel(c.label)"
+                  <span role="columnheader" [class.c]="c.center" [attr.aria-sort]="c.id === 'patientName' ? 'ascending' : null">{{ c.label | t }}{{ c.id === 'patientName' ? ' ▲' : '' }}<pp-splitter variant="edge" [label]="resizeLabel(c.label)"
                     (dragStart)="orderCols.begin(i)" (dragMove)="orderCols.drag(i, $event)" (dragEnd)="orderCols.end()" (nudge)="orderCols.nudge(i, $event)" (reset)="fitColumn('orders', i)" /></span>
                 }
                 <span class="fill"></span>
@@ -199,7 +199,15 @@
                 <div *cdkVirtualFor="let o of orders(); let i = index; trackBy: trackOrder" class="gr ocols" role="row" [class.alt]="i % 2 === 1">
                   <span class="ic"><pp-icon name="report" /></span>
                   @for (c of orderVisible(); track c.id) {
-                    <span [class.t]="!c.center" [class.c]="c.center" [class.rep]="!!c.state" [attr.data-state]="c.state ? c.state(o) : null">{{ c.text(o) }}</span>
+                    @if (c.id === 'view') {
+                      <span class="c">
+                        <button type="button" class="eye" [disabled]="!hasReport(o)" (click)="viewReport(o)"
+                                [attr.aria-label]="'wl.viewReport' | t: { name: o.patientName }"
+                                [title]="(hasReport(o) ? 'wl.viewReportHint' : 'wl.noReportHint') | t"><pp-icon name="eye" /></button>
+                      </span>
+                    } @else {
+                      <span [class.t]="!c.center" [class.c]="c.center" [class.rep]="!!c.state" [attr.data-state]="c.state ? c.state(o) : null">{{ c.text(o) }}</span>
+                    }
                   }
                 </div>
               </cdk-virtual-scroll-viewport>
