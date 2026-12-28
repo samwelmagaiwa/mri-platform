@@ -119,6 +119,17 @@ class SecurityRulesTest {
   }
 
   @Test
+  void aTrailingSlashDoesNotInheritAnOpenRule() throws Exception {
+    // The open rules are exact paths, so a variant of one needs sign-in like any other path (GHSA-qrf8-rpgm-gx6r).
+    for (MockHttpServletRequestBuilder variant : List.of(
+        get("/api/v1/health/"), get("/api/v1/prometheus/"), post("/api/v1/auth/login/"),
+        post("/api/v1/auth/refresh/"), post("/api/v1/webhook/orthanc/"), get("/api/v1/downloads/ticket/"),
+        get("/api/v1/public/critical-results/acknowledge/"))) {
+      mvc.perform(variant).andExpect(status().isUnauthorized());
+    }
+  }
+
+  @Test
   void everyApplicationRoleMayUseTheApi() throws Exception {
     for (String role : SecurityConfig.APPLICATION_ROLES) {
       mvc.perform(as(get("/api/v1/studies"), token(false, role))).andExpect(status().isOk());
