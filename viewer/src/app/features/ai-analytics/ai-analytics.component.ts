@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { HttpClient } from '@angular/common/http';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -25,10 +25,13 @@ interface AiAnalytics {
 @Component({
     selector: 'app-ai-analytics',
     imports: [
-        CommonModule,
-        MatCardModule, MatIconModule, MatProgressBarModule,
-        MatToolbarModule, MatButtonModule, MatTooltipModule,
-    ],
+    MatCardModule,
+    MatIconModule,
+    MatProgressBarModule,
+    MatToolbarModule,
+    MatButtonModule,
+    MatTooltipModule
+],
     templateUrl: './ai-analytics.component.html',
     styleUrl: './ai-analytics.component.scss'
 })

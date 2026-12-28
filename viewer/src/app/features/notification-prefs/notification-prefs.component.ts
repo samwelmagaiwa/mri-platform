@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -14,10 +14,13 @@ interface NotifPrefs { emailOnReportSigned: boolean; emailOnStatArrived: boolean
 @Component({
     selector: 'app-notification-prefs',
     imports: [
-        CommonModule,
-        MatButtonModule, MatCardModule, MatIconModule,
-        MatSlideToggleModule, MatProgressBarModule, MatToolbarModule,
-    ],
+    MatButtonModule,
+    MatCardModule,
+    MatIconModule,
+    MatSlideToggleModule,
+    MatProgressBarModule,
+    MatToolbarModule
+],
     template: `
     <div class="table-holder">
       <mat-toolbar class="table-header">

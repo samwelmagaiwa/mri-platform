@@ -1,5 +1,5 @@
 import { Component, ElementRef, ViewChild, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { HttpClient, HttpEventType, HttpRequest, HttpErrorResponse } from '@angular/common/http';
 import { timeout, catchError } from 'rxjs/operators';
 import { throwError, TimeoutError } from 'rxjs';
@@ -24,15 +24,14 @@ type UploadMode = 'file' | 'folder';
 @Component({
     selector: 'app-upload',
     imports: [
-        CommonModule,
-        MatButtonModule,
-        MatIconModule,
-        MatProgressBarModule,
-        MatProgressSpinnerModule,
-        MatToolbarModule,
-        MatButtonToggleModule,
-        MatTooltipModule,
-    ],
+    MatButtonModule,
+    MatIconModule,
+    MatProgressBarModule,
+    MatProgressSpinnerModule,
+    MatToolbarModule,
+    MatButtonToggleModule,
+    MatTooltipModule
+],
     templateUrl: './upload.component.html',
     styleUrl: './upload.component.scss'
 })

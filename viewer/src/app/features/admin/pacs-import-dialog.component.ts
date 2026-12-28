@@ -1,5 +1,5 @@
 import { Component, inject, signal, computed } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef, MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -30,10 +30,13 @@ interface SyncResult {
 @Component({
     selector: 'app-pacs-import-dialog',
     imports: [
-        CommonModule,
-        MatButtonModule, MatDialogModule, MatIconModule,
-        MatProgressBarModule, MatProgressSpinnerModule, MatTooltipModule,
-    ],
+    MatButtonModule,
+    MatDialogModule,
+    MatIconModule,
+    MatProgressBarModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule
+],
     template: `
     <div class="dlg-header">
       <mat-icon>cloud_download</mat-icon>

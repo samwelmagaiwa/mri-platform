@@ -1,5 +1,5 @@
 import { Component, input, computed } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { StudyStatus } from '../../../core/models/study.model';
 
 interface StatusMeta {
@@ -23,7 +23,7 @@ const STATUS_CONFIG: Record<StudyStatus, StatusMeta> = {
 
 @Component({
     selector: 'app-status-badge',
-    imports: [CommonModule],
+    imports: [],
     template: `
     <span class="status-badge"
           [style.color]="meta().color"

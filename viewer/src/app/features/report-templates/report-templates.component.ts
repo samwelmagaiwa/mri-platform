@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
@@ -18,10 +18,16 @@ import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/c
 @Component({
     selector: 'app-report-templates',
     imports: [
-        CommonModule,
-        MatButtonModule, MatCardModule, MatChipsModule, MatDialogModule,
-        MatIconModule, MatSnackBarModule, MatToolbarModule, MatTooltipModule, MatProgressBarModule,
-    ],
+    MatButtonModule,
+    MatCardModule,
+    MatChipsModule,
+    MatDialogModule,
+    MatIconModule,
+    MatSnackBarModule,
+    MatToolbarModule,
+    MatTooltipModule,
+    MatProgressBarModule
+],
     templateUrl: './report-templates.component.html',
     styleUrl: './report-templates.component.scss'
 })

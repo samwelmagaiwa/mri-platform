@@ -1,5 +1,5 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
@@ -19,9 +19,14 @@ interface StudySummary {
 @Component({
     selector: 'app-clinician-portal',
     imports: [
-        CommonModule, MatCardModule, MatIconModule, MatButtonModule,
-        MatProgressSpinnerModule, MatTableModule, MatChipsModule, MatDividerModule,
-    ],
+    MatCardModule,
+    MatIconModule,
+    MatButtonModule,
+    MatProgressSpinnerModule,
+    MatTableModule,
+    MatChipsModule,
+    MatDividerModule
+],
     template: `
 <div class="portal-wrap">
   <div class="portal-banner">

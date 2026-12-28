@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialog } from '@angular/material/dialog';
@@ -18,11 +18,16 @@ import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/c
 @Component({
     selector: 'app-departments',
     imports: [
-        CommonModule, ReactiveFormsModule,
-        MatButtonModule, MatDialogModule, MatFormFieldModule,
-        MatIconModule, MatInputModule, MatProgressBarModule,
-        MatToolbarModule, MatTooltipModule,
-    ],
+    ReactiveFormsModule,
+    MatButtonModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatProgressBarModule,
+    MatToolbarModule,
+    MatTooltipModule
+],
     templateUrl: './departments.component.html',
     styleUrl: './departments.component.scss'
 })

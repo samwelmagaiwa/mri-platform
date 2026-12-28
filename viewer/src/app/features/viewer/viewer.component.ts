@@ -8,7 +8,7 @@ import {
   effect,
   NgZone,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { interval, Subscription, switchMap, of, catchError, map, timeout } from 'rxjs';
@@ -36,16 +36,15 @@ import { AiPlan, fallbackPlan } from '../../core/ai/ai-functions';
 @Component({
     selector: 'app-viewer',
     imports: [
-        CommonModule,
-        StatusBadgeComponent,
-        ScanLoaderComponent,
-        MatCardModule,
-        MatButtonModule,
-        MatIconModule,
-        MatProgressSpinnerModule,
-        MatTooltipModule,
-        RouterLink,
-    ],
+    StatusBadgeComponent,
+    ScanLoaderComponent,
+    MatCardModule,
+    MatButtonModule,
+    MatIconModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule,
+    RouterLink
+],
     templateUrl: './viewer.component.html',
     styleUrl: './viewer.component.scss'
 })

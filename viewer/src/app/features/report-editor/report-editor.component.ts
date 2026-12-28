@@ -5,7 +5,7 @@ import {
   signal,
   computed,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -38,21 +38,20 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
 @Component({
     selector: 'app-report-editor',
     imports: [
-        CommonModule,
-        ReactiveFormsModule,
-        StatusBadgeComponent,
-        RouterLink,
-        MatCardModule,
-        MatInputModule,
-        MatFormFieldModule,
-        MatIconModule,
-        MatButtonModule,
-        MatProgressSpinnerModule,
-        MatTooltipModule,
-        MatSelectModule,
-        MatSnackBarModule,
-        MatDialogModule,
-    ],
+    ReactiveFormsModule,
+    StatusBadgeComponent,
+    RouterLink,
+    MatCardModule,
+    MatInputModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatButtonModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule,
+    MatSelectModule,
+    MatSnackBarModule,
+    MatDialogModule
+],
     templateUrl: './report-editor.component.html',
     styleUrl: './report-editor.component.scss'
 })

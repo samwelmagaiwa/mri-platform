@@ -5,7 +5,7 @@ import {
   signal,
   computed,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { HttpClient } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -73,20 +73,19 @@ type PanelMode = 'list' | 'add' | 'edit';
 @Component({
     selector: 'app-dicom-nodes',
     imports: [
-        CommonModule,
-        MatButtonModule,
-        MatIconModule,
-        MatInputModule,
-        MatFormFieldModule,
-        MatProgressSpinnerModule,
-        MatTooltipModule,
-        MatToolbarModule,
-        MatButtonToggleModule,
-        MatProgressBarModule,
-        MatSortModule,
-        MatPaginatorModule,
-        MatDialogModule,
-    ],
+    MatButtonModule,
+    MatIconModule,
+    MatInputModule,
+    MatFormFieldModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule,
+    MatToolbarModule,
+    MatButtonToggleModule,
+    MatProgressBarModule,
+    MatSortModule,
+    MatPaginatorModule,
+    MatDialogModule
+],
     templateUrl: './dicom-nodes.component.html',
     styleUrl: './dicom-nodes.component.scss'
 })
