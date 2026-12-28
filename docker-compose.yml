@@ -416,8 +416,11 @@ services:
       WATCHTOWER_ROLLING_RESTART: "true"
       # Give each container up to 60 s to stop gracefully before a forced kill.
       WATCHTOWER_TIMEOUT: 60s
+    # Not "internal": Watchtower has to reach Docker Hub, or every check falls
+    # back to a full pull, which can count against the pull limit.
+    # It publishes no port.
     networks:
-      - internal
+      - public
     restart: unless-stopped
 
   # PostgreSQL connection pool, table sizes, query stats
