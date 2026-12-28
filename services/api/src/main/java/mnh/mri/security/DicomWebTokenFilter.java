@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Optional;
+import mnh.mri.common.ClientInfo;
 import mnh.mri.dicom.token.DicomWebTokenGrant;
 import mnh.mri.dicom.token.DicomWebTokenService;
 import org.springframework.http.HttpHeaders;
@@ -82,7 +83,7 @@ public class DicomWebTokenFilter extends OncePerRequestFilter {
 
     String method = request.getMethod();
     String path = dicomwebPath;
-    String ip = clientIp(request);
+    String ip = ClientInfo.ip(request);
     String userAgent = request.getHeader(HttpHeaders.USER_AGENT);
     if (!grant.get().permits(method, path)) {
       tokenService.recordDenied(grant.get(), method, path, ip, userAgent);
@@ -122,14 +123,6 @@ public class DicomWebTokenFilter extends OncePerRequestFilter {
       return param;
     }
     return null;
-  }
-
-  private static String clientIp(HttpServletRequest request) {
-    String forwarded = request.getHeader("X-Forwarded-For");
-    if (forwarded != null && !forwarded.isBlank()) {
-      return forwarded.split(",")[0].trim();
-    }
-    return request.getRemoteAddr();
   }
 
   /** Rewrites getRequestURI / getServletPath so Spring MVC dispatches to the DICOMweb proxy. */

@@ -11,6 +11,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+import mnh.mri.common.ClientInfo;
 import mnh.mri.dicom.token.dto.CreateDicomWebTokenRequest;
 import mnh.mri.dicom.token.dto.DicomWebTokenDto;
 import mnh.mri.dicom.token.dto.IssuedDicomWebTokenDto;
@@ -70,7 +71,7 @@ public class DicomWebTokenController {
       @AuthenticationPrincipal UUID userId,
       HttpServletRequest http) {
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(service.createPersonal(userId, request, clientIp(http), http.getHeader("User-Agent")));
+        .body(service.createPersonal(userId, request, ClientInfo.ip(http), http.getHeader("User-Agent")));
   }
 
   @Operation(summary = "Create a one-study token to open a study in 3D Slicer",
@@ -92,7 +93,7 @@ public class DicomWebTokenController {
       HttpServletRequest http) {
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(service.createLaunch(userId, request.studyId(), request.seriesUids(),
-            clientIp(http), http.getHeader("User-Agent")));
+            ClientInfo.ip(http), http.getHeader("User-Agent")));
   }
 
   @Operation(summary = "Revoke one of my DICOMweb tokens")
@@ -104,15 +105,7 @@ public class DicomWebTokenController {
   @DeleteMapping("/{id}")
   public ResponseEntity<Void> revoke(
       @PathVariable UUID id, @AuthenticationPrincipal UUID userId, HttpServletRequest http) {
-    service.revoke(userId, id, clientIp(http), http.getHeader("User-Agent"));
+    service.revoke(userId, id, ClientInfo.ip(http), http.getHeader("User-Agent"));
     return ResponseEntity.noContent().build();
-  }
-
-  static String clientIp(HttpServletRequest request) {
-    String forwarded = request.getHeader("X-Forwarded-For");
-    if (forwarded != null && !forwarded.isBlank()) {
-      return forwarded.split(",")[0].trim();
-    }
-    return request.getRemoteAddr();
   }
 }
