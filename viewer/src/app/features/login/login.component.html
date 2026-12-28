@@ -342,23 +342,19 @@
                 type="submit"
                 class="submit-btn"
                 [disabled]="form.invalid || loading()">
+          <!-- One element per branch: with two, Angular puts the icon inside the label and it sits high. -->
           @if (loading()) {
-            <mat-spinner diameter="20" class="btn-spinner"></mat-spinner>
-            <span>Authenticating…</span>
+            <mat-spinner matButtonIcon diameter="20" class="btn-spinner"></mat-spinner>
           } @else {
-            <ng-container>
-              <mat-icon>login</mat-icon>
-              <span>Authenticate &amp; Enter System</span>
-            </ng-container>
+            <mat-icon>login</mat-icon>
           }
+          <span>{{ loading() ? 'Authenticating…' : 'Authenticate & Enter System' }}</span>
         </button>
 
       </form>
 
       <div class="card-security-footer">
         <div class="security-badges">
-          <span class="sec-item"><mat-icon>lock</mat-icon>256-Bit TLS</span>
-          <span class="dot">•</span>
           <span class="sec-item"><mat-icon>verified_user</mat-icon>RBAC Active</span>
           <span class="dot">•</span>
           <span class="sec-item"><mat-icon>shield</mat-icon>Tanzania PDPA</span>

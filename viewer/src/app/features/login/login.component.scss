@@ -336,7 +336,6 @@ $header-blue: #327ebd;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 8px !important;
   width: 100% !important;
   border-radius: 4px !important;
 
@@ -349,7 +348,7 @@ $header-blue: #327ebd;
   &:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(63,81,181,.4) !important; }
 }
 
-.btn-spinner { margin-right: 4px; }
+.btn-spinner { margin-right: 8px; }
 
 .card-security-footer {
   margin: 1.5rem 2rem 0;
