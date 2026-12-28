@@ -10,14 +10,16 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import mnh.mri.audit.AuditService;
 import mnh.mri.fhir.order.FhirOrderRepository;
+import mnh.mri.his.HisOrder;
 import mnh.mri.his.HisOrderRepository;
-import mnh.mri.mwl.dto.CreateWorklistEntryRequest;
 import mnh.mri.mwl.entity.WorklistEntry;
+import mnh.mri.mwl.entity.WorklistSource;
 import mnh.mri.mwl.entity.WorklistStatus;
 import mnh.mri.mwl.repository.WorklistEntryRepository;
 import mnh.mri.study.entity.StudyPriority;
@@ -33,13 +35,15 @@ class WorklistEntryServiceTest {
 
   private WorklistEntryRepository repo;
   private AuditService audit;
+  private HisOrderRepository hisOrders;
   private WorklistEntryService service;
 
   @BeforeEach
   void setUp() {
     repo = mock(WorklistEntryRepository.class);
     audit = mock(AuditService.class);
-    service = new WorklistEntryService(repo, mock(HisOrderRepository.class),
+    hisOrders = mock(HisOrderRepository.class);
+    service = new WorklistEntryService(repo, hisOrders,
         mock(FhirOrderRepository.class), audit, mock(ApplicationEventPublisher.class),
         "Africa/Dar_es_Salaam", "08:00", "stub", mnh.mri.settings.SystemSettings.defaults());
     when(repo.save(any())).thenAnswer(inv -> {
@@ -50,32 +54,49 @@ class WorklistEntryServiceTest {
     when(repo.nextAccessionSequence()).thenReturn(7L);
   }
 
-  private static CreateWorklistEntryRequest req(String patientId, String modality, String aet) {
-    return new CreateWorklistEntryRequest(patientId, "Juma", "Asha", null, "F", modality, aet,
-        null, "MRI brain", null, StudyPriority.STAT);
+  private static HisOrder hisOrder(String id, String patientId, String modality, LocalDate day) {
+    HisOrder o = new HisOrder();
+    o.setExternalOrderId(id);
+    o.setPatientId(patientId);
+    o.setPatientName("Juma Asha");
+    o.setOrderedModality(modality);
+    o.setAccessionNumber(id);
+    o.setScheduledDate(day);
+    return o;
+  }
+
+  private void importFromJeeva(HisOrder... orders) {
+    HisOrderRepository his = mock(HisOrderRepository.class);
+    when(his.findByStatusAndScheduledDateBetween(any(), any(), any())).thenReturn(List.of(orders));
+    new WorklistEntryService(repo, his, mock(FhirOrderRepository.class), audit, mock(ApplicationEventPublisher.class),
+        "Africa/Dar_es_Salaam", "08:00", "jeeva", mnh.mri.settings.SystemSettings.defaults()).importFromOrders();
   }
 
   @Test
-  void bookingAssignsIdentifiersAndIsAudited() {
-    var dto = service.create(req("MNH-1", "mr", null), UUID.randomUUID());
+  void aHisOrderBecomesAWorklistEntryWithItsAccession() {
+    LocalDate day = LocalDate.of(2027, 1, 4);
 
-    assertThat(dto.modality()).isEqualTo("MR");
-    assertThat(dto.patientName()).isEqualTo("Juma^Asha");
-    assertThat(dto.accessionNumber()).matches("MNH\\d{6}00007");
-    assertThat(dto.studyInstanceUid()).startsWith("2.25.");
-    assertThat(dto.status()).isEqualTo(WorklistStatus.SCHEDULED);
-    verify(audit).log(org.mockito.ArgumentMatchers.eq("WORKLIST_ENTRY_CREATED"), any(), any(), any(), any(), any(), any());
+    importFromJeeva(hisOrder("RAD-1001", "MNH-1", "mr", day));
+
+    var saved = org.mockito.ArgumentCaptor.forClass(WorklistEntry.class);
+    verify(repo).saveAndFlush(saved.capture());
+    WorklistEntry e = saved.getValue();
+    assertThat(e.getSource()).isEqualTo(WorklistSource.HIS);
+    assertThat(e.getSourceOrderId()).isEqualTo("RAD-1001");
+    assertThat(e.getAccessionNumber()).isEqualTo("RAD-1001");
+    assertThat(e.getModality()).isEqualTo("MR");
+    assertThat(e.getStudyInstanceUid()).startsWith("2.25.");
+    assertThat(e.getStatus()).isEqualTo(WorklistStatus.SCHEDULED);
+    assertThat(e.getScheduledStart()).isEqualTo(Instant.parse("2027-01-04T05:00:00Z")); // 08:00 in Dar es Salaam
   }
 
   @Test
-  void rejectsUnknownModalityUnsafePatientIdAndBadAeTitle() {
-    assertThatThrownBy(() -> service.create(req("MNH-1", "XYZ", null), UUID.randomUUID()))
-        .isInstanceOf(ResponseStatusException.class).hasMessageContaining("Unsupported modality");
-    assertThatThrownBy(() -> service.create(req("MNH\\1", "CT", null), UUID.randomUUID()))
-        .isInstanceOf(ResponseStatusException.class).hasMessageContaining("Patient ID");
-    assertThatThrownBy(() -> service.create(req("MNH-1", "CT", "BAD\\AE"), UUID.randomUUID()))
-        .isInstanceOf(ResponseStatusException.class).hasMessageContaining("AE title");
-    verify(repo, never()).save(any());
+  void anOrderWithAnUnknownModalityOrUnsafePatientIdIsNotImported() {
+    LocalDate day = LocalDate.of(2027, 1, 4);
+
+    importFromJeeva(hisOrder("RAD-1", "MNH-1", "XYZ", day), hisOrder("RAD-2", "MNH\\1", "CT", day));
+
+    verify(repo, never()).saveAndFlush(any());
   }
 
   @Test
@@ -207,6 +228,29 @@ class WorklistEntryServiceTest {
       when(repo.findById(e.getId())).thenReturn(Optional.of(e));
       assertConflict(() -> service.reinstate(e.getId(), UUID.randomUUID()), "Only cancelled");
     }
+    verify(repo, never()).saveAndFlush(any());
+  }
+
+  @Test
+  void aFormerManualBookingCannotBeReinstated() {
+    WorklistEntry original = cancelledHisEntry(Instant.now());
+    original.setSource(WorklistSource.MANUAL);
+    original.setSourceOrderId(null);
+    allowReinstate(original);
+
+    assertConflict(() -> service.reinstate(original.getId(), UUID.randomUUID()), "Manual bookings");
+    verify(repo, never()).saveAndFlush(any());
+  }
+
+  @Test
+  void anExamWhoseOrderIsCancelledInHisCannotBeReinstated() {
+    WorklistEntry original = cancelledHisEntry(Instant.now());
+    allowReinstate(original);
+    HisOrder order = new HisOrder();
+    order.setStatus(mnh.mri.his.HisOrderStatus.CANCELLED);
+    when(hisOrders.findByExternalOrderId("HIS-42")).thenReturn(Optional.of(order));
+
+    assertConflict(() -> service.reinstate(original.getId(), UUID.randomUUID()), "cancelled in HIS");
     verify(repo, never()).saveAndFlush(any());
   }
 

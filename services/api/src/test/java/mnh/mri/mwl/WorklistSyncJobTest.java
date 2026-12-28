@@ -17,8 +17,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import mnh.mri.audit.AuditService;
 import mnh.mri.fhir.order.FhirOrderRepository;
+import mnh.mri.his.HisOrder;
 import mnh.mri.his.HisOrderRepository;
+import mnh.mri.his.HisOrderStatus;
 import mnh.mri.mwl.entity.WorklistEntry;
 import mnh.mri.mwl.entity.WorklistSource;
 import mnh.mri.mwl.entity.WorklistStatus;
@@ -35,6 +38,8 @@ class WorklistSyncJobTest {
   private WorklistEntryRepository repo;
   private StudyRepository studyRepo;
   private OrthancClient orthanc;
+  private HisOrderRepository hisOrders;
+  private AuditService audit;
   private WorklistSyncJob job;
 
   @BeforeEach
@@ -42,10 +47,12 @@ class WorklistSyncJobTest {
     repo = mock(WorklistEntryRepository.class);
     studyRepo = mock(StudyRepository.class);
     orthanc = mock(OrthancClient.class);
+    hisOrders = mock(HisOrderRepository.class);
+    audit = mock(AuditService.class);
     WorklistEntryService entryService = mock(WorklistEntryService.class);
     when(entryService.zone()).thenReturn(ZoneId.of("Africa/Dar_es_Salaam"));
-    job = new WorklistSyncJob(repo, entryService, studyRepo, mock(HisOrderRepository.class),
-        mock(FhirOrderRepository.class), orthanc, mnh.mri.settings.SystemSettings.defaults());
+    job = new WorklistSyncJob(repo, entryService, studyRepo, hisOrders,
+        mock(FhirOrderRepository.class), orthanc, mnh.mri.settings.SystemSettings.defaults(), audit);
     when(repo.save(any())).thenAnswer(inv -> inv.getArgument(0));
     when(repo.findByStatusInAndOrthancWorklistIdIsNotNull(anyCollection())).thenReturn(List.of());
     when(studyRepo.findFirstByStudyInstanceUidAndDeletedAtIsNull(anyString())).thenReturn(Optional.empty());
@@ -117,6 +124,46 @@ class WorklistSyncJobTest {
 
     assertThat(job.sync().completed()).isEqualTo(1);
     assertThat(e.getStudyId()).isEqualTo(study.getId());
+  }
+
+  private WorklistEntry hisEntryWithACancelledOrder() {
+    WorklistEntry e = entry(WorklistStatus.PUBLISHED, "wl-1", Instant.now());
+    e.setSource(WorklistSource.HIS);
+    e.setSourceOrderId("RAD-7");
+    HisOrder cancelled = new HisOrder();
+    cancelled.setExternalOrderId("RAD-7");
+    when(hisOrders.findByStatusAndExternalOrderIdIn(HisOrderStatus.CANCELLED, List.of("RAD-7")))
+        .thenReturn(List.of(cancelled));
+    when(repo.findByStatusIn(anyCollection())).thenReturn(List.of(e)).thenReturn(List.of());
+    when(repo.findByStatusInAndOrthancWorklistIdIsNotNull(anyCollection())).thenReturn(List.of(e));
+    when(orthanc.listWorklistIds()).thenReturn(Set.of("wl-1"));
+    return e;
+  }
+
+  @Test
+  void anOrderCancelledInHisIsTakenOffTheScanners() {
+    WorklistEntry e = hisEntryWithACancelledOrder();
+
+    assertThat(job.sync().withdrawn()).isEqualTo(1);
+
+    assertThat(e.getStatus()).isEqualTo(WorklistStatus.CANCELLED);
+    assertThat(e.getCancelReason()).isEqualTo("Cancelled in HIS");
+    verify(orthanc).deleteWorklist("wl-1");
+    verify(orthanc, never()).createWorklist(any());
+    verify(audit).log("WORKLIST_ENTRY_CANCELLED", "SUCCESS", null, "worklist_entry", e.getId().toString(), null, null);
+  }
+
+  @Test
+  void imagesAlreadyReceivedWinOverACancellation() {
+    WorklistEntry e = hisEntryWithACancelledOrder();
+    Study study = new Study();
+    study.setId(UUID.randomUUID());
+    when(studyRepo.findFirstByStudyInstanceUidAndDeletedAtIsNull(e.getStudyInstanceUid()))
+        .thenReturn(Optional.of(study));
+
+    job.sync();
+
+    assertThat(e.getStatus()).isEqualTo(WorklistStatus.COMPLETED);
   }
 
   @Test

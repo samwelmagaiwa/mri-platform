@@ -11,7 +11,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import mnh.mri.mwl.dto.CancelWorklistEntryRequest;
-import mnh.mri.mwl.dto.CreateWorklistEntryRequest;
 import mnh.mri.mwl.dto.ScannerHealthDto;
 import mnh.mri.mwl.dto.WorklistEntryDto;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -26,7 +25,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/scanner-worklist")
 @Tag(name = "Scanner Worklist (MWL)",
-    description = "Examinations offered to scanners through the DICOM Modality Worklist")
+    description = "Examinations from HIS / FHIR orders, offered to scanners through the DICOM Modality Worklist")
 @SecurityRequirement(name = "bearerAuth")
 public class ScannerWorklistController {
 
@@ -41,7 +40,7 @@ public class ScannerWorklistController {
     this.healthService = healthService;
   }
 
-  @Operation(summary = "List booked examinations for a day",
+  @Operation(summary = "List the examinations of a day",
       description = "All worklist entries scheduled on the given day (hospital time zone), any status.")
   @ApiResponses({ @ApiResponse(responseCode = "200", description = "Entries ordered by scheduled time") })
   @GetMapping
@@ -52,20 +51,7 @@ public class ScannerWorklistController {
     return ResponseEntity.ok(service.listForDay(day));
   }
 
-  @Operation(summary = "Book an examination",
-      description = "Creates a worklist entry with a new accession number and StudyInstanceUID. "
-          + "It becomes visible to scanners within about 30 seconds. Audited.")
-  @ApiResponses({
-    @ApiResponse(responseCode = "201", description = "Entry booked"),
-    @ApiResponse(responseCode = "400", description = "Invalid patient ID, name, modality or AE title"),
-  })
-  @PostMapping
-  @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN')")
-  public ResponseEntity<WorklistEntryDto> create(@Valid @RequestBody CreateWorklistEntryRequest request) {
-    return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request, currentUserId()));
-  }
-
-  @Operation(summary = "Cancel a booked examination",
+  @Operation(summary = "Cancel an examination",
       description = "Withdraws it from the scanners. A reason is required and audited.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "Entry cancelled"),
@@ -80,15 +66,15 @@ public class ScannerWorklistController {
   }
 
   @Operation(summary = "Reinstate a cancelled examination",
-      description = "Books a fresh SCHEDULED copy of a cancelled entry and puts it back on the scanners. "
+      description = "Makes a fresh SCHEDULED copy of a cancelled HIS / FHIR entry and puts it back on the scanners. "
           + "Keeps the patient ID, procedure description, modality, scanner, priority, accession number "
           + "and HIS/FHIR order link; gets a new StudyInstanceUID. Scheduled at the original time if that "
           + "is still ahead, otherwise now. The cancelled entry is kept unchanged. Audited.")
   @ApiResponses({
     @ApiResponse(responseCode = "201", description = "Reinstated: the new entry"),
     @ApiResponse(responseCode = "404", description = "Entry not found"),
-    @ApiResponse(responseCode = "409", description = "Not cancelled, already reinstated, or its accession "
-        + "or order is live on another entry"),
+    @ApiResponse(responseCode = "409", description = "Not cancelled, a former manual booking, its order is "
+        + "cancelled in HIS, already reinstated, or its accession or order is live on another entry"),
   })
   @PostMapping("/{id}/reinstate")
   @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN')")

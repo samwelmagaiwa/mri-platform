@@ -3,11 +3,15 @@ package mnh.mri.mwl;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
+import mnh.mri.audit.AuditService;
 import mnh.mri.fhir.order.FhirOrderRepository;
+import mnh.mri.his.HisOrder;
 import mnh.mri.his.HisOrderRepository;
 import mnh.mri.his.HisOrderStatus;
 import mnh.mri.mwl.entity.WorklistEntry;
@@ -34,6 +38,7 @@ import org.springframework.web.client.RestClientException;
  * <ol>
  *   <li>import new HIS / FHIR orders;</li>
  *   <li>complete open entries whose study has arrived (StudyInstanceUID, then accession);</li>
+ *   <li>cancel open entries whose HIS order has been cancelled;</li>
  *   <li>expire open entries not performed in time;</li>
  *   <li>withdraw closed entries still on Orthanc;</li>
  *   <li>re-publish entries Orthanc lost, publish new ones.</li>
@@ -56,6 +61,7 @@ public class WorklistSyncJob {
   private final OrthancClient orthanc;
   /** Expiry and publish-ahead window (System Settings, read live). */
   private final SystemSettings settings;
+  private final AuditService audit;
 
   public WorklistSyncJob(
       WorklistEntryRepository repo,
@@ -64,7 +70,8 @@ public class WorklistSyncJob {
       HisOrderRepository hisOrders,
       FhirOrderRepository fhirOrders,
       OrthancClient orthanc,
-      SystemSettings settings) {
+      SystemSettings settings,
+      AuditService audit) {
     this.repo = repo;
     this.entryService = entryService;
     this.studyRepo = studyRepo;
@@ -72,6 +79,7 @@ public class WorklistSyncJob {
     this.fhirOrders = fhirOrders;
     this.orthanc = orthanc;
     this.settings = settings;
+    this.audit = audit;
   }
 
   private volatile Result lastResult;
@@ -132,11 +140,15 @@ public class WorklistSyncJob {
     int completed = 0, expired = 0, withdrawn = 0, published = 0, failed = 0;
 
     // 2 + 3: close open entries
-    for (WorklistEntry e : repo.findByStatusIn(OPEN)) {
+    List<WorklistEntry> open = repo.findByStatusIn(OPEN);
+    Set<String> cancelledOrders = cancelledInHis(open);
+    for (WorklistEntry e : open) {
       Optional<Study> study = findStudy(e);
       if (study.isPresent()) {
         complete(e, study.get(), now);
         completed++;
+      } else if (e.getSource() == WorklistSource.HIS && cancelledOrders.contains(e.getSourceOrderId())) {
+        cancelAsInHis(e);
       } else if (e.getScheduledStart().plus(settings.duration(SettingKey.MWL_EXPIRE_AFTER_HOURS)).isBefore(now)) {
         e.setStatus(WorklistStatus.EXPIRED);
         repo.save(e);
@@ -188,6 +200,28 @@ public class WorklistSyncJob {
     Result result = new Result(imported, completed, expired, withdrawn, published, failed);
     lastResult = result;
     return result;
+  }
+
+  /** The order numbers among these entries that the HIS has since cancelled. */
+  private Set<String> cancelledInHis(List<WorklistEntry> entries) {
+    List<String> orderIds = entries.stream()
+        .filter(e -> e.getSource() == WorklistSource.HIS)
+        .map(WorklistEntry::getSourceOrderId)
+        .toList();
+    if (orderIds.isEmpty()) return Set.of();
+    return hisOrders.findByStatusAndExternalOrderIdIn(HisOrderStatus.CANCELLED, orderIds).stream()
+        .map(HisOrder::getExternalOrderId)
+        .collect(Collectors.toSet());
+  }
+
+  /** The withdrawal step of the same run takes it off the scanners. */
+  private void cancelAsInHis(WorklistEntry e) {
+    e.setStatus(WorklistStatus.CANCELLED);
+    e.setCancelReason("Cancelled in HIS");
+    repo.save(e);
+    audit.log("WORKLIST_ENTRY_CANCELLED", "SUCCESS", null, "worklist_entry", e.getId().toString(), null, null);
+    log.info("Worklist entry {} cancelled: its order was cancelled in HIS (accession {})", e.getId(),
+        e.getAccessionNumber());
   }
 
   private Optional<Study> findStudy(WorklistEntry e) {

@@ -1,6 +1,6 @@
 package mnh.mri.his.source;
 
-import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
 import mnh.mri.his.dto.HisOrderDto;
@@ -21,7 +21,7 @@ public class NoopHisOrderSource implements HisOrderSource {
     private static final Logger log = LoggerFactory.getLogger(NoopHisOrderSource.class);
 
     @Override
-    public List<HisOrderDto> fetchNewOrders(Instant since) {
+    public List<HisOrderDto> ordersFor(LocalDate day) {
         log.debug("HIS source not configured — skipping sync. Set his.source=jeeva to enable.");
         return Collections.emptyList();
     }

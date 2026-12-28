@@ -8,11 +8,6 @@
             aria-label="Synchronise with scanners now">
       <mat-icon>sync</mat-icon>
     </button>
-    @if (canBook()) {
-      <button mat-stroked-button class="header-btn" (click)="book()">
-        <mat-icon>add</mat-icon><span class="btn-label">Book exam</span>
-      </button>
-    }
   </mat-toolbar>
   @if (loading() || syncing()) { <mat-progress-bar class="loading-bar" mode="indeterminate"></mat-progress-bar> }
 
@@ -47,13 +42,13 @@
         <input type="date" class="day-input" [value]="day()" (change)="setDay($any($event.target).value)" aria-label="Day">
         <button mat-icon-button (click)="shiftDay(1)" aria-label="Next day"><mat-icon>chevron_right</mat-icon></button>
       </span>
-      <span class="day-help">Scanners see booked exams automatically; an exam closes itself when its images arrive.</span>
+      <span class="day-help">Exams come from HIS orders and reach the scanners automatically; each closes when its images arrive.</span>
     </div>
 
     @if (counts().problems) {
       <div class="problem" role="alert">
         <mat-icon>warning</mat-icon>
-        {{ counts().problems }} booked exam(s) could not be published to the scanners — check the PACS connection, then press
+        {{ counts().problems }} exam(s) could not be published to the scanners — check the PACS connection, then press
         <mat-icon class="inline">sync</mat-icon>.
       </div>
     }
@@ -100,12 +95,12 @@
                   <mat-icon>visibility</mat-icon>
                 </a>
               }
-              @if (canBook() && (e.status === 'SCHEDULED' || e.status === 'PUBLISHED')) {
+              @if (canManage() && (e.status === 'SCHEDULED' || e.status === 'PUBLISHED')) {
                 <button mat-icon-button color="warn" (click)="cancel(e)" matTooltip="Cancel this exam" aria-label="Cancel exam">
                   <mat-icon>event_busy</mat-icon>
                 </button>
               }
-              @if (canBook() && e.status === 'CANCELLED') {
+              @if (canManage() && e.status === 'CANCELLED' && e.source !== 'MANUAL') {
                 @if (e.reinstated) {
                   <mat-icon class="reinstated-mark" matTooltip="Already reinstated: a new booking was made"
                             aria-label="Already reinstated">history</mat-icon>
@@ -124,7 +119,7 @@
             <td colspan="7">
               @if (!loading()) {
                 <mat-icon>event_available</mat-icon>
-                <div>No exams booked for this day.</div>
+                <div>No exams for this day. They appear here once the order is placed in HIS.</div>
               }
             </td>
           </tr>

@@ -25,13 +25,11 @@ export interface WorklistEntry {
   completedAt: string | null;
   cancelReason: string | null;
   lastError: string | null;
-  /** The cancelled entry this one was reinstated from; null for an original booking. */
+  /** The cancelled entry this one was reinstated from; null for an original entry. */
   reinstatedFromId: string | null;
   /** For a cancelled entry: already reinstated, so it cannot be reinstated again. */
   reinstated: boolean;
 }
-
-export const MODALITIES = ['MR', 'CT', 'CR', 'DX', 'US', 'MG', 'XA', 'RF', 'NM', 'PT', 'OT'];
 
 /** "JUMA^ASHA" → "JUMA, ASHA" for display. */
 export function displayName(pn: string): string {
