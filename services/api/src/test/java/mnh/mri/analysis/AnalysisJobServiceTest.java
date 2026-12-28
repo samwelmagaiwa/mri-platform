@@ -9,7 +9,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
@@ -31,6 +30,7 @@ import mnh.mri.study.repository.StudyRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionOperations;
+import tools.jackson.databind.json.JsonMapper;
 
 class AnalysisJobServiceTest {
 
@@ -47,7 +47,7 @@ class AnalysisJobServiceTest {
     inferenceClient = mock(InferenceClient.class);
     aiModelService = mock(AiModelService.class);
     service = new AnalysisJobService(jobRepo, mock(SuggestedRegionRepository.class), studyRepo,
-        mock(ModelVersionService.class), inferenceClient, new ObjectMapper(), aiModelService,
+        mock(ModelVersionService.class), inferenceClient, new JsonMapper(), aiModelService,
         TransactionOperations.withoutTransaction(), new SimpleMeterRegistry(), mnh.mri.settings.SystemSettings.defaults());
     when(jobRepo.findRetryableNow(anyList(), anyShort(), any())).thenReturn(List.of());
     when(jobRepo.findByStatusInAndAttemptCountGreaterThanEqual(anyList(), anyShort()))

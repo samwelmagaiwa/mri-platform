@@ -8,7 +8,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.util.List;
@@ -34,6 +33,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.json.JsonMapper;
 
 /** The analysis REST controllers and the job/region lookups behind them. */
 class AnalysisEndpointsTest {
@@ -125,7 +125,7 @@ class AnalysisEndpointsTest {
     jobRepo = mock(AnalysisJobRepository.class);
     regionRepo = mock(SuggestedRegionRepository.class);
     return new AnalysisJobService(jobRepo, regionRepo, mock(StudyRepository.class), mock(ModelVersionService.class),
-        mock(InferenceClient.class), new ObjectMapper(), mock(AiModelService.class),
+        mock(InferenceClient.class), new JsonMapper(), mock(AiModelService.class),
         TransactionOperations.withoutTransaction(), new SimpleMeterRegistry(), mnh.mri.settings.SystemSettings.defaults());
   }
 

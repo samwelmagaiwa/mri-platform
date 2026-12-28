@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
@@ -36,6 +35,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+import tools.jackson.databind.json.JsonMapper;
 
 /** The rules every request passes through, exercised on the real security filter chain. */
 class SecurityRulesTest {
@@ -73,7 +73,7 @@ class SecurityRulesTest {
     }
 
     @Bean JwtAuthEntryPoint entryPoint() {
-      return new JwtAuthEntryPoint(new ObjectMapper());
+      return new JwtAuthEntryPoint(new JsonMapper());
     }
 
     @Bean DicomWebTokenFilter dicomWebTokenFilter(JwtAuthEntryPoint entryPoint) {
@@ -116,6 +116,17 @@ class SecurityRulesTest {
   @Test
   void anonymousCallersAreNotSignedIn() throws Exception {
     mvc.perform(get("/api/v1/studies")).andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void aTrailingSlashDoesNotInheritAnOpenRule() throws Exception {
+    // The open rules are exact paths, so a variant of one needs sign-in like any other path (GHSA-qrf8-rpgm-gx6r).
+    for (MockHttpServletRequestBuilder variant : List.of(
+        get("/api/v1/health/"), get("/api/v1/prometheus/"), post("/api/v1/auth/login/"),
+        post("/api/v1/auth/refresh/"), post("/api/v1/webhook/orthanc/"), get("/api/v1/downloads/ticket/"),
+        get("/api/v1/public/critical-results/acknowledge/"))) {
+      mvc.perform(variant).andExpect(status().isUnauthorized());
+    }
   }
 
   @Test

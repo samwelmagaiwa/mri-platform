@@ -151,7 +151,7 @@ class BurnJobServiceTest {
     studySize(900 * MB, 2400);
     assertThatThrownBy(() -> service().start(study.getId(), new StartBurnRequest("SIM-1", DiscMedia.CD, false),
         user, null, null))
-        .satisfies(e -> assertThat(statusOf(e)).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY))
+        .satisfies(e -> assertThat(statusOf(e)).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT))
         .hasMessageContaining("DVD");
     verify(worker, never()).submit(any());
   }

@@ -53,6 +53,17 @@ spring:
   security:
     # Configured in SecurityConfig.java
 
+  # The web and desktop clients were written against these defaults: without this, Jackson 3 rejects requests that
+  # leave out a true/false field and writes some values differently.
+  jackson:
+    use-jackson2-defaults: true
+
+  web:
+    error:
+      include-message: never       # Never expose internal error details to clients
+      include-binding-errors: never
+      include-stacktrace: never    # Defense-in-depth: never leak stack traces to callers
+
   mail:
     host: ${MAIL_HOST:}
     port: ${MAIL_PORT:587}
@@ -72,13 +83,12 @@ server:
   # the audit log records the real browser IP, not the nginx container address.
   # Nginx overwrites (not appends) X-Forwarded-For with $remote_addr, so there
   # is no IP-spoofing risk from client-supplied headers.
-  forward-headers-strategy: FRAMEWORK
+  request:
+    header:
+      forwarded:
+        strategy: framework
   servlet:
     context-path: /
-  error:
-    include-message: never       # Never expose internal error details to clients
-    include-binding-errors: never
-    include-stacktrace: never    # Defense-in-depth: never leak stack traces to callers
   tomcat:
     # ── Large DICOM upload reliability ──────────────────────────────────────────
     # Prevent Tomcat from dropping the socket mid-stream when the proxy (Vite dev
