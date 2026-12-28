@@ -15,6 +15,29 @@ import { data as dcm } from '../../../node_modules/@dcmjs-org/dcmjs/build/dcmjs.
 const PORT = Number(process.env.MOCK_PORT ?? 3999);
 const BOUNDARY = 'mockboundary7f3a9c';
 
+// ── Synthetic HIS orders ─────────────────────────────────────────────────────
+/** Two made-up orders a day, for one day (`date`) or a range (`from`..`to`), newest first like the real endpoint. */
+function hisOrders(params) {
+  const iso = (s) => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+  const now = new Date();
+  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+  const given = params.get('to') ?? params.get('date');
+  const last = given ? iso(given) : today;
+  const first = params.get('from') ? iso(params.get('from')) : last;
+  const content = [];
+  for (let t = Date.parse(last); t >= Date.parse(first); t -= 86_400_000) {
+    const day = new Date(t).toISOString().slice(0, 10);
+    for (const [n, modality, serviceName] of [[1, 'CT', 'CT CHEST (SYNTHETIC)'], [2, 'MR', 'MRI BRAIN (SYNTHETIC)']]) {
+      content.push({
+        orderNumber: `MOCK-${day}-${n}`, medicalRecordNumber: `MOCK-${n}`, registrationNumber: '', patientName: `Test Patient ${n}`,
+        ageDisplay: '40 yrs', sex: n === 1 ? 'F' : 'M', orderDate: day, orderTime: `${String(8 + n).padStart(2, '0')}:00:00`, orderType: 'R', serviceName,
+        modality, orderStatus: 'P', orderStatusLabel: 'PENDING', sequenceNumber: n, testCode: 'T1', serviceCode: 'S1', department: 'Radiology',
+      });
+    }
+  }
+  return { content, total: content.length, hisAvailable: true, failedDays: [] };
+}
+
 // ── Synthetic DICOM data ─────────────────────────────────────────────────────
 const uid = (n) => `1.2.826.0.1.3680043.8.498.${n}`;
 
@@ -326,7 +349,7 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { studyId: m[1], message: 'ok (mock)' });
   }
   if (p === '/api/v1/worklist/modality-counts') return send(res, 200, []);
-  if (p === '/api/v1/worklist/external') return send(res, 200, { content: [], total: 0, hisAvailable: true });
+  if (p === '/api/v1/worklist/external') return send(res, 200, hisOrders(url.searchParams));
   if (p === '/api/v1/departments') return send(res, 200, [{ id: randomUUID(), name: 'Radiology', code: 'RAD' }]);
   if (p.startsWith('/api/v1/dicomweb-tokens')) return send(res, 200, []);
 

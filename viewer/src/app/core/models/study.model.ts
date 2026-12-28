@@ -26,6 +26,8 @@ export interface HisWorklistPage {
   content: HisWorklistItem[];
   total: number;
   hisAvailable: boolean;
+  /** Days of a date range the HIS did not answer for. Absent from a server that cannot list a range. */
+  failedDays?: string[];
 }
 
 export type StudyStatus =

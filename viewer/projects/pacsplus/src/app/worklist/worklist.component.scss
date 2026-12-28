@@ -85,12 +85,11 @@
 .gh span.sortable:hover { background: #2a2c31; }
 .gh span.fill { border-right: 0; }
 .vp { flex: 1; min-height: 0; }
-.vp.plain { overflow: auto; }
 .gr {
   display: grid; align-items: stretch; height: 20px; box-sizing: border-box; min-width: var(--grid-w, 0); font-size: 11px; color: var(--pp-text); cursor: default;
   background: #5c5d63; border-bottom: 1px solid var(--line-h);
 }
-.gr.alt, .plain .gr:nth-child(even), .hbody .gr:nth-child(even) { background: #52535a; }
+.gr.alt, .hbody .gr:nth-child(even) { background: #52535a; }
 .gr > span { padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 19px; border-right: 1px solid var(--line-v); }
 .gr > span.c { text-align: center; }
 .gr:hover { background: var(--pp-bg-hover); }

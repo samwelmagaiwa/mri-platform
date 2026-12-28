@@ -32,6 +32,7 @@ import { applyTemplateTo, expandMacro, forModality, insertAt, templateModality, 
 import { CdrTabComponent } from './cdr-tab.component';
 import { PreferencesDialogComponent } from '../ui/preferences-dialog.component';
 import { SortSpec, WorklistApi, WorklistQuery } from './worklist-api.service';
+import { MAX_ORDER_DAYS, orderQuery } from './order-range';
 import { SectionId, moveSection, sanitizeSectionOrder } from './section-order';
 import { DEFAULT_LAYOUT, SPLIT_LIMITS, SplitKey, WorklistLayout, clampTo, sanitizeLayout, sectionGrow, splitOwner, toggleCollapsed } from './split-layout';
 import { SplitterComponent } from '../ui/splitter.component';
@@ -68,6 +69,8 @@ const PAGE_SIZE = 100;
 const ROW_HEIGHT = 20;
 const RECENT_KEY = 'pp.recent';
 const HISTORY_KEY = 'pp.filter-history';
+/** The filters that change which days of HIS orders are fetched; every other one only narrows what was fetched. */
+const DATE_FILTERS: ReadonlySet<keyof Filters> = new Set<keyof Filters>(['dateOn', 'fromOn', 'toOn', 'from', 'to']);
 
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -172,7 +175,14 @@ export class WorklistComponent implements OnInit {
   readonly templates = signal<ReportTemplate[]>([]);
 
   readonly rows = signal<ExamRow[]>([]);
-  readonly orders = signal<HisWorklistItem[]>([]);
+  /** The HIS orders as fetched for the chosen dates; `orders` is what the other filters leave of them. */
+  private readonly fetchedOrders = signal<HisWorklistItem[]>([]);
+  readonly orders = computed(() => {
+    const f = this.activeFilters();
+    const needle = (f.search || f.patientName || f.patientId).trim().toLowerCase();
+    return this.fetchedOrders().filter((o) => (!f.modality || o.modality === f.modality)
+      && (!needle || `${o.patientName} ${o.medicalRecordNumber} ${o.serviceName}`.toLowerCase().includes(needle)));
+  });
   readonly total = signal(0);
   readonly loading = signal(false);
   readonly error = signal('');
@@ -262,6 +272,8 @@ export class WorklistComponent implements OnInit {
 
   setFilter<K extends keyof Filters>(key: K, value: Filters[K], immediate = false): void {
     this.filters.update((f) => ({ ...f, [key]: value }));
+    // Typing must not send the HIS back for every day in the range.
+    if (this.source() === 'orders' && !DATE_FILTERS.has(key)) return;
     if (immediate) this.search$.next(); else this.refilter.next();
   }
 
@@ -402,21 +414,32 @@ export class WorklistComponent implements OnInit {
   private async loadOrders(gen: number): Promise<void> {
     this.loading.set(true);
     try {
-      const f = this.activeFilters();
-      const page = await firstValueFrom(this.studies.getHisWorklist(dateRange(this.config(), f).toDate));
+      // The HIS cannot search "every date" for a patient ID, so the date boxes always apply to orders.
+      const { fromDate, toDate } = dateRange({ ...this.config(), patientIdSearchesAllDates: false }, this.activeFilters());
+      const query = orderQuery(fromDate, toDate, isoDay(new Date()));
+      if (query.kind === 'reversed') return this.showNoOrders(this.i18n.t('wl.errDateOrder'));
+      if (query.kind === 'tooLong') return this.showNoOrders(this.i18n.t('wl.errRangeTooLong', { max: MAX_ORDER_DAYS }));
+      const page = await firstValueFrom(query.kind === 'range'
+        ? this.studies.getHisWorklistRange(query.from, query.to)
+        : this.studies.getHisWorklist(query.date));
       if (gen !== this.generation) return;
-      const needle = (f.search || f.patientName || f.patientId).trim().toLowerCase();
-      const list = page.content.filter((o) => (!f.modality || o.modality === f.modality)
-        && (!needle || `${o.patientName} ${o.medicalRecordNumber} ${o.serviceName}`.toLowerCase().includes(needle)));
-      this.orders.set(list);
-      this.total.set(list.length);
+      // An older server ignores from/to and answers with today, which must not pass for the range asked for.
+      if (query.kind === 'range' && !page.failedDays) return this.showNoOrders(this.i18n.t('wl.errRangeUnsupported'));
+      this.fetchedOrders.set(page.content);
       this.rows.set([]);
       if (!page.hisAvailable) this.error.set(this.i18n.t('wl.errHis'));
+      else if (page.failedDays?.length) this.error.set(this.i18n.t('wl.errOrdersPartial', { count: page.failedDays.length }));
     } catch {
-      if (gen === this.generation) this.error.set(this.i18n.t('wl.errOrders'));
+      if (gen === this.generation) this.showNoOrders(this.i18n.t('wl.errOrders'));
     } finally {
       if (gen === this.generation) this.loading.set(false);
     }
+  }
+
+  /** Orders of the previous dates must not stay on screen under dates that could not be listed. */
+  private showNoOrders(reason: string): void {
+    this.fetchedOrders.set([]);
+    this.error.set(reason);
   }
 
   private async loadLocal(gen: number): Promise<void> {
@@ -950,5 +973,5 @@ export class WorklistComponent implements OnInit {
   }
 
   trackRow = (_: number, r: ExamRow) => r.id;
-  trackOrder = (_: number, o: HisWorklistItem) => o.orderNumber;
+  trackOrder = (_: number, o: HisWorklistItem) => `${o.orderDate}|${o.orderNumber}|${o.testCode}`;
 }
