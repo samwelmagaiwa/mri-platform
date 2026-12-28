@@ -25,7 +25,6 @@ import { AnalysisService } from '../../core/services/analysis.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { StudyDetail } from '../../core/models/study.model';
 import { AnalysisJob, SuggestedRegion } from '../../core/models/analysis.model';
-import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { ScanLoaderComponent } from '../../shared/components/scan-loader/scan-loader.component';
 import { isBrainStudy, pickPriorStudy } from './prior-study';
 import { OhifHeaderBridge } from './ohif-header-bridge';
@@ -37,7 +36,6 @@ import { AiPlan, fallbackPlan } from '../../core/ai/ai-functions';
 @Component({
     selector: 'app-viewer',
     imports: [
-    StatusBadgeComponent,
     ScanLoaderComponent,
     MatCardModule,
     MatButtonModule,
