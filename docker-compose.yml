@@ -400,6 +400,9 @@ services:
   watchtower:
     image: containrrr/watchtower:1.7.1
     container_name: mri_watchtower
+    # Only these containers are updated. The server also runs other applications: without the names Watchtower would
+    # update, restart and clean up after every container on the host.
+    command: ["mri_web", "mri_api", "mri_ohif", "mri_inference"]
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       # Docker Hub credentials for pulling the private mri-platform repository.

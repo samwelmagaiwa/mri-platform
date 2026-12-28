@@ -61,6 +61,9 @@ With the production override, add `-f docker-compose.yml -f docker-compose.prod.
 ## 6. Check
 
 * `docker compose ps` shows every service running.
+* `docker logs mri_watchtower` says `Only checking containers which name matches "mri_web"` and the other three. If it
+  says `Checking all containers`, stop it (`docker stop mri_watchtower`): the server also runs other applications, and
+  it would update them too.
 * Sign in as `admin` and as a doctor, and open one study.
 * Releases now wait for approval: GitHub, Actions, the "Deploy" run, "Review deployments".
 
