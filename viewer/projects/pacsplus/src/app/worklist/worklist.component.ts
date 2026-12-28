@@ -79,12 +79,11 @@ const DATE_FILTERS: ReadonlySet<keyof Filters> = new Set<keyof Filters>(['dateOn
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 @Component({
-  selector: 'pp-worklist',
-  standalone: true,
-  imports: [FormsModule, NgTemplateOutlet, ScrollingModule, DragDropModule, IconComponent, SplitterComponent, TitlebarComponent, CdrTabComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  templateUrl: './worklist.component.html',
-  styleUrl: './worklist.component.scss',
+    selector: 'pp-worklist',
+    imports: [FormsModule, NgTemplateOutlet, ScrollingModule, DragDropModule, IconComponent, SplitterComponent, TitlebarComponent, CdrTabComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    templateUrl: './worklist.component.html',
+    styleUrl: './worklist.component.scss'
 })
 export class WorklistComponent implements OnInit {
   private readonly api = inject(WorklistApi);

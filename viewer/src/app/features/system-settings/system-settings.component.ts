@@ -1,4 +1,4 @@
-import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { DatePipe, UpperCasePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
@@ -45,12 +45,12 @@ const GROUP_ICONS: Record<string, string> = {
  * at once without a restart; infrastructure and secrets stay in .env.
  */
 @Component({
-  selector: 'app-system-settings',
-  standalone: true,
-  imports: [DatePipe, UpperCasePipe, MatButtonModule, MatIconModule, MatProgressBarModule, MatProgressSpinnerModule,
-    MatTooltipModule],
-  templateUrl: './system-settings.component.html',
-  styleUrl: './system-settings.component.scss',
+    selector: 'app-system-settings',
+    imports: [DatePipe, UpperCasePipe, MatButtonModule, MatIconModule, MatProgressBarModule, MatProgressSpinnerModule,
+        MatTooltipModule],
+    templateUrl: './system-settings.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './system-settings.component.scss'
 })
 export class SystemSettingsComponent implements OnInit {
   private readonly http = inject(HttpClient);

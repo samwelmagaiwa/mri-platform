@@ -97,10 +97,10 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Set up Node 22
+      - name: Set up Node 24
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
           cache-dependency-path: viewer/package-lock.json
 
@@ -195,12 +195,12 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      # Node 22, like the developers' machines: `node --test "dist/test/*.test.js"` only expands the glob from Node 21
-      # on (Node 20 on Windows looks for a file literally named `*.test.js` and finds none).
-      - name: Set up Node 22
+      # Node 24, like the developers' machines (Angular 22 needs 24.15 at least). `node --test "dist/test/*.test.js"`
+      # only expands the glob from Node 21 on (Node 20 on Windows looks for a file literally named `*.test.js`).
+      - name: Set up Node 24
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
           cache-dependency-path: |
             viewer/package-lock.json

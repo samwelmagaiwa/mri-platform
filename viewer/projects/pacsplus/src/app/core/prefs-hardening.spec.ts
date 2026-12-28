@@ -13,7 +13,7 @@ describe('PrefsService stored values', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [{ provide: PpAuthService, useValue: { user } }] });
     const prefs = TestBed.inject(PrefsService);
-    TestBed.flushEffects();
+    TestBed.tick();
     return prefs.prefs();
   }
 
@@ -110,7 +110,7 @@ describe('PrefsService stored values', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [{ provide: PpAuthService, useValue: { user } }] });
     const prefs = TestBed.inject(PrefsService);
-    TestBed.flushEffects();
+    TestBed.tick();
     expect(prefs.prefs().idleMinutes).toBe(15);
   });
 });

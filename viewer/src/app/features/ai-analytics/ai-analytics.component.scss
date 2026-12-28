@@ -29,6 +29,13 @@
   &--green  { background: linear-gradient(135deg, #66bb6a, #2e7d32); }
 }
 
+.ai-note {
+  display: flex; align-items: center; gap: 10px;
+  margin: 0 0 16px; padding: 10px 14px;
+  border-radius: 6px; background: #eaf3fb; color: #1e5a8a; font-size: .85rem;
+  mat-icon { flex-shrink: 0; }
+}
+
 .ai-breakdown {
   border: 1px solid #dde3ee;
   border-radius: 6px;

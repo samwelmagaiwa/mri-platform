@@ -13,11 +13,10 @@ import { AUTH_CARD_STYLES } from './auth-card.styles';
 export const MIN_PASSWORD_LENGTH = 12;
 
 @Component({
-  selector: 'pp-change-password',
-  standalone: true,
-  imports: [FormsModule, TitlebarComponent, IconComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-change-password',
+    imports: [FormsModule, TitlebarComponent, IconComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <pp-titlebar [title]="'pw.title' | t" />
     <div class="page">
       <form class="card" (ngSubmit)="submit()" autocomplete="off">
@@ -39,7 +38,7 @@ export const MIN_PASSWORD_LENGTH = 12;
         <button class="link" type="button" (click)="signOut()">{{ 'pw.signOut' | t }}</button>
       </form>
     </div>`,
-  styles: [AUTH_CARD_STYLES],
+    styles: [AUTH_CARD_STYLES]
 })
 export class ChangePasswordComponent {
   private readonly auth = inject(PpAuthService);

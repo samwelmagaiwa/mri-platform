@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
@@ -14,11 +14,10 @@ import { MODALITIES, WorklistEntry } from './scanner-worklist.models';
 
 /** Book an examination: it appears on the scanner's worklist within about 30 seconds. */
 @Component({
-  selector: 'app-book-exam-dialog',
-  standalone: true,
-  imports: [ReactiveFormsModule, MatButtonModule, MatButtonToggleModule, MatDialogModule, MatFormFieldModule,
-    MatIconModule, MatInputModule, MatProgressSpinnerModule, MatSelectModule],
-  template: `
+    selector: 'app-book-exam-dialog',
+    imports: [ReactiveFormsModule, MatButtonModule, MatButtonToggleModule, MatDialogModule, MatFormFieldModule,
+        MatIconModule, MatInputModule, MatProgressSpinnerModule, MatSelectModule],
+    template: `
     <div class="dlg-header"><mat-icon>event_available</mat-icon><h2 mat-dialog-title>Book examination</h2></div>
     <mat-dialog-content>
       <form [formGroup]="form" id="bookForm" (ngSubmit)="submit()" class="grid">
@@ -82,7 +81,8 @@ import { MODALITIES, WorklistEntry } from './scanner-worklist.models';
       </button>
     </mat-dialog-actions>
   `,
-  styles: [`
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .dlg-header { display: flex; align-items: center; gap: 10px; padding: 20px 24px 0;
       mat-icon { color: #327ebd; } h2 { margin: 0; font-size: 1.15rem; font-weight: 600; } }
     [mat-dialog-title] { padding: 0 !important; }
@@ -92,7 +92,7 @@ import { MODALITIES, WorklistEntry } from './scanner-worklist.models';
     .sex { display: flex; align-items: center; gap: 10px; padding-bottom: 20px; .lbl { color: #607d8b; } }
     mat-dialog-actions { padding: 8px 24px 20px !important; gap: 8px; }
     @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } mat-dialog-content { padding: 12px 16px !important; } }
-  `],
+  `]
 })
 export class BookExamDialogComponent {
   private readonly fb = inject(FormBuilder);

@@ -127,7 +127,7 @@ public class BurnJobService {
     }
     long estimate = estimateFootprint(statistics(study));
     DiscCapacity.refusal(estimate, req.media()).ifPresent(reason -> {
-      throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, reason);
+      throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, reason);
     });
     if (busyDrives().contains(req.drive())) {
       throw driveBusy(req.drive());

@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -30,10 +30,9 @@ export function shareLinkProblem(err: unknown): string {
  * by now. The token only says which study was shared: the study itself is read through the normal, authorised API.
  */
 @Component({
-  selector: 'app-share-link-open',
-  standalone: true,
-  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule],
-  template: `
+    selector: 'app-share-link-open',
+    imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+    template: `
     <div class="wrap">
       <div class="card">
         @if (problem(); as text) {
@@ -48,7 +47,8 @@ export function shareLinkProblem(err: unknown): string {
       </div>
     </div>
   `,
-  styles: [`
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .wrap { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: #f5f7fa; }
     .card { background: #fff; border-radius: 12px; padding: 48px 56px; text-align: center; max-width: 420px;
             width: 100%; box-shadow: 0 4px 24px rgba(0,0,0,.10); }
@@ -56,7 +56,7 @@ export function shareLinkProblem(err: unknown): string {
     p { color: #546e7a; margin: 0 0 24px; line-height: 1.5; }
     .icon { font-size: 56px; width: 56px; height: 56px; }
     .bad { color: #ef5350; }
-  `],
+  `]
 })
 export class ShareLinkOpenComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);

@@ -16,7 +16,7 @@ import org.apache.hc.core5.util.Timeout;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -612,12 +612,14 @@ public class OrthancClient {
     }
   }
 
+  /** A new instance: its Orthanc ID and the Orthanc ID of the study it was filed under. */
+  public record CreatedInstance(String id, String studyId) {}
+
   /**
    * Creates a DICOM instance via Orthanc's /tools/create-dicom endpoint.
-   * @param body  JSON payload with at least a "Tags" key; optionally "Parent" (Orthanc study ID).
-   * @return the Orthanc instance ID of the newly created instance.
+   * @param body  JSON payload with at least a "Tags" key.
    */
-  public String createDicomInstance(java.util.Map<String, Object> body) {
+  public CreatedInstance createDicomInstance(java.util.Map<String, Object> body) {
     HttpHeaders headers = new HttpHeaders();
     headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
     @SuppressWarnings("unchecked")
@@ -628,7 +630,23 @@ public class OrthancClient {
     if (resp == null || !resp.containsKey("ID")) {
       throw new RuntimeException("Orthanc /tools/create-dicom returned unexpected response");
     }
-    return (String) resp.get("ID");
+    return new CreatedInstance((String) resp.get("ID"), (String) resp.get("ParentStudy"));
+  }
+
+  /**
+   * The tags (keyword to value) of one instance of a study, from which its patient and study values can be copied.
+   * Throws when the study does not exist or holds no instance.
+   */
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> sampleInstanceTags(String orthancStudyId) {
+    Map<String, Object> series = restTemplate.getForObject(
+        orthancBaseUrl + "/series/{id}", Map.class, studySeriesIds(orthancStudyId).stream().findFirst().orElseThrow());
+    Object instanceId = ((java.util.List<?>) series.get("Instances")).get(0);
+    return restTemplate.getForObject(orthancBaseUrl + "/instances/{id}/simplified-tags", Map.class, instanceId);
+  }
+
+  public void deleteInstance(String instanceId) {
+    restTemplate.delete(orthancBaseUrl + "/instances/{id}", instanceId);
   }
 
   /** Sends a study to a registered DICOM modality via C-STORE (Orthanc /modalities/{name}/store). */

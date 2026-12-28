@@ -102,18 +102,40 @@ class AnalyticsOnPostgresTest {
   @Test
   void noJobsGivesZeroTotalsAndNoModels() {
     assertThat(controller.analytics()).isEqualTo(Map.of(
-        "overallTotal", 0L, "overallAccepted", 0L, "avgTurnaroundMs", 0.0, "byModel", List.of()));
+        "overallTotal", 0L, "overallReviewed", 0L, "overallAccepted", 0L, "avgTurnaroundMs", 0.0,
+        "byModel", List.of()));
   }
 
   @Test
   void jobsThatHaveNotCompletedAreCountedWithZeroTurnaround() throws SQLException {
     UUID model = modelVersion("pending-model", "1.0");
-    job(model, null, null);
-    job(model, null, null);
+    job(model, null);
+    job(model, null);
 
     assertThat(controller.analytics()).isEqualTo(Map.of(
-        "overallTotal", 2L, "overallAccepted", 0L, "avgTurnaroundMs", 0.0,
-        "byModel", List.of(row("pending-model", 2, 0, 0.0))));
+        "overallTotal", 2L, "overallReviewed", 0L, "overallAccepted", 0L, "avgTurnaroundMs", 0.0,
+        "byModel", List.of(row("pending-model", 2, 0, 0, 0.0))));
+  }
+
+  @Test
+  void aJobIsAcceptedWhenEveryRegionIsReviewedAndNoneIsRejected() throws SQLException {
+    UUID model = modelVersion("chest", "1.0");
+    // Reviewed and accepted: an edited region counts as accepted.
+    job(model, 2, "ACCEPTED", "EDITED", "ACCEPTED");
+    job(model, 5, "EDITED");
+    // Reviewed, not accepted.
+    job(model, 8, "REJECTED");
+    job(model, 5, "ACCEPTED", "REJECTED");
+    // Not fully reviewed: a region is still pending, the AI drew none, or the job has not finished.
+    job(model, 5, "ACCEPTED", "PENDING");
+    job(model, 5, "REJECTED", "PENDING");
+    job(model, 5);
+    job(model, null);
+
+    // The number of regions on a job does not change how often it, or its turnaround, is counted.
+    assertThat(controller.analytics()).isEqualTo(Map.of(
+        "overallTotal", 8L, "overallReviewed", 4L, "overallAccepted", 2L, "avgTurnaroundMs", 5000.0,
+        "byModel", List.of(row("chest", 8, 4, 2, 5000.0))));
   }
 
   @Test
@@ -121,21 +143,39 @@ class AnalyticsOnPostgresTest {
     UUID lungV1 = modelVersion("lung", "1.0");
     UUID lungV2 = modelVersion("lung", "2.0");
     UUID brain = modelVersion("brain", "1.0");
-    job(lungV1, 2, true);
-    job(lungV2, 4, false);
-    job(lungV2, null, null);
-    job(brain, 10, true);
+    job(lungV1, 2, "ACCEPTED");
+    job(lungV2, 4, "REJECTED");
+    job(lungV2, null);
+    job(brain, 10, "EDITED");
 
     Map<String, Object> analytics = controller.analytics();
 
-    assertThat(analytics).containsEntry("overallTotal", 4L).containsEntry("overallAccepted", 2L);
+    assertThat(analytics).containsEntry("overallTotal", 4L).containsEntry("overallReviewed", 3L)
+        .containsEntry("overallAccepted", 2L);
     // One row per model name: the web client tracks its list by "model", so a name must not repeat.
     assertThat(analytics.get("byModel")).asInstanceOf(InstanceOfAssertFactories.LIST)
-        .containsExactlyInAnyOrder(row("lung", 3, 1, 3000.0), row("brain", 1, 1, 10000.0));
+        .containsExactlyInAnyOrder(row("lung", 3, 2, 1, 3000.0), row("brain", 1, 1, 1, 10000.0));
   }
 
-  private static Map<String, Object> row(String model, long total, long accepted, double avgTurnaroundMs) {
-    return Map.of("model", model, "total", total, "accepted", accepted, "avgTurnaroundMs", avgTurnaroundMs);
+  @Test
+  void overallTurnaroundIsTheMeanOverCompletedJobs() throws SQLException {
+    UUID busy = modelVersion("busy", "1.0");
+    UUID rare = modelVersion("rare", "1.0");
+    UUID idle = modelVersion("idle", "1.0");
+    job(busy, 2);
+    job(busy, 4);
+    job(busy, null);
+    job(rare, 12);
+    job(idle, null);
+
+    // (2 + 4 + 12) s over three completed jobs. Averaging the model means would give 5 s.
+    assertThat(controller.analytics()).containsEntry("avgTurnaroundMs", 6000.0);
+  }
+
+  private static Map<String, Object> row(String model, long total, long reviewed, long accepted,
+      double avgTurnaroundMs) {
+    return Map.of("model", model, "total", total, "reviewed", reviewed, "accepted", accepted,
+        "avgTurnaroundMs", avgTurnaroundMs);
   }
 
   private static UUID modelVersion(String name, String version) throws SQLException {
@@ -143,12 +183,21 @@ class AnalyticsOnPostgresTest {
         + "SELECT ?, ?, id FROM users WHERE username = 'admin' RETURNING id", name, version);
   }
 
-  /** A job that finished {@code turnaroundSeconds} after it was requested, or is still open when that is null. */
-  private static void job(UUID modelVersion, Integer turnaroundSeconds, Boolean accepted) throws SQLException {
-    insert("INSERT INTO analysis_jobs (study_id, model_version_id, requested_by, requested_at, completed_at, accepted) "
+  /**
+   * A job that finished {@code turnaroundSeconds} after it was requested, or is still open when that is null, with one
+   * suggested region for each review status given.
+   */
+  private static void job(UUID modelVersion, Integer turnaroundSeconds, String... regionReviews) throws SQLException {
+    UUID job = insert("INSERT INTO analysis_jobs "
+        + "(study_id, model_version_id, requested_by, requested_at, completed_at, status) "
         + "SELECT ?, ?, id, ?, ?, ? FROM users WHERE username = 'admin' RETURNING id",
         study, modelVersion, REQUESTED_AT,
-        turnaroundSeconds == null ? null : REQUESTED_AT.plusSeconds(turnaroundSeconds), accepted);
+        turnaroundSeconds == null ? null : REQUESTED_AT.plusSeconds(turnaroundSeconds),
+        turnaroundSeconds == null ? "QUEUED" : "DONE");
+    for (String review : regionReviews) {
+      insert("INSERT INTO suggested_regions (analysis_job_id, label, confidence, geometry, review_status) "
+          + "VALUES (?, 'lesion', 0.9, '{}'::jsonb, ?) RETURNING id", job, review);
+    }
   }
 
   private static UUID insert(String statement, Object... values) throws SQLException {
