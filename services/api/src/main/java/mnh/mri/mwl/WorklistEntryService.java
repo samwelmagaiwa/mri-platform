@@ -16,7 +16,6 @@ import mnh.mri.fhir.order.FhirOrderRepository;
 import mnh.mri.his.HisOrder;
 import mnh.mri.his.HisOrderRepository;
 import mnh.mri.his.HisOrderStatus;
-import mnh.mri.mwl.dto.CreateWorklistEntryRequest;
 import mnh.mri.mwl.dto.WorklistEntryDto;
 import mnh.mri.mwl.entity.WorklistEntry;
 import mnh.mri.mwl.entity.WorklistSource;
@@ -36,15 +35,16 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Booking, cancelling and listing scanner worklist entries, and importing them from
- * HIS / FHIR orders. Publishing to Orthanc happens in {@link WorklistSyncJob}.
+ * Importing scanner worklist entries from HIS / FHIR orders, and listing, cancelling and
+ * reinstating them. Orders are the only source: there is no manual booking. Publishing to
+ * Orthanc happens in {@link WorklistSyncJob}.
  */
 @Service
 public class WorklistEntryService {
 
   private static final Logger log = LoggerFactory.getLogger(WorklistEntryService.class);
 
-  /** Modalities a worklist entry may be booked for. */
+  /** Modalities an order may have to reach the worklist. */
   static final Set<String> MODALITIES =
       Set.of("CT", "MR", "CR", "DX", "US", "MG", "XA", "RF", "NM", "PT", "OT");
 
@@ -90,59 +90,7 @@ public class WorklistEntryService {
     return zone;
   }
 
-  // ── Booking ──────────────────────────────────────────────────────────────
-
-  @Transactional
-  public WorklistEntryDto create(CreateWorklistEntryRequest req, UUID userId) {
-    String modality = req.modality().trim().toUpperCase(Locale.ROOT);
-    if (!MODALITIES.contains(modality)) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-          "Unsupported modality " + modality + ". Allowed: " + String.join(", ", MODALITIES.stream().sorted().toList()));
-    }
-    String patientId = req.patientId().trim();
-    if (!DicomIdentifiers.isSafeId(patientId, 64)) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-          "Patient ID may only contain printable characters (no backslash), up to 64");
-    }
-    String station = blankToNull(req.stationAet());
-    if (station != null && !DicomIdentifiers.isAeTitle(station)) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid scanner AE title");
-    }
-    String name;
-    try {
-      name = DicomIdentifiers.personName(req.familyName(), req.givenName());
-    } catch (IllegalArgumentException e) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
-    }
-
-    WorklistEntry e = new WorklistEntry();
-    e.setSource(WorklistSource.MANUAL);
-    e.setPatientId(patientId);
-    e.setPatientName(name);
-    e.setPatientBirthDate(req.birthDate());
-    e.setPatientSex(req.sex());
-    e.setModality(modality);
-    e.setStationAet(station);
-    e.setScheduledStart(req.scheduledStart() != null ? req.scheduledStart() : Instant.now());
-    e.setProcedureDescription(req.procedureDescription().trim());
-    e.setReferringPhysician(blankToNull(req.referringPhysician()));
-    e.setPriority(req.priority() != null ? req.priority() : StudyPriority.ROUTINE);
-    e.setCreatedBy(userId);
-    assignIdentifiers(e, null);
-    WorklistEntry saved = repo.save(e);
-
-    audit.log("WORKLIST_ENTRY_CREATED", "SUCCESS", userId, "worklist_entry", saved.getId().toString(), null, null);
-    log.info("Worklist entry {} booked: accession={} modality={} priority={}", saved.getId(),
-        saved.getAccessionNumber(), modality, saved.getPriority());
-
-    // STAT / URGENT orders must reach scanners within seconds — trigger an immediate sync
-    // instead of waiting for the next 8-second scheduled cycle.
-    if (saved.getPriority() == StudyPriority.STAT || saved.getPriority() == StudyPriority.URGENT) {
-      events.publishEvent(new SyncNowEvent(this));
-    }
-
-    return WorklistEntryDto.from(saved);
-  }
+  // ── Cancel and reinstate ─────────────────────────────────────────────────
 
   /**
    * Cancels an open entry. It is withdrawn from the scanners by the sync job; a completed
@@ -167,7 +115,7 @@ public class WorklistEntryService {
   private static final Set<WorklistStatus> RETIRED = EnumSet.of(WorklistStatus.CANCELLED, WorklistStatus.EXPIRED);
 
   /**
-   * Brings a cancelled examination back: a fresh SCHEDULED copy is booked and published to the
+   * Brings a cancelled examination back: a fresh SCHEDULED copy is made and published to the
    * scanners by the next sync. The cancelled entry stays unchanged as history.
    *
    * <p>The copy keeps the patient, procedure, modality, scanner, referrer, priority, accession
@@ -175,8 +123,9 @@ public class WorklistEntryService {
    * the completion). It gets a new StudyInstanceUID, since the withdrawn item may still be cached on
    * a scanner. It keeps the original time if that is still ahead, otherwise it is due now.
    *
-   * <p>Refused (409) if the entry is not cancelled, was already reinstated, or its accession or
-   * order is meanwhile live on another entry.
+   * <p>Refused (409) if the entry is not cancelled, is a manual booking from before orders became
+   * the only source, was already reinstated, or its accession or order is meanwhile live on
+   * another entry.
    */
   @Transactional
   public WorklistEntryDto reinstate(UUID id, UUID userId) {
@@ -185,6 +134,10 @@ public class WorklistEntryService {
     if (original.getStatus() != WorklistStatus.CANCELLED) {
       throw new ResponseStatusException(HttpStatus.CONFLICT,
           "Only cancelled entries can be reinstated (this one is " + original.getStatus() + ")");
+    }
+    if (original.getSource() == WorklistSource.MANUAL) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT,
+          "Manual bookings are no longer accepted; place the order in HIS");
     }
     if (repo.findByReinstatedFromId(id).isPresent()) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "This entry has already been reinstated");

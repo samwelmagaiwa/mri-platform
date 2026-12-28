@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and 
 
 ## [Unreleased]
 
+### Removed
+- Manual booking on the scanner worklist (the "Book exam" button and `POST /api/v1/scanner-worklist`).
+  Exams now come from HIS and FHIR orders only; former manual bookings cannot be reinstated.
+
 ### Added
 - Initial monorepo structure (Phase 0, T0-03)
 - Docker Compose stack for all six services

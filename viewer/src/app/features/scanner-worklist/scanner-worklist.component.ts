@@ -10,15 +10,14 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../core/auth/auth.service';
-import { BookExamDialogComponent } from './book-exam-dialog.component';
 import { CancelExamDialogComponent } from './cancel-exam-dialog.component';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ScannerHealth, SseStatus, WorklistEntry, displayName } from './scanner-worklist.models';
 
 /**
- * Examinations booked for the scanners (DICOM Modality Worklist). Scanners read this list,
- * so patient details are never retyped at the console; an entry closes by itself when the
- * matching study arrives.
+ * Examinations offered to the scanners (DICOM Modality Worklist), taken from HIS orders; there
+ * is no manual booking. Scanners read this list, so patient details are never retyped at the
+ * console; an entry closes by itself when the matching study arrives.
  */
 @Component({
     selector: 'app-scanner-worklist',
@@ -40,7 +39,8 @@ export class ScannerWorklistComponent implements OnInit {
   readonly syncing = signal(false);
   readonly scannerHealth = signal<ScannerHealth[]>([]);
   readonly sseStatus = signal<SseStatus>('connecting');
-  readonly canBook = computed(() => {
+  /** May cancel and reinstate exams. */
+  readonly canManage = computed(() => {
     const roles = this.auth.currentUser()?.roles ?? [];
     return roles.includes('ADMIN') || roles.includes('TECHNICIAN');
   });
@@ -116,11 +116,6 @@ export class ScannerWorklistComponent implements OnInit {
     const d = new Date(this.day() + 'T12:00:00');
     d.setDate(d.getDate() + days);
     this.setDay(d.toISOString().slice(0, 10));
-  }
-
-  book(): void {
-    this.dialog.open(BookExamDialogComponent, { width: '640px', maxWidth: '100vw' })
-      .afterClosed().subscribe(created => { if (created) this.load(true); });
   }
 
   syncNow(): void {
