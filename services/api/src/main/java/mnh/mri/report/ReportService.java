@@ -6,6 +6,7 @@ import java.util.UUID;
 import mnh.mri.audit.AuditService;
 import mnh.mri.auth.entity.User;
 import mnh.mri.auth.repository.UserRepository;
+import mnh.mri.common.AfterCommit;
 import mnh.mri.notification.NotificationService;
 import mnh.mri.report.dto.AddendumRequest;
 import mnh.mri.report.dto.ReportDto;
@@ -141,7 +142,9 @@ public class ReportService {
     dicomSrService.createForReport(saved, addenda);
 
     // Notify assigned radiologist / requesters that report is ready
-    notificationService.notifyReportSigned(saved);
+    var notice = new NotificationService.ReportSignedNotice(
+        study.getId(), study.getPatientId(), study.getPatientName(), saved.getAuthor().getUsername());
+    AfterCommit.run(() -> notificationService.notifyReportSigned(notice));
 
     return ReportDto.from(saved, addenda);
   }

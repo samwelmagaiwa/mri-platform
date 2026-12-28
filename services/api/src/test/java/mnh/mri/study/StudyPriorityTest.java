@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -16,6 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 @ExtendWith(MockitoExtension.class)
@@ -58,6 +61,28 @@ class StudyPriorityTest {
     assertThat(study.getPriority()).isEqualTo(StudyPriority.STAT);
     verify(studyRepo).save(study);
     verify(worklistSse).broadcast(any());
+  }
+
+  @Test
+  void aStatStudyIsAnnouncedOnlyAfterItIsCommitted() {
+    given(studyRepo.save(any())).willAnswer(inv -> {
+      Study saved = inv.getArgument(0);
+      saved.setPriority(StudyPriority.STAT);
+      return saved;
+    });
+
+    TransactionSynchronizationManager.initSynchronization();
+    try {
+      studyService.createStudy(new mnh.mri.study.dto.StudyCreateDto(
+          "orthanc-1", "P-1", "TEST^PATIENT", null, null, "ACC-1", "MR"));
+      verifyNoInteractions(notificationService);
+      TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+    } finally {
+      TransactionSynchronizationManager.clearSynchronization();
+    }
+
+    verify(notificationService).notifyStatArrived(
+        new mnh.mri.notification.NotificationService.StatStudyNotice("P-1", "TEST^PATIENT", "MR", "ACC-1"));
   }
 
   @Test

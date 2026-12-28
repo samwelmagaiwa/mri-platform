@@ -20,6 +20,7 @@ import mnh.mri.report.repository.ReportRepository;
 import mnh.mri.series.entity.Series;
 import mnh.mri.series.repository.SeriesRepository;
 import java.util.Optional;
+import mnh.mri.common.AfterCommit;
 import mnh.mri.config.PhiMasker;
 import mnh.mri.study.dto.StudyCreateDto;
 import mnh.mri.study.dto.StudyDetailDto;
@@ -338,7 +339,9 @@ public class StudyService {
     worklistSse.broadcast(new WorklistSseController.WorklistEvent("worklist-updated", result));
     // Notify users if STAT
     if (saved.getPriority() == StudyPriority.STAT) {
-      notificationService.notifyStatArrived(saved);
+      var notice = new NotificationService.StatStudyNotice(
+          saved.getPatientId(), saved.getPatientName(), saved.getModality(), saved.getAccessionNumber());
+      AfterCommit.run(() -> notificationService.notifyStatArrived(notice));
     }
     return result;
   }
