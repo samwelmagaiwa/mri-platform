@@ -43,6 +43,9 @@ public class OrthancClient {
   private final AtomicInteger failStreak = new AtomicInteger(0);
   private static final int CIRCUIT_THRESHOLD = 5;
 
+  /** A structured report series, which says nothing about how the study was imaged. */
+  private static final String SR_MODALITY = "SR";
+
   private final RestTemplate restTemplate;
   private final RestTemplate heavyRestTemplate; // 90 s response timeout — for uploads & DICOM transfers
   private final CloseableHttpClient httpClient;
@@ -157,7 +160,6 @@ public class OrthancClient {
       String studyInstanceUid = (String) mainTags.get("StudyInstanceUID");
       String accessionNumber = (String) mainTags.get("AccessionNumber");
       String description = (String) mainTags.get("StudyDescription");
-      String modality = extractModality(body);
 
       String patientId = patientTags != null ? (String) patientTags.get("PatientID") : null;
       String patientName = patientTags != null ? (String) patientTags.get("PatientName") : null;
@@ -166,6 +168,8 @@ public class OrthancClient {
 
       int seriesCount = 0;
       int imageCount = 0;
+      // Modality is per series; the study's is that of its first series which is not a report (SR).
+      String modality = null;
       var seriesList = (java.util.List<?>) body.get("Series");
       if (seriesList != null) {
         seriesCount = seriesList.size();
@@ -177,6 +181,11 @@ public class OrthancClient {
             if (sRes.getStatusCode().is2xxSuccessful() && sRes.getBody() != null) {
               var instList = (java.util.List<?>) sRes.getBody().get("Instances");
               if (instList != null) imageCount += instList.size();
+              if ((modality == null || SR_MODALITY.equals(modality))
+                  && sRes.getBody().get("MainDicomTags") instanceof Map<?, ?> seriesTags
+                  && seriesTags.get("Modality") instanceof String found) {
+                modality = found;
+              }
             }
           } catch (Exception ignored) {}
         }
@@ -190,27 +199,6 @@ public class OrthancClient {
       log.warn("Could not fetch study {} from Orthanc: {}", orthancStudyId, e.getMessage());
       return null;
     }
-  }
-
-  @SuppressWarnings("unchecked")
-  private String extractModality(Map<String, Object> body) {
-    try {
-      var series = (java.util.List<?>) body.get("Series");
-      // Modality is per-series; take the first one for the study-level value
-      if (series != null && !series.isEmpty()) {
-        String firstSeriesId = (String) series.get(0);
-        String url = orthancBaseUrl + "/series/" + firstSeriesId;
-        ResponseEntity<Map> res =
-            restTemplate.exchange(url, HttpMethod.GET, HttpEntity.EMPTY, Map.class);
-        if (res.getStatusCode().is2xxSuccessful() && res.getBody() != null) {
-          Map<String, Object> seriesTags = (Map<String, Object>) res.getBody().get("MainDicomTags");
-          if (seriesTags != null) return (String) seriesTags.get("Modality");
-        }
-      }
-    } catch (Exception e) {
-      log.debug("Could not fetch modality from Orthanc: {}", e.getMessage());
-    }
-    return null;
   }
 
   private LocalDate parseDate(String dicomDate) {
@@ -634,15 +622,38 @@ public class OrthancClient {
   }
 
   /**
-   * The tags (keyword to value) of one instance of a study, from which its patient and study values can be copied.
-   * Throws when the study does not exist or holds no instance.
+   * The tags (keyword to value) of one instance of a study, from which its patient and study values can be copied: an
+   * image's where the study has one. Throws when the study does not exist or holds no instance.
    */
   @SuppressWarnings("unchecked")
   public Map<String, Object> sampleInstanceTags(String orthancStudyId) {
-    Map<String, Object> series = restTemplate.getForObject(
-        orthancBaseUrl + "/series/{id}", Map.class, studySeriesIds(orthancStudyId).stream().findFirst().orElseThrow());
-    Object instanceId = ((java.util.List<?>) series.get("Instances")).get(0);
+    java.util.List<Map<String, Object>> series = studySeries(orthancStudyId);
+    Map<String, Object> sample = series.stream()
+        .filter(s -> !(s.get("MainDicomTags") instanceof Map<?, ?> tags && SR_MODALITY.equals(tags.get("Modality"))))
+        .findFirst()
+        .or(() -> series.stream().findFirst())
+        .orElseThrow();
+    Object instanceId = ((java.util.List<?>) sample.get("Instances")).get(0);
     return restTemplate.getForObject(orthancBaseUrl + "/instances/{id}/simplified-tags", Map.class, instanceId);
+  }
+
+  /**
+   * The study's series as Orthanc describes them ({@code MainDicomTags}, {@code Instances}). Unlike
+   * {@link #fetchSeries}, throws when the PACS cannot be read.
+   */
+  @SuppressWarnings("unchecked")
+  public java.util.List<Map<String, Object>> studySeries(String orthancStudyId) {
+    java.util.List<Map<String, Object>> series = restTemplate.getForObject(
+        orthancBaseUrl + "/studies/{id}/series", java.util.List.class, orthancStudyId);
+    return series != null ? series : java.util.List.of();
+  }
+
+  /** One instance's tags (keyword to value), with report text of any length. */
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> instanceTags(String instanceId) {
+    // Orthanc leaves out long values unless the tag (here TextValue) is listed.
+    return restTemplate.getForObject(
+        orthancBaseUrl + "/instances/{id}/tags?simplify&ignore-length=0040-a160", Map.class, instanceId);
   }
 
   public void deleteInstance(String instanceId) {

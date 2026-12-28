@@ -49,6 +49,22 @@ public class Report {
   @Column(name = "pdf_generated_at")
   private Instant pdfGeneratedAt;
 
+  // The SR holding this report in the PACS. Written only by ReportRepository.recordSr, so that saving a report never
+  // clears or overwrites the record.
+
+  @Column(name = "sr_series_instance_uid", length = 64, updatable = false)
+  private String srSeriesInstanceUid;
+
+  @Column(name = "sr_sop_instance_uid", length = 64, updatable = false)
+  private String srSopInstanceUid;
+
+  /** How many of the report's addenda that SR holds. */
+  @Column(name = "sr_addendum_count", updatable = false)
+  private Integer srAddendumCount;
+
+  @Column(name = "sr_stored_at", updatable = false)
+  private Instant srStoredAt;
+
   @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt = Instant.now();
 

@@ -120,7 +120,7 @@ class ReportSigningNotificationTest {
     beans.registerSingleton("studies", mock(StudyRepository.class));
     beans.registerSingleton("users", users);
     beans.registerSingleton("audit", mock(AuditService.class));
-    beans.registerSingleton("dicomSr", mock(DicomSrService.class));
+    beans.registerSingleton("reportSr", mock(ReportSrService.class));
     beans.registerSingleton("mailSender", mailSender);
     beans.registerSingleton("preferences", mock(NotificationPreferenceRepository.class));
     ctx.register(Proxies.class, ReportService.class, NotificationService.class);
@@ -170,7 +170,7 @@ class ReportSigningNotificationTest {
 
     service.signReport(studyId, signerId);
 
-    verify(ctx.getBean(DicomSrService.class)).createForReport(any(), any(), eq("dr.signer"));
+    verify(ctx.getBean(ReportSrService.class)).storeAfterCommit(any(), eq("dr.signer"), eq(signerId));
   }
 
   /** A draft whose entities note every thread that reads them, as a lazy proxy would be initialised by it. */
