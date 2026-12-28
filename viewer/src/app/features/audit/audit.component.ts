@@ -34,24 +34,23 @@ interface PageResponse<T> {
 }
 
 @Component({
-  selector: 'app-audit',
-  standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatInputModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatButtonModule,
-    MatProgressSpinnerModule,
-    MatTooltipModule,
-    MatToolbarModule,
-    MatProgressBarModule,
-    MatSortModule,
-    MatPaginatorModule,
-  ],
-  templateUrl: './audit.component.html',
-  styleUrl: './audit.component.scss',
+    selector: 'app-audit',
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        MatInputModule,
+        MatFormFieldModule,
+        MatIconModule,
+        MatButtonModule,
+        MatProgressSpinnerModule,
+        MatTooltipModule,
+        MatToolbarModule,
+        MatProgressBarModule,
+        MatSortModule,
+        MatPaginatorModule,
+    ],
+    templateUrl: './audit.component.html',
+    styleUrl: './audit.component.scss'
 })
 export class AuditComponent implements OnInit {
   private readonly fb = inject(FormBuilder);

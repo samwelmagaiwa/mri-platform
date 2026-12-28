@@ -59,24 +59,23 @@ const GUARDED_ROUTES: { prefix: string; feature: string }[] = [
 ];
 
 @Component({
-  selector: 'app-shell',
-  standalone: true,
-  imports: [
-    CommonModule,
-    NgTemplateOutlet,
-    RouterOutlet,
-    RouterLink,
-    RouterLinkActive,
-    MatSidenavModule,
-    MatToolbarModule,
-    MatIconModule,
-    MatButtonModule,
-    MatMenuModule,
-    MatDividerModule,
-    MatTooltipModule,
-  ],
-  templateUrl: './shell.component.html',
-  styleUrl: './shell.component.scss',
+    selector: 'app-shell',
+    imports: [
+        CommonModule,
+        NgTemplateOutlet,
+        RouterOutlet,
+        RouterLink,
+        RouterLinkActive,
+        MatSidenavModule,
+        MatToolbarModule,
+        MatIconModule,
+        MatButtonModule,
+        MatMenuModule,
+        MatDividerModule,
+        MatTooltipModule,
+    ],
+    templateUrl: './shell.component.html',
+    styleUrl: './shell.component.scss'
 })
 export class ShellComponent {
   private readonly auth = inject(AuthService);

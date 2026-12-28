@@ -16,16 +16,15 @@ import { AddDepartmentDialogComponent } from './add-department-dialog.component'
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
-  selector: 'app-departments',
-  standalone: true,
-  imports: [
-    CommonModule, ReactiveFormsModule,
-    MatButtonModule, MatDialogModule, MatFormFieldModule,
-    MatIconModule, MatInputModule, MatProgressBarModule,
-    MatToolbarModule, MatTooltipModule,
-  ],
-  templateUrl: './departments.component.html',
-  styleUrl: './departments.component.scss',
+    selector: 'app-departments',
+    imports: [
+        CommonModule, ReactiveFormsModule,
+        MatButtonModule, MatDialogModule, MatFormFieldModule,
+        MatIconModule, MatInputModule, MatProgressBarModule,
+        MatToolbarModule, MatTooltipModule,
+    ],
+    templateUrl: './departments.component.html',
+    styleUrl: './departments.component.scss'
 })
 export class DepartmentsComponent implements OnInit {
   private readonly svc = inject(DepartmentService);

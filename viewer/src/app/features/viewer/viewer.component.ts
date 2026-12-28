@@ -34,21 +34,20 @@ const IN_FLIGHT_STATUSES = new Set(['QUEUED', 'RUNNING']);
 import { AiPlan, fallbackPlan } from '../../core/ai/ai-functions';
 
 @Component({
-  selector: 'app-viewer',
-  standalone: true,
-  imports: [
-    CommonModule,
-    StatusBadgeComponent,
-    ScanLoaderComponent,
-    MatCardModule,
-    MatButtonModule,
-    MatIconModule,
-    MatProgressSpinnerModule,
-    MatTooltipModule,
-    RouterLink,
-  ],
-  templateUrl: './viewer.component.html',
-  styleUrl: './viewer.component.scss',
+    selector: 'app-viewer',
+    imports: [
+        CommonModule,
+        StatusBadgeComponent,
+        ScanLoaderComponent,
+        MatCardModule,
+        MatButtonModule,
+        MatIconModule,
+        MatProgressSpinnerModule,
+        MatTooltipModule,
+        RouterLink,
+    ],
+    templateUrl: './viewer.component.html',
+    styleUrl: './viewer.component.scss'
 })
 export class ViewerComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);

@@ -22,20 +22,19 @@ type UploadState = 'idle' | 'uploading' | 'done' | 'error';
 type UploadMode = 'file' | 'folder';
 
 @Component({
-  selector: 'app-upload',
-  standalone: true,
-  imports: [
-    CommonModule,
-    MatButtonModule,
-    MatIconModule,
-    MatProgressBarModule,
-    MatProgressSpinnerModule,
-    MatToolbarModule,
-    MatButtonToggleModule,
-    MatTooltipModule,
-  ],
-  templateUrl: './upload.component.html',
-  styleUrl: './upload.component.scss',
+    selector: 'app-upload',
+    imports: [
+        CommonModule,
+        MatButtonModule,
+        MatIconModule,
+        MatProgressBarModule,
+        MatProgressSpinnerModule,
+        MatToolbarModule,
+        MatButtonToggleModule,
+        MatTooltipModule,
+    ],
+    templateUrl: './upload.component.html',
+    styleUrl: './upload.component.scss'
 })
 export class UploadComponent {
   private readonly http = inject(HttpClient);

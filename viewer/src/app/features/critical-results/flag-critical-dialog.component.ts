@@ -20,11 +20,10 @@ export interface FlagCriticalData {
  * notified; if not, it tells the radiologist to phone now — it never pretends.
  */
 @Component({
-  selector: 'app-flag-critical-dialog',
-  standalone: true,
-  imports: [ReactiveFormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatProgressSpinnerModule, MatRadioModule],
-  template: `
+    selector: 'app-flag-critical-dialog',
+    imports: [ReactiveFormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule,
+        MatProgressSpinnerModule, MatRadioModule],
+    template: `
     <div class="dlg-header"><mat-icon>priority_high</mat-icon>
       <div><h2 mat-dialog-title>Flag critical result</h2>
         @if (data.patientLabel) { <span class="sub">{{ data.patientLabel }}</span> }</div>
@@ -84,7 +83,7 @@ export interface FlagCriticalData {
       }
     </mat-dialog-actions>
   `,
-  styles: [`
+    styles: [`
     .dlg-header { display: flex; align-items: center; gap: 10px; padding: 20px 24px 0;
       mat-icon { color: #e53935; font-size: 28px; width: 28px; height: 28px; }
       h2 { margin: 0; font-size: 1.15rem; font-weight: 600; } .sub { color: #78909c; font-size: .8rem; } }
@@ -98,7 +97,7 @@ export interface FlagCriticalData {
       p { margin: 4px 0 0; } &.warn { background: #fff3e0; color: #bf360c; } }
     mat-dialog-actions { padding: 8px 24px 20px !important; gap: 8px; }
     @media (max-width: 600px) { .row { flex-direction: column; gap: 0; } mat-dialog-content { padding: 12px 16px !important; } }
-  `],
+  `]
 })
 export class FlagCriticalDialogComponent {
   private readonly http = inject(HttpClient);

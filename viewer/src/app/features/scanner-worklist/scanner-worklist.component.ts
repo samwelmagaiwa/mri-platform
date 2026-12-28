@@ -21,11 +21,10 @@ import { ScannerHealth, SseStatus, WorklistEntry, displayName } from './scanner-
  * matching study arrives.
  */
 @Component({
-  selector: 'app-scanner-worklist',
-  standalone: true,
-  imports: [DatePipe, RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, MatToolbarModule, MatTooltipModule],
-  templateUrl: './scanner-worklist.component.html',
-  styleUrl: './scanner-worklist.component.scss',
+    selector: 'app-scanner-worklist',
+    imports: [DatePipe, RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, MatToolbarModule, MatTooltipModule],
+    templateUrl: './scanner-worklist.component.html',
+    styleUrl: './scanner-worklist.component.scss'
 })
 export class ScannerWorklistComponent implements OnInit {
   private readonly http = inject(HttpClient);

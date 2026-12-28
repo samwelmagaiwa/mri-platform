@@ -16,16 +16,15 @@ import { FhirOrder } from '../../core/models/study.model';
 import { FhirOrderService } from '../../core/services/study.service';
 
 @Component({
-  selector: 'app-fhir-orders',
-  standalone: true,
-  imports: [
-    CommonModule, ReactiveFormsModule,
-    MatButtonModule, MatCardModule, MatChipsModule, MatFormFieldModule,
-    MatIconModule, MatInputModule, MatProgressBarModule,
-    MatToolbarModule, MatTooltipModule, MatButtonToggleModule,
-  ],
-  templateUrl: './fhir-orders.component.html',
-  styleUrl: './fhir-orders.component.scss',
+    selector: 'app-fhir-orders',
+    imports: [
+        CommonModule, ReactiveFormsModule,
+        MatButtonModule, MatCardModule, MatChipsModule, MatFormFieldModule,
+        MatIconModule, MatInputModule, MatProgressBarModule,
+        MatToolbarModule, MatTooltipModule, MatButtonToggleModule,
+    ],
+    templateUrl: './fhir-orders.component.html',
+    styleUrl: './fhir-orders.component.scss'
 })
 export class FhirOrdersComponent implements OnInit {
   private readonly svc = inject(FhirOrderService);

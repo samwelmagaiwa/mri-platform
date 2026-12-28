@@ -16,14 +16,13 @@ export interface ReportTemplateDialogData {
 }
 
 @Component({
-  selector: 'app-report-template-dialog',
-  standalone: true,
-  imports: [
-    ReactiveFormsModule,
-    MatButtonModule, MatDialogModule, MatFormFieldModule,
-    MatIconModule, MatInputModule, MatProgressSpinnerModule, MatSelectModule,
-  ],
-  template: `
+    selector: 'app-report-template-dialog',
+    imports: [
+        ReactiveFormsModule,
+        MatButtonModule, MatDialogModule, MatFormFieldModule,
+        MatIconModule, MatInputModule, MatProgressSpinnerModule, MatSelectModule,
+    ],
+    template: `
     <div class="dlg-header">
       <mat-icon>{{ isEdit ? 'edit_note' : 'note_add' }}</mat-icon>
       <h2 mat-dialog-title>{{ isEdit ? 'Edit Template' : 'New Report Template' }}</h2>
@@ -64,7 +63,7 @@ export interface ReportTemplateDialogData {
       </button>
     </mat-dialog-actions>
   `,
-  styles: [`
+    styles: [`
     .dlg-header {
       display: flex; align-items: center; gap: 10px;
       padding: 20px 24px 0;
@@ -76,7 +75,7 @@ export interface ReportTemplateDialogData {
     .dlg-form { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; }
     .full-width { width: 100%; }
     mat-dialog-actions { padding: 8px 24px 20px !important; gap: 8px; }
-  `],
+  `]
 })
 export class ReportTemplateDialogComponent {
   private readonly fb = inject(FormBuilder);

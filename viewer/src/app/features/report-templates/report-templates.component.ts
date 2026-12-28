@@ -16,15 +16,14 @@ import { ReportTemplateDialogComponent } from './report-template-dialog.componen
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
-  selector: 'app-report-templates',
-  standalone: true,
-  imports: [
-    CommonModule,
-    MatButtonModule, MatCardModule, MatChipsModule, MatDialogModule,
-    MatIconModule, MatSnackBarModule, MatToolbarModule, MatTooltipModule, MatProgressBarModule,
-  ],
-  templateUrl: './report-templates.component.html',
-  styleUrl: './report-templates.component.scss',
+    selector: 'app-report-templates',
+    imports: [
+        CommonModule,
+        MatButtonModule, MatCardModule, MatChipsModule, MatDialogModule,
+        MatIconModule, MatSnackBarModule, MatToolbarModule, MatTooltipModule, MatProgressBarModule,
+    ],
+    templateUrl: './report-templates.component.html',
+    styleUrl: './report-templates.component.scss'
 })
 export class ReportTemplatesComponent implements OnInit {
   private readonly service = inject(ReportTemplateService);

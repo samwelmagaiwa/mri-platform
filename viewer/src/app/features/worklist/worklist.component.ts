@@ -61,45 +61,44 @@ type WorklistSource = 'pacs' | 'his';
 const STUDIES_VIEW = 'studies';
 
 @Component({
-  selector: 'app-worklist',
-  standalone: true,
-  animations: [
-    trigger('filterSlide', [
-      transition(':enter', [
-        style({ opacity: 0, transform: 'translateY(-8px)' }),
-        animate('180ms ease-out', style({ opacity: 1, transform: 'translateY(0)' })),
-      ]),
-      transition(':leave', [
-        animate('140ms ease-in', style({ opacity: 0, transform: 'translateY(-8px)' })),
-      ]),
-    ]),
-  ],
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    StatusBadgeComponent,
-    MatCardModule,
-    MatInputModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatSelectModule,
-    MatButtonModule,
-    MatProgressSpinnerModule,
-    MatTooltipModule,
-    MatMenuModule,
-    MatTableModule,
-    MatPaginatorModule,
-    MatDialogModule,
-    MatDividerModule,
-    MatToolbarModule,
-    MatButtonToggleModule,
-    MatProgressBarModule,
-    MatChipsModule,
-    MatDatepickerModule,
-    MatNativeDateModule,
-  ],
-  templateUrl: './worklist.component.html',
-  styleUrl: './worklist.component.scss',
+    selector: 'app-worklist',
+    animations: [
+        trigger('filterSlide', [
+            transition(':enter', [
+                style({ opacity: 0, transform: 'translateY(-8px)' }),
+                animate('180ms ease-out', style({ opacity: 1, transform: 'translateY(0)' })),
+            ]),
+            transition(':leave', [
+                animate('140ms ease-in', style({ opacity: 0, transform: 'translateY(-8px)' })),
+            ]),
+        ]),
+    ],
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        StatusBadgeComponent,
+        MatCardModule,
+        MatInputModule,
+        MatFormFieldModule,
+        MatIconModule,
+        MatSelectModule,
+        MatButtonModule,
+        MatProgressSpinnerModule,
+        MatTooltipModule,
+        MatMenuModule,
+        MatTableModule,
+        MatPaginatorModule,
+        MatDialogModule,
+        MatDividerModule,
+        MatToolbarModule,
+        MatButtonToggleModule,
+        MatProgressBarModule,
+        MatChipsModule,
+        MatDatepickerModule,
+        MatNativeDateModule,
+    ],
+    templateUrl: './worklist.component.html',
+    styleUrl: './worklist.component.scss'
 })
 export class WorklistComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly studyService = inject(StudyService);

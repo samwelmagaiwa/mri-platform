@@ -35,13 +35,12 @@ import type { ViewerMode } from '@desktop/desktop-api';
 const RULER_STEPS_MM = [1, 2, 5, 10, 20, 50, 100, 200, 500];
 
 @Component({
-  selector: 'pp-viewer',
-  standalone: true,
-  imports: [IconComponent, AiPanelComponent, MprComponent, MenubarComponent, SplitterComponent, TitlebarComponent, DragDropModule, DecimalPipe, NgTemplateOutlet, TPipe],
-  providers: [ViewerEngine, ViewerCommands, ExamLoader, ReadingSession, AiFindings],
-  changeDetection: ChangeDetectionStrategy.Default,
-  templateUrl: './viewer.component.html',
-  styleUrl: './viewer.component.scss',
+    selector: 'pp-viewer',
+    imports: [IconComponent, AiPanelComponent, MprComponent, MenubarComponent, SplitterComponent, TitlebarComponent, DragDropModule, DecimalPipe, NgTemplateOutlet, TPipe],
+    providers: [ViewerEngine, ViewerCommands, ExamLoader, ReadingSession, AiFindings],
+    changeDetection: ChangeDetectionStrategy.Default,
+    templateUrl: './viewer.component.html',
+    styleUrl: './viewer.component.scss'
 })
 export class ViewerComponent implements OnInit, OnDestroy {
   readonly engine = inject(ViewerEngine);

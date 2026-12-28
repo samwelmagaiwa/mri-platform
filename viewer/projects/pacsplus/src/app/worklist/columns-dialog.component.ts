@@ -21,11 +21,10 @@ export type ColumnsDialogResult = { columns: string[] } | { reset: true };
  * dragging); the others are listed below, unticked. At least one column always stays shown.
  */
 @Component({
-  selector: 'pp-columns-dialog',
-  standalone: true,
-  imports: [DialogFrameComponent, TPipe, CdkDropList, CdkDrag, CdkDragHandle],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'pp-columns-dialog',
+    imports: [DialogFrameComponent, TPipe, CdkDropList, CdkDrag, CdkDragHandle],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <pp-dialog-frame [title]="'wl.columnsTitle' | t" (closed)="cancel()">
       <p class="hint">{{ 'wl.columnsHint' | t }}</p>
       <div class="list" cdkDropList [cdkDropListData]="shown()" (cdkDropListDropped)="drop($event)" role="list">
@@ -60,7 +59,7 @@ export type ColumnsDialogResult = { columns: string[] } | { reset: true };
         <button type="button" class="pp-btn primary" (click)="apply()">{{ 'common.ok' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`
+    styles: [`
     :host { display: block; }
     .hint { margin: 0 0 8px; color: var(--pp-text-dim); max-width: 340px; font-size: 12px; }
     .list { display: flex; flex-direction: column; min-width: 320px; border: 1px solid #1c1d20; background: #2f3033; }
@@ -77,7 +76,7 @@ export type ColumnsDialogResult = { columns: string[] } | { reset: true };
     .cdk-drag-preview { box-shadow: 0 4px 14px rgba(0,0,0,.6); background: #55565b; }
     .cdk-drag-placeholder { opacity: .35; }
     .cdk-drop-list-dragging .row:not(.cdk-drag-placeholder) { transition: transform 120ms ease; }
-  `],
+  `]
 })
 export class ColumnsDialogComponent {
   readonly data = inject<ColumnsDialogData>(DIALOG_DATA);

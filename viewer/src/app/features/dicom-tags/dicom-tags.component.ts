@@ -23,16 +23,15 @@ import { StudyDetail } from '../../core/models/study.model';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 
 @Component({
-  selector: 'app-dicom-tags',
-  standalone: true,
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    CommonModule, FormsModule, RouterLink,
-    MatToolbarModule, MatProgressBarModule, MatButtonModule, MatIconModule,
-    MatProgressSpinnerModule, MatTooltipModule, StatusBadgeComponent,
-  ],
-  templateUrl: './dicom-tags.component.html',
-  styleUrl: './dicom-tags.component.scss',
+    selector: 'app-dicom-tags',
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [
+        CommonModule, FormsModule, RouterLink,
+        MatToolbarModule, MatProgressBarModule, MatButtonModule, MatIconModule,
+        MatProgressSpinnerModule, MatTooltipModule, StatusBadgeComponent,
+    ],
+    templateUrl: './dicom-tags.component.html',
+    styleUrl: './dicom-tags.component.scss'
 })
 export class DicomTagsComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);

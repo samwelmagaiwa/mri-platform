@@ -12,10 +12,9 @@ export interface SyncResultDialogData {
 }
 
 @Component({
-  selector: 'app-sync-result-dialog',
-  standalone: true,
-  imports: [MatButtonModule, MatDialogModule, MatIconModule],
-  template: `
+    selector: 'app-sync-result-dialog',
+    imports: [MatButtonModule, MatDialogModule, MatIconModule],
+    template: `
     <div class="dlg-header">
       <mat-icon [class]="data.failed > 0 ? 'icon-warn' : 'icon-ok'">
         {{ data.failed > 0 ? 'warning' : 'check_circle' }}
@@ -55,7 +54,7 @@ export interface SyncResultDialogData {
       <button mat-flat-button color="primary" mat-dialog-close>Close</button>
     </mat-dialog-actions>
   `,
-  styles: [`
+    styles: [`
     .dlg-header {
       display: flex; align-items: center; gap: 10px;
       padding: 20px 24px 0;
@@ -91,7 +90,7 @@ export interface SyncResultDialogData {
       margin: 0; padding-left: 18px; font-size: .82rem; color: #546e7a; line-height: 1.6;
     }
     mat-dialog-actions { padding: 8px 24px 20px !important; }
-  `],
+  `]
 })
 export class SyncResultDialogComponent {
   readonly data: SyncResultDialogData = inject(MAT_DIALOG_DATA);

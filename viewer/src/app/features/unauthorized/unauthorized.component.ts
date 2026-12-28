@@ -5,10 +5,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
-  selector: 'app-unauthorized',
-  standalone: true,
-  imports: [MatButtonModule, MatIconModule],
-  template: `
+    selector: 'app-unauthorized',
+    imports: [MatButtonModule, MatIconModule],
+    template: `
     <div class="unauth-wrap">
       <div class="unauth-card">
         <mat-icon class="lock-icon">lock</mat-icon>
@@ -26,7 +25,7 @@ import { AuthService } from '../../core/auth/auth.service';
       </div>
     </div>
   `,
-  styles: [`
+    styles: [`
     .unauth-wrap {
       display: flex; align-items: center; justify-content: center;
       min-height: 100vh; background: #f5f7fa;
@@ -41,7 +40,7 @@ import { AuthService } from '../../core/auth/auth.service';
     p { color: #546e7a; margin: 0 0 8px; }
     .role-hint { font-size: .9rem; }
     .actions { margin-top: 32px; }
-  `],
+  `]
 })
 export class UnauthorizedComponent {
   private readonly auth = inject(AuthService);

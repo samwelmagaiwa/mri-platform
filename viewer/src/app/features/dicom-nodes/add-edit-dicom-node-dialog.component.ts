@@ -45,14 +45,13 @@ const PERMISSION_LABELS: { key: keyof DicomNodePermissions; label: string; hint:
 ];
 
 @Component({
-  selector: 'app-add-edit-dicom-node-dialog',
-  standalone: true,
-  imports: [
-    ReactiveFormsModule,
-    MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatProgressSpinnerModule, MatSelectModule, MatSlideToggleModule,
-  ],
-  template: `
+    selector: 'app-add-edit-dicom-node-dialog',
+    imports: [
+        ReactiveFormsModule,
+        MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule,
+        MatProgressSpinnerModule, MatSelectModule, MatSlideToggleModule,
+    ],
+    template: `
     <div class="dlg-header">
       <mat-icon>{{ isEdit ? 'edit' : 'add_circle' }}</mat-icon>
       <h2 mat-dialog-title>{{ isEdit ? 'Edit DICOM Node' : 'Add DICOM Node' }}</h2>
@@ -130,7 +129,7 @@ const PERMISSION_LABELS: { key: keyof DicomNodePermissions; label: string; hint:
       </button>
     </mat-dialog-actions>
   `,
-  styles: [`
+    styles: [`
     .dlg-header {
       display: flex; align-items: center; gap: 10px;
       padding: 20px 24px 0;
@@ -155,7 +154,7 @@ const PERMISSION_LABELS: { key: keyof DicomNodePermissions; label: string; hint:
       .form-row { flex-direction: column; gap: 0; }
       mat-dialog-content { padding: 12px 16px !important; }
     }
-  `],
+  `]
 })
 export class AddEditDicomNodeDialogComponent {
   private readonly fb = inject(FormBuilder);

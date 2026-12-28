@@ -10,11 +10,10 @@ import { LANGS, Lang, isLang } from '../core/i18n/translate';
 import { IDLE_MINUTES } from '../core/prefs-limits';
 
 @Component({
-  selector: 'pp-preferences-dialog',
-  standalone: true,
-  imports: [FormsModule, DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-preferences-dialog',
+    imports: [FormsModule, DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Default,
+    template: `
     <pp-dialog-frame [title]="'prefs.title' | t" (closed)="ref.close()">
       <div class="grid">
         <label for="lang">{{ 'prefs.language' | t }}</label>
@@ -43,7 +42,7 @@ import { IDLE_MINUTES } from '../core/prefs-limits';
         <button type="button" class="pp-btn primary" (click)="ref.close()">{{ 'common.ok' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`.grid { display: grid; grid-template-columns: 250px 280px; gap: 10px 12px; align-items: center; } .num { width: 80px; } .v { color: var(--pp-text-dim); } .chk { justify-self: start; }`],
+    styles: [`.grid { display: grid; grid-template-columns: 250px 280px; gap: 10px 12px; align-items: center; } .num { width: 80px; } .v { color: var(--pp-text-dim); } .chk { justify-self: start; }`]
 })
 export class PreferencesDialogComponent {
   readonly ref = inject<DialogRef<void>>(DialogRef);

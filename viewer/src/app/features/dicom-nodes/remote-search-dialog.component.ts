@@ -28,11 +28,10 @@ interface RetrieveJob { jobId: string; state: string | null; progress: number; e
 
 /** Search a remote PACS (C-FIND) and pull studies into ours (C-MOVE). */
 @Component({
-  selector: 'app-remote-search-dialog',
-  standalone: true,
-  imports: [ReactiveFormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule,
-    MatInputModule, MatProgressBarModule, MatProgressSpinnerModule, MatTooltipModule],
-  template: `
+    selector: 'app-remote-search-dialog',
+    imports: [ReactiveFormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule,
+        MatInputModule, MatProgressBarModule, MatProgressSpinnerModule, MatTooltipModule],
+    template: `
     <div class="dlg-header">
       <mat-icon>travel_explore</mat-icon>
       <div>
@@ -105,7 +104,7 @@ interface RetrieveJob { jobId: string; state: string | null; progress: number; e
     </mat-dialog-content>
     <mat-dialog-actions align="end"><button mat-stroked-button mat-dialog-close>Close</button></mat-dialog-actions>
   `,
-  styles: [`
+    styles: [`
     .dlg-header { display: flex; align-items: center; gap: 10px; padding: 20px 24px 0;
       mat-icon { color: #327ebd; font-size: 28px; width: 28px; height: 28px; }
       h2 { margin: 0; font-size: 1.15rem; font-weight: 600; color: #263238; }
@@ -136,7 +135,7 @@ interface RetrieveJob { jobId: string; state: string | null; progress: number; e
       .results td[data-label]::before { content: attr(data-label); color: #90a4ae; font-size: .75rem; }
       .act { justify-content: flex-end; }
     }
-  `],
+  `]
 })
 export class RemoteSearchDialogComponent implements OnDestroy {
   private readonly http = inject(HttpClient);

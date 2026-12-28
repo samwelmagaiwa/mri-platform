@@ -26,11 +26,10 @@ const TABLE_STYLES = `
 
 // ── W/L, LUT and sharpen presets ─────────────────────────────────────────────
 @Component({
-  selector: 'pp-preset-editor-dialog',
-  standalone: true,
-  imports: [FormsModule, DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-preset-editor-dialog',
+    imports: [FormsModule, DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Default,
+    template: `
     <pp-dialog-frame [title]="title()" (closed)="ref.close()">
       <div class="box" style="min-width: 560px">
         @switch (kind) {
@@ -71,7 +70,7 @@ const TABLE_STYLES = `
         <button type="button" class="pp-btn primary" (click)="save()">{{ 'common.ok' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [TABLE_STYLES],
+    styles: [TABLE_STYLES]
 })
 export class PresetEditorDialogComponent {
   readonly kind = inject<'wl' | 'lut' | 'sharpen'>(DIALOG_DATA);
@@ -114,11 +113,10 @@ export class PresetEditorDialogComponent {
 
 // ── Hanging protocols ────────────────────────────────────────────────────────
 @Component({
-  selector: 'pp-hanging-editor-dialog',
-  standalone: true,
-  imports: [FormsModule, DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-hanging-editor-dialog',
+    imports: [FormsModule, DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Default,
+    template: `
     <pp-dialog-frame [title]="'hg.title' | t" (closed)="ref.close()">
       <div class="row" style="margin-bottom:8px">
         <label for="hm">{{ 'hg.modality' | t }}</label>
@@ -153,7 +151,7 @@ export class PresetEditorDialogComponent {
         <button type="button" class="pp-btn primary" (click)="save()">{{ 'common.ok' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [TABLE_STYLES, `.n { width: 46px; }`],
+    styles: [TABLE_STYLES, `.n { width: 46px; }`]
 })
 export class HangingEditorDialogComponent {
   readonly ref = inject<DialogRef<void>>(DialogRef);
@@ -200,11 +198,10 @@ export interface MacroDialogData {
 }
 
 @Component({
-  selector: 'pp-macro-dialog',
-  standalone: true,
-  imports: [FormsModule, DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-macro-dialog',
+    imports: [FormsModule, DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Default,
+    template: `
     <pp-dialog-frame [title]="'mc.title' | t" (closed)="ref.close()">
       <div class="box" style="min-width: 480px; min-height: 120px">
         <table class="tbl"><thead><tr><th>{{ 'common.name' | t }}</th><th style="width:60px">{{ 'mc.steps' | t }}</th></tr></thead>
@@ -221,7 +218,7 @@ export interface MacroDialogData {
         <button type="button" class="pp-btn primary" (click)="save()">{{ 'common.ok' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [TABLE_STYLES],
+    styles: [TABLE_STYLES]
 })
 export class MacroDialogComponent {
   readonly data = inject<MacroDialogData>(DIALOG_DATA);
@@ -240,11 +237,10 @@ export class MacroDialogComponent {
 
 // ── Toolbar configuration ────────────────────────────────────────────────────
 @Component({
-  selector: 'pp-toolbar-config-dialog',
-  standalone: true,
-  imports: [DialogFrameComponent, IconComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-toolbar-config-dialog',
+    imports: [DialogFrameComponent, IconComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Default,
+    template: `
     <pp-dialog-frame [title]="'tb.title' | t" (closed)="ref.close()">
       <div class="two">
         <div>
@@ -277,8 +273,8 @@ export class MacroDialogComponent {
         <button type="button" class="pp-btn primary" (click)="save()">{{ 'common.ok' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [TABLE_STYLES, `.two { display: grid; grid-template-columns: 240px 90px 240px; gap: 8px; } .mid { display: flex; flex-direction: column; gap: 6px; justify-content: center; }
-    .lst { height: 320px; max-height: 320px; } .item { padding: 2px 6px; display: flex; gap: 6px; align-items: center; } .item:hover { background: var(--pp-bg-hover); } .item.sel { background: var(--pp-bg-selected); color: var(--pp-text-dark); } .cap { margin-bottom: 3px; }`],
+    styles: [TABLE_STYLES, `.two { display: grid; grid-template-columns: 240px 90px 240px; gap: 8px; } .mid { display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+    .lst { height: 320px; max-height: 320px; } .item { padding: 2px 6px; display: flex; gap: 6px; align-items: center; } .item:hover { background: var(--pp-bg-hover); } .item.sel { background: var(--pp-bg-selected); color: var(--pp-text-dark); } .cap { margin-bottom: 3px; }`]
 })
 export class ToolbarConfigDialogComponent {
   readonly ref = inject<DialogRef<void>>(DialogRef);
@@ -306,11 +302,10 @@ export class ToolbarConfigDialogComponent {
 
 // ── DICOM header ─────────────────────────────────────────────────────────────
 @Component({
-  selector: 'pp-dicom-header-dialog',
-  standalone: true,
-  imports: [DialogFrameComponent, FormsModule, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-dicom-header-dialog',
+    imports: [DialogFrameComponent, FormsModule, TPipe],
+    changeDetection: ChangeDetectionStrategy.Default,
+    template: `
     <pp-dialog-frame [title]="'v.header' | t" (closed)="ref.close()">
       <input class="pp-input find" [placeholder]="'dh.filter' | t" [(ngModel)]="filter" [attr.aria-label]="'dh.filterAria' | t" />
       <div class="box" style="width: 700px; height: 420px; max-height: 60vh">
@@ -320,7 +315,7 @@ export class ToolbarConfigDialogComponent {
       </div>
       <ng-container footer><span style="flex:1"></span><button type="button" class="pp-btn primary" (click)="ref.close()">{{ 'common.close' | t }}</button></ng-container>
     </pp-dialog-frame>`,
-  styles: [TABLE_STYLES, `.find { width: 100%; margin-bottom: 6px; } .val { word-break: break-all; user-select: text; } .tbl td { padding: 1px 6px; vertical-align: top; }`],
+    styles: [TABLE_STYLES, `.find { width: 100%; margin-bottom: 6px; } .val { word-break: break-all; user-select: text; } .tbl td { padding: 1px 6px; vertical-align: top; }`]
 })
 export class DicomHeaderDialogComponent {
   readonly image = inject<ViewImage | null>(DIALOG_DATA);
@@ -340,11 +335,10 @@ export class DicomHeaderDialogComponent {
 
 // ── Real size display setting ────────────────────────────────────────────────
 @Component({
-  selector: 'pp-real-size-dialog',
-  standalone: true,
-  imports: [DialogFrameComponent, FormsModule, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-real-size-dialog',
+    imports: [DialogFrameComponent, FormsModule, TPipe],
+    changeDetection: ChangeDetectionStrategy.Default,
+    template: `
     <pp-dialog-frame [title]="'rs.title' | t" (closed)="ref.close()">
       <p class="hint" style="margin-top:0">{{ 'rs.help' | t }}</p>
       <div class="bar" [style.width.px]="barPx"></div>
@@ -361,7 +355,7 @@ export class DicomHeaderDialogComponent {
         <button type="button" class="pp-btn primary" [disabled]="!pitch()" (click)="save()">{{ 'common.ok' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [TABLE_STYLES, `.bar { height: 14px; background: #7fbaf0; border: 1px solid #000; }`],
+    styles: [TABLE_STYLES, `.bar { height: 14px; background: #7fbaf0; border: 1px solid #000; }`]
 })
 export class RealSizeDialogComponent {
   readonly ref = inject<DialogRef<void>>(DialogRef);
@@ -383,11 +377,10 @@ export interface ProfileData {
 }
 
 @Component({
-  selector: 'pp-profile-dialog',
-  standalone: true,
-  imports: [DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'pp-profile-dialog',
+    imports: [DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <pp-dialog-frame [title]="'pf.title' | t" (closed)="ref.close()">
       <svg [attr.width]="w" [attr.height]="h" role="img" [attr.aria-label]="'pf.aria' | t">
         <rect x="0" y="0" [attr.width]="w" [attr.height]="h" fill="#000" />
@@ -402,7 +395,7 @@ export interface ProfileData {
         <button type="button" class="pp-btn primary" (click)="ref.close()">{{ 'common.close' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [TABLE_STYLES],
+    styles: [TABLE_STYLES]
 })
 export class ProfileDialogComponent {
   readonly data = inject<ProfileData>(DIALOG_DATA);

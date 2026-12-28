@@ -32,25 +32,24 @@ type SortKey = 'name' | 'version' | 'status' | 'createdAt';
 const STATUS_ORDER: Record<ModelStatus, number> = { APPROVED: 0, CANDIDATE: 1, RETIRED: 2 };
 
 @Component({
-  selector: 'app-model-versions',
-  standalone: true,
-  imports: [
-    CommonModule,
-    MatInputModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatButtonModule,
-    MatButtonToggleModule,
-    MatProgressBarModule,
-    MatProgressSpinnerModule,
-    MatTooltipModule,
-    MatToolbarModule,
-    MatSortModule,
-    MatPaginatorModule,
-    MatDialogModule,
-  ],
-  templateUrl: './model-versions.component.html',
-  styleUrl: './model-versions.component.scss',
+    selector: 'app-model-versions',
+    imports: [
+        CommonModule,
+        MatInputModule,
+        MatFormFieldModule,
+        MatIconModule,
+        MatButtonModule,
+        MatButtonToggleModule,
+        MatProgressBarModule,
+        MatProgressSpinnerModule,
+        MatTooltipModule,
+        MatToolbarModule,
+        MatSortModule,
+        MatPaginatorModule,
+        MatDialogModule,
+    ],
+    templateUrl: './model-versions.component.html',
+    styleUrl: './model-versions.component.scss'
 })
 export class ModelVersionsComponent implements OnInit {
   private readonly service = inject(AnalysisService);

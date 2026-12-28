@@ -18,10 +18,9 @@ const ALL_ROLES: { name: string; label: string; desc: string }[] = [
 ];
 
 @Component({
-  selector: 'app-edit-roles-dialog',
-  standalone: true,
-  imports: [MatButtonModule, MatDialogModule, MatIconModule, MatProgressSpinnerModule],
-  template: `
+    selector: 'app-edit-roles-dialog',
+    imports: [MatButtonModule, MatDialogModule, MatIconModule, MatProgressSpinnerModule],
+    template: `
     <div class="dlg-header">
       <mat-icon>manage_accounts</mat-icon>
       <div>
@@ -57,7 +56,7 @@ const ALL_ROLES: { name: string; label: string; desc: string }[] = [
       </button>
     </mat-dialog-actions>
   `,
-  styles: [`
+    styles: [`
     .dlg-header {
       display: flex; align-items: center; gap: 12px;
       padding: 20px 24px 0;
@@ -82,7 +81,7 @@ const ALL_ROLES: { name: string; label: string; desc: string }[] = [
     .role-name { font-size: .9rem; font-weight: 600; color: #263238; }
     .role-desc { font-size: .78rem; color: #607d8b; }
     mat-dialog-actions { padding: 8px 24px 20px !important; gap: 8px; }
-  `],
+  `]
 })
 export class EditRolesDialogComponent {
   readonly data = inject<EditRolesDialogData>(MAT_DIALOG_DATA);

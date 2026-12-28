@@ -28,14 +28,13 @@ interface SyncResult {
 }
 
 @Component({
-  selector: 'app-pacs-import-dialog',
-  standalone: true,
-  imports: [
-    CommonModule,
-    MatButtonModule, MatDialogModule, MatIconModule,
-    MatProgressBarModule, MatProgressSpinnerModule, MatTooltipModule,
-  ],
-  template: `
+    selector: 'app-pacs-import-dialog',
+    imports: [
+        CommonModule,
+        MatButtonModule, MatDialogModule, MatIconModule,
+        MatProgressBarModule, MatProgressSpinnerModule, MatTooltipModule,
+    ],
+    template: `
     <div class="dlg-header">
       <mat-icon>cloud_download</mat-icon>
       <h2 mat-dialog-title>Import from PACS</h2>
@@ -138,7 +137,7 @@ interface SyncResult {
       </button>
     </mat-dialog-actions>
   `,
-  styles: [`
+    styles: [`
     .dlg-header {
       display: flex; align-items: center; gap: 10px;
       padding: 20px 24px 0;
@@ -203,7 +202,7 @@ interface SyncResult {
       mat-icon { font-size: 20px; width: 20px; height: 20px; flex-shrink: 0; }
     }
     mat-dialog-actions { padding: 8px 24px 20px !important; gap: 8px; }
-  `],
+  `]
 })
 export class PacsImportDialogComponent {
   private readonly http = inject(HttpClient);

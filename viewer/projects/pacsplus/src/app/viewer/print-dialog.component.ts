@@ -13,11 +13,10 @@ export interface PrintDialogData {
 
 /** Print preview of the visible tiles, with orientation and overlay options, then the system print dialog. */
 @Component({
-  selector: 'pp-print-dialog',
-  standalone: true,
-  imports: [FormsModule, DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-print-dialog',
+    imports: [FormsModule, DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Default,
+    template: `
     <pp-dialog-frame [title]="'pr.title' | t" (closed)="ref.close()">
       <div class="wrap">
         <div class="opts">
@@ -41,7 +40,7 @@ export interface PrintDialogData {
         <button type="button" class="pp-btn primary" [disabled]="!preview() || busy()" (click)="print()">{{ 'pr.print' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`
+    styles: [`
     .wrap { display: flex; gap: 14px; }
     .opts { width: 210px; display: flex; flex-direction: column; gap: 6px; }
     .opts label { color: var(--pp-text-dim); }
@@ -53,7 +52,7 @@ export interface PrintDialogData {
     .page img { width: 100%; height: 100%; object-fit: contain; }
     .msg { color: var(--pp-text-dim); }
     .err { flex: 1; color: #ff9c98; align-self: center; }
-  `],
+  `]
 })
 export class PrintDialogComponent implements OnInit {
   readonly ref = inject<DialogRef<void>>(DialogRef);

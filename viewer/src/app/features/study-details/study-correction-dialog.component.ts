@@ -28,11 +28,10 @@ interface Candidate { id: string; patientName: string | null; patientId: string 
  * the values before and after.
  */
 @Component({
-  selector: 'app-study-correction-dialog',
-  standalone: true,
-  imports: [ReactiveFormsModule, MatButtonModule, MatButtonToggleModule, MatCheckboxModule, MatDialogModule,
-    MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule, MatRadioModule],
-  template: `
+    selector: 'app-study-correction-dialog',
+    imports: [ReactiveFormsModule, MatButtonModule, MatButtonToggleModule, MatCheckboxModule, MatDialogModule,
+        MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule, MatRadioModule],
+    template: `
     <div class="dlg-header"><mat-icon>{{ icon }}</mat-icon><h2 mat-dialog-title>{{ title }}</h2></div>
     <mat-dialog-content>
       <div class="warn"><mat-icon>warning_amber</mat-icon>
@@ -114,7 +113,7 @@ interface Candidate { id: string; patientName: string | null; patientId: string 
       </button>
     </mat-dialog-actions>
   `,
-  styles: [`
+    styles: [`
     .dlg-header { display: flex; align-items: center; gap: 10px; padding: 20px 24px 0;
       mat-icon { color: #e65100; } h2 { margin: 0; font-size: 1.15rem; font-weight: 600; } }
     [mat-dialog-title] { padding: 0 !important; }
@@ -131,7 +130,7 @@ interface Candidate { id: string; patientName: string | null; patientId: string 
     .err { color: #c62828; background: #ffebee; padding: 8px 10px; border-radius: 4px; }
     mat-dialog-actions { padding: 8px 24px 20px !important; gap: 8px; }
     @media (max-width: 600px) { .row { flex-direction: column; gap: 0; } mat-dialog-content { padding: 12px 16px !important; } }
-  `],
+  `]
 })
 export class StudyCorrectionDialogComponent implements OnInit {
   private readonly http = inject(HttpClient);

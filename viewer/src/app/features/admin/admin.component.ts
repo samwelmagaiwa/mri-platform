@@ -73,26 +73,25 @@ type UserFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
 type UserSortKey = 'username' | 'email' | 'status' | 'createdAt';
 
 @Component({
-  selector: 'app-admin',
-  standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatInputModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatButtonModule,
-    MatButtonToggleModule,
-    MatProgressBarModule,
-    MatProgressSpinnerModule,
-    MatTooltipModule,
-    MatToolbarModule,
-    MatSortModule,
-    MatPaginatorModule,
-    MatDialogModule,
-  ],
-  templateUrl: './admin.component.html',
-  styleUrl: './admin.component.scss',
+    selector: 'app-admin',
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        MatInputModule,
+        MatFormFieldModule,
+        MatIconModule,
+        MatButtonModule,
+        MatButtonToggleModule,
+        MatProgressBarModule,
+        MatProgressSpinnerModule,
+        MatTooltipModule,
+        MatToolbarModule,
+        MatSortModule,
+        MatPaginatorModule,
+        MatDialogModule,
+    ],
+    templateUrl: './admin.component.html',
+    styleUrl: './admin.component.scss'
 })
 export class AdminComponent implements OnInit {
   private readonly userService = inject(UserService);

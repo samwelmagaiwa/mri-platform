@@ -27,12 +27,11 @@ interface ReportVerification {
  * Shows whether the report is authentic; details only when the printed code matches.
  */
 @Component({
-  selector: 'app-verify-report',
-  standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, MatButtonModule, MatFormFieldModule,
-            MatInputModule, MatProgressBarModule],
-  templateUrl: './verify-report.component.html',
-  styleUrl: './verify-report.component.scss',
+    selector: 'app-verify-report',
+    imports: [CommonModule, FormsModule, MatIconModule, MatButtonModule, MatFormFieldModule,
+        MatInputModule, MatProgressBarModule],
+    templateUrl: './verify-report.component.html',
+    styleUrl: './verify-report.component.scss'
 })
 export class VerifyReportComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);

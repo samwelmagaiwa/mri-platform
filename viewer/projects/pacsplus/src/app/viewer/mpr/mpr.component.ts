@@ -34,11 +34,10 @@ const MAX_REFIT_TRIES = 100;
 
 /** Full-stage reformatted view: axial / coronal / sagittal planes with linked crosshairs and a 3D volume rendering. */
 @Component({
-  selector: 'pp-mpr',
-  standalone: true,
-  imports: [IconComponent, DecimalPipe, TPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'pp-mpr',
+    imports: [IconComponent, DecimalPipe, TPipe],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <header class="bar">
       <span class="badge"><pp-icon name="mpr" /></span>
       <div class="ttl">
@@ -195,7 +194,7 @@ const MAX_REFIT_TRIES = 100;
       <span class="grow"></span><span>{{ 'mpr.dragHint' | t }}</span>
     </footer>
   `,
-  styles: [`
+    styles: [`
     :host { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; background: #101012; container-type: inline-size; }
     .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 5px 8px; background: linear-gradient(#55565b, #3c3d41); border-bottom: 1px solid #000; }
     /* Narrow window: title and actions share the first row (actions at the right), the controls wrap on the rows below. */
@@ -260,7 +259,7 @@ const MAX_REFIT_TRIES = 100;
     .hint { display: flex; gap: 14px; padding: 3px 10px; background: #2b2b2d; border-top: 1px solid #000; color: #a9abb0; font-size: 11px; white-space: nowrap; overflow: hidden; }
     .hint b { color: #ffd27a; font-weight: 600; }
     @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
-  `],
+  `]
 })
 export class MprComponent implements OnDestroy {
   readonly series = input.required<ViewSeries>();

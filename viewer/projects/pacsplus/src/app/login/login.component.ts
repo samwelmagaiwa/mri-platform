@@ -13,11 +13,10 @@ import { IconComponent } from '../ui/icon.component';
 import { AUTH_CARD_STYLES } from './auth-card.styles';
 
 @Component({
-  selector: 'pp-login',
-  standalone: true,
-  imports: [FormsModule, TitlebarComponent, IconComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-login',
+    imports: [FormsModule, TitlebarComponent, IconComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Default,
+    template: `
     <pp-titlebar [title]="'login.title' | t" />
     <div class="page">
       @if (needsServer()) {
@@ -54,7 +53,7 @@ import { AUTH_CARD_STYLES } from './auth-card.styles';
         }
       </div>
     </div>`,
-  styles: [AUTH_CARD_STYLES],
+    styles: [AUTH_CARD_STYLES]
 })
 export class LoginComponent implements OnInit {
   readonly bridge = inject(DesktopBridge);

@@ -19,11 +19,10 @@ interface MessageData {
 
 /** Electron has no native `prompt()`, and a bare `alert()` would not match the client's look. */
 @Component({
-  selector: 'pp-message-dialog',
-  standalone: true,
-  imports: [DialogFrameComponent, FormsModule, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-message-dialog',
+    imports: [DialogFrameComponent, FormsModule, TPipe],
+    changeDetection: ChangeDetectionStrategy.Default,
+    template: `
     <pp-dialog-frame [title]="data.title" (closed)="ref.close(null)">
       <div class="text">{{ data.text }}</div>
       @if (data.kind === 'prompt') {
@@ -36,7 +35,7 @@ interface MessageData {
                 (click)="ref.close(data.kind === 'prompt' ? value : true)">{{ data.okLabel ?? ('common.ok' | t) }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`.text { max-width: 420px; line-height: 1.5; white-space: pre-wrap; margin-bottom: 8px; } .wide { width: 100%; }`],
+    styles: [`.text { max-width: 420px; line-height: 1.5; white-space: pre-wrap; margin-bottom: 8px; } .wide { width: 100%; }`]
 })
 export class MessageDialogComponent {
   readonly data = inject<MessageData>(DIALOG_DATA);

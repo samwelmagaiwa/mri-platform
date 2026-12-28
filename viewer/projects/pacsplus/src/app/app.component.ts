@@ -8,11 +8,10 @@ import { PrefsService } from './core/prefs.service';
 import { TPipe } from './core/i18n/t.pipe';
 
 @Component({
-  selector: 'pp-root',
-  standalone: true,
-  imports: [RouterOutlet, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-root',
+    imports: [RouterOutlet, TPipe],
+    changeDetection: ChangeDetectionStrategy.Default,
+    template: `
     <router-outlet />
     @if (insecure()) {
       <div class="insecure" role="status">{{ 'app.insecure' | t }}</div>
@@ -27,14 +26,14 @@ import { TPipe } from './core/i18n/t.pipe';
       </div>
     }
   `,
-  styles: [`
+    styles: [`
     :host { display: block; height: 100vh; }
     .insecure { position: fixed; left: 8px; top: 7px; font-size: 10px; color: var(--pp-warn); opacity: .85; pointer-events: none; z-index: 4000; }
     .idle-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; z-index: 5000; }
     .idle-box { background: var(--pp-bg-panel); border: 1px solid #1a1a1c; padding: 18px 24px; min-width: 320px; box-shadow: 0 8px 30px rgba(0, 0, 0, .6); }
     .idle-box h2 { margin: 0 0 8px; font-size: 14px; }
     .idle-box p { margin: 0 0 14px; color: var(--pp-text-dim); }
-  `],
+  `]
 })
 export class AppComponent implements OnInit {
   private readonly bridge = inject(DesktopBridge);

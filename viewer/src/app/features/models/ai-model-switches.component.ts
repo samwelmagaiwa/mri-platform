@@ -19,13 +19,12 @@ import { AiModelSwitch } from '../../core/ai/ai-functions';
  * and changes that state; non-administrators see it read-only.
  */
 @Component({
-  selector: 'app-ai-model-switches',
-  standalone: true,
-  imports: [DatePipe, MatIconModule, MatButtonModule, MatSlideToggleModule, MatProgressBarModule,
-            MatTooltipModule],
-  templateUrl: './ai-model-switches.component.html',
-  styleUrl: './ai-model-switches.component.scss',
-  host: { '[class.in-dialog]': 'inDialog' },
+    selector: 'app-ai-model-switches',
+    imports: [DatePipe, MatIconModule, MatButtonModule, MatSlideToggleModule, MatProgressBarModule,
+        MatTooltipModule],
+    templateUrl: './ai-model-switches.component.html',
+    styleUrl: './ai-model-switches.component.scss',
+    host: { '[class.in-dialog]': 'inDialog' }
 })
 export class AiModelSwitchesComponent implements OnInit {
   /** Present when opened as a pop-up from the AI Model Registry ("AI models on / off"). */

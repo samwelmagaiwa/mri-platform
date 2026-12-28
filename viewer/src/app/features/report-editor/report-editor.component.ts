@@ -36,26 +36,25 @@ import { buildAiDraft, collectFindings } from './ai-report-draft';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 
 @Component({
-  selector: 'app-report-editor',
-  standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    StatusBadgeComponent,
-    RouterLink,
-    MatCardModule,
-    MatInputModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatButtonModule,
-    MatProgressSpinnerModule,
-    MatTooltipModule,
-    MatSelectModule,
-    MatSnackBarModule,
-    MatDialogModule,
-  ],
-  templateUrl: './report-editor.component.html',
-  styleUrl: './report-editor.component.scss',
+    selector: 'app-report-editor',
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        StatusBadgeComponent,
+        RouterLink,
+        MatCardModule,
+        MatInputModule,
+        MatFormFieldModule,
+        MatIconModule,
+        MatButtonModule,
+        MatProgressSpinnerModule,
+        MatTooltipModule,
+        MatSelectModule,
+        MatSnackBarModule,
+        MatDialogModule,
+    ],
+    templateUrl: './report-editor.component.html',
+    styleUrl: './report-editor.component.scss'
 })
 export class ReportEditorComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);

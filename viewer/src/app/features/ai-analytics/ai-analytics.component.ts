@@ -23,15 +23,14 @@ interface AiAnalytics {
 }
 
 @Component({
-  selector: 'app-ai-analytics',
-  standalone: true,
-  imports: [
-    CommonModule,
-    MatCardModule, MatIconModule, MatProgressBarModule,
-    MatToolbarModule, MatButtonModule, MatTooltipModule,
-  ],
-  templateUrl: './ai-analytics.component.html',
-  styleUrl: './ai-analytics.component.scss',
+    selector: 'app-ai-analytics',
+    imports: [
+        CommonModule,
+        MatCardModule, MatIconModule, MatProgressBarModule,
+        MatToolbarModule, MatButtonModule, MatTooltipModule,
+    ],
+    templateUrl: './ai-analytics.component.html',
+    styleUrl: './ai-analytics.component.scss'
 })
 export class AiAnalyticsComponent implements OnInit {
   private readonly http = inject(HttpClient);

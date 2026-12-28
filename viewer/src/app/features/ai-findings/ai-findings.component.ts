@@ -62,12 +62,11 @@ const CT_LUNG = { centre: -600, width: 1500, name: 'Lung window' };
 const CT_SOFT = { centre: 40, width: 400, name: 'Soft-tissue window' };
 
 @Component({
-  selector: 'app-ai-findings',
-  standalone: true,
-  imports: [CommonModule, RouterLink, MatIconModule, MatButtonModule, MatSliderModule,
-            MatProgressSpinnerModule, MatTooltipModule, MatToolbarModule, MatProgressBarModule],
-  templateUrl: './ai-findings.component.html',
-  styleUrl: './ai-findings.component.scss',
+    selector: 'app-ai-findings',
+    imports: [CommonModule, RouterLink, MatIconModule, MatButtonModule, MatSliderModule,
+        MatProgressSpinnerModule, MatTooltipModule, MatToolbarModule, MatProgressBarModule],
+    templateUrl: './ai-findings.component.html',
+    styleUrl: './ai-findings.component.scss'
 })
 export class AiFindingsComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);

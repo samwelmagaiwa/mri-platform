@@ -26,15 +26,14 @@ type ViewMode = 'mine' | 'pending' | 'all';
  * administrator approval, and download of the finished ZIP.
  */
 @Component({
-  selector: 'app-research-export',
-  standalone: true,
-  imports: [
-    CommonModule, ReactiveFormsModule,
-    MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressBarModule,
-    MatToolbarModule, MatButtonToggleModule, MatTooltipModule,
-  ],
-  templateUrl: './research-export.component.html',
-  styleUrl: './research-export.component.scss',
+    selector: 'app-research-export',
+    imports: [
+        CommonModule, ReactiveFormsModule,
+        MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressBarModule,
+        MatToolbarModule, MatButtonToggleModule, MatTooltipModule,
+    ],
+    templateUrl: './research-export.component.html',
+    styleUrl: './research-export.component.scss'
 })
 export class ResearchExportComponent implements OnInit, OnDestroy {
   private readonly svc = inject(ResearchExportService);

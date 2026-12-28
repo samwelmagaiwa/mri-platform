@@ -71,25 +71,24 @@ interface NodeState {
 type PanelMode = 'list' | 'add' | 'edit';
 
 @Component({
-  selector: 'app-dicom-nodes',
-  standalone: true,
-  imports: [
-    CommonModule,
-    MatButtonModule,
-    MatIconModule,
-    MatInputModule,
-    MatFormFieldModule,
-    MatProgressSpinnerModule,
-    MatTooltipModule,
-    MatToolbarModule,
-    MatButtonToggleModule,
-    MatProgressBarModule,
-    MatSortModule,
-    MatPaginatorModule,
-    MatDialogModule,
-  ],
-  templateUrl: './dicom-nodes.component.html',
-  styleUrl: './dicom-nodes.component.scss',
+    selector: 'app-dicom-nodes',
+    imports: [
+        CommonModule,
+        MatButtonModule,
+        MatIconModule,
+        MatInputModule,
+        MatFormFieldModule,
+        MatProgressSpinnerModule,
+        MatTooltipModule,
+        MatToolbarModule,
+        MatButtonToggleModule,
+        MatProgressBarModule,
+        MatSortModule,
+        MatPaginatorModule,
+        MatDialogModule,
+    ],
+    templateUrl: './dicom-nodes.component.html',
+    styleUrl: './dicom-nodes.component.scss'
 })
 export class DicomNodesComponent implements OnInit {
   private readonly http = inject(HttpClient);

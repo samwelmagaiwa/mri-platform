@@ -27,11 +27,10 @@ interface LinkView {
  * authorisation). The clinician reads the finding and acknowledges it, closing the loop.
  */
 @Component({
-  selector: 'app-acknowledge-critical',
-  standalone: true,
-  imports: [DatePipe, FormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatProgressSpinnerModule],
-  template: `
+    selector: 'app-acknowledge-critical',
+    imports: [DatePipe, FormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule,
+        MatProgressSpinnerModule],
+    template: `
     <main class="page">
       <section class="card" aria-labelledby="t">
         <header>
@@ -76,7 +75,7 @@ interface LinkView {
       </section>
     </main>
   `,
-  styles: [`
+    styles: [`
     .page { min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; padding: 24px 16px;
       background: #f3f5f9; box-sizing: border-box; }
     .card { width: min(560px, 100%); background: #fff; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.08); overflow: hidden; }
@@ -93,7 +92,7 @@ interface LinkView {
     .msg { display: flex; gap: 8px; align-items: flex-start; margin: 16px 20px; padding: 12px; border-radius: 6px; background: #eceff1;
       &.good { background: #e8f5e9; color: #1b5e20; } &.bad { background: #ffebee; color: #b71c1c; } }
     .small { color: #78909c; font-size: .8rem; padding: 0 20px 20px; margin: 8px 0 0; }
-  `],
+  `]
 })
 export class AcknowledgeCriticalComponent implements OnInit {
   private readonly http = inject(HttpClient);

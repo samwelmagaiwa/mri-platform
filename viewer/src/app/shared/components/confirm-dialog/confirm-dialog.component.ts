@@ -11,10 +11,9 @@ export interface ConfirmDialogData {
 }
 
 @Component({
-  selector: 'app-confirm-dialog',
-  standalone: true,
-  imports: [MatDialogModule, MatButtonModule],
-  template: `
+    selector: 'app-confirm-dialog',
+    imports: [MatDialogModule, MatButtonModule],
+    template: `
     <h2 mat-dialog-title>{{ data.title ?? 'Confirm' }}</h2>
     <mat-dialog-content>
       <p style="white-space: pre-line; margin: 0">{{ data.message }}</p>
@@ -30,7 +29,7 @@ export interface ConfirmDialogData {
         {{ data.confirmLabel ?? 'OK' }}
       </button>
     </mat-dialog-actions>
-  `,
+  `
 })
 export class ConfirmDialogComponent {
   readonly data: ConfirmDialogData = inject(MAT_DIALOG_DATA);

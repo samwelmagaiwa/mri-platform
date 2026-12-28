@@ -21,16 +21,15 @@ const SLA_WARN_MS  = HOUR_MS;        // 1 h: amber
 const SLA_BREACH_MS = 2 * HOUR_MS;   // 2 h: red
 
 @Component({
-  selector: 'app-intake',
-  standalone: true,
-  imports: [
-    RouterLink, DatePipe,
-    MatButtonModule, MatIconModule, MatProgressBarModule,
-    MatTableModule, MatToolbarModule, MatTooltipModule,
-    StatusBadgeComponent,
-  ],
-  templateUrl: './intake.component.html',
-  styleUrl: './intake.component.scss',
+    selector: 'app-intake',
+    imports: [
+        RouterLink, DatePipe,
+        MatButtonModule, MatIconModule, MatProgressBarModule,
+        MatTableModule, MatToolbarModule, MatTooltipModule,
+        StatusBadgeComponent,
+    ],
+    templateUrl: './intake.component.html',
+    styleUrl: './intake.component.scss'
 })
 export class IntakeComponent implements OnInit {
   private readonly studyService = inject(StudyService);
