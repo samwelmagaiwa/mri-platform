@@ -132,7 +132,7 @@ class ExternalWorklistControllerTest {
     void theLongestAllowedRangeIsReadInFull() {
         when(jeeva.fetchOrders(anyString())).thenReturn(List.of());
 
-        var page = controller().getExternalWorklist(null, "20261201", "20261231").getBody();
+        var page = controller().getExternalWorklist(null, "20261201", "20270310").getBody(); // 100 days
 
         assertThat(page).isNotNull();
         assertThat(page.hisAvailable()).isTrue();
@@ -169,7 +169,7 @@ class ExternalWorklistControllerTest {
         "null,     null,     20261201",   // no start
         "20261201, 20261201, 20261202",   // date as well as a range
         "null,     20261202, 20261201",   // reversed
-        "null,     20261201, 20270101",   // 32 days
+        "null,     20261201, 20270311",   // 101 days
         "null,     00010101, 99991231",   // absurdly long
         "null,     20260230, 20260301",   // not a calendar date
         "null,     ../../etc, 20261201",

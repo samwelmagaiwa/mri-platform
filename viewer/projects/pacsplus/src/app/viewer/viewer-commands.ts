@@ -29,11 +29,12 @@ import {
   DicomHeaderDialogComponent, HangingEditorDialogComponent, MacroDialogComponent, PresetEditorDialogComponent,
   RealSizeDialogComponent, ToolbarConfigDialogComponent, ProfileDialogComponent, ProfileData,
 } from './viewer-dialogs.component';
+import { DicomServersDialogComponent } from '../dicom-servers/dicom-servers-dialog.component';
 
 /** Commands that must not be recorded into a macro (they open dialogs, windows or the recorder itself). */
 const NOT_RECORDABLE = new Set([
   'macro.record', 'macro.stop', 'macro.edit', 'macro.run', 'exam.close', 'exam.worklist', 'file.save-reading', 'file.logoff', 'file.exit', 'file.close',
-  'edit.wl', 'edit.lut', 'edit.hanging', 'opt.prefs', 'opt.toolbar', 'opt.conference', 'opt.about', 'opt.update', 'view.header', 'view.realsize-setup', 'mpr.layout',
+  'edit.wl', 'edit.lut', 'edit.hanging', 'opt.prefs', 'opt.servers', 'opt.toolbar', 'opt.conference', 'opt.about', 'opt.update', 'view.header', 'view.realsize-setup', 'mpr.layout',
 ]);
 
 const MAX_MACRO_STEPS = 200;
@@ -55,6 +56,7 @@ export class ViewerCommands {
   private readonly router = inject(Router);
   private readonly reading = inject(ReadingSession);
 
+  readonly canManageServers = () => this.auth.hasRole('ADMIN');
   readonly loading = signal(false);
   readonly error = signal('');
   readonly fullscreen = signal(false);
@@ -349,6 +351,7 @@ export class ViewerCommands {
       case 'file.exit': if (await this.messages.confirm(this.i18n.t('msg.exitQ'), this.i18n.t('msg.exit'), this.i18n.t('msg.exit'))) await this.bridge.quit(); break;
       // Options & macros
       case 'opt.prefs': this.dialog.open(PreferencesDialogComponent, { hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop' }); break;
+      case 'opt.servers': this.dialog.open(DicomServersDialogComponent, { hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop' }); break;
       case 'opt.toolbar': this.dialog.open(ToolbarConfigDialogComponent, { hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop' }); break;
       case 'opt.conference': await this.chooseConference(); break;
       case 'opt.update': await this.updates.checkNow(); break;

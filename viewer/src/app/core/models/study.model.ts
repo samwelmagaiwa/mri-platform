@@ -59,6 +59,15 @@ export interface StudySummary {
   receivedAt: string;
 }
 
+/** A C-STORE job sending a study to a DICOM destination. */
+export interface StudySendJob {
+  id: string;
+  nodeName: string;
+  status: 'PENDING' | 'IN_PROGRESS' | 'DONE' | 'FAILED';
+  createdAt: string;
+  completedAt: string | null;
+}
+
 export interface ModalityCount {
   group: string;
   label: string;
