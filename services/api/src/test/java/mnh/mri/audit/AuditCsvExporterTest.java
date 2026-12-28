@@ -36,9 +36,13 @@ class AuditCsvExporterTest {
         .resourceType("report").resourceId("r-1").ipAddress("10.0.0.5").userAgent("Mozilla, 5.0")
         .createdAt(Instant.parse("2026-11-17T08:00:00Z"))
         .build();
+    AuditLog sent = AuditLog.builder()
+        .id(8L).action("STUDY_SEND_QUEUED").outcome("SUCCESS").details("{\"node\": \"CLV\"}")
+        .createdAt(Instant.parse("2026-11-17T08:01:00Z"))
+        .build();
     AuditService audit = mock(AuditService.class);
     when(audit.queryEntities(any(), any(), any(), any(), any(), any()))
-        .thenReturn(new PageImpl<>(List.of(row), PageRequest.of(0, 1000), 1));
+        .thenReturn(new PageImpl<>(List.of(row, sent), PageRequest.of(0, 1000), 2));
     UserRepository users = mock(UserRepository.class);
     User u = new User();
     u.setId(userId);
@@ -48,10 +52,13 @@ class AuditCsvExporterTest {
     StringWriter out = new StringWriter();
     int rows = new AuditCsvExporter(audit, users).write(out, null, null, null, null, null);
 
-    assertThat(rows).isEqualTo(1);
+    assertThat(rows).isEqualTo(2);
     String[] lines = out.toString().split("\r\n");
     assertThat(lines[0]).startsWith("﻿id,timestamp_utc,user_id,username,action");
     assertThat(lines[1]).isEqualTo("7,2026-11-17T08:00:00Z," + userId
-        + ",dr.osei,REPORT_SIGNED,SUCCESS,report,r-1,10.0.0.5,\"Mozilla, 5.0\"");
+        + ",dr.osei,REPORT_SIGNED,SUCCESS,report,r-1,10.0.0.5,\"Mozilla, 5.0\",");
+    // Added as the last column, so a sheet or script that reads the earlier ones is not affected.
+    assertThat(lines[0]).endsWith(",user_agent,details");
+    assertThat(lines[2]).endsWith(",\"{\"\"node\"\": \"\"CLV\"\"}\"");
   }
 }

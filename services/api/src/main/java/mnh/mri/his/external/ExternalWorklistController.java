@@ -41,7 +41,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class ExternalWorklistController {
 
     /** The most days one request may ask for: each one is a separate call to the HIS. */
-    static final int MAX_RANGE_DAYS = 31;
+    static final int MAX_RANGE_DAYS = 100;
 
     private static final Logger log = LoggerFactory.getLogger(ExternalWorklistController.class);
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyyMMdd");
@@ -67,7 +67,7 @@ public class ExternalWorklistController {
         description = "Live radiology orders from the Jeeva HIS API. "
             + "Only orderType=R (Radiology) is returned. "
             + "Ask for one day with date (default today), or for several with from and to (inclusive, at most "
-            + "31 days; the HIS is read once per day). "
+            + "100 days; the HIS is read once per day, and a day it refuses is asked for again). "
             + "Within a day rows are sorted by sequenceNumber (ascending) then orderTime; a range lists the "
             + "newest day first. "
             + "hisAvailable=false means the Jeeva source is not configured or did not answer at all "

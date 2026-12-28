@@ -51,6 +51,8 @@ export interface DicomNode {
   /** UNKNOWN: registered in the PACS before node types were stored — edit it to set one. */
   nodeType: DicomNodeType | 'UNKNOWN';
   permissions: DicomNodePermissions;
+  location?: string | null;
+  autoSearch?: boolean;
 }
 
 export interface EchoResult {

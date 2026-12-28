@@ -27,7 +27,7 @@ public class AuditCsvExporter {
   public static final int MAX_ROWS = 100_000;
   private static final int PAGE_SIZE = 1_000;
   private static final String HEADER =
-      "id,timestamp_utc,user_id,username,action,outcome,resource_type,resource_id,ip_address,user_agent\r\n";
+      "id,timestamp_utc,user_id,username,action,outcome,resource_type,resource_id,ip_address,user_agent,details\r\n";
 
   private final AuditService auditService;
   private final UserRepository userRepo;
@@ -62,7 +62,8 @@ public class AuditCsvExporter {
             cell(a.getResourceType()),
             cell(a.getResourceId()),
             cell(a.getIpAddress()),
-            cell(a.getUserAgent())));
+            cell(a.getUserAgent()),
+            cell(a.getDetails())));
         out.write("\r\n");
         written++;
       }

@@ -302,6 +302,13 @@ const readBody = (req) => new Promise((resolve) => { const c = []; req.on('data'
 const studyByUid = (u) => STUDIES.find((s) => s.studyUid === u);
 const studyById = (i) => STUDIES.find((s) => s.id === i);
 
+const dicomNodes = new Map();
+const nodeOf = (b) => ({
+  name: b.name, aet: b.aet, host: b.host, port: b.port, manufacturer: b.manufacturer ?? null, nodeType: b.nodeType,
+  location: b.location || null, autoSearch: b.autoSearch !== false,
+  permissions: { store: b.allowStore, worklist: b.allowWorklist, find: b.allowFind, move: b.allowMove, get: b.allowGet, storageCommitment: b.allowStorageCommitment },
+});
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const p = url.pathname;
@@ -352,6 +359,27 @@ const server = http.createServer(async (req, res) => {
   if (p === '/api/v1/worklist/external') return send(res, 200, hisOrders(url.searchParams));
   if (p === '/api/v1/departments') return send(res, 200, [{ id: randomUUID(), name: 'Radiology', code: 'RAD' }]);
   if (p.startsWith('/api/v1/dicomweb-tokens')) return send(res, 200, []);
+
+  // DICOM servers: in-memory stand-in for the node, search and retrieve endpoints (nothing speaks DICOM here).
+  if (p === '/api/v1/pacs-connection') return send(res, 200, { aeTitle: 'MLG_PACS', hostIp: '192.168.30.246', hostName: null, port: 4242, warnings: [] });
+  if (p === '/api/v1/dicom-nodes') {
+    if (req.method === 'GET') return send(res, 200, [...dicomNodes.values()]);
+    const n = nodeOf(JSON.parse(await readBody(req))); dicomNodes.set(n.name, n); return send(res, 200, n);
+  }
+  if (p === '/api/v1/dicom-nodes/sources') return send(res, 200, [...dicomNodes.values()].map(({ name, location, autoSearch }) => ({ name, location, autoSearch })));
+  if (p === '/api/v1/dicom-nodes/destinations') return send(res, 200, [...dicomNodes.values()].filter((n) => n.nodeType !== 'PRINTER').map(({ name, location }) => ({ name, location })));
+  m = p.match(/^\/api\/v1\/dicom-nodes\/jobs\/([^/]+)$/);
+  if (m) return send(res, 200, { jobId: m[1], state: 'Success', progress: 100, error: null });
+  m = p.match(/^\/api\/v1\/dicom-nodes\/([^/]+?)(\/echo|\/query|\/retrieve)?$/);
+  if (m) {
+    const name = decodeURIComponent(m[1]);
+    if (!dicomNodes.has(name)) return send(res, 404, { message: 'DICOM node not found' });
+    if (m[2] === '/echo') return send(res, 200, { name, reachable: true, latencyMs: 12, message: 'ok' });
+    if (m[2] === '/query') return send(res, 200, [{ studyInstanceUid: '1.2.3.4', patientId: 'REMOTE-1', patientName: 'REMOTE^PATIENT', studyDate: '20261201', studyDescription: 'MR BRAIN (remote)', accessionNumber: 'R1', modalitiesInStudy: 'MR', alreadyInPacs: false }]);
+    if (m[2] === '/retrieve') return send(res, 200, { jobId: 'job-1', state: 'Running', progress: 40, error: null });
+    if (req.method === 'DELETE') { dicomNodes.delete(name); return send(res, 204); }
+    const b = JSON.parse(await readBody(req)); dicomNodes.delete(name); const n = nodeOf(b); dicomNodes.set(n.name, n); return send(res, 200, n);
+  }
 
   // DICOMweb ──────────────────────────────────────────────────────────────────
   if (p.startsWith('/api/v1/dicomweb')) {

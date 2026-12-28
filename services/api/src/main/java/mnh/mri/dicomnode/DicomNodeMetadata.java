@@ -26,6 +26,13 @@ public class DicomNodeMetadata {
   @Column(name = "manufacturer_label", length = 64)
   private String manufacturerLabel;
 
+  @Column(length = 64)
+  private String location;
+
+  /** Whether a "retrieve from another server" search includes this node by default. */
+  @Column(name = "auto_search", nullable = false)
+  private boolean autoSearch = true;
+
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt = Instant.now();
 

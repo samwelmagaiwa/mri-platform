@@ -13,7 +13,9 @@ import mnh.mri.dicomnode.dto.EchoResultDto;
 import mnh.mri.dicomnode.dto.RemoteStudyDto;
 import mnh.mri.dicomnode.dto.RemoteStudyQuery;
 import mnh.mri.dicomnode.dto.RetrieveJobDto;
+import mnh.mri.dicomnode.dto.RetrieveSourceDto;
 import mnh.mri.dicomnode.dto.SaveDicomNodeRequest;
+import mnh.mri.dicomnode.dto.SendDestinationDto;
 import mnh.mri.study.repository.StudyRepository;
 import mnh.mri.webhook.OrthancClient;
 import org.slf4j.Logger;
@@ -33,8 +35,6 @@ import org.springframework.web.server.ResponseStatusException;
 public class DicomNodeService {
 
   private static final Logger log = LoggerFactory.getLogger(DicomNodeService.class);
-  /** Remote search results returned at most (protects the UI and the remote PACS). */
-  static final int MAX_REMOTE_RESULTS = 200;
 
   private final OrthancClient orthanc;
   private final DicomNodeMetadataRepository metadataRepo;
@@ -53,6 +53,40 @@ public class DicomNodeService {
     return orthanc.listModalities().stream()
         .map(name -> toDto(name, orthanc.getModality(name)))
         .toList();
+  }
+
+  /** Nodes studies can be retrieved from: what a non-administrator needs to pick one, nothing more. */
+  public List<RetrieveSourceDto> listRetrieveSources() {
+    return orthanc.listModalities().stream()
+        .map(name -> metadataRepo.findById(name).orElse(null))
+        .filter(m -> m != null && isRemote(m.getNodeType()))
+        .map(m -> new RetrieveSourceDto(m.getName(), m.getLocation(), m.isAutoSearch()))
+        .toList();
+  }
+
+  /** Nodes a study can be sent to, without their network details. */
+  public List<SendDestinationDto> listSendDestinations() {
+    List<SendDestinationDto> out = new ArrayList<>();
+    for (String name : orthanc.listModalities()) {
+      DicomNodeMetadata meta = metadataRepo.findById(name).orElse(null);
+      if (canReceive(meta)) {
+        out.add(new SendDestinationDto(name, meta == null ? null : meta.getLocation()));
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Refuses a send target that is not a registered node able to receive images. The name ends up in a PACS URL, so
+   * only names the PACS itself lists get through.
+   */
+  public void requireSendDestination(String name) {
+    if (!orthanc.listModalities().contains(name)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "DICOM node not found");
+    }
+    if (!canReceive(metadataRepo.findById(name).orElse(null))) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Studies cannot be sent to a printer");
+    }
   }
 
   public DicomNodeDto get(String name) {
@@ -77,6 +111,12 @@ public class DicomNodeService {
           "The PACS rejected the node: " + rootMessage(e));
     }
     DicomNodeMetadata meta = metadataRepo.findById(req.name()).orElseGet(DicomNodeMetadata::new);
+    // A request without location/autoSearch (e.g. a client that does not know them) keeps what was
+    // stored, also across a rename.
+    DicomNodeMetadata stored = previousName == null || previousName.equals(req.name())
+        ? meta : metadataRepo.findById(previousName).orElse(meta);
+    meta.setLocation(req.location() != null ? blankToNull(req.location()) : stored.getLocation());
+    meta.setAutoSearch(req.autoSearch() != null ? req.autoSearch() : stored.isAutoSearch());
     meta.setName(req.name());
     meta.setNodeType(req.nodeType());
     meta.setManufacturerLabel(blankToNull(req.manufacturer()));
@@ -91,7 +131,8 @@ public class DicomNodeService {
     log.info("DICOM node {} saved: aet={} host={}:{} type={} permissions={}", req.name(),
         req.aet(), req.host(), req.port(), req.nodeType(), perms);
     return new DicomNodeDto(req.name(), req.aet().trim(), req.host().trim(), req.port(),
-        blankToNull(req.manufacturer()), req.nodeType().name(), perms);
+        blankToNull(req.manufacturer()), req.nodeType().name(), perms,
+        meta.getLocation(), meta.isAutoSearch());
   }
 
   public void delete(String name, UUID adminId) {
@@ -141,7 +182,6 @@ public class DicomNodeService {
 
     List<RemoteStudyDto> out = new ArrayList<>();
     for (Map<String, Object> a : answers) {
-      if (out.size() >= MAX_REMOTE_RESULTS) break;
       String uid = str(a.get("StudyInstanceUID"));
       out.add(new RemoteStudyDto(uid, str(a.get("PatientID")), str(a.get("PatientName")),
           str(a.get("StudyDate")), str(a.get("StudyDescription")), str(a.get("AccessionNumber")),
@@ -191,7 +231,7 @@ public class DicomNodeService {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "DICOM node not found: " + name);
     }
     DicomNodeType type = metadataRepo.findById(name).map(DicomNodeMetadata::getNodeType).orElse(null);
-    if (type != DicomNodeType.REMOTE_PACS && type != DicomNodeType.WORKSTATION) {
+    if (!isRemote(type)) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
           "Search and retrieve are only for nodes of type REMOTE_PACS or WORKSTATION");
     }
@@ -206,7 +246,18 @@ public class DicomNodeService {
         cfg.get("Port") instanceof Number n ? n.intValue() : 104,
         meta != null ? meta.getManufacturerLabel() : null,
         meta != null ? meta.getNodeType().name() : "UNKNOWN",
-        DicomNodePermissions.fromOrthanc(cfg));
+        DicomNodePermissions.fromOrthanc(cfg),
+        meta != null ? meta.getLocation() : null,
+        meta == null || meta.isAutoSearch());
+  }
+
+  private static boolean isRemote(DicomNodeType type) {
+    return type == DicomNodeType.REMOTE_PACS || type == DicomNodeType.WORKSTATION;
+  }
+
+  /** Anything but a printer may be a Storage SCP; a node without a recorded role is not ruled out. */
+  private static boolean canReceive(DicomNodeMetadata meta) {
+    return meta == null || meta.getNodeType() != DicomNodeType.PRINTER;
   }
 
   /** Orthanc's Manufacturer switches vendor-specific behaviour; only a few values are valid. */

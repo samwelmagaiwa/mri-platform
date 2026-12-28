@@ -6,7 +6,7 @@
  */
 
 /** Toolbar buttons the user may hide (Refresh, Worklist Configuration, Preferences and Log off always stay). */
-export const CONFIG_BUTTONS = ['open', 'compare', 'report', 'print', 'scp', 'folder', 'import', 'modify', 'merge', 'split', 'refer', 'help'] as const;
+export const CONFIG_BUTTONS = ['open', 'compare', 'report', 'print', 'scp', 'folder', 'import', 'retrieve', 'modify', 'merge', 'split', 'refer', 'help'] as const;
 export type ConfigButton = (typeof CONFIG_BUTTONS)[number];
 
 /** Filter fields the user may hide (the free-text search and the date range have their own switches). */
