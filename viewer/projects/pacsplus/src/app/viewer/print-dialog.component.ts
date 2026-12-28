@@ -15,7 +15,7 @@ export interface PrintDialogData {
 @Component({
     selector: 'pp-print-dialog',
     imports: [FormsModule, DialogFrameComponent, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-dialog-frame [title]="'pr.title' | t" (closed)="ref.close()">
       <div class="wrap">

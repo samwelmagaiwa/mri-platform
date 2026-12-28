@@ -1,4 +1,4 @@
-import { Component, DestroyRef, effect, inject, computed, signal, ViewChild } from '@angular/core';
+import { Component, DestroyRef, effect, inject, computed, signal, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -75,6 +75,7 @@ const GUARDED_ROUTES: { prefix: string; feature: string }[] = [
         MatTooltipModule,
     ],
     templateUrl: './shell.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './shell.component.scss'
 })
 export class ShellComponent {

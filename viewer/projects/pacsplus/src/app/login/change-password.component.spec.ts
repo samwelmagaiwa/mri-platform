@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, UrlTree, provideRouter } from '@angular/router';
 import { ppAuthGuard, ppSignedInGuard } from '../core/auth/pp-auth.guard';
@@ -17,7 +17,7 @@ describe('change password (desktop)', () => {
     localStorage.removeItem('pp.user');
     sessionStorage.clear();
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(withInterceptors([ppAuthInterceptor])), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(withXhr(), withInterceptors([ppAuthInterceptor])), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
     auth = TestBed.inject(PpAuthService);

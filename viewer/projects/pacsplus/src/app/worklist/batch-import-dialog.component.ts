@@ -30,7 +30,7 @@ export type BatchImportResult = number;
 @Component({
     selector: 'pp-batch-import-dialog',
     imports: [FormsModule, ScrollingModule, DialogFrameComponent, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-dialog-frame [title]="'bi.title' | t" (closed)="close()">
       <fieldset class="opts">

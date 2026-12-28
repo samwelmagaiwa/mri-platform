@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
@@ -24,6 +24,7 @@ import { ScannerHealth, SseStatus, WorklistEntry, displayName } from './scanner-
     selector: 'app-scanner-worklist',
     imports: [DatePipe, RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, MatToolbarModule, MatTooltipModule],
     templateUrl: './scanner-worklist.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './scanner-worklist.component.scss'
 })
 export class ScannerWorklistComponent implements OnInit {

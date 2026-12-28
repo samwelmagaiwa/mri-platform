@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -27,6 +27,7 @@ import { DicomWebToken, IssuedDicomWebToken } from '../../core/models/dicomweb-t
         MatFormFieldModule, MatSelectModule, MatToolbarModule, MatTooltipModule,
         MatProgressBarModule, MatDialogModule],
     templateUrl: './slicer-access.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './slicer-access.component.scss'
 })
 export class SlicerAccessComponent implements OnInit {

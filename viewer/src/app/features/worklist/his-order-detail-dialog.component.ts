@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -195,6 +195,7 @@ import { HisWorklistItem } from '../../core/models/study.model';
   </section>
 </div>
   `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     styles: [`
 .hod-root { padding: 0; }
 

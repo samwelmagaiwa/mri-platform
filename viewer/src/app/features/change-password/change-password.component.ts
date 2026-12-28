@@ -1,4 +1,4 @@
-import { Component, signal, inject } from '@angular/core';
+import { Component, signal, inject, ChangeDetectionStrategy } from '@angular/core';
 
 import { ReactiveFormsModule, FormBuilder, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
@@ -28,6 +28,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
     MatProgressSpinnerModule
 ],
     templateUrl: './change-password.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './change-password.component.scss'
 })
 export class ChangePasswordComponent {

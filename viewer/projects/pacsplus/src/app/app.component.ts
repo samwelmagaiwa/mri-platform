@@ -10,7 +10,7 @@ import { TPipe } from './core/i18n/t.pipe';
 @Component({
     selector: 'pp-root',
     imports: [RouterOutlet, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <router-outlet />
     @if (insecure()) {

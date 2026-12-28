@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AppComponent } from './app.component';
@@ -9,7 +9,8 @@ import { DesktopBridge } from './core/desktop-bridge.service';
 import { overlayStacking } from './core/overlay-stacking';
 import { PrefsService } from './core/prefs.service';
 
-@Component({ template: '<div style="width: 100vw; height: 100vh">dialog content</div>' })
+@Component({ changeDetection: ChangeDetectionStrategy.Eager,
+ template: '<div style="width: 100vw; height: 100vh">dialog content</div>' })
 class FullScreenDialog {}
 
 describe('AppComponent idle warning', () => {

@@ -28,7 +28,7 @@ const TABLE_STYLES = `
 @Component({
     selector: 'pp-preset-editor-dialog',
     imports: [FormsModule, DialogFrameComponent, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-dialog-frame [title]="title()" (closed)="ref.close()">
       <div class="box" style="min-width: 560px">
@@ -115,7 +115,7 @@ export class PresetEditorDialogComponent {
 @Component({
     selector: 'pp-hanging-editor-dialog',
     imports: [FormsModule, DialogFrameComponent, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-dialog-frame [title]="'hg.title' | t" (closed)="ref.close()">
       <div class="row" style="margin-bottom:8px">
@@ -200,7 +200,7 @@ export interface MacroDialogData {
 @Component({
     selector: 'pp-macro-dialog',
     imports: [FormsModule, DialogFrameComponent, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-dialog-frame [title]="'mc.title' | t" (closed)="ref.close()">
       <div class="box" style="min-width: 480px; min-height: 120px">
@@ -239,7 +239,7 @@ export class MacroDialogComponent {
 @Component({
     selector: 'pp-toolbar-config-dialog',
     imports: [DialogFrameComponent, IconComponent, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-dialog-frame [title]="'tb.title' | t" (closed)="ref.close()">
       <div class="two">
@@ -304,7 +304,7 @@ export class ToolbarConfigDialogComponent {
 @Component({
     selector: 'pp-dicom-header-dialog',
     imports: [DialogFrameComponent, FormsModule, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-dialog-frame [title]="'v.header' | t" (closed)="ref.close()">
       <input class="pp-input find" [placeholder]="'dh.filter' | t" [(ngModel)]="filter" [attr.aria-label]="'dh.filterAria' | t" />
@@ -337,7 +337,7 @@ export class DicomHeaderDialogComponent {
 @Component({
     selector: 'pp-real-size-dialog',
     imports: [DialogFrameComponent, FormsModule, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-dialog-frame [title]="'rs.title' | t" (closed)="ref.close()">
       <p class="hint" style="margin-top:0">{{ 'rs.help' | t }}</p>

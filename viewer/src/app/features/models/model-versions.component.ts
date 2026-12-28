@@ -4,6 +4,7 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatInputModule } from '@angular/material/input';
@@ -49,6 +50,7 @@ const STATUS_ORDER: Record<ModelStatus, number> = { APPROVED: 0, CANDIDATE: 1, R
         MatDialogModule,
     ],
     templateUrl: './model-versions.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './model-versions.component.scss'
 })
 export class ModelVersionsComponent implements OnInit {

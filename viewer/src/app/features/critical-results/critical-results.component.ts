@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -21,6 +21,7 @@ import { RecordCallDialogComponent } from './record-call-dialog.component';
     imports: [DatePipe, RouterLink, MatButtonModule, MatButtonToggleModule, MatIconModule, MatProgressBarModule,
         MatToolbarModule, MatTooltipModule],
     templateUrl: './critical-results.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './critical-results.component.scss'
 })
 export class CriticalResultsComponent implements OnInit {

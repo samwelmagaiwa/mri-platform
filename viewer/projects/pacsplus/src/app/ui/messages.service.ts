@@ -21,7 +21,7 @@ interface MessageData {
 @Component({
     selector: 'pp-message-dialog',
     imports: [DialogFrameComponent, FormsModule, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-dialog-frame [title]="data.title" (closed)="ref.close(null)">
       <div class="text">{{ data.text }}</div>

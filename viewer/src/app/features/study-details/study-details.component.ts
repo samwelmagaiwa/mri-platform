@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -58,6 +58,7 @@ interface InfoRow {
     imports: [CommonModule, RouterLink, MatIconModule, MatButtonModule, MatToolbarModule,
         MatTooltipModule, MatProgressBarModule, MatMenuModule, StatusBadgeComponent],
     templateUrl: './study-details.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './study-details.component.scss'
 })
 export class StudyDetailsComponent implements OnInit {

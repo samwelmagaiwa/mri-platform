@@ -122,7 +122,7 @@ const MAX_REFIT_TRIES = 100;
             </select>
           </label>
         } @else {
-          <span class="fname" [title]="overlaySeries()?.description">Se {{ overlaySeries()?.number }} {{ overlaySeries()?.description }}</span>
+          <span class="fname" [title]="overlaySeries()?.description ?? ''">Se {{ overlaySeries()?.number }} {{ overlaySeries()?.description }}</span>
         }
         @if (fusion() === 'error') {
           <span class="ferr" role="alert"><pp-icon name="warning" /> {{ fusionError() }}</span>

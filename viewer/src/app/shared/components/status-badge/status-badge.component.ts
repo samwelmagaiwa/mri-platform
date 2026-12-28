@@ -1,4 +1,4 @@
-import { Component, input, computed } from '@angular/core';
+import { Component, input, computed, ChangeDetectionStrategy } from '@angular/core';
 
 import { StudyStatus } from '../../../core/models/study.model';
 
@@ -33,6 +33,7 @@ const STATUS_CONFIG: Record<StudyStatus, StatusMeta> = {
       {{ meta().label }}
     </span>
   `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     styles: [`
     .status-badge {
       display: inline-flex;

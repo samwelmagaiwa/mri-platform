@@ -4,6 +4,7 @@ import {
   inject,
   signal,
   computed,
+  ChangeDetectionStrategy
 } from '@angular/core';
 
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -53,6 +54,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
     MatDialogModule
 ],
     templateUrl: './report-editor.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './report-editor.component.scss'
 })
 export class ReportEditorComponent implements OnInit {

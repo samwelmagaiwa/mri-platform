@@ -7,6 +7,7 @@ import {
   computed,
   effect,
   NgZone,
+  ChangeDetectionStrategy
 } from '@angular/core';
 
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -46,6 +47,7 @@ import { AiPlan, fallbackPlan } from '../../core/ai/ai-functions';
     RouterLink
 ],
     templateUrl: './viewer.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './viewer.component.scss'
 })
 export class ViewerComponent implements OnInit, OnDestroy {

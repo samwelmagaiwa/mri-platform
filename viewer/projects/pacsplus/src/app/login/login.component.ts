@@ -15,7 +15,7 @@ import { AUTH_CARD_STYLES } from './auth-card.styles';
 @Component({
     selector: 'pp-login',
     imports: [FormsModule, TitlebarComponent, IconComponent, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-titlebar [title]="'login.title' | t" />
     <div class="page">

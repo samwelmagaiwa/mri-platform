@@ -38,7 +38,7 @@ const RULER_STEPS_MM = [1, 2, 5, 10, 20, 50, 100, 200, 500];
     selector: 'pp-viewer',
     imports: [IconComponent, AiPanelComponent, MprComponent, MenubarComponent, SplitterComponent, TitlebarComponent, DragDropModule, DecimalPipe, NgTemplateOutlet, TPipe],
     providers: [ViewerEngine, ViewerCommands, ExamLoader, ReadingSession, AiFindings],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './viewer.component.html',
     styleUrl: './viewer.component.scss'
 })

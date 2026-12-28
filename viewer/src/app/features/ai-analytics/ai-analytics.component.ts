@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
 
 import { HttpClient } from '@angular/common/http';
 import { MatCardModule } from '@angular/material/card';
@@ -33,6 +33,7 @@ interface AiAnalytics {
     MatTooltipModule
 ],
     templateUrl: './ai-analytics.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './ai-analytics.component.scss'
 })
 export class AiAnalyticsComponent implements OnInit {

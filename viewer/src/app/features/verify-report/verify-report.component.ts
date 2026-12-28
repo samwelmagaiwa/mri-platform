@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
@@ -31,6 +31,7 @@ interface ReportVerification {
     imports: [CommonModule, FormsModule, MatIconModule, MatButtonModule, MatFormFieldModule,
         MatInputModule, MatProgressBarModule],
     templateUrl: './verify-report.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './verify-report.component.scss'
 })
 export class VerifyReportComponent implements OnInit {

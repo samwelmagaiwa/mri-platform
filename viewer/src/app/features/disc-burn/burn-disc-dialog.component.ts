@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -244,6 +244,7 @@ const POLL_MS = 1000;
       }
     </mat-dialog-actions>
   `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     styles: [`
     .dlg-header { display: flex; align-items: center; gap: 10px; padding: 20px 24px 0;
       mat-icon { color: #1565c0; font-size: 28px; width: 28px; height: 28px; }

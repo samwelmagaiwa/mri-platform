@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -33,6 +33,7 @@ type ViewMode = 'mine' | 'pending' | 'all';
         MatToolbarModule, MatButtonToggleModule, MatTooltipModule,
     ],
     templateUrl: './research-export.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './research-export.component.scss'
 })
 export class ResearchExportComponent implements OnInit, OnDestroy {

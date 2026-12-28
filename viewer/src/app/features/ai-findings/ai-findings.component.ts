@@ -1,4 +1,4 @@
-import { Component, DestroyRef, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnDestroy, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
@@ -66,6 +66,7 @@ const CT_SOFT = { centre: 40, width: 400, name: 'Soft-tissue window' };
     imports: [CommonModule, RouterLink, MatIconModule, MatButtonModule, MatSliderModule,
         MatProgressSpinnerModule, MatTooltipModule, MatToolbarModule, MatProgressBarModule],
     templateUrl: './ai-findings.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './ai-findings.component.scss'
 })
 export class AiFindingsComponent implements OnInit, OnDestroy {

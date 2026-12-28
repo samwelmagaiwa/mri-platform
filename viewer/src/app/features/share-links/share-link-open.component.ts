@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -47,6 +47,7 @@ export function shareLinkProblem(err: unknown): string {
       </div>
     </div>
   `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     styles: [`
     .wrap { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: #f5f7fa; }
     .card { background: #fff; border-radius: 12px; padding: 48px 56px; text-align: center; max-width: 420px;

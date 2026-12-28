@@ -1,4 +1,4 @@
-import { Component, ElementRef, ViewChild, inject, signal } from '@angular/core';
+import { Component, ElementRef, ViewChild, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 
 import { HttpClient, HttpEventType, HttpRequest, HttpErrorResponse } from '@angular/common/http';
 import { timeout, catchError } from 'rxjs/operators';
@@ -33,6 +33,7 @@ type UploadMode = 'file' | 'folder';
     MatTooltipModule
 ],
     templateUrl: './upload.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './upload.component.scss'
 })
 export class UploadComponent {

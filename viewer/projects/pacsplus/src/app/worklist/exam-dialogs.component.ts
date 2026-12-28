@@ -28,7 +28,7 @@ function apiError(e: unknown, i18n: I18nService, fallback: TranslationKey): stri
 @Component({
     selector: 'pp-send-scp-dialog',
     imports: [FormsModule, DialogFrameComponent, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-dialog-frame [title]="'xd.scpTitle' | t" (closed)="ref.close()">
       <div class="info">{{ name(data.exam) }} – {{ data.exam.description }}</div>
@@ -85,7 +85,7 @@ export class SendScpDialogComponent implements OnInit {
 @Component({
     selector: 'pp-modify-exam-dialog',
     imports: [FormsModule, DialogFrameComponent, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-dialog-frame [title]="'xd.modifyTitle' | t" (closed)="ref.close(false)">
       <div class="grid">
@@ -157,7 +157,7 @@ export class ModifyExamDialogComponent implements OnInit {
 @Component({
     selector: 'pp-merge-exam-dialog',
     imports: [FormsModule, DialogFrameComponent, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-dialog-frame [title]="'xd.mergeTitle' | t" (closed)="ref.close(false)">
       <div class="info">{{ 'xd.mergeInto' | t: { name: name(data.exam), description: data.exam.description ?? '', date: when(data.exam.receivedAt) } }}</div>
@@ -221,7 +221,7 @@ export class MergeExamDialogComponent implements OnInit {
 @Component({
     selector: 'pp-split-exam-dialog',
     imports: [FormsModule, DialogFrameComponent, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-dialog-frame [title]="'xd.splitTitle' | t" (closed)="ref.close(false)">
       <div class="info">{{ name(data.exam) }} – {{ data.exam.description }}</div>
@@ -284,7 +284,7 @@ export class SplitExamDialogComponent implements OnInit {
 @Component({
     selector: 'pp-merge-patient-dialog',
     imports: [FormsModule, DialogFrameComponent, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-dialog-frame [title]="'xd.mpTitle' | t" (closed)="ref.close(false)">
       <div class="info">{{ 'xd.mpThisExam' | t: { id: data.exam.patientId ?? '', name: name(data.exam) } }}</div>
@@ -369,7 +369,7 @@ export class MergePatientDialogComponent {
 @Component({
     selector: 'pp-refer-dialog',
     imports: [DialogFrameComponent, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-dialog-frame [title]="'xd.referTitle' | t" (closed)="ref.close()">
       <div class="info">{{ name(data.exam) }} – {{ data.exam.description }}</div>
@@ -422,7 +422,7 @@ export class ReferDialogComponent {
 @Component({
     selector: 'pp-matching-exam-dialog',
     imports: [DialogFrameComponent, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-dialog-frame [title]="'xd.matchTitle' | t" (closed)="ref.close(false)">
       <div class="info">{{ name(data.exam) }} – {{ data.exam.description }}</div>

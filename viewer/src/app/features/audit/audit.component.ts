@@ -1,4 +1,4 @@
-import { Component, signal, OnInit, inject } from '@angular/core';
+import { Component, signal, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder } from '@angular/forms';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -50,6 +50,7 @@ interface PageResponse<T> {
         MatPaginatorModule,
     ],
     templateUrl: './audit.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './audit.component.scss'
 })
 export class AuditComponent implements OnInit {

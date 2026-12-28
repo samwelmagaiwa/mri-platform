@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, inject, signal, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
@@ -101,6 +101,7 @@ interface PeerReview {
   </div>
 </div>
   `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     styles: [`
     .pr-wrap { display: flex; flex-direction: column; min-height: 100%; }
     .pr-banner {

@@ -13,7 +13,7 @@ import { TPipe } from '../core/i18n/t.pipe';
 @Component({
     selector: 'pp-cdr-tab',
     imports: [FormsModule, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <div class="wrap">
       <div class="bar">

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
@@ -29,6 +29,7 @@ const SLA_BREACH_MS = 2 * HOUR_MS;   // 2 h: red
         StatusBadgeComponent,
     ],
     templateUrl: './intake.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './intake.component.scss'
 })
 export class IntakeComponent implements OnInit {

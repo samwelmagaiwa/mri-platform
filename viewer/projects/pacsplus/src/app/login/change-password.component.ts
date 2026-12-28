@@ -15,7 +15,7 @@ export const MIN_PASSWORD_LENGTH = 12;
 @Component({
     selector: 'pp-change-password',
     imports: [FormsModule, TitlebarComponent, IconComponent, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-titlebar [title]="'pw.title' | t" />
     <div class="page">

@@ -8,6 +8,7 @@ import {
   inject,
   signal,
   computed,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { trigger, transition, style, animate } from '@angular/animations';
 import { CommonModule } from '@angular/common';
@@ -98,6 +99,7 @@ const STUDIES_VIEW = 'studies';
         MatNativeDateModule,
     ],
     templateUrl: './worklist.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './worklist.component.scss'
 })
 export class WorklistComponent implements OnInit, AfterViewInit, OnDestroy {

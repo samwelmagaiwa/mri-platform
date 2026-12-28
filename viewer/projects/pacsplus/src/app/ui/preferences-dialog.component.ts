@@ -12,7 +12,7 @@ import { IDLE_MINUTES } from '../core/prefs-limits';
 @Component({
     selector: 'pp-preferences-dialog',
     imports: [FormsModule, DialogFrameComponent, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-dialog-frame [title]="'prefs.title' | t" (closed)="ref.close()">
       <div class="grid">

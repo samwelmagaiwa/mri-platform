@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -29,6 +29,7 @@ import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/c
     MatProgressBarModule
 ],
     templateUrl: './report-templates.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './report-templates.component.scss'
 })
 export class ReportTemplatesComponent implements OnInit {

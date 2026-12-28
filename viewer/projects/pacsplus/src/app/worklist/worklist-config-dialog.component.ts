@@ -35,7 +35,7 @@ const CLICK_LABEL: Record<ClickAction, TranslationKey> = { open: 'wc.actOpen', '
 @Component({
     selector: 'pp-worklist-config-dialog',
     imports: [FormsModule, DialogFrameComponent, TPipe],
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-dialog-frame [title]="'wc.title' | t" (closed)="ref.close(undefined)">
       <div class="cols3">

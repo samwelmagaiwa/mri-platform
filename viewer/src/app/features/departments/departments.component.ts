@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -29,6 +29,7 @@ import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/c
     MatTooltipModule
 ],
     templateUrl: './departments.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './departments.component.scss'
 })
 export class DepartmentsComponent implements OnInit {

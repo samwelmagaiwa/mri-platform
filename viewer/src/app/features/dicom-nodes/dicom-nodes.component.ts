@@ -4,6 +4,7 @@ import {
   inject,
   signal,
   computed,
+  ChangeDetectionStrategy
 } from '@angular/core';
 
 import { HttpClient } from '@angular/common/http';
@@ -87,6 +88,7 @@ type PanelMode = 'list' | 'add' | 'edit';
     MatDialogModule
 ],
     templateUrl: './dicom-nodes.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './dicom-nodes.component.scss'
 })
 export class DicomNodesComponent implements OnInit {

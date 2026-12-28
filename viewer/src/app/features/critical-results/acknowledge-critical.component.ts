@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -75,6 +75,7 @@ interface LinkView {
       </section>
     </main>
   `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     styles: [`
     .page { min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; padding: 24px 16px;
       background: #f3f5f9; box-sizing: border-box; }

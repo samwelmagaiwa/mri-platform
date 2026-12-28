@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -24,6 +24,7 @@ import { FhirOrderService } from '../../core/services/study.service';
         MatToolbarModule, MatTooltipModule, MatButtonToggleModule,
     ],
     templateUrl: './fhir-orders.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './fhir-orders.component.scss'
 })
 export class FhirOrdersComponent implements OnInit {

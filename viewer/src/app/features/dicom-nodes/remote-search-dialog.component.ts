@@ -1,4 +1,4 @@
-import { Component, OnDestroy, inject, signal } from '@angular/core';
+import { Component, OnDestroy, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
@@ -104,6 +104,7 @@ interface RetrieveJob { jobId: string; state: string | null; progress: number; e
     </mat-dialog-content>
     <mat-dialog-actions align="end"><button mat-stroked-button mat-dialog-close>Close</button></mat-dialog-actions>
   `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     styles: [`
     .dlg-header { display: flex; align-items: center; gap: 10px; padding: 20px 24px 0;
       mat-icon { color: #327ebd; font-size: 28px; width: 28px; height: 28px; }

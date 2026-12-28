@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, inject, signal, OnInit, ChangeDetectionStrategy } from '@angular/core';
 
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
@@ -108,6 +108,7 @@ interface StudySummary {
   </div>
 </div>
   `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     styles: [`
     .portal-wrap { display: flex; flex-direction: column; min-height: 100%; }
     .portal-banner {
