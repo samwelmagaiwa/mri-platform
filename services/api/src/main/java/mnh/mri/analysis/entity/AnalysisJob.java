@@ -56,10 +56,6 @@ public class AnalysisJob {
   @Column(name = "requested_models", columnDefinition = "text")
   private String requestedModels;
 
-  /** True when the radiologist accepted the AI result (set via PATCH …/accept). */
-  @Column(name = "accepted")
-  private Boolean accepted;
-
   /** Earliest time the scheduler may resubmit this job (T3-05 exponential back-off). Null = immediately retryable. */
   @Column(name = "next_retry_at")
   private java.time.Instant nextRetryAt;
