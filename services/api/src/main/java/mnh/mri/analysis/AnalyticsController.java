@@ -32,7 +32,11 @@ public class AnalyticsController {
     List<Object[]> rows = repo.analyticsPerModel();
     long overallTotal    = rows.stream().mapToLong(r -> ((Number) r[1]).longValue()).sum();
     long overallAccepted = rows.stream().mapToLong(r -> ((Number) r[2]).longValue()).sum();
-    double avgMs = rows.stream().mapToDouble(r -> ((Number) r[3]).doubleValue()).average().orElse(0);
+    // Over completed jobs, not over models: each model's mean weighs as many jobs as it covers.
+    long completed = rows.stream().mapToLong(r -> ((Number) r[4]).longValue()).sum();
+    double turnaroundMs = rows.stream()
+        .mapToDouble(r -> ((Number) r[3]).doubleValue() * ((Number) r[4]).longValue()).sum();
+    double avgMs = completed == 0 ? 0 : turnaroundMs / completed;
 
     List<Map<String, Object>> byModel = rows.stream().map(r -> Map.<String, Object>of(
         "model",          String.valueOf(r[0]),

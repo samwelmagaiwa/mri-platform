@@ -134,6 +134,21 @@ class AnalyticsOnPostgresTest {
         .containsExactlyInAnyOrder(row("lung", 3, 1, 3000.0), row("brain", 1, 1, 10000.0));
   }
 
+  @Test
+  void overallTurnaroundIsTheMeanOverCompletedJobs() throws SQLException {
+    UUID busy = modelVersion("busy", "1.0");
+    UUID rare = modelVersion("rare", "1.0");
+    UUID idle = modelVersion("idle", "1.0");
+    job(busy, 2, null);
+    job(busy, 4, null);
+    job(busy, null, null);
+    job(rare, 12, null);
+    job(idle, null, null);
+
+    // (2 + 4 + 12) s over three completed jobs. Averaging the model means would give 5 s.
+    assertThat(controller.analytics()).containsEntry("avgTurnaroundMs", 6000.0);
+  }
+
   private static Map<String, Object> row(String model, long total, long accepted, double avgTurnaroundMs) {
     return Map.of("model", model, "total", total, "accepted", accepted, "avgTurnaroundMs", avgTurnaroundMs);
   }

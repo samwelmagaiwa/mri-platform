@@ -41,15 +41,17 @@ public interface AnalysisJobRepository extends JpaRepository<AnalysisJob, UUID> 
   int deleteByStudyId(@Param("studyId") UUID studyId);
 
   /**
-   * One row per model name, across its versions: name, jobs, accepted jobs, mean turnaround in ms. AVG skips the
-   * NULL of a job that has not completed, and is 0 when none has.
+   * One row per model name, across its versions: name, jobs, accepted jobs, mean turnaround in ms, completed jobs.
+   * AVG skips the NULL of a job that has not completed, and is 0 when none has; the last column says how many the
+   * mean covers, so that means can be combined.
    */
   @Query(value = """
       SELECT COALESCE(mv.name, 'unknown')                     AS model_name,
              COUNT(aj.id)                                      AS total,
              COUNT(aj.id) FILTER (WHERE aj.accepted = true)   AS accepted,
              COALESCE(AVG(EXTRACT(EPOCH FROM (aj.completed_at - aj.requested_at)) * 1000), 0)
-                                                               AS avg_turnaround_ms
+                                                               AS avg_turnaround_ms,
+             COUNT(aj.completed_at)                            AS completed
         FROM analysis_jobs aj
         LEFT JOIN model_versions mv ON mv.id = aj.model_version_id
        GROUP BY mv.name
