@@ -3,8 +3,9 @@
 #
 # Usage:
 #   ./scripts/deploy.sh release   Git push + build images + push to Docker Hub
-#   ./scripts/deploy.sh deploy    SSH → git pull + pull images + restart stack
-#   ./scripts/deploy.sh cleanup   Remove dangling images on the server
+#   ./scripts/deploy.sh deploy    Git push + sync + pull images + restart stack
+#   ./scripts/deploy.sh sync      Copy the compose and infra/ files of origin/main to the server
+#   ./scripts/deploy.sh cleanup  Remove dangling images on the server
 #   ./scripts/deploy.sh status    Show running container status
 #   ./scripts/deploy.sh logs      Tail all container logs
 #
@@ -20,6 +21,46 @@ REPO_DIR="/www/wwwroot/mri-platform"
 SECRETS_FILE="$REPO_DIR/env/secrets.env"
 COMPOSE="docker compose --env-file $SECRETS_FILE -f docker-compose.yml -f docker-compose.prod.yml"
 DOCKER_HUB_USER="samwelmagaiwa"
+
+# The tracked files the server reads. .env, env/, certificates and updates/ belong to the server: never add them.
+SERVER_FILES=(
+  docker-compose.yml docker-compose.prod.yml docker-compose.burner.yml
+  infra/nginx/nginx.conf
+  infra/orthanc
+  infra/ohif/app-config.js infra/ohif/mnh-ohif-custom.css infra/ohif/mnh-ohif-custom.js infra/ohif/mnh-logo.png
+  infra/postgres/init
+  infra/monitoring
+)
+
+# Runs on the server. Arguments: staged copy, project folder, "list" or "install". "list" prints each staged file that
+# differs from the server's; "install" saves the server's copy under ~/mri-backups and overwrites it.
+SYNC_ON_SERVER=$(cat <<'EOF'
+set -euo pipefail
+umask 022
+[[ -f "$2/docker-compose.yml" ]] || { echo "✗ $2 is not the project folder" >&2; exit 1; }
+backup="$HOME/mri-backups/config-$(date +%Y%m%d-%H%M%S)"
+cd "$1"
+find . -type f -printf '%P\n' | sort | while IFS= read -r file; do
+  target="$2/$file"
+  cmp -s "$file" "$target" && continue
+  if [[ -d "$target" || ( -e "$target" && ! -w "$target" ) ]]; then
+    echo "✗ $target is a folder or is not writable: fix it on the server first" >&2
+    exit 1
+  fi
+  if [[ "$3" == list ]]; then
+    echo "$file"
+    continue
+  fi
+  if [[ -e "$target" ]]; then
+    mkdir -p "$backup/$(dirname "$file")"
+    cp -p "$target" "$backup/$file"
+  fi
+  mkdir -p "$(dirname "$target")"
+  cp "$file" "$target" # written in place, so a container that mounts this one file still sees it
+done
+if [[ -d "$backup" ]]; then echo "Previous copies saved in $backup"; fi
+EOF
+)
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 log()  { echo "  $*"; }
@@ -57,12 +98,45 @@ cmd_release() {
   echo "  Next step: ./scripts/deploy.sh deploy"
 }
 
+# ── sync ──────────────────────────────────────────────────────────────────────
+# Never run git in $REPO_DIR: it is not its own clone, so git there resolves to another project's repository.
+# The files are copied from this checkout instead.
+cmd_sync() {
+  step "Sync: copy the config files of origin/main to the server"
+
+  local root staged changed answer
+  root="$(dirname "$0")/.."
+  git -C "$root" fetch -q origin main
+
+  staged=$(remote "mktemp -d")
+  # shellcheck disable=SC2064  # expand $staged now: it is out of scope when the trap runs
+  trap "remote \"rm -rf '$staged'\"" EXIT
+  # Line endings as committed: a Windows checkout would otherwise send CRLF files to Linux.
+  git -C "$root" -c core.autocrlf=false -c core.eol=lf archive origin/main -- "${SERVER_FILES[@]}" |
+    remote "tar -x -C '$staged'"
+
+  changed=$(remote "bash -s -- '$staged' '$REPO_DIR' list" <<<"$SYNC_ON_SERVER")
+  if [[ -z "$changed" ]]; then
+    ok "Server files are already up to date"
+    return
+  fi
+
+  log "These server files differ from origin/main and will be replaced (edits made on the server are lost):"
+  echo "$changed"
+  read -r -p "Replace them? [y/N] " answer || answer=""
+  [[ "$answer" == [yY] ]] || err "Stopped: no server file was changed"
+
+  remote "bash -s -- '$staged' '$REPO_DIR' install" <<<"$SYNC_ON_SERVER"
+  remote "cd $REPO_DIR && $COMPOSE config -q" || err "docker compose rejects the new files: fix them or restore the backup"
+  ok "Server files updated"
+  log "A running container does not reload a replaced file by itself: restart the services concerned."
+}
+
 # ── deploy ────────────────────────────────────────────────────────────────────
-# SSHs into the server, updates docker-compose.yml via git pull, pulls the
-# latest images from Docker Hub, and restarts all containers.
-# No need to log into the server manually.
+# Copies the config files to the server, pulls the latest images from Docker
+# Hub, and restarts the containers. No need to log into the server manually.
 cmd_deploy() {
-  step "Deploy: git push → SSH → git pull → pull images → restart stack"
+  step "Deploy: git push → copy config → pull images → restart stack"
 
   # Push local commits to GitHub first
   log "Pushing local commits to GitHub..."
@@ -73,9 +147,7 @@ cmd_deploy() {
   remote "echo 'SSH OK'" || err "Cannot reach $SSH_HOST — check ~/.ssh/config"
 
   # Update docker-compose.yml and other config files on the server
-  log "Updating config files on server (git pull)..."
-  remote "cd $REPO_DIR && git pull origin main"
-  ok "Server config updated"
+  cmd_sync
 
   # Pull latest custom images from Docker Hub
   log "Pulling latest images from Docker Hub..."
@@ -133,6 +205,7 @@ cmd_logs() {
 case "${1:-help}" in
   release) cmd_release ;;
   deploy)  cmd_deploy ;;
+  sync)    cmd_sync ;;
   cleanup) cmd_cleanup ;;
   status)  cmd_status ;;
   logs)    cmd_logs "$@" ;;
@@ -142,8 +215,9 @@ Usage: $0 <command>
 
 Commands:
   release    Git push + build Docker images + push to Docker Hub
-  deploy     git push + SSH: git pull + pull images + restart containers
-  cleanup    Remove dangling (<none>) images on the server
+  deploy     git push + sync + pull images + restart containers
+  sync       Copy the compose and infra/ files of origin/main to the server (keeps backups)
+  cleanup   Remove dangling (<none>) images on the server
   status     Show live container status on the server
   logs [svc] Tail logs (all services, or one — e.g. logs api)
 

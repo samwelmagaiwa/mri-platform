@@ -1,8 +1,8 @@
 # Server security checklist
 
-One-time steps on the PACS server after the security update of December 2026. Commands are PowerShell, run in the
-project folder. Until they are done the server keeps its old settings: images update on their own, but
-`docker-compose.yml`, `nginx.conf` and `.env` do not.
+One-time steps on the PACS server after the security update of December 2026. Commands are run in the project folder on
+the server, except section 2, which runs on a developer's computer. Until they are done the server keeps its old
+settings: images update on their own, but `docker-compose.yml`, `nginx.conf` and `.env` do not.
 
 ## 1. Now, before anything else
 
@@ -13,24 +13,25 @@ project folder. Until they are done the server keeps its old settings: images up
 The update switches off the other three if they still use a seeded password, and makes `admin` change theirs at the next
 sign-in. Whoever signs in first with a seeded password can set the new one, so do not wait for the update to do this.
 
-## 2. Bring the folder onto the cleaned history
+## 2. Update the server's files
 
-The repository history was rewritten, so `git pull` no longer works and must not be used. Save any local edits first:
-`git reset --hard` discards them. `.env`, `env/`, certificates and `updates/` are not tracked and are kept.
+**Never run `git` in the project folder on the server.** That folder is not its own clone: git there resolves to
+**another project's repository**, so `git pull`, `git reset` or `git clean` there can destroy or change that project's
+files.
 
-```powershell
-git status
+Copy the files from a developer's computer instead. In Git Bash, in a checkout of this repository:
+
+```bash
+./scripts/deploy.sh sync
 ```
 
-```powershell
-git fetch origin
-```
+It copies the compose files and `infra/` settings of `origin/main` to the server, after listing the files that differ and
+asking. If one has a change made only on the server that you need, answer no and put the change in the repository first.
+Each replaced file is saved on the server under `~/mri-backups/config-<time>/`. `.env`, `env/`, certificates and
+`updates/` are never written.
 
-```powershell
-git reset --hard origin/main
-```
-
-Never push from the old copy: that would publish the removed history again.
+Never push from a copy of the repository made before its history was rewritten: that would publish the removed history
+again.
 
 ## 3. Settings
 
@@ -50,7 +51,8 @@ docker compose up -d
 docker compose up -d --force-recreate nginx
 ```
 
-With the production override, add `-f docker-compose.yml -f docker-compose.prod.yml` to both.
+With the production override, add `-f docker-compose.yml -f docker-compose.prod.yml` to both. Also
+`docker compose restart` any other service whose files section 2 replaced.
 
 ## 5. Replace credentials
 
