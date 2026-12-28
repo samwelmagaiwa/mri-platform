@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.Filter;
 import java.util.List;
 import java.util.UUID;
@@ -37,6 +36,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Who may read the AI analytics, through the real security chain and the controller's own rule. The web app's route and
@@ -66,7 +66,7 @@ class AnalyticsAccessTest {
     }
 
     @Bean JwtAuthEntryPoint entryPoint() {
-      return new JwtAuthEntryPoint(new ObjectMapper());
+      return new JwtAuthEntryPoint(new JsonMapper());
     }
 
     @Bean DicomWebTokenFilter dicomWebTokenFilter(JwtAuthEntryPoint entryPoint) {
