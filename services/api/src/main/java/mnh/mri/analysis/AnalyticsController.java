@@ -2,6 +2,7 @@ package mnh.mri.analysis;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
@@ -51,10 +52,14 @@ public class AnalyticsController {
       description = "Returns overall and per-model AI acceptance and turnaround stats. A job is reviewed once a "
           + "radiologist has decided on every region it suggested, and accepted if none of them was rejected (edited "
           + "counts as accepted). The acceptance rate is accepted over reviewed jobs; jobs without regions are in "
-          + "neither.")
-  @ApiResponse(responseCode = "200", description = "Analytics data")
+          + "neither. For admins and the Radiology HOD.")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Analytics data"),
+      @ApiResponse(responseCode = "401", description = "Not signed in"),
+      @ApiResponse(responseCode = "403", description = "Admin or Radiology HOD role required")
+  })
   @GetMapping("/analytics")
-  @PreAuthorize("hasRole('ADMIN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGY_HOD')")
   public Map<String, Object> analytics() {
     List<ModelStats> models = repo.analyticsPerModel().stream().map(ModelStats::of).toList();
 
