@@ -1,0 +1,11 @@
+# The image installs its own dependencies and builds from source. Copying these in would replace the
+# Linux node_modules with the host's, or carry local files and settings into the build.
+node_modules
+dist
+.angular
+coverage
+test-results
+playwright-report
+*.log
+.env
+.env.*
