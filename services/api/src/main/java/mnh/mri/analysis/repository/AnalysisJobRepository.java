@@ -41,17 +41,32 @@ public interface AnalysisJobRepository extends JpaRepository<AnalysisJob, UUID> 
   int deleteByStudyId(@Param("studyId") UUID studyId);
 
   /**
-   * One row per model name, across its versions: name, jobs, accepted jobs, mean turnaround in ms. AVG skips the
-   * NULL of a job that has not completed, and is 0 when none has.
+   * One row per model name, across its versions: name, jobs, accepted jobs, mean turnaround in ms, completed jobs,
+   * reviewed jobs.
+   *
+   * <p>A job is reviewed when it has suggested regions and a radiologist has decided on every one of them; it is
+   * accepted when, in addition, none was rejected (an edited region counts as accepted). A job without regions has
+   * nothing to decide on, so it is neither. Regions are summarised per job first, so that a job with several is still
+   * counted, and its turnaround averaged, once.
+   *
+   * <p>AVG skips the NULL of a job that has not completed, and is 0 when none has; the completed column says how many
+   * jobs the mean covers, so that means can be combined.
    */
   @Query(value = """
       SELECT COALESCE(mv.name, 'unknown')                     AS model_name,
              COUNT(aj.id)                                      AS total,
-             COUNT(aj.id) FILTER (WHERE aj.accepted = true)   AS accepted,
+             COUNT(aj.id) FILTER (WHERE r.pending = 0 AND r.rejected = 0) AS accepted,
              COALESCE(AVG(EXTRACT(EPOCH FROM (aj.completed_at - aj.requested_at)) * 1000), 0)
-                                                               AS avg_turnaround_ms
+                                                               AS avg_turnaround_ms,
+             COUNT(aj.completed_at)                            AS completed,
+             COUNT(aj.id) FILTER (WHERE r.pending = 0)         AS reviewed
         FROM analysis_jobs aj
         LEFT JOIN model_versions mv ON mv.id = aj.model_version_id
+        LEFT JOIN (SELECT analysis_job_id,
+                          COUNT(*) FILTER (WHERE review_status = 'PENDING')  AS pending,
+                          COUNT(*) FILTER (WHERE review_status = 'REJECTED') AS rejected
+                     FROM suggested_regions
+                    GROUP BY analysis_job_id) r ON r.analysis_job_id = aj.id
        GROUP BY mv.name
       """, nativeQuery = true)
   List<Object[]> analyticsPerModel();

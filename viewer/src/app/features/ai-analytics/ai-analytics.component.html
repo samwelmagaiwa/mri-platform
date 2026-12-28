@@ -18,9 +18,10 @@
           <mat-icon>analytics</mat-icon>
           <div><span class="ai-tile__value">{{ a.overallTotal }}</span><span class="ai-tile__label">Total AI Jobs</span></div>
         </div>
-        <div class="ai-tile ai-tile--teal">
+        <div class="ai-tile ai-tile--teal"
+          matTooltip="Accepted out of reviewed jobs. A job is reviewed when every region has a decision, and accepted when none was rejected.">
           <mat-icon>check_circle</mat-icon>
-          <div><span class="ai-tile__value">{{ acceptanceRate() }}%</span><span class="ai-tile__label">Acceptance Rate</span></div>
+          <div><span class="ai-tile__value">{{ acceptanceRate() === null ? '—' : acceptanceRate() + '%' }}</span><span class="ai-tile__label">Acceptance Rate</span></div>
         </div>
         <div class="ai-tile ai-tile--blue">
           <mat-icon>timer</mat-icon>
@@ -28,9 +29,17 @@
         </div>
         <div class="ai-tile ai-tile--green">
           <mat-icon>task_alt</mat-icon>
-          <div><span class="ai-tile__value">{{ a.overallAccepted }}</span><span class="ai-tile__label">Accepted Results</span></div>
+          <div><span class="ai-tile__value">{{ a.overallAccepted }} / {{ a.overallReviewed }}</span><span class="ai-tile__label">Accepted / Reviewed Jobs</span></div>
         </div>
       </div>
+
+      @if (a.overallTotal > 0 && a.overallReviewed === 0) {
+        <p class="ai-note">
+          <mat-icon>info</mat-icon>
+          No AI job has had all its regions reviewed yet, so there is no acceptance rate. Accept or reject every region
+          in a study's AI findings.
+        </p>
+      }
 
       <div class="ai-breakdown">
         <div class="ai-breakdown__title"><mat-icon>bar_chart</mat-icon> Per-model breakdown</div>
@@ -38,10 +47,10 @@
           <div class="ai-model-row">
             <span class="ai-model-name">{{ stat.model }}</span>
             <div class="ai-bar-wrapper">
-              <mat-progress-bar mode="determinate" [value]="modelAcceptance(stat)" class="ai-bar" color="primary"></mat-progress-bar>
+              <mat-progress-bar mode="determinate" [value]="modelAcceptance(stat) ?? 0" class="ai-bar" color="primary"></mat-progress-bar>
             </div>
-            <span class="ai-model-pct">{{ modelAcceptance(stat) }}%</span>
-            <span class="ai-model-meta">{{ stat.accepted }}/{{ stat.total }} · {{ (stat.avgTurnaroundMs/1000).toFixed(1) }}s avg</span>
+            <span class="ai-model-pct">{{ modelAcceptance(stat) === null ? '—' : modelAcceptance(stat) + '%' }}</span>
+            <span class="ai-model-meta">{{ stat.accepted }}/{{ stat.reviewed }} accepted · {{ stat.total }} jobs · {{ (stat.avgTurnaroundMs/1000).toFixed(1) }}s avg</span>
           </div>
         }
         @empty { <p class="ai-empty">No AI job data yet.</p> }
