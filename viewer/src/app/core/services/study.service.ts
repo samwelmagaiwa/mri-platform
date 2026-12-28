@@ -67,6 +67,12 @@ export class StudyService {
     return this.http.get<HisWorklistPage>('/api/v1/worklist/external', { params });
   }
 
+  /** Live HIS orders for several days (yyyy-MM-dd, both included; the server allows at most 31). */
+  getHisWorklistRange(from: string, to: string): Observable<HisWorklistPage> {
+    const params = new HttpParams().set('from', from.replace(/-/g, '')).set('to', to.replace(/-/g, ''));
+    return this.http.get<HisWorklistPage>('/api/v1/worklist/external', { params });
+  }
+
   restore(id: string): Observable<StudySummary> {
     return this.http.post<StudySummary>(`${this.base}/${id}/restore`, null);
   }

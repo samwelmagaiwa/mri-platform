@@ -160,7 +160,7 @@
             }
           </div>
 
-          <div class="grid" role="grid" [attr.aria-rowcount]="total()"
+          <div class="grid" role="grid" [attr.aria-rowcount]="source() === 'orders' ? orders().length : total()"
                [style.--cols]="source() === 'orders' ? orderCols.template() : examCols.template()"
                [style.--grid-w.px]="source() === 'orders' ? orderCols.minWidth() : examCols.minWidth()">
             @if (source() !== 'orders') {
@@ -192,17 +192,15 @@
                 }
                 <span class="fill"></span>
               </div>
-              <div class="vp plain" (scroll)="syncHeader($event, ohead)">
-                @for (o of orders(); track trackOrder($index, o)) {
-                  <div class="gr ocols" role="row">
-                    <span class="ic"><pp-icon name="report" /></span>
-                    @for (c of orderVisible(); track c.id) {
-                      <span [class.t]="!c.center" [class.c]="c.center" [class.rep]="!!c.state" [attr.data-state]="c.state ? c.state(o) : null">{{ c.text(o) }}</span>
-                    }
-                  </div>
-                }
-                @if (!orders().length && !loading()) { <div class="empty">{{ 'wl.emptyOrders' | t }}</div> }
-              </div>
+              <cdk-virtual-scroll-viewport class="vp" [itemSize]="rowHeight" minBufferPx="400" maxBufferPx="800" (scroll)="syncHeader($event, ohead)">
+                <div *cdkVirtualFor="let o of orders(); let i = index; trackBy: trackOrder" class="gr ocols" role="row" [class.alt]="i % 2 === 1">
+                  <span class="ic"><pp-icon name="report" /></span>
+                  @for (c of orderVisible(); track c.id) {
+                    <span [class.t]="!c.center" [class.c]="c.center" [class.rep]="!!c.state" [attr.data-state]="c.state ? c.state(o) : null">{{ c.text(o) }}</span>
+                  }
+                </div>
+              </cdk-virtual-scroll-viewport>
+              @if (!orders().length && !loading()) { <div class="empty">{{ 'wl.emptyOrders' | t }}</div> }
             }
           </div>
             }
