@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { APP_ROLES, FEATURE_KEYS, rolesFor } from '../../core/auth/feature-access';
@@ -9,7 +9,7 @@ describe('AdminComponent role permissions', () => {
   function open() {
     TestBed.configureTestingModule({
       imports: [NoopAnimationsModule, AdminComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     const fixture = TestBed.createComponent(AdminComponent);
     fixture.componentInstance.togglePermMatrix();

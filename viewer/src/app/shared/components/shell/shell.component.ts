@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, computed, signal, ViewChild } from '@angular/core';
+import { Component, DestroyRef, inject, computed, signal, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -36,24 +36,24 @@ interface NavItem {
 const COMPACT_QUERY = '(max-width: 960px)';
 
 @Component({
-  selector: 'app-shell',
-  standalone: true,
-  imports: [
-    CommonModule,
-    NgTemplateOutlet,
-    RouterOutlet,
-    RouterLink,
-    RouterLinkActive,
-    MatSidenavModule,
-    MatToolbarModule,
-    MatIconModule,
-    MatButtonModule,
-    MatMenuModule,
-    MatDividerModule,
-    MatTooltipModule,
-  ],
-  templateUrl: './shell.component.html',
-  styleUrl: './shell.component.scss',
+    selector: 'app-shell',
+    imports: [
+        CommonModule,
+        NgTemplateOutlet,
+        RouterOutlet,
+        RouterLink,
+        RouterLinkActive,
+        MatSidenavModule,
+        MatToolbarModule,
+        MatIconModule,
+        MatButtonModule,
+        MatMenuModule,
+        MatDividerModule,
+        MatTooltipModule,
+    ],
+    templateUrl: './shell.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './shell.component.scss'
 })
 export class ShellComponent {
   private readonly auth = inject(AuthService);

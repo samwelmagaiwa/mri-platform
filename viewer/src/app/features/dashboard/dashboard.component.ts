@@ -76,25 +76,24 @@ interface DashboardData {
 }
 
 @Component({
-  selector: 'app-dashboard',
-  standalone: true,
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    CommonModule,
-    RouterLink,
-    MatIconModule,
-    MatButtonModule,
-    MatTooltipModule,
-    MatProgressBarModule,
-    StatusBadgeComponent,
-    BarChartComponent,
-    DonutChartComponent,
-    AreaChartComponent,
-    SparklineComponent,
-    RingProgressComponent,
-  ],
-  templateUrl: './dashboard.component.html',
-  styleUrl: './dashboard.component.scss',
+    selector: 'app-dashboard',
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [
+        CommonModule,
+        RouterLink,
+        MatIconModule,
+        MatButtonModule,
+        MatTooltipModule,
+        MatProgressBarModule,
+        StatusBadgeComponent,
+        BarChartComponent,
+        DonutChartComponent,
+        AreaChartComponent,
+        SparklineComponent,
+        RingProgressComponent,
+    ],
+    templateUrl: './dashboard.component.html',
+    styleUrl: './dashboard.component.scss'
 })
 export class DashboardComponent implements OnInit {
   private readonly studyService = inject(StudyService);

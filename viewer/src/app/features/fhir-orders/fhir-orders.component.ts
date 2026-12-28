@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -18,16 +18,16 @@ import { AuthService } from '../../core/auth/auth.service';
 import { hasAccess } from '../../core/auth/feature-access';
 
 @Component({
-  selector: 'app-fhir-orders',
-  standalone: true,
-  imports: [
-    CommonModule, ReactiveFormsModule,
-    MatButtonModule, MatCardModule, MatChipsModule, MatFormFieldModule,
-    MatIconModule, MatInputModule, MatProgressBarModule,
-    MatToolbarModule, MatTooltipModule, MatButtonToggleModule,
-  ],
-  templateUrl: './fhir-orders.component.html',
-  styleUrl: './fhir-orders.component.scss',
+    selector: 'app-fhir-orders',
+    imports: [
+        CommonModule, ReactiveFormsModule,
+        MatButtonModule, MatCardModule, MatChipsModule, MatFormFieldModule,
+        MatIconModule, MatInputModule, MatProgressBarModule,
+        MatToolbarModule, MatTooltipModule, MatButtonToggleModule,
+    ],
+    templateUrl: './fhir-orders.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './fhir-orders.component.scss'
 })
 export class FhirOrdersComponent implements OnInit {
   private readonly svc = inject(FhirOrderService);

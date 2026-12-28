@@ -35,11 +35,10 @@ const CLICK_LABEL: Record<ClickAction, TranslationKey> = { open: 'wc.actOpen', '
 
 /** "Worklist Configuration" (the wrench icon of the worklist toolbar). Nothing changes until OK. */
 @Component({
-  selector: 'pp-worklist-config-dialog',
-  standalone: true,
-  imports: [FormsModule, DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-worklist-config-dialog',
+    imports: [FormsModule, DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <pp-dialog-frame [title]="'wc.title' | t" (closed)="ref.close(undefined)">
       <div class="cols3">
         <fieldset>
@@ -100,7 +99,7 @@ const CLICK_LABEL: Record<ClickAction, TranslationKey> = { open: 'wc.actOpen', '
         <button type="button" class="pp-btn primary" (click)="ref.close(cfg())">{{ 'common.ok' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`
+    styles: [`
     :host { display: block; }
     .cols3 { display: grid; grid-template-columns: 250px 220px 220px; gap: 10px; }
     fieldset { border: 1px solid #55565b; margin: 0 0 10px; padding: 6px 10px 8px; min-width: 0; }
@@ -113,7 +112,7 @@ const CLICK_LABEL: Record<ClickAction, TranslationKey> = { open: 'wc.actOpen', '
     .opts .pick { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
     .opts .pick label { width: 190px; flex: none; } .opts .pick select { flex: 1; max-width: 240px; }
     .spacer { flex: 1; }
-  `],
+  `]
 })
 export class WorklistConfigDialogComponent {
   readonly ref = inject<DialogRef<WorklistConfigResult>>(DialogRef);

@@ -1,5 +1,5 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
+
 import { HttpClient } from '@angular/common/http';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -32,15 +32,18 @@ function acceptancePercent(accepted: number, reviewed: number): number | null {
 }
 
 @Component({
-  selector: 'app-ai-analytics',
-  standalone: true,
-  imports: [
-    CommonModule,
-    MatCardModule, MatIconModule, MatProgressBarModule,
-    MatToolbarModule, MatButtonModule, MatTooltipModule,
-  ],
-  templateUrl: './ai-analytics.component.html',
-  styleUrl: './ai-analytics.component.scss',
+    selector: 'app-ai-analytics',
+    imports: [
+    MatCardModule,
+    MatIconModule,
+    MatProgressBarModule,
+    MatToolbarModule,
+    MatButtonModule,
+    MatTooltipModule
+],
+    templateUrl: './ai-analytics.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './ai-analytics.component.scss'
 })
 export class AiAnalyticsComponent implements OnInit {
   private readonly http = inject(HttpClient);

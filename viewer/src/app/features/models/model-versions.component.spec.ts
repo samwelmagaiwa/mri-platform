@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { AuthService } from '../../core/auth/auth.service';
@@ -12,7 +12,7 @@ describe('ModelVersionsComponent registry actions', () => {
     TestBed.configureTestingModule({
       imports: [NoopAnimationsModule, ModelVersionsComponent],
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { currentUser: signal({ username: 'someone', roles: [role] }) } },
       ],

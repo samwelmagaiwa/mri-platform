@@ -11,11 +11,10 @@ import { TPipe } from '../core/i18n/t.pipe';
 
 /** "DICOM CD-R Open": reads the exams of a CD / USB folder (by its DICOMDIR, or by the DICOM files in it) and opens the chosen ones locally. */
 @Component({
-  selector: 'pp-cdr-tab',
-  standalone: true,
-  imports: [FormsModule, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-cdr-tab',
+    imports: [FormsModule, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <div class="wrap">
       <div class="bar">
         <label>Path</label>
@@ -61,7 +60,7 @@ import { TPipe } from '../core/i18n/t.pipe';
         </div>
       </div>
     </div>`,
-  styles: [`
+    styles: [`
     :host { flex: 1; display: flex; min-height: 0; }
     .wrap { flex: 1; display: flex; flex-direction: column; margin: 6px; min-height: 0; }
     .bar { display: flex; align-items: center; gap: 6px; padding: 3px 4px; background: #323336; border: 1px solid #1a1a1c; }
@@ -81,7 +80,7 @@ import { TPipe } from '../core/i18n/t.pipe';
     .study { margin-bottom: 8px; } .srow { display: flex; gap: 6px; align-items: center; }
     .serow { padding-left: 26px; color: #dcdde0; line-height: 1.5; } .dim { color: var(--pp-text-dim); }
     .ico, label { color: var(--pp-text); }
-  `],
+  `]
 })
 export class CdrTabComponent implements OnDestroy {
   private readonly bridge = inject(DesktopBridge);

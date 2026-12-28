@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
@@ -12,14 +12,13 @@ import { UserService } from '../../core/services/user.service';
 import { UserSummary } from '../../core/models/user.model';
 
 @Component({
-  selector: 'app-add-user-dialog',
-  standalone: true,
-  imports: [
-    ReactiveFormsModule,
-    MatButtonModule, MatChipsModule, MatDialogModule, MatFormFieldModule,
-    MatIconModule, MatInputModule, MatProgressSpinnerModule,
-  ],
-  template: `
+    selector: 'app-add-user-dialog',
+    imports: [
+        ReactiveFormsModule,
+        MatButtonModule, MatChipsModule, MatDialogModule, MatFormFieldModule,
+        MatIconModule, MatInputModule, MatProgressSpinnerModule,
+    ],
+    template: `
     <div class="dlg-header">
       <mat-icon>person_add</mat-icon>
       <h2 mat-dialog-title>Register New User</h2>
@@ -75,7 +74,8 @@ import { UserSummary } from '../../core/models/user.model';
       </button>
     </mat-dialog-actions>
   `,
-  styles: [`
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .dlg-header {
       display: flex; align-items: center; gap: 10px;
       padding: 20px 24px 0;
@@ -96,7 +96,7 @@ import { UserSummary } from '../../core/models/user.model';
       &.selected { background: #327ebd; color: #fff; border-color: #327ebd; }
     }
     mat-dialog-actions { padding: 8px 24px 20px !important; gap: 8px; }
-  `],
+  `]
 })
 export class AddUserDialogComponent {
   private readonly fb = inject(FormBuilder);

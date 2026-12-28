@@ -27,13 +27,13 @@ export class PrefsService {
         this.loadedFor = user;
         this.prefs.set(user ? this.read(user) : structuredClone(DEFAULT_PREFS));
       }
-    }, { allowSignalWrites: true });
+    });
 
     // The signed-in user's chosen language drives the interface; signing out leaves the last one in place.
     effect(() => {
       const lang = this.prefs().language;
       if (this.loadedFor && isLang(lang)) this.i18n.setLang(lang);
-    }, { allowSignalWrites: true });
+    });
 
     window.addEventListener('storage', (e) => {
       if (this.loadedFor && e.key === this.key(this.loadedFor)) this.prefs.set(this.read(this.loadedFor));

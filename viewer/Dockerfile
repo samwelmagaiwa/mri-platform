@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1
 # ── Stage 1: Build Angular app ────────────────────────────────────────────────
-FROM node:22-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 
-# lmdb (transitive dep via @angular-devkit) may need native compilation on musl
+# lmdb (transitive dep via @angular/build) may need native compilation on musl
 RUN apk add --no-cache python3 make g++
 
 # Registry to download from. The lock file's checksums are verified whatever the source, so a
@@ -37,8 +37,9 @@ COPY --from=build /app/dist/mri-platform-viewer/browser /usr/share/nginx/html
 # Caching: index.html (also served for every app route) must be revalidated on each
 # load, otherwise browsers keep running the previous release after a deployment.
 # Build outputs carry a content hash in their name (main-XXXXXXXX.js), so they can be
-# cached for a year. Set here, not in the edge proxy, so the proxy's security headers
-# (CSP etc.) are not dropped by a location-level add_header.
+# cached for a year. The hash of a lazy chunk is base64url (it may hold `-` and `_`), and
+# only Angular's own file names count. Set here, not in the edge proxy, so the proxy's
+# security headers (CSP etc.) are not dropped by a location-level add_header.
 RUN printf '%s\n' \
     'server {' \
     '    listen 80;' \
@@ -46,7 +47,7 @@ RUN printf '%s\n' \
     '    root /usr/share/nginx/html;' \
     '    index index.html;' \
     '    location = /index.html { add_header Cache-Control "no-cache" always; }' \
-    '    location ~* "-[A-Z0-9]{8}\.(js|css)$" { add_header Cache-Control "public, max-age=31536000, immutable" always; }' \
+    '    location ~* "^/(main|chunk|polyfills|styles)-[A-Z0-9_-]{8}\.(js|css)$" { add_header Cache-Control "public, max-age=31536000, immutable" always; }' \
     '    location /assets/ { try_files $uri =404; }' \
     '    location / { try_files $uri $uri/ /index.html; }' \
     '    location /health { return 200 "ok"; add_header Content-Type text/plain; }' \

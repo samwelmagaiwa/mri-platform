@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -10,11 +10,10 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { HisWorklistItem } from '../../core/models/study.model';
 
 @Component({
-  selector: 'app-his-order-detail-dialog',
-  standalone: true,
-  imports: [CommonModule, MatDialogModule, MatIconModule, MatButtonModule,
-            MatToolbarModule, MatTooltipModule],
-  template: `
+    selector: 'app-his-order-detail-dialog',
+    imports: [CommonModule, MatDialogModule, MatIconModule, MatButtonModule,
+        MatToolbarModule, MatTooltipModule],
+    template: `
 <div class="hod-root">
 
   <!-- ══ Banner ═══════════════════════════════════════════════════════════════ -->
@@ -196,7 +195,8 @@ import { HisWorklistItem } from '../../core/models/study.model';
   </section>
 </div>
   `,
-  styles: [`
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
 .hod-root { padding: 0; }
 
 /* ── Banner ──────────────────────────────────────────────────────────────── */
@@ -418,7 +418,7 @@ import { HisWorklistItem } from '../../core/models/study.model';
   color: #0277bd;
   background: #e3f2fd;
 }
-  `],
+  `]
 })
 export class HisOrderDetailDialogComponent {
   readonly item: HisWorklistItem = inject(MAT_DIALOG_DATA);

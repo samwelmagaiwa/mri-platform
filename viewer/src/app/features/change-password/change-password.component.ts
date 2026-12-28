@@ -1,5 +1,5 @@
-import { Component, signal, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, signal, inject, ChangeDetectionStrategy } from '@angular/core';
+
 import { ReactiveFormsModule, FormBuilder, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatInputModule } from '@angular/material/input';
@@ -17,20 +17,19 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
 }
 
 @Component({
-  selector: 'app-change-password',
-  standalone: true,
-  imports: [
-    CommonModule,
+    selector: 'app-change-password',
+    imports: [
     ReactiveFormsModule,
     MatCardModule,
     MatInputModule,
     MatFormFieldModule,
     MatIconModule,
     MatButtonModule,
-    MatProgressSpinnerModule,
-  ],
-  templateUrl: './change-password.component.html',
-  styleUrl: './change-password.component.scss',
+    MatProgressSpinnerModule
+],
+    templateUrl: './change-password.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './change-password.component.scss'
 })
 export class ChangePasswordComponent {
   private readonly fb = inject(FormBuilder);

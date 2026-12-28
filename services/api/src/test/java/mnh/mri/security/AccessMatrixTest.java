@@ -3,9 +3,6 @@ package mnh.mri.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
@@ -35,6 +32,8 @@ import org.springframework.security.util.SimpleMethodInvocation;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The web and desktop apps decide what to show each role from {@code access-matrix.json}; the API decides what each
@@ -70,8 +69,8 @@ class AccessMatrixTest {
   }
 
   @BeforeAll
-  static void load() throws IOException {
-    matrix = new ObjectMapper().readValue(MATRIX.toFile(), new TypeReference<LinkedHashMap<String, Set<String>>>() {});
+  static void load() {
+    matrix = new JsonMapper().readValue(MATRIX.toFile(), new TypeReference<LinkedHashMap<String, Set<String>>>() {});
 
     area(PUBLIC,
         "POST /api/v1/auth/login", "POST /api/v1/auth/refresh", "GET /api/v1/health",

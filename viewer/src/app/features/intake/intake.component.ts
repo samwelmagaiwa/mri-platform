@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
@@ -21,16 +21,16 @@ const SLA_WARN_MS  = HOUR_MS;        // 1 h: amber
 const SLA_BREACH_MS = 2 * HOUR_MS;   // 2 h: red
 
 @Component({
-  selector: 'app-intake',
-  standalone: true,
-  imports: [
-    RouterLink, DatePipe,
-    MatButtonModule, MatIconModule, MatProgressBarModule,
-    MatTableModule, MatToolbarModule, MatTooltipModule,
-    StatusBadgeComponent,
-  ],
-  templateUrl: './intake.component.html',
-  styleUrl: './intake.component.scss',
+    selector: 'app-intake',
+    imports: [
+        RouterLink, DatePipe,
+        MatButtonModule, MatIconModule, MatProgressBarModule,
+        MatTableModule, MatToolbarModule, MatTooltipModule,
+        StatusBadgeComponent,
+    ],
+    templateUrl: './intake.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './intake.component.scss'
 })
 export class IntakeComponent implements OnInit {
   private readonly studyService = inject(StudyService);

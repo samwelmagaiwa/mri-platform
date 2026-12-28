@@ -12,7 +12,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -35,6 +34,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.json.JsonMapper;
 
 class StudyCorrectionServiceTest {
 
@@ -56,7 +56,7 @@ class StudyCorrectionServiceTest {
     corrections = mock(StudyCorrectionRepository.class);
     audit = mock(AuditService.class);
     service = new StudyCorrectionService(studyRepo, seriesRepo, reportRepo, mock(StudyService.class),
-        mock(StudyIngestionService.class), orthanc, corrections, audit, new ObjectMapper());
+        mock(StudyIngestionService.class), orthanc, corrections, audit, new JsonMapper());
     when(reportRepo.findByStudyId(any())).thenReturn(Optional.empty());
   }
 

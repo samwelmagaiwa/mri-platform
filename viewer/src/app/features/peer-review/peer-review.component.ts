@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, inject, signal, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
@@ -27,14 +27,13 @@ interface PeerReview {
 }
 
 @Component({
-  selector: 'app-peer-review',
-  standalone: true,
-  imports: [
-    CommonModule, RouterLink, MatCardModule, MatIconModule, MatButtonModule,
-    MatProgressSpinnerModule, MatTableModule, MatChipsModule,
-    MatTooltipModule, MatDividerModule, MatSnackBarModule,
-  ],
-  template: `
+    selector: 'app-peer-review',
+    imports: [
+        CommonModule, RouterLink, MatCardModule, MatIconModule, MatButtonModule,
+        MatProgressSpinnerModule, MatTableModule, MatChipsModule,
+        MatTooltipModule, MatDividerModule, MatSnackBarModule,
+    ],
+    template: `
 <div class="pr-wrap">
   <div class="pr-banner">
     <div class="pr-banner-inner">
@@ -103,7 +102,8 @@ interface PeerReview {
   </div>
 </div>
   `,
-  styles: [`
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .pr-wrap { display: flex; flex-direction: column; min-height: 100%; }
     .pr-banner {
       background: linear-gradient(135deg, #2b307d 0%, #3949ab 100%);
@@ -135,7 +135,7 @@ interface PeerReview {
     .pr-status--pending   { background: #fff3e0; color: #e65100; }
     .pr-status--agreed    { background: #e8f5e9; color: #2e7d32; }
     .pr-status--disagreed { background: #fce4ec; color: #c62828; }
-  `],
+  `]
 })
 export class PeerReviewComponent implements OnInit {
   private readonly http = inject(HttpClient);
