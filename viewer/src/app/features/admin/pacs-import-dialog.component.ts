@@ -246,7 +246,8 @@ export class PacsImportDialogComponent {
   toggleSelect(orthancId: string): void {
     this.selectedIds.update(set => {
       const next = new Set(set);
-      next.has(orthancId) ? next.delete(orthancId) : next.add(orthancId);
+      if (next.has(orthancId)) next.delete(orthancId);
+      else next.add(orthancId);
       return next;
     });
   }

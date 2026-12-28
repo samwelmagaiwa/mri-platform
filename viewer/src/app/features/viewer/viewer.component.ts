@@ -465,7 +465,8 @@ export class ViewerComponent implements OnInit, OnDestroy {
   toggleAiFunction(id: string): void {
     this.aiSelected.update(s => {
       const next = new Set(s);
-      next.has(id) ? next.delete(id) : next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   }
