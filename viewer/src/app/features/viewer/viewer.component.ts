@@ -150,7 +150,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
     } else {
       this.loaderHideTimer = setTimeout(() => this.loaderVisible.set(false), 450);
     }
-  }, { allowSignalWrites: true });
+  });
   private ohifLoadTimer?: ReturnType<typeof setTimeout>;
   /** Listener ref kept so we can removeEventListener on destroy */
   private ohifMessageListener?: (e: MessageEvent) => void;
