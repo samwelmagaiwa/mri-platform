@@ -11,15 +11,24 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 interface JobStat {
   model: string;
   total: number;
+  /** Jobs whose suggested regions have all been accepted, edited or rejected. */
+  reviewed: number;
+  /** Reviewed jobs with no rejected region. */
   accepted: number;
   avgTurnaroundMs: number;
 }
 
 interface AiAnalytics {
   overallTotal: number;
+  overallReviewed: number;
   overallAccepted: number;
   avgTurnaroundMs: number;
   byModel: JobStat[];
+}
+
+/** Null while nothing has been reviewed: there is no rate to show then, which is not the same as 0%. */
+function acceptancePercent(accepted: number, reviewed: number): number | null {
+  return reviewed === 0 ? null : Math.round((accepted / reviewed) * 100);
 }
 
 @Component({
@@ -41,8 +50,7 @@ export class AiAnalyticsComponent implements OnInit {
 
   readonly acceptanceRate = computed(() => {
     const a = this.analytics();
-    if (!a || a.overallTotal === 0) return 0;
-    return Math.round((a.overallAccepted / a.overallTotal) * 100);
+    return a ? acceptancePercent(a.overallAccepted, a.overallReviewed) : null;
   });
 
   readonly avgTurnaroundSec = computed(() => {
@@ -60,7 +68,7 @@ export class AiAnalyticsComponent implements OnInit {
     });
   }
 
-  modelAcceptance(stat: JobStat): number {
-    return stat.total === 0 ? 0 : Math.round((stat.accepted / stat.total) * 100);
+  modelAcceptance(stat: JobStat): number | null {
+    return acceptancePercent(stat.accepted, stat.reviewed);
   }
 }

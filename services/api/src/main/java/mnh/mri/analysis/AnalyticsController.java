@@ -24,28 +24,49 @@ public class AnalyticsController {
     this.repo = repo;
   }
 
-  @Operation(summary = "AI job analytics", description = "Returns overall and per-model AI acceptance and turnaround stats.")
+  /** One row of {@link AnalysisJobRepository#analyticsPerModel()}. */
+  private record ModelStats(
+      String model, long total, long accepted, double avgTurnaroundMs, long completed, long reviewed) {
+
+    static ModelStats of(Object[] row) {
+      return new ModelStats(String.valueOf(row[0]), count(row[1]), count(row[2]),
+          ((Number) row[3]).doubleValue(), count(row[4]), count(row[5]));
+    }
+
+    private static long count(Object value) {
+      return ((Number) value).longValue();
+    }
+
+    Map<String, Object> toResponse() {
+      return Map.of(
+          "model", model,
+          "total", total,
+          "reviewed", reviewed,
+          "accepted", accepted,
+          "avgTurnaroundMs", avgTurnaroundMs);
+    }
+  }
+
+  @Operation(summary = "AI job analytics",
+      description = "Returns overall and per-model AI acceptance and turnaround stats. A job is reviewed once a "
+          + "radiologist has decided on every region it suggested, and accepted if none of them was rejected (edited "
+          + "counts as accepted). The acceptance rate is accepted over reviewed jobs; jobs without regions are in "
+          + "neither.")
   @ApiResponse(responseCode = "200", description = "Analytics data")
   @GetMapping("/analytics")
   @PreAuthorize("hasRole('ADMIN')")
   public Map<String, Object> analytics() {
-    List<Object[]> rows = repo.analyticsPerModel();
-    long overallTotal    = rows.stream().mapToLong(r -> ((Number) r[1]).longValue()).sum();
-    long overallAccepted = rows.stream().mapToLong(r -> ((Number) r[2]).longValue()).sum();
-    double avgMs = rows.stream().mapToDouble(r -> ((Number) r[3]).doubleValue()).average().orElse(0);
+    List<ModelStats> models = repo.analyticsPerModel().stream().map(ModelStats::of).toList();
 
-    List<Map<String, Object>> byModel = rows.stream().map(r -> Map.<String, Object>of(
-        "model",          String.valueOf(r[0]),
-        "total",          ((Number) r[1]).longValue(),
-        "accepted",       ((Number) r[2]).longValue(),
-        "avgTurnaroundMs", ((Number) r[3]).doubleValue()
-    )).toList();
+    // Over completed jobs, not over models: each model's mean weighs as many jobs as it covers.
+    long completed = models.stream().mapToLong(ModelStats::completed).sum();
+    double turnaroundMs = models.stream().mapToDouble(m -> m.avgTurnaroundMs() * m.completed()).sum();
 
     return Map.of(
-        "overallTotal",    overallTotal,
-        "overallAccepted", overallAccepted,
-        "avgTurnaroundMs", avgMs,
-        "byModel",         byModel
-    );
+        "overallTotal", models.stream().mapToLong(ModelStats::total).sum(),
+        "overallReviewed", models.stream().mapToLong(ModelStats::reviewed).sum(),
+        "overallAccepted", models.stream().mapToLong(ModelStats::accepted).sum(),
+        "avgTurnaroundMs", completed == 0 ? 0.0 : turnaroundMs / completed,
+        "byModel", models.stream().map(ModelStats::toResponse).toList());
   }
 }
