@@ -28,6 +28,9 @@
       @if (canImport() && showButton('import')) {
         <button type="button" class="ico c-open" [title]="'cm.import' | t" (click)="run('import')"><pp-icon name="import" /></button>
       }
+      @if (canRetrieve() && showButton('retrieve')) {
+        <button type="button" class="ico c-send" [title]="'ret.title' | t" [attr.aria-label]="'ret.title' | t" (click)="run('retrieve')"><pp-icon name="wifi" /></button>
+      }
       @if (showButton('modify')) {
         <button type="button" class="ico c-edit" [title]="'cm.modify' | t" [disabled]="!focused()" (click)="run('modify')"><pp-icon name="edit" /></button>
       }
@@ -124,9 +127,9 @@
               @if (config().showDateFilter) {
                 <label class="radio"><input type="radio" [checked]="filters().dateOn" (click)="setFilter('dateOn', !filters().dateOn, true)" /> {{ 'wl.colStudyDate' | t }}</label>
                 <label class="datebox"><input type="checkbox" [checked]="filters().fromOn" (change)="setFilter('fromOn', $any($event.target).checked, true)" />
-                  <input class="pp-input date" type="date" [ngModel]="filters().from" (ngModelChange)="setFilter('from', $event, true)" [disabled]="!filters().dateOn || !filters().fromOn" [attr.aria-label]="'wl.fromDate' | t" /></label>
+                  <input class="pp-input date" type="date" [ngModel]="filters().from" (ngModelChange)="setFilter('from', $event, true)" [disabled]="!filters().dateOn || !filters().fromOn" [class.bad]="!!dateProblem()" [attr.aria-invalid]="!!dateProblem()" [title]="dateProblem()" [attr.aria-label]="'wl.fromDate' | t" /></label>
                 <label class="datebox"><input type="checkbox" [checked]="filters().toOn" (change)="setFilter('toOn', $any($event.target).checked, true)" />
-                  <input class="pp-input date" type="date" [ngModel]="filters().to" (ngModelChange)="setFilter('to', $event, true)" [disabled]="!filters().dateOn || !filters().toOn" [attr.aria-label]="'wl.toDate' | t" /></label>
+                  <input class="pp-input date" type="date" [ngModel]="filters().to" (ngModelChange)="setFilter('to', $event, true)" [disabled]="!filters().dateOn || !filters().toOn" [class.bad]="!!dateProblem()" [attr.aria-invalid]="!!dateProblem()" [title]="dateProblem()" [attr.aria-label]="'wl.toDate' | t" /></label>
               }
               <span class="spacer"></span>
               <button type="button" class="sideico" [title]="('cm.report' | t) + ' (F2)'" [disabled]="!focused()" (click)="run('report')"><pp-icon name="report" /></button>
@@ -150,8 +153,8 @@
               <button type="button" role="tab" class="srctab" [class.active]="source() === 'orders'" [attr.aria-selected]="source() === 'orders'" (click)="setSource('orders')"><pp-icon name="report" /> {{ 'wl.srcOrders' | t }}</button>
             </div>
             <span class="spacer"></span>
-            @if (error()) { <span class="err" role="alert">{{ error() }}</span> }
-            @if (loading()) { <span class="busy">{{ 'wl.loading' | t }}</span> }
+            @if (error() && (listHasRows() || error() !== emptyList().text)) { <span class="err" role="alert" [title]="error()">{{ error() }}</span> }
+            @if (loading()) { <span class="busy" role="status">{{ progress() ? ('wl.loadingDays' | t: progress()!) : ('wl.loading' | t) }}</span> }
             @for (s of sorts(); track $index; let i = $index) {
               <select class="pp-select sortsel" [ngModel]="s.field" (ngModelChange)="setSortField(i, $event)" [attr.aria-label]="'wl.sortKey' | t: { n: i + 1 }" [disabled]="source() === 'orders'">
                 @for (f of sortFields; track f.field) { <option [value]="f.field">{{ f.label | t }}</option> }
@@ -182,7 +185,7 @@
                   }
                 </div>
               </cdk-virtual-scroll-viewport>
-              @if (!rows().length && !loading()) { <div class="empty">{{ (source() === 'local' ? 'wl.emptyLocal' : 'wl.emptyNone') | t }}</div> }
+              @if (!rows().length && !loading()) { <ng-container [ngTemplateOutlet]="emptyRows" /> }
             } @else {
               <div class="gh ocols" #ohead role="row" (contextmenu)="headerMenu($event, 'orders')">
                 <span></span>
@@ -200,8 +203,14 @@
                   }
                 </div>
               </cdk-virtual-scroll-viewport>
-              @if (!orders().length && !loading()) { <div class="empty">{{ 'wl.emptyOrders' | t }}</div> }
+              @if (!orders().length && !loading()) { <ng-container [ngTemplateOutlet]="emptyRows" /> }
             }
+            <ng-template #emptyRows>
+              <div class="empty" [class.problem]="emptyList().problem" [attr.role]="emptyList().problem ? 'alert' : 'status'">
+                <div>{{ emptyList().text }}</div>
+                @if (emptyList().hint) { <div class="ehint">{{ emptyList().hint }}</div> }
+              </div>
+            </ng-template>
           </div>
             }
             @case ('report') {
@@ -217,6 +226,7 @@
                 <span class="fill"></span>
               </div>
               <div class="hbody" (scroll)="syncHeader($event, hhead)">
+                @if (historyNote(); as n) { <div class="hnote" [class.problem]="!!historyError()" role="status">{{ n }}</div> }
                 @for (h of history(); track h.id) {
                   <div class="gr hcols" [class.sel]="focused()?.id === h.id" (click)="selectHistory(h)" (dblclick)="rowDoubleClick()">
                     <span class="ic"><pp-icon name="image" /></span>
@@ -250,7 +260,7 @@
         {{ impression() ? ('wl.impressionLabel' | t: { text: impression() }) + '\n\n' : '' }}{{ reportText() }}</pre>
               } @else {
                 <textarea #reportBox class="rtext" [ngModel]="reportText()" (ngModelChange)="reportText.set($event); reportDirty.set(true)"
-                          (keydown)="onReportKey($event)" [readonly]="!canEditReport()" [placeholder]="(focused() ? (canEditReport() ? 'wl.reportType' : 'wl.reportNoEdit') : 'wl.reportSelect') | t" [attr.aria-label]="'wl.reportAria' | t"></textarea>
+                          (keydown)="onReportKey($event)" [readonly]="!canEditReport()" [placeholder]="reportFailed() || ((focused() ? (canEditReport() ? 'wl.reportType' : 'wl.reportNoEdit') : 'wl.reportSelect') | t)" [attr.aria-label]="'wl.reportAria' | t"></textarea>
               }
             </div>
 
@@ -268,11 +278,13 @@
                 <select class="pp-select" [ngModel]="tplChoice()" (ngModelChange)="insertTemplateChoice($event)" [disabled]="!canEditReport()">
                   <option value="">{{ 'wl.none' | t }}</option>
                   @for (t of visibleTemplates(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+                  @if (!visibleTemplates().length) { <option value="" disabled>{{ (templatesFailed() ? 'tpl.failed' : 'tpl.none') | t }}</option> }
                 </select></label>
               <label class="rf" [title]="'rt.phraseHint' | t">{{ 'rt.phrase' | t }}
                 <select class="pp-select" [ngModel]="phraseChoice()" (ngModelChange)="insertPhraseChoice($event)" [disabled]="!canEditReport()">
                   <option value="">{{ 'wl.none' | t }}</option>
                   @for (p of visiblePhrases(); track p.id) { <option [value]="p.id">.{{ p.shortcut }} — {{ p.text }}</option> }
+                  @if (!visiblePhrases().length) { <option value="" disabled>{{ (phrasesFailed() ? 'phr.failed' : 'phr.none') | t }}</option> }
                 </select></label>
               <div class="rbtns">
                 <button type="button" class="pp-btn" [disabled]="!canEditReport()" [title]="'rt.insertAiTip' | t" (click)="insertAiFindings()">{{ 'rt.insertAi' | t }}</button>

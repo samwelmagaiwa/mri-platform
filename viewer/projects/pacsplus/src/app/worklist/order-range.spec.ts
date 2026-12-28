@@ -1,4 +1,4 @@
-import { orderQuery } from './order-range';
+import { ORDER_CHUNK_DAYS, dayCount, dayStretches, orderQuery } from './order-range';
 
 describe('orderQuery', () => {
   const today = '2026-12-28';
@@ -22,9 +22,26 @@ describe('orderQuery', () => {
     expect(orderQuery('2027-01-02', undefined, today)).toEqual({ kind: 'day', date: '2027-01-02' });
   });
 
-  it('allows 31 days and refuses 32', () => {
-    expect(orderQuery('2026-11-28', '2026-12-28', today).kind).toBe('range');
-    expect(orderQuery('2026-11-27', '2026-12-28', today)).toEqual({ kind: 'tooLong' });
+  it('accepts a range of any length', () => {
+    expect(orderQuery('2015-01-01', '2026-12-28', today).kind).toBe('range');
+  });
+
+  it('waits while a year is still being typed', () => {
+    expect(orderQuery('0202-12-01', '2026-12-28', today)).toEqual({ kind: 'unfinished' });
+    expect(orderQuery(undefined, '0020-12-01', today)).toEqual({ kind: 'unfinished' });
+  });
+
+  it('cuts a long range into stretches, newest first, with no day missed or repeated', () => {
+    const stretches = dayStretches('2026-01-01', '2026-12-31');
+    expect(stretches[0]).toEqual({ from: '2026-12-01', to: '2026-12-31' });
+    expect(stretches[stretches.length - 1].from).toBe('2026-01-01');
+    expect(stretches.every((s) => dayCount(s) <= ORDER_CHUNK_DAYS)).toBeTrue();
+    expect(stretches.reduce((n, s) => n + dayCount(s), 0)).toBe(365);
+    stretches.slice(1).forEach((s, i) => expect(Date.parse(stretches[i].from) - Date.parse(s.to)).toBe(86_400_000));
+  });
+
+  it('keeps a short range in one stretch', () => {
+    expect(dayStretches('2026-12-01', '2026-12-28')).toEqual([{ from: '2026-12-01', to: '2026-12-28' }]);
   });
 
   it('refuses dates in the wrong order', () => {

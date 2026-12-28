@@ -7,12 +7,12 @@ describe('WorklistConfigDialogComponent', () => {
   let closed: unknown[];
   let chosenLists: string[];
 
-  function create(config: Partial<WorklistConfig> = {}, canImport = true) {
+  function create(config: Partial<WorklistConfig> = {}, canImport = true, canRetrieve = true) {
     TestBed.resetTestingModule();
     localStorage.setItem('pp.lang', 'en'); // these specs read English labels
     closed = [];
     chosenLists = [];
-    const data: WorklistConfigDialogData = { config: sanitizeWorklistConfig(config), canImport, chooseColumns: (l) => chosenLists.push(l) };
+    const data: WorklistConfigDialogData = { config: sanitizeWorklistConfig(config), canImport, canRetrieve, chooseColumns: (l) => chosenLists.push(l) };
     TestBed.configureTestingModule({
       providers: [{ provide: DialogRef, useValue: { close: (v: unknown) => closed.push(v) } }, { provide: DIALOG_DATA, useValue: data }],
     });
@@ -28,7 +28,7 @@ describe('WorklistConfigDialogComponent', () => {
     const { cmp, el } = create({ hiddenButtons: ['merge'], hiddenFilters: ['accession'] });
     expect(cmp.cfg().hiddenButtons).toEqual(['merge']);
     const boxes = Array.from(el.querySelectorAll<HTMLInputElement>('.checks input[type=checkbox]'));
-    expect(boxes.length).toBe(12 + 8);
+    expect(boxes.length).toBe(13 + 8);
     // checked = shown
     expect(boxes.filter((b) => !b.checked).length).toBe(2);
   });
@@ -36,6 +36,11 @@ describe('WorklistConfigDialogComponent', () => {
   it('offers the import button only to those who can import', () => {
     expect(create({}, true).cmp.buttons()).toContain('import');
     expect(create({}, false).cmp.buttons()).not.toContain('import');
+  });
+
+  it('offers the retrieve button only to those who can retrieve', () => {
+    expect(create().cmp.buttons()).toContain('retrieve');
+    expect(create({}, true, false).cmp.buttons()).not.toContain('retrieve');
   });
 
   it('hides and shows a button or a filter by its checkbox', () => {

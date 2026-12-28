@@ -19,6 +19,8 @@ import { AUTH_CARD_STYLES } from './auth-card.styles';
     template: `
     <pp-titlebar [title]="'login.title' | t" />
     <div class="page">
+      <!-- The hospital's own photo (projects/pacsplus/public/login-background.jpg). Without one the screen stays plain. -->
+      @if (!noBackground()) { <img class="bg" src="login-background.jpg" alt="" aria-hidden="true" (error)="noBackground.set(true)" /> }
       @if (needsServer()) {
         <form class="card" (ngSubmit)="saveServer()" autocomplete="off">
           <h1><pp-icon name="settings" /> {{ 'login.serverHeading' | t }}</h1>
@@ -53,7 +55,12 @@ import { AUTH_CARD_STYLES } from './auth-card.styles';
         }
       </div>
     </div>`,
-    styles: [AUTH_CARD_STYLES]
+    styles: [AUTH_CARD_STYLES, `
+    .page { position: relative; overflow: hidden; }
+    .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+    .page > :not(.bg) { position: relative; }
+    .lang { padding: 3px 10px; border-radius: 3px; background: rgba(30, 30, 32, .75); }
+  `]
 })
 export class LoginComponent implements OnInit {
   readonly bridge = inject(DesktopBridge);
@@ -73,6 +80,7 @@ export class LoginComponent implements OnInit {
   readonly serverError = signal('');
   readonly notice = signal<'login.idle' | 'login.expired' | 'login.passwordChanged' | ''>('');
   readonly needsServer = signal(false);
+  readonly noBackground = signal(false);
 
   async ngOnInit(): Promise<void> {
     const info = await this.bridge.load();

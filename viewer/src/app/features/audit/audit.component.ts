@@ -23,6 +23,8 @@ interface AuditLogDto {
   outcome: string;
   ipAddress: string | null;
   createdAt: string;
+  /** What else the action involved, for example the destination node of a send. */
+  details: Record<string, string> | null;
 }
 
 interface PageResponse<T> {

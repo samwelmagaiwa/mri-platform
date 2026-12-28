@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DialogRef } from '@angular/cdk/dialog';
+import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { DialogFrameComponent } from './dialog-frame.component';
 import { PrefsService } from '../core/prefs.service';
 import { MessageService } from './messages.service';
+import { PpAuthService } from '../core/auth/pp-auth.service';
+import { DicomServersDialogComponent } from '../dicom-servers/dicom-servers-dialog.component';
 import { I18nService } from '../core/i18n/i18n.service';
 import { TPipe } from '../core/i18n/t.pipe';
 import { LANGS, Lang, isLang } from '../core/i18n/translate';
@@ -38,6 +40,7 @@ import { IDLE_MINUTES } from '../core/prefs-limits';
         <span class="v">{{ p().realSizePitchMm ? p().realSizePitchMm!.toFixed(4) + ' mm' : ('prefs.pitchNone' | t) }}</span>
       </div>
       <ng-container footer>
+        @if (isAdmin) { <button type="button" class="pp-btn" (click)="servers()">{{ 'ds.open' | t }}</button> }
         <button type="button" class="pp-btn danger" (click)="reset()">{{ 'prefs.resetBtn' | t }}</button>
         <button type="button" class="pp-btn primary" (click)="ref.close()">{{ 'common.ok' | t }}</button>
       </ng-container>
@@ -51,7 +54,14 @@ export class PreferencesDialogComponent {
   readonly langs = LANGS;
   readonly idleLimits = IDLE_MINUTES;
   private readonly messages = inject(MessageService);
+  private readonly dialog = inject(Dialog);
+  /** Only shown to administrators; the server enforces the role on every call. */
+  readonly isAdmin = inject(PpAuthService).hasRole('ADMIN');
   readonly p = computed(() => this.prefs.prefs());
+
+  servers(): void {
+    this.dialog.open(DicomServersDialogComponent, { hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop' });
+  }
 
   /** Applies at once in every window; stored per user, so the next sign-in on this computer opens in it. */
   setLanguage(v: unknown): void {
