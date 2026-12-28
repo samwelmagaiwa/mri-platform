@@ -141,6 +141,67 @@ Re-creating one of them therefore needs no nginx reload. After editing `infra/ng
 docker exec mri_nginx nginx -t && docker exec mri_nginx nginx -s reload
 ```
 
+### Client addresses (audit log and rate limits)
+
+nginx reads a client's address from `X-Forwarded-For` only when the request comes from one address: the reverse
+proxy directly in front of it. By default that is the Docker host, where aaPanel's nginx runs;
+`infra/nginx/40-trusted-proxy.sh` finds it when the container starts. Set `NGINX_TRUSTED_PROXY` (one IPv4
+address) only if that proxy runs on another machine. A device in front of aaPanel is configured in aaPanel,
+not here. A location that adds a `proxy_set_header` of its own must repeat the whole list at the top of
+`nginx.conf`.
+
+Test after changing any of this (needs Docker only):
+
+```bash
+bash tests/security/nginx-client-ip.sh
+```
+
+Apply on the server: update the folder, then recreate nginx. A plain restart is not enough. Use the same `-f`
+and `--env-file` options the stack was started with (the container records them:
+`docker inspect mri_nginx --format '{{json .Config.Labels}}'`); those of `scripts/deploy.sh` are:
+
+```bash
+docker compose --env-file env/secrets.env -f docker-compose.yml -f docker-compose.prod.yml up -d --no-deps nginx
+```
+
+Then confirm:
+
+1. nginx names one address. No line, or a `WARNING`, means the script did not run.
+
+   ```bash
+   docker logs mri_nginx 2>&1 | grep trusted-proxy
+   ```
+
+2. The proxy in front sends the client address: the site needs
+   `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` (or `$remote_addr`), and should proxy to
+   `http://127.0.0.1:8888`. A proxy that uses the server's network address instead arrives from that address,
+   which then belongs in `NGINX_TRUSTED_PROXY`.
+
+   ```bash
+   grep -rn "X-Forwarded-For\|proxy_pass" /www/server/panel/vhost/nginx/
+   ```
+
+3. From a workstation (not the server), through the proxy and then to the published port:
+
+   ```powershell
+   curl.exe -s -H "X-Forwarded-For: 203.0.113.9" http://pacs.mloganzila.or.tz/api/v1/health
+   ```
+
+   ```powershell
+   curl.exe -s -H "X-Forwarded-For: 203.0.113.9" http://pacs.mloganzila.or.tz:8888/api/v1/health
+   ```
+
+   Then, on the server, each request must be logged with the workstation's own address, never `203.0.113.9`
+   or the address from step 1:
+
+   ```bash
+   docker logs --since 5m mri_nginx | grep /api/v1/health
+   ```
+
+   A refused second request (firewall) is also fine. A sign-in from the workstation must show the same address
+   on the Audit page. If every user appears with one address, the trusted address is not the proxy's, or
+   another device sits in front of aaPanel.
+
 ## 6. 3D Slicer workstations
 
 Users open studies in 3D Slicer from the study page or with personal DICOMweb

@@ -1,0 +1,32 @@
+# Test overlay for nginx-client-ip.sh: the nginx service of docker-compose.yml (its image, config, script,
+# environment and networks) in front of one stub backend that echoes the headers it receives.
+services:
+  nginx:
+    container_name: !reset null   # never the name of a running platform
+    ports: !override
+      - "127.0.0.1:0:80"
+    depends_on: !reset []
+    restart: "no"
+
+  stub:
+    image: nginx:1.30.7
+    volumes:
+      - ./tests/security/nginx-client-ip.stub.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      internal:
+        aliases: [api, web, ohif, grafana]
+
+  # A workstation on the hospital network: its own address reaches nginx unchanged.
+  client:
+    image: nginx:1.30.7
+    entrypoint: ["sleep", "infinity"]
+    networks:
+      public:
+        ipv4_address: 192.168.231.50
+
+networks:
+  public:
+    ipam:
+      config:
+        - subnet: 192.168.231.0/24
+          gateway: 192.168.231.1
