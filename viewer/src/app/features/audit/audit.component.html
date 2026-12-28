@@ -105,6 +105,11 @@
                 @if (e.resourceId) {
                   <span class="res-id mono" [matTooltip]="e.resourceId">{{ e.resourceId.length > 10 ? e.resourceId.substring(0, 8) + '…' : e.resourceId }}</span>
                 }
+                @if (e.details) {
+                  @for (d of e.details | keyvalue; track d.key) {
+                    <span class="res-detail">{{ d.key }}: {{ d.value }}</span>
+                  }
+                }
               </span>
             </td>
             <td data-label="Outcome" class="col-outcome">

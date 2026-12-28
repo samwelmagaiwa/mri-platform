@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import {
   Department, DownloadTicket, FhirOrder, HisWorklistPage, ModalityCount,
   ResearchExportRequest, ReportPhrase, ReportTemplate, TemplateSection,
-  ShareLink, StudyDetail, StudyPriority, StudySummary, StudyWorklist
+  ShareLink, StudyDetail, StudyPriority, StudySendJob, StudySummary, StudyWorklist
 } from '../models/study.model';
 
 @Injectable({ providedIn: 'root' })
@@ -67,7 +67,7 @@ export class StudyService {
     return this.http.get<HisWorklistPage>('/api/v1/worklist/external', { params });
   }
 
-  /** Live HIS orders for several days (yyyy-MM-dd, both included; the server allows at most 31). */
+  /** Live HIS orders for several days (yyyy-MM-dd, both included; one request covers at most 100). */
   getHisWorklistRange(from: string, to: string): Observable<HisWorklistPage> {
     const params = new HttpParams().set('from', from.replace(/-/g, '')).set('to', to.replace(/-/g, ''));
     return this.http.get<HisWorklistPage>('/api/v1/worklist/external', { params });
@@ -100,8 +100,14 @@ export class StudyService {
   }
 
   // ── C-STORE send ─────────────────────────────────────────────────────────────
-  sendStudy(studyId: string, nodeName: string): Observable<unknown> {
-    return this.http.post(`${this.base}/${studyId}/send`, null, { params: { nodeName } });
+  /** Queues the send; the job answered is usually still pending, see {@link listSendJobs}. */
+  sendStudy(studyId: string, nodeName: string): Observable<StudySendJob> {
+    return this.http.post<StudySendJob>(`${this.base}/${studyId}/send`, null, { params: { nodeName } });
+  }
+
+  /** The study's send jobs, newest first. */
+  listSendJobs(studyId: string): Observable<StudySendJob[]> {
+    return this.http.get<StudySendJob[]>(`${this.base}/${studyId}/send`);
   }
 
   // ── PDF download ─────────────────────────────────────────────────────────────

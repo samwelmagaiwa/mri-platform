@@ -13,6 +13,8 @@ export interface WorklistConfigDialogData {
   config: WorklistConfig;
   /** The import button only exists for those who may import, so it is not offered to the rest. */
   canImport: boolean;
+  /** Likewise for retrieving from another server. */
+  canRetrieve: boolean;
   /** Opens the dialog that chooses the columns of a list. */
   chooseColumns: (list: 'exams' | 'orders') => void;
 }
@@ -22,7 +24,7 @@ export type WorklistConfigResult = WorklistConfig | undefined;
 
 const BUTTON_LABEL: Record<ConfigButton, TranslationKey> = {
   open: 'cm.open', compare: 'cm.openCompare', report: 'cm.report', print: 'cm.reportPrint', scp: 'cm.sendScp', folder: 'cm.sendFolder',
-  import: 'cm.import', modify: 'cm.modify', merge: 'cm.mergeExam', split: 'cm.splitExam', refer: 'cm.refer', help: 'cm.help',
+  import: 'cm.import', retrieve: 'ret.title', modify: 'cm.modify', merge: 'cm.mergeExam', split: 'cm.splitExam', refer: 'cm.refer', help: 'cm.help',
 };
 const FILTER_LABEL: Record<ConfigFilter, TranslationKey> = {
   patientId: 'wl.colPatientId', patientName: 'wl.colPatientName', modality: 'wl.colModality', studyDesc: 'wl.colStudyDesc',
@@ -118,7 +120,7 @@ export class WorklistConfigDialogComponent {
   readonly data = inject<WorklistConfigDialogData>(DIALOG_DATA);
 
   readonly cfg = signal<WorklistConfig>(sanitizeWorklistConfig(this.data.config));
-  readonly buttons = computed(() => CONFIG_BUTTONS.filter((b) => b !== 'import' || this.data.canImport));
+  readonly buttons = computed(() => CONFIG_BUTTONS.filter((b) => (b !== 'import' || this.data.canImport) && (b !== 'retrieve' || this.data.canRetrieve)));
   readonly filters = CONFIG_FILTERS;
   readonly enterActions = ENTER_ACTIONS;
   readonly clickActions = CLICK_ACTIONS;
