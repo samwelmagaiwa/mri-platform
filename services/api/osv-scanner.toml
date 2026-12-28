@@ -1,0 +1,7 @@
+# OSV-Scanner applies this file only to the manifests in this directory (services/api/pom.xml).
+# Each entry needs a reason and an expiry date, so it is assessed again instead of being forgotten.
+
+[[IgnoredVulns]]
+id = "GHSA-j78m-9g88-c867"
+ignoreUntil = 2027-03-31
+reason = "JJWT has no fixed release (the latest, 0.13.0, is affected). The flaw needs the parser to decrypt a compressed token (JWE). The API sets no decryption key, so such tokens are refused before decompression; DependencyAdvisoryExposureTest fails if that changes."
