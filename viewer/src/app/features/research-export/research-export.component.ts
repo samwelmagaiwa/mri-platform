@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -26,15 +26,15 @@ type ViewMode = 'mine' | 'pending' | 'all';
  * administrator approval, and download of the finished ZIP.
  */
 @Component({
-  selector: 'app-research-export',
-  standalone: true,
-  imports: [
-    CommonModule, ReactiveFormsModule,
-    MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressBarModule,
-    MatToolbarModule, MatButtonToggleModule, MatTooltipModule,
-  ],
-  templateUrl: './research-export.component.html',
-  styleUrl: './research-export.component.scss',
+    selector: 'app-research-export',
+    imports: [
+        CommonModule, ReactiveFormsModule,
+        MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressBarModule,
+        MatToolbarModule, MatButtonToggleModule, MatTooltipModule,
+    ],
+    templateUrl: './research-export.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './research-export.component.scss'
 })
 export class ResearchExportComponent implements OnInit, OnDestroy {
   private readonly svc = inject(ResearchExportService);

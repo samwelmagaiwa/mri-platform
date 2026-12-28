@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -22,13 +22,13 @@ import { DicomWebToken, IssuedDicomWebToken } from '../../core/models/dicomweb-t
  * DICOMweb browser. A new token's secret is shown once, right after creation.
  */
 @Component({
-  selector: 'app-slicer-access',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MatButtonModule, MatIconModule, MatInputModule,
-            MatFormFieldModule, MatSelectModule, MatToolbarModule, MatTooltipModule,
-            MatProgressBarModule, MatDialogModule],
-  templateUrl: './slicer-access.component.html',
-  styleUrl: './slicer-access.component.scss',
+    selector: 'app-slicer-access',
+    imports: [CommonModule, ReactiveFormsModule, MatButtonModule, MatIconModule, MatInputModule,
+        MatFormFieldModule, MatSelectModule, MatToolbarModule, MatTooltipModule,
+        MatProgressBarModule, MatDialogModule],
+    templateUrl: './slicer-access.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './slicer-access.component.scss'
 })
 export class SlicerAccessComponent implements OnInit {
   private readonly tokens = inject(DicomWebTokenService);

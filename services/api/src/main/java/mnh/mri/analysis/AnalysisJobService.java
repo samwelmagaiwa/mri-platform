@@ -1,7 +1,5 @@
 package mnh.mri.analysis;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -39,6 +37,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class AnalysisJobService {
@@ -51,7 +51,7 @@ public class AnalysisJobService {
   private final StudyRepository studyRepo;
   private final ModelVersionService modelVersionService;
   private final InferenceClient inferenceClient;
-  private final ObjectMapper objectMapper;
+  private final JsonMapper jsonMapper;
   private final AiModelService aiModelService;
   /** AI job timeout (System Settings, read live). */
   private final SystemSettings settings;
@@ -68,7 +68,7 @@ public class AnalysisJobService {
       StudyRepository studyRepo,
       ModelVersionService modelVersionService,
       InferenceClient inferenceClient,
-      ObjectMapper objectMapper,
+      JsonMapper jsonMapper,
       AiModelService aiModelService,
       TransactionOperations tx,
       MeterRegistry meterRegistry,
@@ -80,7 +80,7 @@ public class AnalysisJobService {
     this.studyRepo = studyRepo;
     this.modelVersionService = modelVersionService;
     this.inferenceClient = inferenceClient;
-    this.objectMapper = objectMapper;
+    this.jsonMapper = jsonMapper;
     this.meterRegistry = meterRegistry;
     this.settings = settings;
   }
@@ -389,8 +389,8 @@ public class AnalysisJobService {
 
   private String serializeGeometry(Object geometry) {
     try {
-      return objectMapper.writeValueAsString(geometry);
-    } catch (JsonProcessingException ex) {
+      return jsonMapper.writeValueAsString(geometry);
+    } catch (JacksonException ex) {
       log.warn("Could not serialize geometry: {}", ex.getMessage());
       return "{}";
     }

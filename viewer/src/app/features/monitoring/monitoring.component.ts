@@ -35,11 +35,10 @@ const REFRESH_INTERVALS = [
  * kiosk=1 hides Grafana's own toolbar; time range and refresh are controlled here instead.
  */
 @Component({
-  selector: 'app-monitoring',
-  standalone: true,
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MatIconModule, MatProgressBarModule, MatSelectModule, MatToolbarModule, MatTooltipModule],
-  template: `
+    selector: 'app-monitoring',
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [MatButtonModule, MatIconModule, MatProgressBarModule, MatSelectModule, MatToolbarModule, MatTooltipModule],
+    template: `
     <div class="table-holder mat-elevation-z4 monitoring">
       <mat-toolbar class="table-header">
         <mat-icon class="header-icon">monitor_heart</mat-icon>
@@ -82,7 +81,7 @@ const REFRESH_INTERVALS = [
       }
     </div>
   `,
-  styleUrl: './monitoring.component.scss',
+    styleUrl: './monitoring.component.scss'
 })
 export class MonitoringComponent {
   private readonly sanitizer = inject(DomSanitizer);

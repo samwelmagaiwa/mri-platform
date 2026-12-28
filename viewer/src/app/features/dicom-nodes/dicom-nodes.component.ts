@@ -4,8 +4,9 @@ import {
   inject,
   signal,
   computed,
+  ChangeDetectionStrategy
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { HttpClient } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -73,10 +74,8 @@ interface NodeState {
 type PanelMode = 'list' | 'add' | 'edit';
 
 @Component({
-  selector: 'app-dicom-nodes',
-  standalone: true,
-  imports: [
-    CommonModule,
+    selector: 'app-dicom-nodes',
+    imports: [
     MatButtonModule,
     MatIconModule,
     MatInputModule,
@@ -88,10 +87,11 @@ type PanelMode = 'list' | 'add' | 'edit';
     MatProgressBarModule,
     MatSortModule,
     MatPaginatorModule,
-    MatDialogModule,
-  ],
-  templateUrl: './dicom-nodes.component.html',
-  styleUrl: './dicom-nodes.component.scss',
+    MatDialogModule
+],
+    templateUrl: './dicom-nodes.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './dicom-nodes.component.scss'
 })
 export class DicomNodesComponent implements OnInit {
   private readonly http = inject(HttpClient);

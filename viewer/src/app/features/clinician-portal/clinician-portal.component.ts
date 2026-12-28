@@ -1,5 +1,5 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, inject, signal, OnInit, ChangeDetectionStrategy } from '@angular/core';
+
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
@@ -17,13 +17,17 @@ interface StudySummary {
 }
 
 @Component({
-  selector: 'app-clinician-portal',
-  standalone: true,
-  imports: [
-    CommonModule, MatCardModule, MatIconModule, MatButtonModule,
-    MatProgressSpinnerModule, MatTableModule, MatChipsModule, MatDividerModule,
-  ],
-  template: `
+    selector: 'app-clinician-portal',
+    imports: [
+    MatCardModule,
+    MatIconModule,
+    MatButtonModule,
+    MatProgressSpinnerModule,
+    MatTableModule,
+    MatChipsModule,
+    MatDividerModule
+],
+    template: `
 <div class="portal-wrap">
   <div class="portal-banner">
     <div class="portal-banner-inner">
@@ -104,7 +108,8 @@ interface StudySummary {
   </div>
 </div>
   `,
-  styles: [`
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .portal-wrap { display: flex; flex-direction: column; min-height: 100%; }
     .portal-banner {
       background: linear-gradient(135deg, #00695c 0%, #00897b 100%);
@@ -141,7 +146,7 @@ interface StudySummary {
     .status-reported    { background: #e8f5e9; color: #2e7d32; }
     .status-signed      { background: #e8f5e9; color: #1b5e20; }
     .status-failed      { background: #fce4ec; color: #c62828; }
-  `],
+  `]
 })
 export class ClinicianPortalComponent implements OnInit {
   private readonly http = inject(HttpClient);

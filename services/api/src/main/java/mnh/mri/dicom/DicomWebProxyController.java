@@ -5,9 +5,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -22,13 +19,17 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestTemplate;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 
 @RestController
 @RequestMapping("/api/v1/dicomweb")
@@ -37,7 +38,7 @@ import org.springframework.web.client.RestTemplate;
 public class DicomWebProxyController {
 
   private static final Logger log = LoggerFactory.getLogger(DicomWebProxyController.class);
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private static final List<String> PASS_THROUGH_HEADERS = List.of(
       "Accept", "Accept-Encoding", "Cache-Control", "Content-Type");
@@ -232,12 +233,12 @@ public class DicomWebProxyController {
       ArrayNode kept = JSON.createArrayNode();
       for (JsonNode series : root) {
         JsonNode uid = series.path("0020000E").path("Value").path(0);
-        if (uid.isTextual() && allowed.contains(uid.asText())) {
+        if (uid.isString() && allowed.contains(uid.asString())) {
           kept.add(series);
         }
       }
       return JSON.writeValueAsBytes(kept);
-    } catch (java.io.IOException e) {
+    } catch (JacksonException e) {
       // Never leak other series on a parse problem: answer with an empty list.
       log.warn("Could not filter QIDO series list: {}", e.getMessage());
       return "[]".getBytes(java.nio.charset.StandardCharsets.UTF_8);

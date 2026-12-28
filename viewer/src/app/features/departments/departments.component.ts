@@ -1,5 +1,5 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialog } from '@angular/material/dialog';
@@ -16,16 +16,21 @@ import { AddDepartmentDialogComponent } from './add-department-dialog.component'
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
-  selector: 'app-departments',
-  standalone: true,
-  imports: [
-    CommonModule, ReactiveFormsModule,
-    MatButtonModule, MatDialogModule, MatFormFieldModule,
-    MatIconModule, MatInputModule, MatProgressBarModule,
-    MatToolbarModule, MatTooltipModule,
-  ],
-  templateUrl: './departments.component.html',
-  styleUrl: './departments.component.scss',
+    selector: 'app-departments',
+    imports: [
+    ReactiveFormsModule,
+    MatButtonModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatProgressBarModule,
+    MatToolbarModule,
+    MatTooltipModule
+],
+    templateUrl: './departments.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './departments.component.scss'
 })
 export class DepartmentsComponent implements OnInit {
   private readonly svc = inject(DepartmentService);

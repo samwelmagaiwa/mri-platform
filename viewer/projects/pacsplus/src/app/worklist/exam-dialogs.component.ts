@@ -32,11 +32,10 @@ const isFinished = (job: StudySendJob | undefined): job is StudySendJob & { stat
   job?.status === 'DONE' || job?.status === 'FAILED';
 
 @Component({
-  selector: 'pp-send-scp-dialog',
-  standalone: true,
-  imports: [FormsModule, DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-send-scp-dialog',
+    imports: [FormsModule, DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <pp-dialog-frame [title]="'xd.scpTitle' | t" (closed)="ref.close()">
       <div class="info">{{ name(data.exam) }} – {{ data.exam.description }}</div>
       @if (loading()) { <div>{{ 'xd.scpLoading' | t }}</div> }
@@ -60,8 +59,8 @@ const isFinished = (job: StudySendJob | undefined): job is StudySendJob & { stat
         <button class="pp-btn primary" [disabled]="!node || (state() !== 'idle' && state() !== 'failed')" (click)="send()">{{ 'common.send' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`.info { margin-bottom: 10px; color: var(--pp-text-dim); } label { display: flex; flex-direction: column; gap: 3px; min-width: 380px; } .wide { width: 100%; }
-            .err { color: #ff8e8a; margin-top: 8px; max-width: 380px; } .status { margin-top: 8px; max-width: 380px; } .ok { color: var(--pp-ok); } .warn { color: var(--pp-warn); }`],
+    styles: [`.info { margin-bottom: 10px; color: var(--pp-text-dim); } label { display: flex; flex-direction: column; gap: 3px; min-width: 380px; } .wide { width: 100%; }
+            .err { color: #ff8e8a; margin-top: 8px; max-width: 380px; } .status { margin-top: 8px; max-width: 380px; } .ok { color: var(--pp-ok); } .warn { color: var(--pp-warn); }`]
 })
 export class SendScpDialogComponent implements OnInit, OnDestroy {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);
@@ -124,11 +123,10 @@ export class SendScpDialogComponent implements OnInit, OnDestroy {
 
 // ── Modify Exam (correct the patient on stored images) ───────────────────────
 @Component({
-  selector: 'pp-modify-exam-dialog',
-  standalone: true,
-  imports: [FormsModule, DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-modify-exam-dialog',
+    imports: [FormsModule, DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <pp-dialog-frame [title]="'xd.modifyTitle' | t" (closed)="ref.close(false)">
       <div class="grid">
         <label>{{ 'xd.patientId' | t }}<input class="pp-input" [(ngModel)]="f.patientId" maxlength="64" /></label>
@@ -149,8 +147,8 @@ export class SendScpDialogComponent implements OnInit, OnDestroy {
         <button class="pp-btn primary" [disabled]="busy() || !valid()" (click)="apply()">{{ 'common.update' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-width: 460px; } label { display: flex; flex-direction: column; gap: 3px; } .full { grid-column: 1 / -1; }
-            .note { color: var(--pp-text-dim); margin: 10px 0 0; max-width: 460px; } .err { color: #ff8e8a; margin-top: 8px; }`],
+    styles: [`.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-width: 460px; } label { display: flex; flex-direction: column; gap: 3px; } .full { grid-column: 1 / -1; }
+            .note { color: var(--pp-text-dim); margin: 10px 0 0; max-width: 460px; } .err { color: #ff8e8a; margin-top: 8px; }`]
 })
 export class ModifyExamDialogComponent implements OnInit {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);
@@ -197,11 +195,10 @@ export class ModifyExamDialogComponent implements OnInit {
 
 // ── Merge Exam (another exam of the same patient into this one) ──────────────
 @Component({
-  selector: 'pp-merge-exam-dialog',
-  standalone: true,
-  imports: [FormsModule, DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-merge-exam-dialog',
+    imports: [FormsModule, DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <pp-dialog-frame [title]="'xd.mergeTitle' | t" (closed)="ref.close(false)">
       <div class="info">{{ 'xd.mergeInto' | t: { name: name(data.exam), description: data.exam.description ?? '', date: when(data.exam.receivedAt) } }}</div>
       @if (loading()) { <div>{{ 'xd.mergeLoading' | t }}</div> }
@@ -221,8 +218,8 @@ export class ModifyExamDialogComponent implements OnInit {
         <button class="pp-btn primary danger" [disabled]="busy() || !sourceId || reason.trim().length < 10" (click)="merge()">{{ 'xd.mergeBtn' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`label { display: flex; flex-direction: column; gap: 3px; min-width: 460px; margin-top: 8px; } .wide { width: 100%; } .info { color: var(--pp-text-dim); }
-            .note { color: var(--pp-text-dim); max-width: 460px; } .err { color: #ff8e8a; } .warn { color: var(--pp-warn); }`],
+    styles: [`label { display: flex; flex-direction: column; gap: 3px; min-width: 460px; margin-top: 8px; } .wide { width: 100%; } .info { color: var(--pp-text-dim); }
+            .note { color: var(--pp-text-dim); max-width: 460px; } .err { color: #ff8e8a; } .warn { color: var(--pp-warn); }`]
 })
 export class MergeExamDialogComponent implements OnInit {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);
@@ -262,11 +259,10 @@ export class MergeExamDialogComponent implements OnInit {
 
 // ── Split Exam (series into a new exam) ──────────────────────────────────────
 @Component({
-  selector: 'pp-split-exam-dialog',
-  standalone: true,
-  imports: [FormsModule, DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-split-exam-dialog',
+    imports: [FormsModule, DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <pp-dialog-frame [title]="'xd.splitTitle' | t" (closed)="ref.close(false)">
       <div class="info">{{ name(data.exam) }} – {{ data.exam.description }}</div>
       @if (loading()) { <div>{{ 'xd.splitLoading' | t }}</div> }
@@ -286,9 +282,9 @@ export class MergeExamDialogComponent implements OnInit {
         <button class="pp-btn primary" [disabled]="busy() || !chosen().size || reason.trim().length < 10" (click)="split()">{{ 'xd.splitBtn' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`.list { min-width: 460px; max-height: 260px; overflow: auto; background: var(--pp-bg-input); border: 1px solid #1c1c1e; margin: 8px 0; }
+    styles: [`.list { min-width: 460px; max-height: 260px; overflow: auto; background: var(--pp-bg-input); border: 1px solid #1c1c1e; margin: 8px 0; }
             .row { display: flex; gap: 8px; padding: 3px 6px; align-items: center; } .row:hover { background: var(--pp-bg-hover); } .n { width: 28px; text-align: right; color: var(--pp-text-dim); } .d { flex: 1; } .c { color: var(--pp-text-dim); }
-            .reason { display: flex; flex-direction: column; gap: 3px; } .info { color: var(--pp-text-dim); } .note { color: var(--pp-text-dim); max-width: 460px; } .err { color: #ff8e8a; }`],
+            .reason { display: flex; flex-direction: column; gap: 3px; } .info { color: var(--pp-text-dim); } .note { color: var(--pp-text-dim); max-width: 460px; } .err { color: #ff8e8a; }`]
 })
 export class SplitExamDialogComponent implements OnInit {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);
@@ -326,11 +322,10 @@ export class SplitExamDialogComponent implements OnInit {
 
 // ── Merge Patient (give this exam another patient's identity) ────────────────
 @Component({
-  selector: 'pp-merge-patient-dialog',
-  standalone: true,
-  imports: [FormsModule, DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-merge-patient-dialog',
+    imports: [FormsModule, DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <pp-dialog-frame [title]="'xd.mpTitle' | t" (closed)="ref.close(false)">
       <div class="info">{{ 'xd.mpThisExam' | t: { id: data.exam.patientId ?? '', name: name(data.exam) } }}</div>
       <label>{{ 'xd.mpFind' | t }}
@@ -351,9 +346,9 @@ export class SplitExamDialogComponent implements OnInit {
         <button class="pp-btn primary" [disabled]="busy() || !target() || reason.trim().length < 10" (click)="merge()">{{ 'xd.mergeBtn' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`label { display: flex; flex-direction: column; gap: 3px; min-width: 460px; margin-top: 8px; } .find { display: flex; gap: 6px; } .find .pp-input { flex: 1; } .wide { width: 100%; }
+    styles: [`label { display: flex; flex-direction: column; gap: 3px; min-width: 460px; margin-top: 8px; } .find { display: flex; gap: 6px; } .find .pp-input { flex: 1; } .wide { width: 100%; }
             .list { max-height: 160px; overflow: auto; background: var(--pp-bg-input); border: 1px solid #1c1c1e; margin-top: 6px; } .row { padding: 3px 6px; } .row:hover { background: var(--pp-bg-hover); } .row.sel { background: var(--pp-accent); }
-            .info, .note { color: var(--pp-text-dim); max-width: 460px; } .err { color: #ff8e8a; } .warn { color: var(--pp-warn); margin-top: 6px; }`],
+            .info, .note { color: var(--pp-text-dim); max-width: 460px; } .err { color: #ff8e8a; } .warn { color: var(--pp-warn); margin-top: 6px; }`]
 })
 export class MergePatientDialogComponent {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);
@@ -412,11 +407,10 @@ export class MergePatientDialogComponent {
 
 // ── Refer To (secure share link for the referring clinician) ─────────────────
 @Component({
-  selector: 'pp-refer-dialog',
-  standalone: true,
-  imports: [DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-refer-dialog',
+    imports: [DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <pp-dialog-frame [title]="'xd.referTitle' | t" (closed)="ref.close()">
       <div class="info">{{ name(data.exam) }} – {{ data.exam.description }}</div>
       @if (!link()) { <p>{{ 'xd.referIntro' | t }}</p> }
@@ -431,7 +425,7 @@ export class MergePatientDialogComponent {
         @else { <button class="pp-btn primary" (click)="copy()">{{ copied() ? ('common.copied' | t) : ('common.copy' | t) }}</button> }
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`.wide { width: 440px; } .info, .note { color: var(--pp-text-dim); } p { max-width: 440px; line-height: 1.4; } .err { color: #ff8e8a; }`],
+    styles: [`.wide { width: 440px; } .info, .note { color: var(--pp-text-dim); } p { max-width: 440px; line-height: 1.4; } .err { color: #ff8e8a; }`]
 })
 export class ReferDialogComponent {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);
@@ -466,11 +460,10 @@ export class ReferDialogComponent {
 
 // ── Matching Exam (attach this exam to a pending order) ──────────────────────
 @Component({
-  selector: 'pp-matching-exam-dialog',
-  standalone: true,
-  imports: [DialogFrameComponent, TPipe],
-  changeDetection: ChangeDetectionStrategy.Default,
-  template: `
+    selector: 'pp-matching-exam-dialog',
+    imports: [DialogFrameComponent, TPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <pp-dialog-frame [title]="'xd.matchTitle' | t" (closed)="ref.close(false)">
       <div class="info">{{ name(data.exam) }} – {{ data.exam.description }}</div>
       @if (loading()) { <div>{{ 'xd.matchLoading' | t }}</div> }
@@ -490,8 +483,8 @@ export class ReferDialogComponent {
         <button class="pp-btn primary" [disabled]="!picked() || busy()" (click)="match()">{{ 'xd.matchBtn' | t }}</button>
       </ng-container>
     </pp-dialog-frame>`,
-  styles: [`.list { min-width: 480px; max-height: 220px; overflow: auto; background: var(--pp-bg-input); border: 1px solid #1c1c1e; margin-top: 8px; } .row { padding: 3px 6px; } .row:hover { background: var(--pp-bg-hover); } .row.sel { background: var(--pp-accent); }
-            .info { color: var(--pp-text-dim); } .err { color: #ff8e8a; margin-top: 6px; } .warn { color: var(--pp-warn); margin-top: 6px; }`],
+    styles: [`.list { min-width: 480px; max-height: 220px; overflow: auto; background: var(--pp-bg-input); border: 1px solid #1c1c1e; margin-top: 8px; } .row { padding: 3px 6px; } .row:hover { background: var(--pp-bg-hover); } .row.sel { background: var(--pp-accent); }
+            .info { color: var(--pp-text-dim); } .err { color: #ff8e8a; margin-top: 6px; } .warn { color: var(--pp-warn); margin-top: 6px; }`]
 })
 export class MatchingExamDialogComponent implements OnInit {
   readonly data = inject<ExamDialogData>(DIALOG_DATA);

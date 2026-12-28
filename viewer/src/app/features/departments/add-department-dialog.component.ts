@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -7,14 +7,13 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 
 @Component({
-  selector: 'app-add-department-dialog',
-  standalone: true,
-  imports: [
-    ReactiveFormsModule,
-    MatButtonModule, MatDialogModule, MatFormFieldModule,
-    MatIconModule, MatInputModule,
-  ],
-  template: `
+    selector: 'app-add-department-dialog',
+    imports: [
+        ReactiveFormsModule,
+        MatButtonModule, MatDialogModule, MatFormFieldModule,
+        MatIconModule, MatInputModule,
+    ],
+    template: `
     <div class="dlg-header">
       <mat-icon>business</mat-icon>
       <h2 mat-dialog-title>Add Department</h2>
@@ -40,7 +39,8 @@ import { MatInputModule } from '@angular/material/input';
       </button>
     </mat-dialog-actions>
   `,
-  styles: [`
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .dlg-header {
       display: flex; align-items: center; gap: 10px;
       padding: 20px 24px 0;
@@ -52,7 +52,7 @@ import { MatInputModule } from '@angular/material/input';
     .dlg-form { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; }
     .full-width { width: 100%; }
     mat-dialog-actions { padding: 8px 24px 20px !important; gap: 8px; }
-  `],
+  `]
 })
 export class AddDepartmentDialogComponent {
   private readonly fb = inject(FormBuilder);

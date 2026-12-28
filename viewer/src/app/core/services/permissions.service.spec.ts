@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { PermissionsService, FeaturePermission } from './permissions.service';
 import { AuthService } from '../auth/auth.service';
 
@@ -18,7 +18,7 @@ describe('PermissionsService', () => {
   const setup = (roles: string[]) => {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         PermissionsService,
         { provide: AuthService, useValue: makeAuth(roles) },

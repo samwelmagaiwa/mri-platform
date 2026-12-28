@@ -12,7 +12,7 @@ describe('PrefsService language', () => {
     TestBed.configureTestingModule({ providers: [{ provide: PpAuthService, useValue: { user } }] });
     const prefs = TestBed.inject(PrefsService);
     const i18n = TestBed.inject(I18nService);
-    TestBed.flushEffects();
+    TestBed.tick();
     return { prefs, i18n };
   }
 
@@ -30,7 +30,7 @@ describe('PrefsService language', () => {
   it('persists the chosen language per user and applies it', () => {
     const { prefs, i18n } = setup();
     prefs.patch({ language: 'sw' });
-    TestBed.flushEffects();
+    TestBed.tick();
     expect(i18n.lang()).toBe('sw');
     expect(JSON.parse(localStorage.getItem('pp.prefs.reader1') ?? '{}').language).toBe('sw');
   });
@@ -51,7 +51,7 @@ describe('PrefsService language', () => {
   it('keeps the sign-in screen language for a user who never chose one, and keeps the choice on reset', () => {
     const { prefs, i18n } = setup();
     i18n.setLang('sw'); // chosen on the sign-in screen
-    TestBed.flushEffects();
+    TestBed.tick();
     expect(prefs.prefs().language).toBeUndefined();
     expect(i18n.lang()).toBe('sw');
     prefs.patch({ language: 'sw' });

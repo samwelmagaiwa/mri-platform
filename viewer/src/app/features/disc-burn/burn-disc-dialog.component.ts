@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -35,11 +35,10 @@ const POLL_MS = 1000;
  * (development setting) never looks like a real burn: neutral styling and "no disc was written".
  */
 @Component({
-  selector: 'app-burn-disc-dialog',
-  standalone: true,
-  imports: [FormsModule, MatButtonModule, MatCheckboxModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatProgressBarModule,
-    MatProgressSpinnerModule, MatRadioModule, MatSelectModule],
-  template: `
+    selector: 'app-burn-disc-dialog',
+    imports: [FormsModule, MatButtonModule, MatCheckboxModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatProgressBarModule,
+        MatProgressSpinnerModule, MatRadioModule, MatSelectModule],
+    template: `
     <div class="dlg-header"><mat-icon>album</mat-icon>
       <div><h2 mat-dialog-title>Burn to CD/DVD</h2>
         @if (data.patientLabel) { <span class="sub">{{ data.patientLabel }}</span> }</div>
@@ -245,7 +244,8 @@ const POLL_MS = 1000;
       }
     </mat-dialog-actions>
   `,
-  styles: [`
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .dlg-header { display: flex; align-items: center; gap: 10px; padding: 20px 24px 0;
       mat-icon { color: #1565c0; font-size: 28px; width: 28px; height: 28px; }
       h2 { margin: 0; font-size: 1.15rem; font-weight: 600; } .sub { color: #78909c; font-size: .8rem; } }
@@ -297,7 +297,7 @@ const POLL_MS = 1000;
     .confirm { color: #c62828; font-size: .85rem; margin-right: auto; }
     mat-dialog-actions { padding: 8px 24px 20px !important; gap: 8px; flex-wrap: wrap; }
     @media (max-width: 600px) { .facts { grid-template-columns: 1fr; } mat-dialog-content { padding: 12px 16px !important; } }
-  `],
+  `]
 })
 export class BurnDiscDialogComponent implements OnInit {
   private readonly burns = inject(DiscBurnService);
