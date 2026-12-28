@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import type { StudyPriority, StudySummary } from '@mri/core/models/study.model';
 import { StudyService } from '@mri/core/services/study.service';
 import { ReportService } from '@mri/core/services/report.service';
+import { rolesFor } from '@mri/core/auth/feature-access';
 import { DesktopBridge } from '../core/desktop-bridge.service';
 import { PpAuthService } from '../core/auth/pp-auth.service';
 import { MessageService } from '../ui/messages.service';
@@ -18,12 +19,15 @@ import { BatchImportDialogComponent, BatchImportResult } from './batch-import-di
 import { displayName } from './exam.model';
 import type { ViewerMode } from '@desktop/desktop-api';
 
-const READ_ROLES = ['ADMIN', 'RADIOLOGIST', 'TECHNICIAN', 'CLINICIAN'];
-const SEND_ROLES = ['ADMIN', 'TECHNICIAN', 'RADIOLOGIST'];
-const FIX_ROLES = ['ADMIN', 'TECHNICIAN'];
-const SIGN_ROLES = ['ADMIN', 'RADIOLOGIST'];
-/** Who may send DICOM files to the PACS (the API's upload endpoint is for these two). */
-export const IMPORT_ROLES = ['ADMIN', 'TECHNICIAN'];
+// The same access table as the web app; the API enforces each of these.
+const READ_ROLES = rolesFor('study_viewer');
+const SEND_ROLES = rolesFor('study_export');
+const FIX_ROLES = rolesFor('study_correction');
+const TRIAGE_ROLES = rolesFor('study_triage');
+/** Who writes, signs and adds to reports. */
+export const SIGN_ROLES = rolesFor('report_editor');
+/** Who may send DICOM files to the PACS. */
+export const IMPORT_ROLES = rolesFor('upload_studies');
 
 /** Callbacks the worklist gives the commands so they can refresh or drive its panels. */
 export interface ExamMenuContext {
@@ -150,7 +154,6 @@ export class ExamCommands {
     const sel = ctx.selection.length ? ctx.selection : [exam];
     const adminOnly = t('cm.hintAdminTech');
     const fixHint = can(...FIX_ROLES) ? undefined : adminOnly;
-    const readers = ['ADMIN', 'RADIOLOGIST', 'TECHNICIAN'];
     return [
       { id: 'open', label: t('cm.open'), disabled: !canRead, run: () => void this.openExam(sel, 'normal', ctx) },
       { id: 'compare', label: t('cm.openCompare'), disabled: !canRead, run: () => void this.openExam(sel, 'compare', ctx) },
@@ -171,8 +174,8 @@ export class ExamCommands {
       SEP,
       { id: 'report', label: t('cm.report'), run: () => ctx.focusReport() },
       { id: 'pdf', label: t('cm.reportPrint'), run: () => void this.savePdf(exam), hint: t('cm.hintPdf') },
-      { id: 'urgent', label: t('cm.urgent'), disabled: !can(...readers), checked: exam.priority === 'URGENT', run: () => void this.setPriority(exam, 'URGENT', ctx) },
-      { id: 'routine', label: t('cm.normal'), disabled: !can(...readers), checked: exam.priority === 'ROUTINE', run: () => void this.setPriority(exam, 'ROUTINE', ctx) },
+      { id: 'urgent', label: t('cm.urgent'), disabled: !can(...TRIAGE_ROLES), checked: exam.priority === 'URGENT', run: () => void this.setPriority(exam, 'URGENT', ctx) },
+      { id: 'routine', label: t('cm.normal'), disabled: !can(...TRIAGE_ROLES), checked: exam.priority === 'ROUTINE', run: () => void this.setPriority(exam, 'ROUTINE', ctx) },
       SEP,
       { label: t('cm.verify'), ...none('cm.hintWorkflow') },
       { label: t('cm.unread'), ...none('cm.hintWorkflow') },
@@ -181,7 +184,7 @@ export class ExamCommands {
       { id: 'confirmed', label: t('cm.confirmed'), disabled: !can(...SIGN_ROLES), checked: exam.status === 'REPORTED', run: () => void this.confirmReport(exam, ctx) },
       { label: t('cm.reference'), ...none('cm.hintWorkflow') },
       SEP,
-      { id: 'folder', label: t('cm.sendFolder'), disabled: !can(...readers), run: () => void this.sendToFolder(exam, true) },
+      { id: 'folder', label: t('cm.sendFolder'), disabled: !can(...SEND_ROLES), run: () => void this.sendToFolder(exam, true) },
       { id: 'scp', label: t('cm.sendScp'), disabled: !can(...SEND_ROLES), run: () => this.open(SendScpDialogComponent, exam, ctx, false) },
       SEP,
       { label: t('cm.resend'), ...none('cm.hintResend') },

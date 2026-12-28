@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/admin/audit")
-@Tag(name = "Admin — Audit", description = "Audit log viewer (admin only)")
+@Tag(name = "Admin — Audit", description = "Audit log viewer (administrators and the Radiology HOD)")
 @SecurityRequirement(name = "bearerAuth")
 public class AuditController {
 
@@ -48,13 +48,13 @@ public class AuditController {
       summary = "Query audit log",
       description =
           "Filter audit log entries by userId, action prefix, resourceType, and date range. "
-              + "ADMIN only. Results are paginated and ordered by createdAt DESC.")
+              + "ADMIN or RADIOLOGY_HOD. Results are paginated and ordered by createdAt DESC.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "Audit log page"),
-    @ApiResponse(responseCode = "403", description = "ADMIN role required"),
+    @ApiResponse(responseCode = "403", description = "ADMIN or RADIOLOGY_HOD role required"),
   })
   @GetMapping
-  @PreAuthorize("hasRole('ADMIN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGY_HOD')")
   public ResponseEntity<Page<AuditLogDto>> getAuditLog(
       @RequestParam(required = false) UUID userId,
       @RequestParam(required = false) String action,
@@ -69,14 +69,14 @@ public class AuditController {
       summary = "Export audit log as CSV",
       description =
           "Same filters as the list endpoint. Streams up to " + AuditCsvExporter.MAX_ROWS
-              + " rows, newest first, as UTF-8 CSV. ADMIN only. The export itself is audited "
+              + " rows, newest first, as UTF-8 CSV. ADMIN or RADIOLOGY_HOD. The export itself is audited "
               + "(AUDIT_EXPORTED).")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "CSV file"),
-    @ApiResponse(responseCode = "403", description = "ADMIN role required"),
+    @ApiResponse(responseCode = "403", description = "ADMIN or RADIOLOGY_HOD role required"),
   })
   @GetMapping(value = "/export", produces = "text/csv")
-  @PreAuthorize("hasRole('ADMIN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGY_HOD')")
   public ResponseEntity<StreamingResponseBody> exportCsv(
       @RequestParam(required = false) UUID userId,
       @RequestParam(required = false) String action,

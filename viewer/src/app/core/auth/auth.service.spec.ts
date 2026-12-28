@@ -150,12 +150,12 @@ describe('AuthService', () => {
     expect(svc.canReviewAi()).toBeTrue();
   });
 
-  it('canUseSlicer is true for ADMIN and RADIOLOGIST only', () => {
-    for (const role of ['ADMIN', 'RADIOLOGIST']) {
+  it('canUseSlicer is true for those who read images', () => {
+    for (const role of ['ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD']) {
       svc['currentUser'].set({ username: 'u', roles: [role] });
       expect(svc.canUseSlicer()).withContext(role).toBeTrue();
     }
-    for (const role of ['TECHNICIAN', 'CLINICIAN', 'RADIOLOGY_HOD']) {
+    for (const role of ['TECHNICIAN', 'CLINICIAN']) {
       svc['currentUser'].set({ username: 'u', roles: [role] });
       expect(svc.canUseSlicer()).withContext(role).toBeFalse();
     }

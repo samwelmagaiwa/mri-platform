@@ -32,14 +32,14 @@ public class FhirOrderController {
 
   @Operation(summary = "List all FHIR orders")
   @GetMapping
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'TECHNICIAN')")
   public ResponseEntity<List<FhirOrder>> listAll() {
     return ResponseEntity.ok(orderService.listAll());
   }
 
   @Operation(summary = "List pending (unmatched) FHIR orders")
   @GetMapping("/pending")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'TECHNICIAN')")
   public ResponseEntity<List<FhirOrder>> listPending() {
     return ResponseEntity.ok(orderService.listPending());
   }

@@ -14,10 +14,12 @@
       <mat-icon>toggle_on</mat-icon>
       <span class="btn-label">AI models on / off</span>
     </button>
-    <button mat-stroked-button class="header-btn" (click)="openRegisterDialog()">
-      <mat-icon>add</mat-icon>
-      <span class="btn-label">Register Model</span>
-    </button>
+    @if (canManage()) {
+      <button mat-stroked-button class="header-btn" (click)="openRegisterDialog()">
+        <mat-icon>add</mat-icon>
+        <span class="btn-label">Register Model</span>
+      </button>
+    }
   </mat-toolbar>
 
   @if (loading()) {
@@ -91,24 +93,26 @@
                 @if (busyId() === m.id) {
                   <mat-spinner diameter="20"></mat-spinner>
                 } @else {
-                  @if (m.status === 'CANDIDATE') {
+                  @if (m.status === 'CANDIDATE' && canManage()) {
                     <button mat-flat-button class="btn-green" (click)="approve(m.id)"
                             matTooltip="Approve for clinical inference">
                       <mat-icon>verified</mat-icon> Approve
                     </button>
                   }
-                  @if (m.status !== 'RETIRED') {
-                    <button mat-stroked-button color="warn" (click)="retire(m.id)"
-                            matTooltip="Retire this version">
-                      <mat-icon>block</mat-icon> Retire
-                    </button>
-                  } @else {
+                  @if (m.status === 'RETIRED') {
                     <span class="muted" matTooltip="Retired: kept so past AI results stay traceable; it cannot run">
                       <mat-icon>lock</mat-icon> Read-only
                     </span>
-                    <button mat-stroked-button (click)="reinstate(m.id)"
-                            matTooltip="Bring this version back as a Candidate — it must be approved again before it runs">
-                      <mat-icon>settings_backup_restore</mat-icon> Reinstate
+                    @if (canManage()) {
+                      <button mat-stroked-button (click)="reinstate(m.id)"
+                              matTooltip="Bring this version back as a Candidate — it must be approved again before it runs">
+                        <mat-icon>settings_backup_restore</mat-icon> Reinstate
+                      </button>
+                    }
+                  } @else if (canManage()) {
+                    <button mat-stroked-button color="warn" (click)="retire(m.id)"
+                            matTooltip="Retire this version">
+                      <mat-icon>block</mat-icon> Retire
                     </button>
                   }
                 }
@@ -122,7 +126,11 @@
                 Loading models…
               } @else if (models().length === 0) {
                 <mat-icon>memory</mat-icon>
-                <div>No AI models registered yet. Click <strong>Register Model</strong> to add one.</div>
+                @if (canManage()) {
+                  <div>No AI models registered yet. Click <strong>Register Model</strong> to add one.</div>
+                } @else {
+                  <div>No AI models registered yet. Ask an administrator to register one.</div>
+                }
               } @else {
                 <mat-icon>search_off</mat-icon>
                 <div>No records found</div>

@@ -30,7 +30,7 @@ const REFRESH_INTERVALS = [
 /**
  * System monitoring: the Grafana operations dashboard (PACS, API, ingestion, worklist,
  * critical results, AI queue, disk) shown inside the app. Access is enforced by nginx and the
- * API on every request, not by this page; Grafana signs the administrator in automatically.
+ * API on every request, not by this page; Grafana signs the user in automatically.
  *
  * kiosk=1 hides Grafana's own toolbar; time range and refresh are controlled here instead.
  */

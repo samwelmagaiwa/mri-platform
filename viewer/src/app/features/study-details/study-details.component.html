@@ -20,9 +20,11 @@
     @if (study(); as s) {
       <div class="sd-banner__actions">
         <span class="sd-badge-wrap"><app-status-badge [status]="s.status" /></span>
-        <a mat-flat-button class="sd-btn-white" [routerLink]="['/report', studyId()]">
-          <mat-icon>description</mat-icon> Report
-        </a>
+        @if (canEditReport()) {
+          <a mat-flat-button class="sd-btn-white" [routerLink]="['/report', studyId()]">
+            <mat-icon>description</mat-icon> Report
+          </a>
+        }
         <a mat-stroked-button class="sd-btn-ghost" [routerLink]="['/viewer', studyId()]">
           <mat-icon>visibility</mat-icon> Viewer
         </a>
@@ -171,85 +173,91 @@
     </section>
 
     <!-- ══ AI-assisted analysis ════════════════════════════════════════════ -->
-    <article class="sd-card sd-card--ai mat-elevation-z2">
-      <mat-toolbar class="sd-card__head">
-        <mat-icon>bolt</mat-icon>
-        <h2>AI-Assisted Analysis</h2>
-        @if (job(); as j) {
-          <span class="status-pill {{ jobPill(j.status) }}"><span class="dot"></span>{{ j.status }}</span>
-        }
-        <span class="spacer"></span>
-        @if (hasAiImages()) {
-          <a mat-stroked-button class="sd-head-btn" [routerLink]="['/ai-findings', studyId()]">
-            <mat-icon>compare</mat-icon><span class="btn-label">AI findings on images</span>
-          </a>
-        }
-      </mat-toolbar>
-
-      <div class="sd-ai">
-        <div class="sd-advisory">
-          <mat-icon>warning</mat-icon>
-          <span>Output is <strong>advisory only</strong> — radiologist confirmation required.</span>
-        </div>
-
-        @if (!job()) {
-          <div class="sd-ai__empty">
-            <mat-icon>science</mat-icon>
-            <span>No AI analysis has been run for this study.</span>
-            <a mat-flat-button class="sd-btn-primary" [routerLink]="['/viewer', studyId()]">
-              <mat-icon>auto_awesome</mat-icon> Run AI in the viewer
+    @if (canViewAi()) {
+      <article class="sd-card sd-card--ai mat-elevation-z2">
+        <mat-toolbar class="sd-card__head">
+          <mat-icon>bolt</mat-icon>
+          <h2>AI-Assisted Analysis</h2>
+          @if (job(); as j) {
+            <span class="status-pill {{ jobPill(j.status) }}"><span class="dot"></span>{{ j.status }}</span>
+          }
+          <span class="spacer"></span>
+          @if (hasAiImages()) {
+            <a mat-stroked-button class="sd-head-btn" [routerLink]="['/ai-findings', studyId()]">
+              <mat-icon>compare</mat-icon><span class="btn-label">AI findings on images</span>
             </a>
-          </div>
-        } @else {
-          <div class="sd-ai__facts">
-            <div><span>Pipeline</span><strong class="mono">{{ job()!.modelName }} v{{ job()!.modelVersion }}</strong></div>
-            <div><span>Models run</span><strong>{{ aiModels().length ? aiModels().join(', ') : '—' }}</strong></div>
-            <div><span>Requested</span><strong>{{ job()!.requestedAt ? (job()!.requestedAt | date: 'dd MMM yyyy, HH:mm') : '—' }}</strong></div>
-            <div><span>Completed</span><strong>{{ job()!.completedAt ? (job()!.completedAt | date: 'dd MMM yyyy, HH:mm') : '—' }}</strong></div>
-          </div>
-
-          @if (notAnalysedReason(); as reason) {
-            <div class="sd-reason"><mat-icon>info</mat-icon><span><strong>Not analysed.</strong> {{ reason }}</span></div>
           }
+        </mat-toolbar>
 
-          @if (job()!.status === 'DONE') {
-            <table class="rtable sd-findings">
-              <thead>
-                <tr><th class="col-num">#</th><th class="cell-left">Finding</th><th>Measurements</th>
-                    <th>Confidence</th><th>Review</th></tr>
-              </thead>
-              <tbody>
-                @for (f of findings(); track f.region.id; let i = $index) {
-                  <tr>
-                    <td class="col-num" data-label="#">{{ i + 1 }}</td>
-                    <td class="cell-left" data-label="Finding">
-                      <span class="sd-swatch" [style.background]="findingColor(f)"></span>{{ f.region.label }}
-                    </td>
-                    <td data-label="Measurements">{{ findingSummary(f) }}</td>
-                    <td data-label="Confidence">{{ f.region.confidence | percent: '1.0-0' }}</td>
-                    <td data-label="Review">
-                      <span class="status-pill {{ reviewPill(f.region.reviewStatus) }}">
-                        <span class="dot"></span>{{ f.region.reviewStatus }}
-                      </span>
-                    </td>
-                  </tr>
-                } @empty {
-                  <tr class="empty-row"><td colspan="5">The AI did not report any finding for this study.</td></tr>
-                }
-              </tbody>
-            </table>
-            <div class="sd-ai__actions">
-              <a mat-stroked-button class="sd-btn-outline" [routerLink]="['/viewer', studyId()]">
-                <mat-icon>check_box</mat-icon> Review AI regions
-              </a>
-              <a mat-flat-button class="sd-btn-primary" [routerLink]="['/report', studyId()]">
-                <mat-icon>edit_note</mat-icon> Write report
-              </a>
+        <div class="sd-ai">
+          <div class="sd-advisory">
+            <mat-icon>warning</mat-icon>
+            <span>Output is <strong>advisory only</strong> — radiologist confirmation required.</span>
+          </div>
+
+          @if (!job()) {
+            <div class="sd-ai__empty">
+              <mat-icon>science</mat-icon>
+              <span>No AI analysis has been run for this study.</span>
+              @if (canReviewAi()) {
+                <a mat-flat-button class="sd-btn-primary" [routerLink]="['/viewer', studyId()]">
+                  <mat-icon>auto_awesome</mat-icon> Run AI in the viewer
+                </a>
+              }
             </div>
+          } @else {
+            <div class="sd-ai__facts">
+              <div><span>Pipeline</span><strong class="mono">{{ job()!.modelName }} v{{ job()!.modelVersion }}</strong></div>
+              <div><span>Models run</span><strong>{{ aiModels().length ? aiModels().join(', ') : '—' }}</strong></div>
+              <div><span>Requested</span><strong>{{ job()!.requestedAt ? (job()!.requestedAt | date: 'dd MMM yyyy, HH:mm') : '—' }}</strong></div>
+              <div><span>Completed</span><strong>{{ job()!.completedAt ? (job()!.completedAt | date: 'dd MMM yyyy, HH:mm') : '—' }}</strong></div>
+            </div>
+
+            @if (notAnalysedReason(); as reason) {
+              <div class="sd-reason"><mat-icon>info</mat-icon><span><strong>Not analysed.</strong> {{ reason }}</span></div>
+            }
+
+            @if (job()!.status === 'DONE') {
+              <table class="rtable sd-findings">
+                <thead>
+                  <tr><th class="col-num">#</th><th class="cell-left">Finding</th><th>Measurements</th>
+                      <th>Confidence</th><th>Review</th></tr>
+                </thead>
+                <tbody>
+                  @for (f of findings(); track f.region.id; let i = $index) {
+                    <tr>
+                      <td class="col-num" data-label="#">{{ i + 1 }}</td>
+                      <td class="cell-left" data-label="Finding">
+                        <span class="sd-swatch" [style.background]="findingColor(f)"></span>{{ f.region.label }}
+                      </td>
+                      <td data-label="Measurements">{{ findingSummary(f) }}</td>
+                      <td data-label="Confidence">{{ f.region.confidence | percent: '1.0-0' }}</td>
+                      <td data-label="Review">
+                        <span class="status-pill {{ reviewPill(f.region.reviewStatus) }}">
+                          <span class="dot"></span>{{ f.region.reviewStatus }}
+                        </span>
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr class="empty-row"><td colspan="5">The AI did not report any finding for this study.</td></tr>
+                  }
+                </tbody>
+              </table>
+              @if (canReviewAi()) {
+                <div class="sd-ai__actions">
+                  <a mat-stroked-button class="sd-btn-outline" [routerLink]="['/viewer', studyId()]">
+                    <mat-icon>check_box</mat-icon> Review AI regions
+                  </a>
+                  <a mat-flat-button class="sd-btn-primary" [routerLink]="['/report', studyId()]">
+                    <mat-icon>edit_note</mat-icon> Write report
+                  </a>
+                </div>
+              }
+            }
           }
-        }
-      </div>
-    </article>
+        </div>
+      </article>
+    }
 
     <!-- ══ Corrections history ═════════════════════════════════════════════ -->
     @if (corrections().length) {

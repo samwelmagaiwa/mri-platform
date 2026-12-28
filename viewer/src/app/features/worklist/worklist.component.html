@@ -428,9 +428,11 @@
     <button mat-menu-item (click)="openViewer(s)">
       <mat-icon class="mi mi--view">visibility</mat-icon><span>Open viewer</span>
     </button>
-    <button mat-menu-item (click)="openStudy(s)">
-      <mat-icon class="mi mi--report">description</mat-icon><span>Report</span>
-    </button>
+    @if (canEditReport()) {
+      <button mat-menu-item (click)="openStudy(s)">
+        <mat-icon class="mi mi--report">description</mat-icon><span>Report</span>
+      </button>
+    }
     @if (s.status === 'REPORTED') {
       <button mat-menu-item (click)="downloadPdf(s, $event)">
         <mat-icon class="mi mi--pdf">picture_as_pdf</mat-icon><span>Download report PDF</span>
@@ -456,10 +458,12 @@
     <button mat-menu-item (click)="openTags(s)">
       <mat-icon class="mi mi--tags">label</mat-icon><span>DICOM tags</span>
     </button>
-    <mat-divider></mat-divider>
-    <button mat-menu-item [matMenuTriggerFor]="priorityMenu" [matMenuTriggerData]="{ s: s }">
-      <mat-icon class="mi">priority_high</mat-icon><span>Set priority…</span>
-    </button>
+    @if (canSetPriority()) {
+      <mat-divider></mat-divider>
+      <button mat-menu-item [matMenuTriggerFor]="priorityMenu" [matMenuTriggerData]="{ s: s }">
+        <mat-icon class="mi">priority_high</mat-icon><span>Set priority…</span>
+      </button>
+    }
     @if (isAdmin()) {
       <mat-divider></mat-divider>
       <button mat-menu-item class="mi-delete" (click)="confirmDelete(s)">

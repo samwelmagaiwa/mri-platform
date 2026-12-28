@@ -18,6 +18,8 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 
 import { StudyService } from '../../core/services/study.service';
 import { UserService } from '../../core/services/user.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { hasAccess } from '../../core/auth/feature-access';
 import { AnalysisService } from '../../core/services/analysis.service';
 import { HisWorklistStateService } from '../../core/services/his-worklist-state.service';
 import { StudyStatus, StudySummary, HisWorklistItem } from '../../core/models/study.model';
@@ -97,6 +99,7 @@ interface DashboardData {
 export class DashboardComponent implements OnInit {
   private readonly studyService = inject(StudyService);
   private readonly userService = inject(UserService);
+  private readonly auth = inject(AuthService);
   private readonly analysisService = inject(AnalysisService);
   private readonly hisState = inject(HisWorklistStateService);
   private readonly router = inject(Router);
@@ -332,7 +335,10 @@ export class DashboardComponent implements OnInit {
       sample: this.studyService
         .getWorklist({ page: 0, size: SAMPLE_SIZE, sort: 'receivedAt,desc' })
         .pipe(map((w) => w.content ?? []), catchError(() => of(null))),
-      users: this.userService.listUsers().pipe(catchError(() => of(null))),
+      // Only administrators may list accounts; others get the "Admin access required" card without a refused call.
+      users: hasAccess(this.auth.currentUser()?.roles, 'user_management')
+        ? this.userService.listUsers().pipe(catchError(() => of(null)))
+        : of(null),
       models: this.analysisService.listModelVersions().pipe(catchError(() => of(null))),
     })
       .pipe(takeUntilDestroyed(this.destroyRef))

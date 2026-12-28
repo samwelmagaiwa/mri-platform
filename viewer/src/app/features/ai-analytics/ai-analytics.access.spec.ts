@@ -1,12 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { CanActivateFn, provideRouter } from '@angular/router';
 import { routes } from '../../app.routes';
 import { AuthService } from '../../core/auth/auth.service';
-import { FeaturePermission } from '../../core/services/permissions.service';
 import { ShellComponent } from '../../shared/components/shell/shell.component';
 
 /**
@@ -32,17 +31,8 @@ describe('AI analytics access', () => {
     });
   }
 
-  /** Builds the shell and answers its permission request the way the API does for this user. */
-  function menuRoutes(roles: string[]): string[] {
+  function menuRoutes(): string[] {
     const shell = TestBed.runInInjectionContext(() => new ShellComponent());
-    const request = TestBed.inject(HttpTestingController).expectOne('/api/v1/admin/feature-permissions');
-    if (roles.includes('ADMIN')) {
-      const seeded: FeaturePermission[] = [{ featureKey: 'ai_analytics', role: 'ADMIN', allowed: true }];
-      request.flush(seeded);
-    } else {
-      // Only admins may read the permission matrix; everyone else keeps the built-in defaults.
-      request.flush({}, { status: 403, statusText: 'Forbidden' });
-    }
     return shell.navItems().map((item) => item.route);
   }
 
@@ -55,7 +45,7 @@ describe('AI analytics access', () => {
   for (const roles of ALLOWED) {
     it(`offers the page and opens it for ${roles.join(' + ')}`, () => {
       signIn(roles);
-      expect(menuRoutes(roles)).toContain('/ai-analytics');
+      expect(menuRoutes()).toContain('/ai-analytics');
       expect(routeAdmits()).toBeTrue();
     });
   }
@@ -63,7 +53,7 @@ describe('AI analytics access', () => {
   for (const roles of REFUSED) {
     it(`neither offers nor opens the page for ${roles.join(' + ') || 'an account with no role'}`, () => {
       signIn(roles);
-      expect(menuRoutes(roles)).not.toContain('/ai-analytics');
+      expect(menuRoutes()).not.toContain('/ai-analytics');
       expect(routeAdmits()).toBeFalse();
     });
   }

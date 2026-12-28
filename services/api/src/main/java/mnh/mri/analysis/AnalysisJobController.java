@@ -50,7 +50,7 @@ public class AnalysisJobController {
     @ApiResponse(responseCode = "422", description = "No APPROVED model version available"),
   })
   @PostMapping
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD')")
   public ResponseEntity<AnalysisJobDto> triggerAnalysis(
       @PathVariable UUID studyId,
       @RequestBody(required = false) TriggerAnalysisRequest request) {
@@ -70,7 +70,7 @@ public class AnalysisJobController {
     @ApiResponse(responseCode = "503", description = "AI service unreachable"),
   })
   @GetMapping("/models")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD')")
   public ResponseEntity<AiPlanDto> availableModels(@PathVariable UUID studyId) {
     return ResponseEntity.ok(aiModelService.planForStudy(studyId));
   }
@@ -83,7 +83,7 @@ public class AnalysisJobController {
     @ApiResponse(responseCode = "404", description = "No analysis job found for this study"),
   })
   @GetMapping("/latest")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'CLINICIAN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'CLINICIAN')")
   public ResponseEntity<AnalysisJobDto> getLatestJob(@PathVariable UUID studyId) {
     access.requireStudy(studyId);
     return ResponseEntity.ok(service.getLatestJob(studyId));
@@ -99,7 +99,7 @@ public class AnalysisJobController {
     @ApiResponse(responseCode = "404", description = "Analysis job not found"),
   })
   @GetMapping("/{jobId}/regions")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'CLINICIAN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'CLINICIAN')")
   public ResponseEntity<List<SuggestedRegionDto>> getRegions(
       @PathVariable UUID studyId,
       @PathVariable UUID jobId) {

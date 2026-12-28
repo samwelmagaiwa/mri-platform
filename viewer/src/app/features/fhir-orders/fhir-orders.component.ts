@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -14,6 +14,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { FhirOrder } from '../../core/models/study.model';
 import { FhirOrderService } from '../../core/services/study.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { hasAccess } from '../../core/auth/feature-access';
 
 @Component({
   selector: 'app-fhir-orders',
@@ -30,6 +32,10 @@ import { FhirOrderService } from '../../core/services/study.service';
 export class FhirOrdersComponent implements OnInit {
   private readonly svc = inject(FhirOrderService);
   private readonly snack = inject(MatSnackBar);
+  private readonly auth = inject(AuthService);
+
+  /** Matching an order to a study (API: FhirOrderController). */
+  readonly canMatch = computed(() => hasAccess(this.auth.currentUser()?.roles, 'fhir_order_management'));
 
   readonly orders = signal<FhirOrder[]>([]);
   readonly loading = signal(false);

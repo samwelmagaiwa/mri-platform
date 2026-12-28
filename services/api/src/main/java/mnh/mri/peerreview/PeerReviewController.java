@@ -42,7 +42,7 @@ public class PeerReviewController {
   @Operation(summary = "List peer reviews assigned to me")
   @ApiResponse(responseCode = "200", description = "My pending reviews")
   @GetMapping("/my")
-  @PreAuthorize("hasAnyRole('RADIOLOGIST', 'ADMIN')")
+  @PreAuthorize("hasAnyRole('RADIOLOGIST', 'RADIOLOGY_HOD', 'ADMIN')")
   public List<PeerReviewDto> listMine(@AuthenticationPrincipal UUID userId) {
     return service.listMyPending(userId);
   }
@@ -82,7 +82,7 @@ public class PeerReviewController {
     @ApiResponse(responseCode = "409", description = "Review already completed"),
   })
   @PatchMapping("/{reviewId}/complete")
-  @PreAuthorize("hasAnyRole('RADIOLOGIST', 'ADMIN')")
+  @PreAuthorize("hasAnyRole('RADIOLOGIST', 'RADIOLOGY_HOD', 'ADMIN')")
   public PeerReviewDto complete(
       @PathVariable UUID reviewId,
       @Valid @RequestBody CompletePeerReviewRequest req,

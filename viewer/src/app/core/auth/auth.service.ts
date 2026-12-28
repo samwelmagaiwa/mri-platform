@@ -4,6 +4,7 @@ import { Observable, tap, catchError, throwError, finalize, shareReplay } from '
 import { Router } from '@angular/router';
 import { TokenService } from './token.service';
 import { safeReturnUrl } from './return-url';
+import { hasAccess } from './feature-access';
 
 export interface LoginRequest {
   login: string;
@@ -41,23 +42,14 @@ export class AuthService {
     return roles.includes('ROLE_ADMIN') || roles.includes('ADMIN');
   });
 
-  /** May accept or reject AI findings (API: RegionReviewController). */
-  readonly canReviewAi = computed(() => {
-    const roles = this.currentUser()?.roles ?? [];
-    return ['ADMIN', 'RADIOLOGIST'].some(r => roles.includes(r) || roles.includes('ROLE_' + r));
-  });
+  /** May run AI and accept or reject its findings (API: AnalysisJobController, RegionReviewController). */
+  readonly canReviewAi = computed(() => hasAccess(this.currentUser()?.roles, 'ai_review'));
 
   /** May download a study's identifiable DICOM images (API: StudyDownloadController). */
-  readonly canDownloadDicom = computed(() => {
-    const roles = this.currentUser()?.roles ?? [];
-    return ['ADMIN', 'RADIOLOGIST', 'TECHNICIAN'].some(r => roles.includes(r) || roles.includes('ROLE_' + r));
-  });
+  readonly canDownloadDicom = computed(() => hasAccess(this.currentUser()?.roles, 'study_export'));
 
-  /** May open studies in 3D Slicer (see DicomWebTokenService.ALLOWED_ROLES in the API). */
-  readonly canUseSlicer = computed(() => {
-    const roles = this.currentUser()?.roles ?? [];
-    return ['ADMIN', 'RADIOLOGIST'].some(r => roles.includes(r) || roles.includes('ROLE_' + r));
-  });
+  /** May open studies in 3D Slicer (API: DicomWebTokenController and DicomWebTokenService). */
+  readonly canUseSlicer = computed(() => hasAccess(this.currentUser()?.roles, 'slicer_access'));
 
   constructor(
     private http: HttpClient,

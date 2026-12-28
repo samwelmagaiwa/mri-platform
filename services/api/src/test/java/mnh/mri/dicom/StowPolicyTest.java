@@ -26,6 +26,7 @@ class StowPolicyTest {
   void cliniciansAndAnonymousCannotWrite() {
     assertThat(StowPolicy.mayWrite(List.of(new SimpleGrantedAuthority("ROLE_RADIOLOGIST")))).isTrue();
     assertThat(StowPolicy.mayWrite(List.of(new SimpleGrantedAuthority("ROLE_TECHNICIAN")))).isTrue();
+    assertThat(StowPolicy.mayWrite(List.of(new SimpleGrantedAuthority("ROLE_RADIOLOGY_HOD")))).isTrue();
     assertThat(StowPolicy.mayWrite(List.of(new SimpleGrantedAuthority("ROLE_ADMIN")))).isTrue();
     assertThat(StowPolicy.mayWrite(List.of(new SimpleGrantedAuthority("ROLE_CLINICIAN")))).isFalse();
     assertThat(StowPolicy.mayWrite(List.of())).isFalse();

@@ -48,7 +48,7 @@ public class CriticalResultController {
   })
   @SecurityRequirement(name = "bearerAuth")
   @PostMapping("/api/v1/studies/{studyId}/critical-results")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD')")
   public ResponseEntity<FlagResult> flag(@PathVariable UUID studyId, @Valid @RequestBody FlagRequest req) {
     return ResponseEntity.status(HttpStatus.CREATED).body(service.flag(studyId, req, currentUserId()));
   }
@@ -57,7 +57,7 @@ public class CriticalResultController {
   @ApiResponses({ @ApiResponse(responseCode = "200", description = "Results, newest first") })
   @SecurityRequirement(name = "bearerAuth")
   @GetMapping("/api/v1/studies/{studyId}/critical-results")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN', 'CLINICIAN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'TECHNICIAN', 'CLINICIAN')")
   public List<CriticalResultDto> forStudy(@PathVariable UUID studyId) {
     access.requireStudy(studyId);
     return service.forStudy(studyId);
@@ -68,7 +68,7 @@ public class CriticalResultController {
   @ApiResponses({ @ApiResponse(responseCode = "200", description = "Results (open ones by due time)") })
   @SecurityRequirement(name = "bearerAuth")
   @GetMapping("/api/v1/critical-results")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD')")
   public List<CriticalResultDto> list(@Parameter(description = "OPEN, ACKNOWLEDGED or CANCELLED")
       @RequestParam(required = false) CriticalStatus status) {
     return service.list(status);
@@ -78,7 +78,7 @@ public class CriticalResultController {
   @ApiResponses({ @ApiResponse(responseCode = "200", description = "Counts") })
   @SecurityRequirement(name = "bearerAuth")
   @GetMapping("/api/v1/critical-results/summary")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD')")
   public Summary summary() {
     return service.summary();
   }
@@ -90,7 +90,7 @@ public class CriticalResultController {
   })
   @SecurityRequirement(name = "bearerAuth")
   @GetMapping("/api/v1/critical-results/{id}")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD')")
   public CriticalResultDto detail(@PathVariable UUID id) {
     return service.detail(id);
   }
@@ -104,7 +104,7 @@ public class CriticalResultController {
   })
   @SecurityRequirement(name = "bearerAuth")
   @PostMapping("/api/v1/critical-results/{id}/verbal-acknowledgement")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD')")
   public CriticalResultDto verbal(@PathVariable UUID id, @Valid @RequestBody VerbalAckRequest req) {
     return service.documentVerbal(id, req, currentUserId());
   }
@@ -116,7 +116,7 @@ public class CriticalResultController {
   })
   @SecurityRequirement(name = "bearerAuth")
   @PostMapping("/api/v1/critical-results/{id}/cancel")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD')")
   public CriticalResultDto cancel(@PathVariable UUID id, @Valid @RequestBody CancelRequest req) {
     return service.cancel(id, req.reason(), currentUserId());
   }

@@ -12,6 +12,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { AuthService } from '../../core/auth/auth.service';
+import { hasAccess } from '../../core/auth/feature-access';
 
 interface PeerReview {
   id: string;
@@ -146,14 +147,14 @@ export class PeerReviewComponent implements OnInit {
   readonly reviews = signal<PeerReview[]>([]);
   readonly loading = signal(true);
 
-  private readonly isAdmin = this.auth.isAdmin;
-
   ngOnInit(): void {
     this.load();
   }
 
   private load(): void {
-    const url = this.isAdmin() ? '/api/v1/peer-reviews/pending' : '/api/v1/peer-reviews/my';
+    // Those who oversee peer review see every pending one; other radiologists see their own.
+    const oversees = hasAccess(this.auth.currentUser()?.roles, 'peer_review_oversight');
+    const url = oversees ? '/api/v1/peer-reviews/pending' : '/api/v1/peer-reviews/my';
     this.http.get<PeerReview[]>(url).subscribe({
       next: data => { this.reviews.set(data); this.loading.set(false); },
       error: () => this.loading.set(false),

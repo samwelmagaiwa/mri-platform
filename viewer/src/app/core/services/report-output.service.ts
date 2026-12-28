@@ -5,9 +5,6 @@ import { Observable } from 'rxjs';
 import { StudyService } from './study.service';
 import { DownloadTicket } from '../models/study.model';
 
-/** Roles that may take identifiable DICOM images off the platform (API: StudyDownloadController). */
-export const DICOM_DOWNLOAD_ROLES = ['ADMIN', 'RADIOLOGIST', 'TECHNICIAN'];
-
 /**
  * Report PDF download / print and study DICOM download, shared by the worklist,
  * report editor and study details pages so they behave the same way.

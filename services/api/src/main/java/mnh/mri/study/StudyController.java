@@ -96,7 +96,7 @@ public class StudyController {
     @ApiResponse(responseCode = "404", description = "Study not found"),
   })
   @PatchMapping("/{id}/priority")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'TECHNICIAN')")
   public ResponseEntity<StudySummaryDto> setPriority(
       @PathVariable UUID id, @RequestParam StudyPriority priority) {
     return ResponseEntity.ok(studyService.setPriority(id, priority));

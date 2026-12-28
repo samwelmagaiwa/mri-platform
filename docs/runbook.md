@@ -304,9 +304,10 @@ A radiologist flags a finding (**Critical**, **Urgent** or **Unexpected**) from 
 **Monitoring dashboard (Grafana):** in the app, **Overview → Monitoring**, on the platform's own
 address (`/monitoring`, which embeds `/grafana/`).
 
-- **Access:** administrators only. nginx asks the API (`/api/v1/internal/monitoring-access`,
-  not reachable from browsers) on every request. Only an active, unlocked platform admin gets
-  through, and Grafana then signs them in automatically (auth proxy, **Viewer** role).
+- **Access:** administrators and the Radiology HOD. nginx asks the API
+  (`/api/v1/internal/monitoring-access`, not reachable from browsers) on every request. Only an
+  active, unlocked account with one of those roles gets through, and Grafana then signs them in
+  automatically (auth proxy, **Viewer** role).
   There is no second password. Signing out of the platform also closes Grafana.
 - **No published port:** Grafana has none, so the sign-in header can only come from nginx.
 - **Statistics:** **Overview → Statistics** is the platform's own activity dashboard.
@@ -316,11 +317,11 @@ address (`/monitoring`, which embeds `/grafana/`).
   docker exec -it mri_grafana grafana cli admin reset-admin-password '<new password>'
   ```
 - **Dashboard changes:** edit `infra/monitoring/grafana/dashboards/*.json`, which is provisioned
-  at start-up. Admins see the dashboards read-only.
+  at start-up. Everyone signed in this way sees the dashboards read-only.
 
 | Tool | Address | Notes |
 |---|---|---|
-| Grafana | app → Monitoring (`/grafana/`) | admins only, automatic sign-in; dashboard "MRI Platform — Operations" |
+| Grafana | app → Monitoring (`/grafana/`) | admins and Radiology HOD, automatic sign-in; dashboard "MRI Platform — Operations" |
 | Prometheus | http://localhost:9090 (server only) | scrapes the API every 15 s; alert rules in `infra/monitoring/prometheus/alerts.yml` |
 | Alertmanager | http://localhost:9093 (server only) | emails `ALERT_EMAIL_TO` when it and `MAIL_HOST` are set |
 

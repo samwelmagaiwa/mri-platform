@@ -52,7 +52,7 @@ public class StudyDownloadController {
       @ApiResponse(responseCode = "409", description = "Study is deleted or not yet in the PACS"),
   })
   @PostMapping("/download-ticket")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'TECHNICIAN')")
   public DownloadTicketDto downloadTicket(
       @PathVariable UUID studyId,
       @Parameter(description = "ARCHIVE (default) or DICOMDIR")

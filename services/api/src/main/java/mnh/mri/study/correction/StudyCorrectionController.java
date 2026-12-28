@@ -80,7 +80,7 @@ public class StudyCorrectionController {
       description = "Every correction, merge and split involving this study, newest first, with values before and after.")
   @ApiResponses({ @ApiResponse(responseCode = "200", description = "History") })
   @GetMapping
-  @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN', 'RADIOLOGIST')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN', 'RADIOLOGIST', 'RADIOLOGY_HOD')")
   public List<CorrectionDto> history(@PathVariable UUID studyId) {
     return service.history(studyId);
   }

@@ -55,10 +55,10 @@ public class DicomNodeController {
           + "technicians can choose one without seeing its network details.")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "Retrieve sources"),
-      @ApiResponse(responseCode = "403", description = "Admin, radiologist or technician only"),
+      @ApiResponse(responseCode = "403", description = "Admin, radiologist, Radiology HOD or technician only"),
   })
   @GetMapping("/sources")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'TECHNICIAN')")
   public List<RetrieveSourceDto> sources() {
     return service.listRetrieveSources();
   }
@@ -68,10 +68,10 @@ public class DicomNodeController {
           + "can choose a C-STORE destination without seeing its network details or permissions.")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "Send destinations"),
-      @ApiResponse(responseCode = "403", description = "Admin, radiologist or technician only"),
+      @ApiResponse(responseCode = "403", description = "Admin, radiologist, Radiology HOD or technician only"),
   })
   @GetMapping("/destinations")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'TECHNICIAN')")
   public List<SendDestinationDto> destinations() {
     return service.listSendDestinations();
   }
@@ -152,7 +152,7 @@ public class DicomNodeController {
       @ApiResponse(responseCode = "502", description = "The remote PACS refused or did not answer"),
   })
   @PostMapping("/{name}/query")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'TECHNICIAN')")
   public List<RemoteStudyDto> query(@PathVariable String name, @Valid @RequestBody RemoteStudyQuery query) {
     return service.queryRemote(name, query, currentUserId());
   }
@@ -168,7 +168,7 @@ public class DicomNodeController {
       @ApiResponse(responseCode = "502", description = "The retrieval could not start"),
   })
   @PostMapping("/{name}/retrieve")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'TECHNICIAN')")
   public RetrieveJobDto retrieve(@PathVariable String name, @Valid @RequestBody RetrieveRequest req) {
     return service.retrieve(name, req.studyInstanceUid(), currentUserId());
   }
@@ -179,7 +179,7 @@ public class DicomNodeController {
       @ApiResponse(responseCode = "404", description = "Job not found"),
   })
   @GetMapping("/jobs/{jobId}")
-  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'RADIOLOGY_HOD', 'TECHNICIAN')")
   public RetrieveJobDto job(@PathVariable String jobId) {
     return service.jobStatus(jobId);
   }

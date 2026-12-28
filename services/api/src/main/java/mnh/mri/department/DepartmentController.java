@@ -32,9 +32,9 @@ public class DepartmentController {
     return ResponseEntity.ok(repo.findAllByOrderByNameAsc());
   }
 
-  @Operation(summary = "Create department (admin only)")
+  @Operation(summary = "Create department (ADMIN or RADIOLOGY_HOD)")
   @PostMapping
-  @PreAuthorize("hasRole('ADMIN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGY_HOD')")
   public ResponseEntity<Department> create(@Valid @RequestBody DeptRequest req) {
     Department d = new Department();
     d.setName(req.name());
@@ -42,9 +42,9 @@ public class DepartmentController {
     return ResponseEntity.status(HttpStatus.CREATED).body(repo.save(d));
   }
 
-  @Operation(summary = "Delete department (admin only)")
+  @Operation(summary = "Delete department (ADMIN or RADIOLOGY_HOD)")
   @DeleteMapping("/{id}")
-  @PreAuthorize("hasRole('ADMIN')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGY_HOD')")
   public ResponseEntity<Void> delete(@PathVariable UUID id) {
     if (!repo.existsById(id)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Department not found");
     repo.deleteById(id);

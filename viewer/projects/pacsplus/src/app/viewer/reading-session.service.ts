@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { data as dcm } from '@dcmjs-org/dcmjs';
+import { rolesFor } from '@mri/core/auth/feature-access';
 import { PpAuthService } from '../core/auth/pp-auth.service';
 import { MessageService } from '../ui/messages.service';
 import { I18nError, I18nService } from '../core/i18n/i18n.service';
@@ -10,8 +11,8 @@ import {
 import { ReadingStore } from './reading-store.service';
 import { ViewerEngine } from './viewer-engine';
 
-/** Roles the API lets write DICOM (STOW-RS); keep in step with DicomWebProxyController. */
-export const WRITE_ROLES = ['ADMIN', 'RADIOLOGIST', 'TECHNICIAN'];
+/** Roles the API lets write DICOM (STOW-RS, see StowPolicy). */
+export const WRITE_ROLES = rolesFor('dicom_annotate');
 
 interface Saved { annotations: string; keys: string }
 /** What an exam that was never saved has stored: nothing. */
