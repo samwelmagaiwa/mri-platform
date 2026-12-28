@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Angular frontend for MRI Image Review and Analysis Platform",
   "private": true,
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
+  },
   "scripts": {
     "ng": "ng",
     "start": "ng serve --ssl false --port 4200",
@@ -24,8 +27,8 @@
     "@angular/forms": "^22.3.4",
     "@angular/material": "^22.3.5",
     "@angular/platform-browser": "^22.3.4",
-    "@angular/platform-browser-dynamic": "^22.3.4",
     "@angular/router": "^22.3.4",
+    "@babel/runtime": "^7.29.20",
     "@cornerstonejs/adapters": "5.29.8",
     "@cornerstonejs/core": "^5.29.8",
     "@cornerstonejs/dicom-image-loader": "^5.29.8",
@@ -33,20 +36,21 @@
     "@cornerstonejs/tools": "^5.29.8",
     "@dcmjs-org/dcmjs": "1.1.1",
     "dicom-parser": "^1.8.21",
+    "events": "^3.3.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.6.0",
     "url": "^0.11.4",
     "zone.js": "~0.15.1"
   },
   "devDependencies": {
-    "@angular-devkit/build-angular": "^22.3.2",
+    "@angular/build": "^22.3.2",
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.4",
     "@playwright/test": "^1.43.0",
     "@types/jasmine": "~5.1.0",
     "@typescript-eslint/eslint-plugin": "^8.77.0",
     "@typescript-eslint/parser": "^8.77.0",
-    "esbuild": "0.23.0",
+    "esbuild": "0.28.2",
     "eslint": "^8.57.0",
     "istanbul-lib-instrument": "^6.0.3",
     "jasmine-core": "~5.1.0",

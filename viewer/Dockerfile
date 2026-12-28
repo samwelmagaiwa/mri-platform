@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1
 # ── Stage 1: Build Angular app ────────────────────────────────────────────────
-FROM node:22-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 
-# lmdb (transitive dep via @angular-devkit) may need native compilation on musl
+# lmdb (transitive dep via @angular/build) may need native compilation on musl
 RUN apk add --no-cache python3 make g++
 
 # Registry to download from. The lock file's checksums are verified whatever the source, so a
