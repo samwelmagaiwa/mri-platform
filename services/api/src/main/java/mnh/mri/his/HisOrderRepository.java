@@ -1,6 +1,7 @@
 package mnh.mri.his;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,6 +12,8 @@ import org.springframework.stereotype.Repository;
 public interface HisOrderRepository extends JpaRepository<HisOrder, UUID> {
 
     Optional<HisOrder> findByExternalOrderId(String externalOrderId);
+
+    List<HisOrder> findByStatusAndExternalOrderIdIn(HisOrderStatus status, Collection<String> externalOrderIds);
 
     List<HisOrder> findByPatientIdAndScheduledDate(String patientId, LocalDate date);
 

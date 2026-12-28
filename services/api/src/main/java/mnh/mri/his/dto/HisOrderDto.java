@@ -8,5 +8,6 @@ public record HisOrderDto(
     String patientName,
     String orderedModality,
     LocalDate scheduledDate,
-    String accessionNumber
+    String accessionNumber,
+    boolean cancelled
 ) {}

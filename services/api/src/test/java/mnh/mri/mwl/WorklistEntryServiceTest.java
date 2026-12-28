@@ -35,13 +35,15 @@ class WorklistEntryServiceTest {
 
   private WorklistEntryRepository repo;
   private AuditService audit;
+  private HisOrderRepository hisOrders;
   private WorklistEntryService service;
 
   @BeforeEach
   void setUp() {
     repo = mock(WorklistEntryRepository.class);
     audit = mock(AuditService.class);
-    service = new WorklistEntryService(repo, mock(HisOrderRepository.class),
+    hisOrders = mock(HisOrderRepository.class);
+    service = new WorklistEntryService(repo, hisOrders,
         mock(FhirOrderRepository.class), audit, mock(ApplicationEventPublisher.class),
         "Africa/Dar_es_Salaam", "08:00", "stub", mnh.mri.settings.SystemSettings.defaults());
     when(repo.save(any())).thenAnswer(inv -> {
@@ -237,6 +239,18 @@ class WorklistEntryServiceTest {
     allowReinstate(original);
 
     assertConflict(() -> service.reinstate(original.getId(), UUID.randomUUID()), "Manual bookings");
+    verify(repo, never()).saveAndFlush(any());
+  }
+
+  @Test
+  void anExamWhoseOrderIsCancelledInHisCannotBeReinstated() {
+    WorklistEntry original = cancelledHisEntry(Instant.now());
+    allowReinstate(original);
+    HisOrder order = new HisOrder();
+    order.setStatus(mnh.mri.his.HisOrderStatus.CANCELLED);
+    when(hisOrders.findByExternalOrderId("HIS-42")).thenReturn(Optional.of(order));
+
+    assertConflict(() -> service.reinstate(original.getId(), UUID.randomUUID()), "cancelled in HIS");
     verify(repo, never()).saveAndFlush(any());
   }
 

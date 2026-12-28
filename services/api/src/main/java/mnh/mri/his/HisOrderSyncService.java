@@ -2,41 +2,64 @@ package mnh.mri.his;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import mnh.mri.his.dto.HisOrderDto;
 import mnh.mri.his.source.HisOrderSource;
+import mnh.mri.settings.SettingKey;
+import mnh.mri.settings.SystemSettings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class HisOrderSyncService {
 
     private static final Logger log = LoggerFactory.getLogger(HisOrderSyncService.class);
 
+    /** Unanswered days after which a run stops asking: the HIS is down, and scheduled jobs share one thread. */
+    private static final int MAX_UNANSWERED_DAYS = 2;
+
     private final HisOrderSource source;
     private final HisOrderRepository repository;
+    private final SystemSettings settings;
+    private final ZoneId zone;
 
-    private volatile Instant lastSync = Instant.EPOCH;
-
-    public HisOrderSyncService(HisOrderSource source, HisOrderRepository repository) {
+    public HisOrderSyncService(HisOrderSource source, HisOrderRepository repository, SystemSettings settings,
+            @Value("${mwl.time-zone:Africa/Dar_es_Salaam}") String timeZone) {
         this.source = source;
         this.repository = repository;
+        this.settings = settings;
+        this.zone = ZoneId.of(timeZone);
     }
 
-    @Transactional
+    /**
+     * Reads today's orders, then the earlier days whose exams may still be waiting on the scanners, so that a
+     * cancellation made after the order's day is seen too. Deliberately not one transaction: the HIS calls must
+     * not hold a database connection, and one bad order must not roll back the others.
+     */
     public void sync() {
-        Instant since = lastSync;
-        List<HisOrderDto> orders = source.fetchNewOrders(since);
+        LocalDate today = LocalDate.now(zone);
+        // An exam can wait this long after the day of its order; the extra day covers its start time
+        LocalDate oldest = today.minusDays(settings.duration(SettingKey.MWL_EXPIRE_AFTER_HOURS).toDays() + 1);
         int upserted = 0;
-        for (HisOrderDto dto : orders) {
-            upsertOrder(dto);
-            upserted++;
+        int unanswered = 0;
+        for (LocalDate day = today; !day.isBefore(oldest) && unanswered < MAX_UNANSWERED_DAYS; day = day.minusDays(1)) {
+            List<HisOrderDto> orders;
+            try {
+                orders = source.ordersFor(day);
+            } catch (RuntimeException e) {
+                unanswered++;
+                log.warn("HIS sync: no answer for {}: {}", day, e.getMessage());
+                continue;
+            }
+            orders.forEach(this::upsertOrder);
+            upserted += orders.size();
         }
-        lastSync = Instant.now();
         if (upserted > 0) {
-            log.info("HIS sync: upserted {} orders (since={})", upserted, since);
+            log.info("HIS sync: upserted {} orders", upserted);
         }
     }
 
@@ -52,11 +75,21 @@ public class HisOrderSyncService {
         order.setScheduledDate(dto.scheduledDate());
         order.setSyncedAt(Instant.now());
 
-        if (order.getId() == null) {
-            order.setStatus(HisOrderStatus.SCHEDULED);
+        if (dto.cancelled()) {
+            // Once the images are in, a late cancellation changes nothing
+            if (order.getStatus() != HisOrderStatus.COMPLETED) {
+                order.setStatus(HisOrderStatus.CANCELLED);
+            }
+        } else if (order.getStatus() == HisOrderStatus.CANCELLED) {
+            order.setStatus(HisOrderStatus.SCHEDULED); // the HIS brought it back
         }
 
-        repository.save(order);
+        try {
+            repository.save(order);
+        } catch (DataIntegrityViolationException e) {
+            // The database's message can quote the row, patient name included: log the order number only
+            log.warn("HIS order {} not stored: a required value is missing or too long", dto.externalOrderId());
+        }
     }
 
     /**

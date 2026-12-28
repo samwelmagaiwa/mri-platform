@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+- Orders cancelled in the Jeeva HIS are no longer sent to the scanners, and one already there is withdrawn.
+
 ### Removed
 - Manual booking on the scanner worklist (the "Book exam" button and `POST /api/v1/scanner-worklist`).
   Exams now come from HIS and FHIR orders only; former manual bookings cannot be reinstated.

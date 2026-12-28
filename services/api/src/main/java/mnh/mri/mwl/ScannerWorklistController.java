@@ -73,8 +73,8 @@ public class ScannerWorklistController {
   @ApiResponses({
     @ApiResponse(responseCode = "201", description = "Reinstated: the new entry"),
     @ApiResponse(responseCode = "404", description = "Entry not found"),
-    @ApiResponse(responseCode = "409", description = "Not cancelled, a former manual booking, already "
-        + "reinstated, or its accession or order is live on another entry"),
+    @ApiResponse(responseCode = "409", description = "Not cancelled, a former manual booking, its order is "
+        + "cancelled in HIS, already reinstated, or its accession or order is live on another entry"),
   })
   @PostMapping("/{id}/reinstate")
   @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN')")

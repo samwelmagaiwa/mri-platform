@@ -124,8 +124,8 @@ public class WorklistEntryService {
    * a scanner. It keeps the original time if that is still ahead, otherwise it is due now.
    *
    * <p>Refused (409) if the entry is not cancelled, is a manual booking from before orders became
-   * the only source, was already reinstated, or its accession or order is meanwhile live on
-   * another entry.
+   * the only source, its order is cancelled in HIS, it was already reinstated, or its accession
+   * or order is meanwhile live on another entry.
    */
   @Transactional
   public WorklistEntryDto reinstate(UUID id, UUID userId) {
@@ -138,6 +138,10 @@ public class WorklistEntryService {
     if (original.getSource() == WorklistSource.MANUAL) {
       throw new ResponseStatusException(HttpStatus.CONFLICT,
           "Manual bookings are no longer accepted; place the order in HIS");
+    }
+    if (original.getSource() == WorklistSource.HIS && hisOrders.findByExternalOrderId(original.getSourceOrderId())
+        .filter(o -> o.getStatus() == HisOrderStatus.CANCELLED).isPresent()) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "This order is cancelled in HIS");
     }
     if (repo.findByReinstatedFromId(id).isPresent()) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "This entry has already been reinstated");

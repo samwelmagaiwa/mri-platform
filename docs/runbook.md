@@ -181,6 +181,10 @@ HIS orders (`HIS_SOURCE=jeeva` in `.env`) and FHIR orders are published to Ortha
 The scanner then fetches the patient instead of having it typed in. There is no manual booking:
 if `HIS_SOURCE` is left at `noop`, no Jeeva order reaches the scanners.
 
+An order Jeeva marks cancelled (`orderStatus` C on all its exams) is withdrawn from the scanners within
+about two minutes. For this the sync also re-reads the days an exam can still be waiting from. If Jeeva
+brings the order back, press **Reinstate** on the cancelled exam.
+
 - Each entry gets an accession `MNH<yyMMdd><seq>` and a Study Instance UID.
 - The sync job runs every 30 s (`MWL_SYNC_INTERVAL_MS`):
   - publishes entries due within 7 days;
