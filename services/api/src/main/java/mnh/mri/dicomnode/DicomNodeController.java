@@ -173,6 +173,26 @@ public class DicomNodeController {
     return service.retrieve(name, req.studyInstanceUid(), currentUserId());
   }
 
+  public record ReceivedRequest(@NotBlank String studyInstanceUid) {}
+
+  public record ReceivedStudyDto(UUID studyId) {}
+
+  @Operation(summary = "File a study that arrived from a remote PACS",
+      description = "Called once a retrieval job has succeeded, so that the study can be opened at once. Returns the "
+          + "platform's identifier for it. Safe to repeat. Audited.")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "The study is on the worklist"),
+      @ApiResponse(responseCode = "400", description = "Invalid UID"),
+      @ApiResponse(responseCode = "404", description = "The study has not arrived"),
+      @ApiResponse(responseCode = "409", description = "The study was deleted from the platform"),
+      @ApiResponse(responseCode = "502", description = "The image store did not answer"),
+  })
+  @PostMapping("/received")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN')")
+  public ReceivedStudyDto received(@Valid @RequestBody ReceivedRequest req) {
+    return new ReceivedStudyDto(service.registerReceived(req.studyInstanceUid(), currentUserId()));
+  }
+
   @Operation(summary = "Progress of a retrieval job")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "Job state (Pending, Running, Success, Failure…)"),

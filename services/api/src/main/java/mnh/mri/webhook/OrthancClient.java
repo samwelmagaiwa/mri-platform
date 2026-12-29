@@ -383,7 +383,8 @@ public class OrthancClient {
     HttpHeaders headers = new HttpHeaders();
     headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
     Map<String, Object> body = Map.of("Level", "Study", "Query", query);
-    Map<String, Object> created = restTemplate.postForObject(
+    // A search over weeks of a busy archive can outlast the ordinary response timeout.
+    Map<String, Object> created = heavyRestTemplate.postForObject(
         orthancBaseUrl + "/modalities/" + modalityName + "/query", new HttpEntity<>(body, headers), Map.class);
     if (created == null || created.get("ID") == null) {
       throw new RestClientException("Orthanc did not return a query id");
@@ -400,6 +401,16 @@ public class OrthancClient {
         log.debug("Could not delete Orthanc query {}: {}", queryId, e.getMessage());
       }
     }
+  }
+
+  /** Orthanc's identifier of the study with this StudyInstanceUID, when it holds it. */
+  public java.util.Optional<String> findStudyId(String studyInstanceUid) {
+    HttpHeaders headers = new HttpHeaders();
+    headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+    Map<String, Object> body = Map.of("Level", "Study", "Query", Map.of("StudyInstanceUID", studyInstanceUid));
+    String[] ids = restTemplate.postForObject(
+        orthancBaseUrl + "/tools/find", new HttpEntity<>(body, headers), String[].class);
+    return ids == null || ids.length == 0 ? java.util.Optional.empty() : java.util.Optional.of(ids[0]);
   }
 
   /**

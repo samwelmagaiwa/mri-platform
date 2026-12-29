@@ -6,7 +6,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import mnh.mri.audit.AuditService;
 import mnh.mri.dicomnode.dto.DicomNodeDto;
 import mnh.mri.dicomnode.dto.EchoResultDto;
@@ -16,6 +20,8 @@ import mnh.mri.dicomnode.dto.RetrieveJobDto;
 import mnh.mri.dicomnode.dto.RetrieveSourceDto;
 import mnh.mri.dicomnode.dto.SaveDicomNodeRequest;
 import mnh.mri.dicomnode.dto.SendDestinationDto;
+import mnh.mri.study.StudyIngestionService;
+import mnh.mri.study.entity.Study;
 import mnh.mri.study.repository.StudyRepository;
 import mnh.mri.webhook.OrthancClient;
 import org.slf4j.Logger;
@@ -40,13 +46,15 @@ public class DicomNodeService {
   private final DicomNodeMetadataRepository metadataRepo;
   private final StudyRepository studyRepo;
   private final AuditService audit;
+  private final StudyIngestionService ingestion;
 
   public DicomNodeService(OrthancClient orthanc, DicomNodeMetadataRepository metadataRepo,
-      StudyRepository studyRepo, AuditService audit) {
+      StudyRepository studyRepo, AuditService audit, StudyIngestionService ingestion) {
     this.orthanc = orthanc;
     this.metadataRepo = metadataRepo;
     this.studyRepo = studyRepo;
     this.audit = audit;
+    this.ingestion = ingestion;
   }
 
   public List<DicomNodeDto> listAll() {
@@ -166,8 +174,11 @@ public class DicomNodeService {
     query.put("AccessionNumber", nz(q.accessionNumber()));
     query.put("StudyDate", nz(q.studyDate()));
     query.put("ModalitiesInStudy", nz(q.modality()));
-    query.put("StudyInstanceUID", "");
-    query.put("StudyDescription", "");
+    // Empty values ask the remote node to return the attribute; one that cannot simply leaves it out.
+    for (String wanted : List.of("StudyInstanceUID", "StudyDescription", "StudyTime", "PatientSex", "PatientBirthDate",
+        "NumberOfStudyRelatedSeries", "NumberOfStudyRelatedInstances")) {
+      query.put(wanted, "");
+    }
 
     List<Map<String, Object>> answers;
     try {
@@ -180,13 +191,23 @@ public class DicomNodeService {
     }
     audit.log("DICOM_REMOTE_QUERY", "SUCCESS", userId, "dicom_node", name, null, null);
 
+    Set<String> uids = answers.stream().map(a -> str(a.get("StudyInstanceUID"))).filter(Objects::nonNull)
+        .collect(Collectors.toSet());
+    Map<String, StudyRepository.StudyRef> held = uids.isEmpty() ? Map.of()
+        : studyRepo.findByStudyInstanceUidInAndDeletedAtIsNull(uids).stream()
+            .collect(Collectors.toMap(StudyRepository.StudyRef::getStudyInstanceUid, Function.identity(),
+                (first, second) -> first));
+
     List<RemoteStudyDto> out = new ArrayList<>();
     for (Map<String, Object> a : answers) {
       String uid = str(a.get("StudyInstanceUID"));
+      StudyRepository.StudyRef ours = uid == null ? null : held.get(uid);
       out.add(new RemoteStudyDto(uid, str(a.get("PatientID")), str(a.get("PatientName")),
           str(a.get("StudyDate")), str(a.get("StudyDescription")), str(a.get("AccessionNumber")),
-          str(a.get("ModalitiesInStudy")),
-          uid != null && studyRepo.findFirstByStudyInstanceUidAndDeletedAtIsNull(uid).isPresent()));
+          str(a.get("ModalitiesInStudy")), ours != null, str(a.get("StudyTime")), str(a.get("PatientSex")),
+          str(a.get("PatientBirthDate")), number(a.get("NumberOfStudyRelatedSeries")),
+          number(a.get("NumberOfStudyRelatedInstances")), ours == null ? null : ours.getId(),
+          ours == null ? null : ours.getStatus(), ours == null ? null : ours.getPriority()));
     }
     return out;
   }
@@ -194,9 +215,7 @@ public class DicomNodeService {
   /** Asks the remote node to send a study to us (C-MOVE). The study arrives through normal ingestion. */
   public RetrieveJobDto retrieve(String name, String studyInstanceUid, UUID userId) {
     requireRemoteNode(name);
-    if (studyInstanceUid == null || !studyInstanceUid.matches("[0-9.]{1,64}")) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid StudyInstanceUID");
-    }
+    requireUid(studyInstanceUid);
     String jobId;
     try {
       jobId = orthanc.retrieveStudy(name, studyInstanceUid, orthanc.ownAet());
@@ -205,6 +224,31 @@ public class DicomNodeService {
     }
     audit.log("DICOM_REMOTE_RETRIEVE", "SUCCESS", userId, "dicom_node", name + ":" + studyInstanceUid, null, null);
     return jobStatus(jobId);
+  }
+
+  /**
+   * Files a study that has just arrived from a remote node and returns our identifier for it, so that it can be opened
+   * without waiting for the image store to call it stable. The stable-study notification later only refreshes it.
+   */
+  public UUID registerReceived(String studyInstanceUid, UUID userId) {
+    requireUid(studyInstanceUid);
+    String orthancId;
+    try {
+      orthancId = orthanc.findStudyId(studyInstanceUid).orElseThrow(() -> new ResponseStatusException(
+          HttpStatus.NOT_FOUND, "The study has not arrived from the remote server"));
+      ingestion.ingest(orthancId);
+    } catch (RestClientException e) {
+      log.warn("Could not file a retrieved study: {}", e.getMessage());
+      throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "The image store did not answer");
+    }
+    Study study = studyRepo.findByOrthancId(orthancId).orElseThrow(() -> new ResponseStatusException(
+        HttpStatus.BAD_GATEWAY, "The study arrived but could not be filed"));
+    if (study.getDeletedAt() != null) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT,
+          "This study was deleted from the platform, so it was not added again");
+    }
+    audit.log("DICOM_STUDY_RECEIVED", "SUCCESS", userId, "study", study.getId().toString(), null, null);
+    return study.getId();
   }
 
   public RetrieveJobDto jobStatus(String jobId) {
@@ -224,6 +268,18 @@ public class DicomNodeService {
   }
 
   // ── Helpers ──────────────────────────────────────────────────────────────
+
+  private static void requireUid(String studyInstanceUid) {
+    if (studyInstanceUid == null || !studyInstanceUid.matches("[0-9.]{1,64}")) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid StudyInstanceUID");
+    }
+  }
+
+  /** An IS value as a count; anything else counts as not told. */
+  private static Integer number(Object value) {
+    String text = value == null ? "" : value.toString().trim();
+    return text.matches("[0-9]{1,9}") ? Integer.valueOf(text) : null;
+  }
 
   private void requireRemoteNode(String name) {
     Map<String, Object> cfg = orthanc.getModality(name);

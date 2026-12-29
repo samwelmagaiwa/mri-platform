@@ -28,6 +28,20 @@ public interface StudyRepository
   /** Live (not soft-deleted) study with this StudyInstanceUID — used to close worklist entries. */
   Optional<Study> findFirstByStudyInstanceUidAndDeletedAtIsNull(String studyInstanceUid);
 
+  /** Which of these StudyInstanceUIDs we hold, and under which identifier: one query for a whole search result. */
+  List<StudyRef> findByStudyInstanceUidInAndDeletedAtIsNull(Collection<String> studyInstanceUids);
+
+  /** Just enough of a study to point at it and say where its report stands. */
+  interface StudyRef {
+    UUID getId();
+
+    String getStudyInstanceUid();
+
+    StudyStatus getStatus();
+
+    StudyPriority getPriority();
+  }
+
   /** Live study with this accession number (fallback match for worklist entries). */
   Optional<Study> findFirstByAccessionNumberAndDeletedAtIsNull(String accessionNumber);
 
