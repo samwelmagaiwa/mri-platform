@@ -1,4 +1,12 @@
-import { ORDER_CHUNK_DAYS, dayCount, dayStretches, orderQuery } from './order-range';
+import { ORDER_CHUNK_DAYS, dayCount, dayStretches, missingDays, orderQuery } from './order-range';
+
+describe('missingDays', () => {
+  it('names the days oldest first, and counts them beyond three', () => {
+    expect(missingDays(['2026-12-01'])).toBe('2026-12-01');
+    expect(missingDays(['2026-12-09', '2026-12-01'])).toBe('2026-12-01, 2026-12-09');
+    expect(missingDays(['2026-12-05', '2026-12-04', '2026-12-03', '2026-12-02', '2026-12-01'])).toBe('2026-12-01, 2026-12-02, 2026-12-03 (+2)');
+  });
+});
 
 describe('orderQuery', () => {
   const today = '2026-12-28';

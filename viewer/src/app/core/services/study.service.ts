@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
-  Department, DownloadTicket, FhirOrder, HisWorklistPage, ModalityCount,
+  Department, DownloadTicket, FhirOrder, HisReportAnswer, HisWorklistPage, ModalityCount,
   ResearchExportRequest, ReportPhrase, ReportTemplate, TemplateSection,
   ShareLink, StudyDetail, StudyPriority, StudySendJob, StudySummary, StudyWorklist
 } from '../models/study.model';
@@ -71,6 +71,14 @@ export class StudyService {
   getHisWorklistRange(from: string, to: string): Observable<HisWorklistPage> {
     const params = new HttpParams().set('from', from.replace(/-/g, '')).set('to', to.replace(/-/g, ''));
     return this.http.get<HisWorklistPage>('/api/v1/worklist/external', { params });
+  }
+
+  /** The HIS report of one ordered test (date as yyyy-MM-dd). */
+  getHisReport(orderNumber: string, testCode?: string, orderDate?: string | null): Observable<HisReportAnswer> {
+    let params = new HttpParams().set('orderNumber', orderNumber);
+    if (testCode) params = params.set('testCode', testCode);
+    if (orderDate) params = params.set('orderDate', orderDate.replace(/-/g, ''));
+    return this.http.get<HisReportAnswer>('/api/v1/worklist/external/report', { params });
   }
 
   restore(id: string): Observable<StudySummary> {

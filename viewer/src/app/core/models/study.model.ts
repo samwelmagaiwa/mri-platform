@@ -1,6 +1,6 @@
 // ── External HIS worklist (Jeeva API) ────────────────────────────────────────
 export type HisOrderStatus = 'P' | 'A' | 'R' | 'V' | 'C';
-export type HisOrderStatusLabel = 'PENDING' | 'ACCEPTED' | 'REPORTED' | 'VERIFIED' | 'CANCELLED';
+export type HisOrderStatusLabel = 'PENDING' | 'ACCEPTED' | 'REPORTED' | 'VERIFIED' | 'CANCELLED' | 'SAVED';
 
 export interface HisWorklistItem {
   orderNumber: string;
@@ -14,12 +14,14 @@ export interface HisWorklistItem {
   orderType: string;           // R=Radiology, L=Laboratory
   serviceName: string;
   modality: string;            // DICOM code: MR, CT, US, CR, MG, RF, XA, NM, PT, OT
-  orderStatus: HisOrderStatus;
+  orderStatus: HisOrderStatus | '';  // empty on a saved row
   orderStatusLabel: HisOrderStatusLabel;
   sequenceNumber: number;      // 1 = do first (lowest = highest priority)
   testCode: string;
   serviceCode: string;
   department: string;
+  /** From the copy the server kept earlier, for a day the HIS cannot return. Its HIS status is unknown. */
+  saved?: boolean;
 }
 
 export interface HisWorklistPage {
@@ -28,6 +30,22 @@ export interface HisWorklistPage {
   hisAvailable: boolean;
   /** Days of a date range the HIS did not answer for. Absent from a server that cannot list a range. */
   failedDays?: string[];
+}
+
+/** A report as the HIS holds it. */
+export interface HisReport {
+  findings: string | null;
+  impression: string | null;
+  reportedBy: string | null;
+  reportedAt: string | null;   // ISO date-time
+  verifiedBy: string | null;
+  verifiedAt: string | null;
+  verified: boolean;           // false: preliminary, not signed off
+}
+
+export interface HisReportAnswer {
+  state: 'AVAILABLE' | 'NOT_CONNECTED' | 'NOT_FOUND' | 'NOT_VERIFIED' | 'UNREACHABLE';
+  report: HisReport | null;    // present only when AVAILABLE
 }
 
 export type StudyStatus =
