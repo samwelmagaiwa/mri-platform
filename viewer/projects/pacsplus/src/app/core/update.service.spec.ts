@@ -4,6 +4,7 @@ import { MessageService } from '../ui/messages.service';
 import { DesktopBridge } from './desktop-bridge.service';
 import { UpdateService } from './update.service';
 import { EN } from './i18n/en';
+import { I18nService } from './i18n/i18n.service';
 import { SW } from './i18n/sw';
 
 class FakeBridge {
@@ -145,7 +146,8 @@ describe('UpdateService notice and empty server', () => {
     bridge.next = { status: 'current', current: '1.1.0', unpublished: true };
     await settle();
     await svc.checkNow();
-    expect(messages.alerts).toEqual([EN['upd.none'].replace('{version}', '1.1.0')]);
+    // In whatever language the app is in: another test may have left it switched.
+    expect(messages.alerts).toEqual([TestBed.inject(I18nService).t('upd.none', { version: '1.1.0' })]);
   });
 
   it('announces each phase of a newer version once', async () => {
