@@ -93,6 +93,14 @@ describe('emptyNote: HIS orders', () => {
     expect(note({ source: 'orders', error: 'The HIS could not be reached.' }).text).toBe('The HIS could not be reached.');
   });
 
+  it('says why no other server\'s studies could be listed, keeping the reason the list is empty', () => {
+    const none = note({ dates: month, imageServer: 'noneAdmin' });
+    expect(none.text).toContain('No exams');
+    expect(none.hint).toContain('Retrieve from another server');
+    expect(note({ dates: month, imageServer: 'none' }).hint).toContain('administrator');
+    expect(note({ imageServer: 'noCriterion' }).hint).toContain('Study Date');
+  });
+
   it('has Swahili wording', () => {
     const sw = emptyNote(state({ source: 'orders', dates: month }), (k, p) => translate('sw', k, p), 'sw');
     expect(sw.text).toContain('Hakuna maombi ya radiolojia');

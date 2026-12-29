@@ -2,7 +2,7 @@ import {
   ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, OnInit, computed, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NgTemplateOutlet } from '@angular/common';
+import { KeyValuePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
@@ -34,6 +34,11 @@ import { CdrTabComponent } from './cdr-tab.component';
 import { BackupTabComponent } from '../backup/backup-tab.component';
 import { PreferencesDialogComponent } from '../ui/preferences-dialog.component';
 import { RetrieveDialogComponent } from '../dicom-servers/retrieve-dialog.component';
+import { DicomServersApi } from '../dicom-servers/dicom-servers.api';
+import { RemoteExams, RetrieveFailed } from './remote-exams.service';
+import { RemotePlan, isAway, mergeRows, planRemote, remoteMatches } from './remote-exams';
+import { ageLabel } from '../core/dicom-json';
+import { apiError } from '../core/api-error';
 import { SortSpec, WorklistApi, WorklistQuery } from './worklist-api.service';
 import { DayStretch, dayCount, dayStretches, missingDays, orderQuery } from './order-range';
 import { byPatientName, hasHisReport } from './his-orders';
@@ -74,6 +79,8 @@ interface Filters {
 const MAX_FIT_ROWS = 2000;
 const PAGE_SIZE = 100;
 const ROW_HEIGHT = 20;
+/** The viewer opens at most this many exams together. */
+const MAX_OPEN = 4;
 const RECENT_KEY = 'pp.recent';
 const HISTORY_KEY = 'pp.filter-history';
 /** The filters that change which days of HIS orders are fetched; every other one only narrows what was fetched. */
@@ -83,10 +90,11 @@ const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSt
 
 @Component({
     selector: 'pp-worklist',
-    imports: [FormsModule, NgTemplateOutlet, ScrollingModule, DragDropModule, IconComponent, SplitterComponent, TitlebarComponent, CdrTabComponent, BackupTabComponent, TPipe],
+    imports: [FormsModule, KeyValuePipe, NgTemplateOutlet, ScrollingModule, DragDropModule, IconComponent, SplitterComponent, TitlebarComponent, CdrTabComponent, BackupTabComponent, TPipe],
     changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './worklist.component.html',
-    styleUrl: './worklist.component.scss'
+    styleUrl: './worklist.component.scss',
+    providers: [RemoteExams]
 })
 export class WorklistComponent implements OnInit {
   private readonly api = inject(WorklistApi);
@@ -106,6 +114,8 @@ export class WorklistComponent implements OnInit {
   readonly updates = inject(UpdateService);
   readonly dicomweb = inject(DicomWebService);
   private readonly prefsService = inject(PrefsService);
+  readonly remote = inject(RemoteExams);
+  private readonly serversApi = inject(DicomServersApi);
 
   /** The order of the movable sections, from the user's saved preference (sanitised: a damaged value cannot hide one). */
   readonly sectionOrder = computed<SectionId[]>(() => sanitizeSectionOrder(this.prefsService.prefs().worklistOrder));
@@ -133,10 +143,14 @@ export class WorklistComponent implements OnInit {
     modality: { label: 'wl.colModality', sort: 'modality', center: true, text: (r) => r.modality },
     description: { label: 'wl.colStudyDesc', sort: 'description', text: (r) => r.description },
     studyDate: { label: 'wl.colStudyDate', sort: 'receivedAt', center: true, text: (r) => displayDateTime(r.receivedAt) },
-    report: { label: 'wl.colReport', sort: 'status', center: true, text: (r) => this.stateLabel(reportState(r.status)), state: (r) => reportState(r.status) },
-    series: { label: 'wl.colSeries', sort: 'seriesCount', center: true, text: (r) => String(r.seriesCount) },
-    images: { label: 'wl.colImages', center: true, text: (r) => String(r.imageCount) },
-    priority: { label: 'wl.colPriority', sort: 'priority', center: true, text: (r) => r.priority },
+    report: {
+      label: 'wl.colReport', sort: 'status', center: true,
+      text: (r) => (isAway(r) ? this.whereabouts(r) : this.stateLabel(reportState(r.status))),
+      state: (r) => (isAway(r) ? 'Remote' : reportState(r.status)),
+    },
+    series: { label: 'wl.colSeries', sort: 'seriesCount', center: true, text: (r) => (r.remote && !r.seriesCount ? '' : String(r.seriesCount)) },
+    images: { label: 'wl.colImages', center: true, text: (r) => (r.remote && !r.imageCount ? '' : String(r.imageCount)) },
+    priority: { label: 'wl.colPriority', sort: 'priority', center: true, text: (r) => (isAway(r) ? '' : r.priority) },
   });
   readonly orderHeads: readonly ColumnHead<HisWorklistItem>[] = buildHeads<HisWorklistItem>('orders', {
     patientId: { label: 'wl.colPatientId', text: (o) => o.medicalRecordNumber },
@@ -182,7 +196,21 @@ export class WorklistComponent implements OnInit {
   readonly departments = signal<Department[]>([]);
   readonly templates = signal<ReportTemplate[]>([]);
 
-  readonly rows = signal<ExamRow[]>([]);
+  /** The platform's own exams, read page by page. */
+  readonly localRows = signal<ExamRow[]>([]);
+  /** Studies of the other servers that pass the filters; only the IMAGES tab lists them. */
+  private readonly remoteRows = computed(() => {
+    if (this.source() !== 'his' || !this.canRetrieve()) return [];
+    const filters = this.activeFilters();
+    return this.remote.rows().filter((r) => remoteMatches(r, filters));
+  });
+  readonly rows = computed(() => mergeRows(this.localRows(), this.remoteRows(), this.sorts()));
+  private readonly remotePlan = signal<RemotePlan['reason']>('');
+  /** The focused exam when the platform holds it. Printing, sending and editing have nothing to act on otherwise. */
+  readonly held = computed(() => {
+    const exam = this.focused();
+    return exam && !isAway(exam) ? exam : null;
+  });
   /** The HIS orders as fetched for the chosen dates; `orders` is what the other filters leave of them. */
   private readonly fetchedOrders = signal<HisWorklistItem[]>([]);
   readonly orders = computed(() => {
@@ -217,7 +245,8 @@ export class WorklistComponent implements OnInit {
     const f = this.focused();
     return f ? this.rows().findIndex((r) => r.id === f.id) : -1;
   });
-  readonly selection = computed(() => this.rows().filter((r) => this.selectedIds().has(r.id)));
+  /** The selected exams the platform holds: what the exam commands act on. */
+  readonly selection = computed(() => this.rows().filter((r) => this.selectedIds().has(r.id) && !isAway(r)));
 
   readonly history = signal<ExamRow[]>([]);
   readonly report = signal<Report | null>(null);
@@ -236,7 +265,7 @@ export class WorklistComponent implements OnInit {
   private readonly refilter = new Subject<void>();
   private readonly search$ = new Subject<void>();
 
-  readonly canEditReport = computed(() => this.auth.hasRole('ADMIN', 'RADIOLOGIST') && this.report()?.status !== 'SIGNED' && this.focused() !== null && !this.reportFailed());
+  readonly canEditReport = computed(() => this.auth.hasRole('ADMIN', 'RADIOLOGIST') && this.report()?.status !== 'SIGNED' && this.held() !== null && !this.reportFailed());
   readonly visibleTemplates = computed(() => {
     const cat = this.tplCategory();
     const kw = this.tplKeyword().trim().toLowerCase();
@@ -248,7 +277,7 @@ export class WorklistComponent implements OnInit {
   readonly statusText = computed(() => {
     const f = this.focused();
     const idx = this.focusedIndex();
-    const exam = this.source() === 'orders' ? this.orders().length : this.total();
+    const exam = this.source() === 'orders' ? this.orders().length : this.total() + this.rows().length - this.localRows().length;
     return this.i18n.t('wl.status', {
       exam: idx >= 0 ? idx + 1 : 0, total: exam, series: f ? 1 : 0, seriesCount: f?.seriesCount ?? 0, image: f ? 1 : 0, imageCount: f?.imageCount ?? 0,
     });
@@ -298,6 +327,7 @@ export class WorklistComponent implements OnInit {
     const asked = this.asked();
     return emptyNote({
       source,
+      imageServer: source === 'his' ? this.imageServerState() : undefined,
       error: this.error(),
       dates: asked.dates,
       // Orders are narrowed on this computer as the user types; the other lists show what was last asked for.
@@ -305,6 +335,13 @@ export class WorklistComponent implements OnInit {
       found: source === 'orders' ? this.fetchedOrders().length : source === 'local' ? this.localFound() : this.total(),
     }, this.i18n.t, this.i18n.lang());
   });
+
+  /** What stands in the way of listing another server's studies, if anything does. */
+  private imageServerState(): 'none' | 'noneAdmin' | 'noCriterion' | undefined {
+    if (!this.canRetrieve()) return undefined;
+    if (this.remote.servers()?.length === 0) return this.auth.hasRole('ADMIN') ? 'noneAdmin' : 'none';
+    return this.remotePlan() === 'noCriterion' && this.remote.servers()?.length ? 'noCriterion' : undefined;
+  }
 
   /** Shown in place of an empty "patient's exams" table. */
   readonly historyNote = computed(() => {
@@ -458,7 +495,7 @@ export class WorklistComponent implements OnInit {
     return has(r.patientId, f.patientId) && has(r.patientName?.replace(/\^/g, ' ') ?? '', f.patientName) && has(r.description, f.studyDesc);
   }
 
-  async reload(): Promise<void> {
+  async reload(force = false): Promise<void> {
     const gen = ++this.generation;
     this.page = 0;
     this.error.set('');
@@ -476,18 +513,19 @@ export class WorklistComponent implements OnInit {
     const dateProblem = this.dateProblem();
     if (dateProblem) {
       // The focused exam and its report stay: a date still being typed must not throw away unsaved text.
-      this.rows.set([]);
+      this.localRows.set([]);
       this.total.set(0);
       this.error.set(dateProblem);
       this.loading.set(false);
       return;
     }
 
+    void this.searchImageServers(force);
     this.loading.set(true);
     try {
       const res = await firstValueFrom(this.api.query(this.buildQuery(0)));
       if (gen !== this.generation) return;
-      this.rows.set(res.content.filter((r) => this.matchesLocalFilters(r)));
+      this.localRows.set(res.content.filter((r) => this.matchesLocalFilters(r)));
       this.total.set(res.totalElements);
       this.restoreFocus();
       this.refreshDetails();
@@ -497,7 +535,15 @@ export class WorklistComponent implements OnInit {
       if (gen === this.generation) this.loading.set(false);
     }
     // Filters applied here can leave the first page nearly empty, with nothing to scroll, while later pages match.
-    if (gen === this.generation && this.rows().length < PAGE_SIZE) await this.loadMore(PAGE_SIZE - this.rows().length);
+    if (gen === this.generation && this.localRows().length < PAGE_SIZE) await this.loadMore(PAGE_SIZE - this.localRows().length);
+  }
+
+  private async searchImageServers(force: boolean): Promise<void> {
+    if (!this.canRetrieve()) return;
+    const filters = this.activeFilters();
+    const plan = planRemote(filters, dateRange(this.config(), filters), isoDay(new Date()));
+    this.remotePlan.set(plan.reason);
+    await this.remote.search(plan, force);
   }
 
   private hasMorePages(): boolean {
@@ -510,14 +556,14 @@ export class WorklistComponent implements OnInit {
     const gen = this.generation;
     this.loading.set(true);
     try {
-      const target = this.rows().length + wanted;
+      const target = this.localRows().length + wanted;
       do {
         const res = await firstValueFrom(this.api.query(this.buildQuery(this.page + 1)));
         if (gen !== this.generation) return;
         this.page++;
         this.error.set('');
-        this.rows.update((r) => [...r, ...res.content.filter((x) => this.matchesLocalFilters(x) && !r.some((y) => y.id === x.id))]);
-      } while (this.rows().length < target && this.hasMorePages());
+        this.localRows.update((r) => [...r, ...res.content.filter((x) => this.matchesLocalFilters(x) && !r.some((y) => y.id === x.id))]);
+      } while (this.localRows().length < target && this.hasMorePages());
     } catch (e) {
       // What is shown stays, but the user is told that there is more.
       if (gen === this.generation) this.error.set(this.i18n.t('list.moreFailed', { why: this.why(e) }));
@@ -529,7 +575,11 @@ export class WorklistComponent implements OnInit {
   onScrolled(): void {
     const vp = this.viewport();
     if (!vp) return;
-    if (vp.getRenderedRange().end >= this.rows().length - 20) void this.loadMore();
+    // More of the platform's exams are read as the list passes the last one shown, which need not be the last row.
+    const rows = this.rows();
+    let last = rows.length - 1;
+    while (last >= 0 && rows[last].remote) last--;
+    if (vp.getRenderedRange().end >= last + 1 - 20) void this.loadMore();
   }
 
   private silentRefresh(): void {
@@ -542,10 +592,10 @@ export class WorklistComponent implements OnInit {
       this.error.set(''); // the server answers again
       if (this.page !== 0) return; // a scrolled list is not replaced by its first page
       const incoming = res.content.filter((r) => this.matchesLocalFilters(r));
-      const cur = this.rows();
+      const cur = this.localRows();
       const changed = incoming.length !== Math.min(cur.length, incoming.length) || incoming.some((r, i) => cur[i]?.id !== r.id || cur[i]?.status !== r.status || cur[i]?.seriesCount !== r.seriesCount);
       if (changed || res.totalElements !== this.total()) {
-        this.rows.set(incoming);
+        this.localRows.set(incoming);
         this.total.set(res.totalElements);
         this.restoreFocus();
       }
@@ -570,7 +620,7 @@ export class WorklistComponent implements OnInit {
       const page = await firstValueFrom(this.studies.getHisWorklist(query.date));
       if (gen !== this.generation) return;
       this.fetchedOrders.set(page.content);
-      this.rows.set([]);
+      this.localRows.set([]);
       if (page.content.some((o) => o.saved)) this.reportMissing([day]);
       else if (!page.hisAvailable) this.error.set(this.i18n.t('wl.errHis'));
     } catch (e) {
@@ -610,7 +660,7 @@ export class WorklistComponent implements OnInit {
       }
       if (i === 0) {
         this.fetchedOrders.set(page.content);
-        this.rows.set([]);
+        this.localRows.set([]);
       } else {
         this.fetchedOrders.update((all) => [...all, ...page.content]);
       }
@@ -658,8 +708,8 @@ export class WorklistComponent implements OnInit {
           : this.i18n.t('list.localFailed', { count: failed, why: gone ? this.i18n.t('why.gone') : this.why(failure) }));
       }
       this.localFound.set(list.length);
-      this.rows.set(list.filter((r) => this.matchesLocalFilters(r)));
-      this.total.set(this.rows().length);
+      this.localRows.set(list.filter((r) => this.matchesLocalFilters(r)));
+      this.total.set(this.localRows().length);
       this.restoreFocus();
       this.refreshDetails();
     } finally {
@@ -748,6 +798,7 @@ export class WorklistComponent implements OnInit {
     this.historyBusy.set(false);
     if (!row) return;
     this.loadDetails(row, true);
+    if (isAway(row)) this.reportMsg.set(this.i18n.t('img.onServer', { server: row.remote!.server }));
   }
 
   /**
@@ -755,7 +806,7 @@ export class WorklistComponent implements OnInit {
    * reader has unsaved text, so what they typed is never replaced by the saved copy.
    */
   private loadDetails(row: ExamRow, withReport: boolean): void {
-    if (withReport) this.loadReport(row);
+    if (withReport && !isAway(row)) this.loadReport(row);
     if (row.patientId) {
       this.historyBusy.set(true);
       const patientId = row.patientId;
@@ -828,7 +879,7 @@ export class WorklistComponent implements OnInit {
     if (this.tab() !== 'db') return;
     const target = ev.target as HTMLElement;
     const typing = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
-    if (ev.key === 'F5') { ev.preventDefault(); void this.reload(); return; }
+    if (ev.key === 'F5') { ev.preventDefault(); void this.reload(true); return; }
     if (typing) return;
     const rows = this.rows();
     if (!rows.length) return;
@@ -851,7 +902,7 @@ export class WorklistComponent implements OnInit {
   private context(): ExamMenuContext {
     return {
       selection: this.selection(),
-      reload: () => void this.reload(),
+      reload: () => { void this.reload(); void this.refreshServerRow(); },
       focusReport: () => this.focusReport(),
       templates: () => this.templates().map((t) => ({ name: t.name, body: t.body })),
       applyTemplate: (body) => this.applyTemplate(body),
@@ -861,14 +912,69 @@ export class WorklistComponent implements OnInit {
   }
 
   open(mode: 'normal' | 'compare' | 'new-old' | 'key-image'): Promise<void> {
-    const sel = this.selection().length ? this.selection() : this.focused() ? [this.focused() as ExamRow] : [];
-    return this.commands.openExam(sel, mode, this.context());
+    const picked = this.rows().filter((r) => this.selectedIds().has(r.id));
+    const chosen = picked.length ? picked : this.focused() ? [this.focused() as ExamRow] : [];
+    if (chosen.some(isAway)) return this.retrieveAndOpen(chosen.slice(0, MAX_OPEN), mode);
+    return this.commands.openExam(chosen, mode, this.context());
+  }
+
+  /** Brings the studies that are still on another server, then opens all of them in the viewer. */
+  private async retrieveAndOpen(chosen: ExamRow[], mode: 'normal' | 'compare' | 'new-old' | 'key-image'): Promise<void> {
+    const exams: ExamRow[] = [];
+    for (const row of chosen) {
+      if (!isAway(row)) { exams.push(row); continue; }
+      try {
+        const studyId = await this.remote.retrieve(row);
+        if (!studyId) return;
+        this.followRetrieved(row.id, studyId);
+        exams.push({ ...row, id: studyId });
+      } catch (e) {
+        await this.messages.alert(await this.retrieveProblem(row.remote!.server, e));
+        return;
+      }
+    }
+    await this.commands.openExam(exams, mode, this.context());
+    void this.reload(); // the platform's list has them now
+  }
+
+  /** A study that has arrived takes the platform's identifier: the selection and the open report follow it. */
+  private followRetrieved(before: string, studyId: string): void {
+    if (this.selectedIds().has(before)) {
+      this.selectedIds.update((ids) => new Set([...ids].map((id) => (id === before ? studyId : id))));
+    }
+    if (this.focused()?.id === before) this.focus(this.rows().find((r) => r.id === studyId) ?? null);
+  }
+
+  /** A command may have changed the focused study. The platform's list reloads; a row another server listed is re-read. */
+  private async refreshServerRow(): Promise<void> {
+    const id = this.focused()?.remote?.studyId;
+    if (!id) return;
+    try {
+      const { status, priority } = await firstValueFrom(this.studies.getStudy(id));
+      this.remote.patch(id, { status, priority });
+    } catch { /* the row keeps what it showed; Search reads it again */ }
+  }
+
+  /** Why a study did not come, with what the other server needs to be told when that is the likely cause. */
+  private async retrieveProblem(server: string, e: unknown): Promise<string> {
+    const error = e instanceof RetrieveFailed ? e.message : apiError(e, this.i18n, 'ret.retrieveFail');
+    let advice = this.i18n.t('img.askAdmin', { server });
+    if (this.auth.hasRole('ADMIN')) {
+      try {
+        const own = await firstValueFrom(this.serversApi.ownAddress());
+        advice = this.i18n.t('img.askRegister', { server, aet: own.aeTitle ?? '?', ip: own.hostIp ?? '?', port: own.port });
+      } catch { /* the general advice stands */ }
+    }
+    return `${this.i18n.t('img.retrieveFail', { server, error })}\n\n${advice}`;
   }
 
   rowMenu(ev: MouseEvent, row: ExamRow, index: number): void {
     ev.preventDefault();
     if (!this.selectedIds().has(row.id)) this.select(row, index);
-    this.menu.open({ x: ev.clientX, y: ev.clientY }, this.commands.menuFor(row, this.context()));
+    const items = isAway(row)
+      ? [{ id: 'open', label: this.i18n.t('img.retrieveOpen'), run: () => void this.open('normal') }]
+      : this.commands.menuFor(row, this.context());
+    this.menu.open({ x: ev.clientX, y: ev.clientY }, items);
   }
 
   private static readonly SECTION_LABELS: Record<SectionId, TranslationKey> = {
@@ -946,9 +1052,12 @@ export class WorklistComponent implements OnInit {
   run(command: 'refresh' | 'import' | 'retrieve' | 'config' | 'open' | 'compare' | 'report' | 'pdf' | 'scp' | 'folder' | 'modify' | 'merge' | 'split' | 'refer' | 'prefs' | 'help'): void {
     const f = this.focused();
     const ctx = this.context();
-    const via = (id: string) => f && this.commands.menuFor(f, ctx).find((m) => m.id === id)?.run?.();
+    const via = (id: string) => {
+      if (f && isAway(f)) void this.messages.alert(this.i18n.t('img.retrieveFirst', { server: f.remote!.server }));
+      else if (f) this.commands.menuFor(f, ctx).find((m) => m.id === id)?.run?.();
+    };
     switch (command) {
-      case 'refresh': void this.reload(); break;
+      case 'refresh': void this.reload(true); break;
       case 'import': this.commands.openBatchImport(ctx); break;
       case 'config': this.openConfig(); break;
       case 'retrieve': this.openRetrieve(); break;
@@ -970,7 +1079,8 @@ export class WorklistComponent implements OnInit {
   private openRetrieve(): void {
     if (!this.canRetrieve()) return;
     const ref = this.dialog.open<boolean>(RetrieveDialogComponent, { hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop' });
-    ref.closed.subscribe((arrived) => { if (arrived) void this.reload(); });
+    // A server may have been added or changed in there, whether or not anything was retrieved.
+    ref.closed.subscribe((arrived) => { if (arrived) void this.reload(true); else void this.searchImageServers(true); });
   }
 
   // ── Worklist Configuration ─────────────────────────────────────────────────
@@ -994,7 +1104,7 @@ export class WorklistComponent implements OnInit {
     switch (this.config().enterKey) {
       case 'open': void this.open('normal'); break;
       case 'new-old': void this.open('new-old'); break;
-      case 'search': void this.reload(); break;
+      case 'search': void this.reload(true); break;
       default: break;
     }
   }
@@ -1012,7 +1122,7 @@ export class WorklistComponent implements OnInit {
     // "Clicking on an unread exam moves the cursor to the report input": a plain click only (a range or a pick keeps the grid
     // in hand), and only for those who write reports.
     if (this.config().unreadGoesToReport && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey
-        && this.auth.hasRole('ADMIN', 'RADIOLOGIST') && reportState(row.status) === 'Unread') this.focusReport();
+        && !isAway(row) && this.auth.hasRole('ADMIN', 'RADIOLOGIST') && reportState(row.status) === 'Unread') this.focusReport();
   }
 
   // ── Report panel ───────────────────────────────────────────────────────────
@@ -1204,8 +1314,21 @@ export class WorklistComponent implements OnInit {
   readonly header = displayStudyHeader;
   readonly stateOf = reportState;
 
-  age(r: ExamRow): string { return this.dicomweb.ageFor(r.studyInstanceUid, r.studyDate); }
-  sex(r: ExamRow): string { return this.dicomweb.demographicsFor(r.studyInstanceUid)?.sex ?? ''; }
+  age(r: ExamRow): string {
+    // The platform knows nothing yet about a study that is elsewhere; the other server's answer is all there is.
+    if (r.remote) return ageLabel(r.remote.birthDate, r.studyDate ? new Date(r.studyDate) : new Date());
+    return this.dicomweb.ageFor(r.studyInstanceUid, r.studyDate);
+  }
+
+  readonly away = isAway;
+
+  sex(r: ExamRow): string { return r.remote ? r.remote.sex : this.dicomweb.demographicsFor(r.studyInstanceUid)?.sex ?? ''; }
+
+  /** The server a study is on, or how far its retrieval has got. */
+  private whereabouts(r: ExamRow): string {
+    const percent = this.remote.retrieving().get(r.studyInstanceUid ?? '');
+    return percent === undefined ? r.remote!.server : `${r.remote!.server} ${percent}%`;
+  }
 
   close(): void {
     void this.messages.confirm(this.i18n.t('msg.closeQ'), this.i18n.t('common.close'), this.i18n.t('common.close')).then((ok) => { if (ok) void this.bridge.quit(); });

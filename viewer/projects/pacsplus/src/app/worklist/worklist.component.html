@@ -24,16 +24,16 @@
         <button type="button" class="ico c-open" [title]="'cm.openCompare' | t" [disabled]="!focused()" (click)="run('compare')"><pp-icon name="compare" /></button>
       }
       @if (showButton('report')) {
-        <button type="button" class="ico c-doc" [title]="('cm.report' | t) + ' (F2)'" [disabled]="!focused()" (click)="run('report')"><pp-icon name="report" /></button>
+        <button type="button" class="ico c-doc" [title]="('cm.report' | t) + ' (F2)'" [disabled]="!held()" (click)="run('report')"><pp-icon name="report" /></button>
       }
       @if (showButton('print')) {
-        <button type="button" class="ico c-doc" [title]="'cm.reportPrint' | t" [disabled]="!focused()" (click)="run('pdf')"><pp-icon name="print" /></button>
+        <button type="button" class="ico c-doc" [title]="'cm.reportPrint' | t" [disabled]="!held()" (click)="run('pdf')"><pp-icon name="print" /></button>
       }
       @if (showButton('scp')) {
-        <button type="button" class="ico c-send" [title]="'cm.sendScp' | t" [disabled]="!focused()" (click)="run('scp')"><pp-icon name="send" /></button>
+        <button type="button" class="ico c-send" [title]="'cm.sendScp' | t" [disabled]="!held()" (click)="run('scp')"><pp-icon name="send" /></button>
       }
       @if (showButton('folder')) {
-        <button type="button" class="ico c-open" [title]="'cm.sendFolder' | t" [disabled]="!focused()" (click)="run('folder')"><pp-icon name="export" /></button>
+        <button type="button" class="ico c-open" [title]="'cm.sendFolder' | t" [disabled]="!held()" (click)="run('folder')"><pp-icon name="export" /></button>
       }
       @if (canImport() && showButton('import')) {
         <button type="button" class="ico c-open" [title]="'cm.import' | t" (click)="run('import')"><pp-icon name="import" /></button>
@@ -42,16 +42,16 @@
         <button type="button" class="ico c-send" [title]="'ret.title' | t" [attr.aria-label]="'ret.title' | t" (click)="run('retrieve')"><pp-icon name="wifi" /></button>
       }
       @if (showButton('modify')) {
-        <button type="button" class="ico c-edit" [title]="'cm.modify' | t" [disabled]="!focused()" (click)="run('modify')"><pp-icon name="edit" /></button>
+        <button type="button" class="ico c-edit" [title]="'cm.modify' | t" [disabled]="!held()" (click)="run('modify')"><pp-icon name="edit" /></button>
       }
       @if (showButton('merge')) {
-        <button type="button" class="ico c-edit" [title]="'cm.mergeExam' | t" [disabled]="!focused()" (click)="run('merge')"><pp-icon name="merge" /></button>
+        <button type="button" class="ico c-edit" [title]="'cm.mergeExam' | t" [disabled]="!held()" (click)="run('merge')"><pp-icon name="merge" /></button>
       }
       @if (showButton('split')) {
-        <button type="button" class="ico c-edit" [title]="'cm.splitExam' | t" [disabled]="!focused()" (click)="run('split')"><pp-icon name="split" /></button>
+        <button type="button" class="ico c-edit" [title]="'cm.splitExam' | t" [disabled]="!held()" (click)="run('split')"><pp-icon name="split" /></button>
       }
       @if (showButton('refer')) {
-        <button type="button" class="ico c-people" [title]="'cm.refer' | t" [disabled]="!focused()" (click)="run('refer')"><pp-icon name="user" /></button>
+        <button type="button" class="ico c-people" [title]="'cm.refer' | t" [disabled]="!held()" (click)="run('refer')"><pp-icon name="user" /></button>
       }
       <button type="button" class="ico c-sys" [title]="'cm.config' | t" (click)="run('config')"><pp-icon name="wrench" /></button>
       <button type="button" class="ico c-sys" [title]="'cm.prefs' | t" (click)="run('prefs')"><pp-icon name="settings" /></button>
@@ -144,8 +144,8 @@
                   <input class="pp-input date" type="date" [ngModel]="filters().to" (ngModelChange)="setFilter('to', $event, true)" [disabled]="!filters().dateOn || !filters().toOn" [class.bad]="!!dateProblem()" [attr.aria-invalid]="!!dateProblem()" [title]="dateProblem()" [attr.aria-label]="'wl.toDate' | t" /></label>
               }
               <input class="wide" [placeholder]="'wl.searchPlaceholder' | t" [ngModel]="filters().search" (ngModelChange)="setFilter('search', $event)" (keydown.enter)="reload()" [attr.aria-label]="'common.search' | t" />
-              <button type="button" class="pp-btn gosearch" (click)="reload()"><pp-icon name="search" /> {{ 'common.search' | t }}</button>
-              <button type="button" class="sideico" [title]="('cm.report' | t) + ' (F2)'" [disabled]="!focused()" (click)="run('report')"><pp-icon name="report" /></button>
+              <button type="button" class="pp-btn gosearch" (click)="reload(true)"><pp-icon name="search" /> {{ 'common.search' | t }}</button>
+              <button type="button" class="sideico" [title]="('cm.report' | t) + ' (F2)'" [disabled]="!held()" (click)="run('report')"><pp-icon name="report" /></button>
               <button type="button" class="sideico" [title]="'wl.clearFilters' | t" (click)="clearFilters()"><pp-icon name="reset" /></button>
             </div>
           </section>
@@ -160,6 +160,9 @@
             </div>
             <span class="spacer"></span>
             @if (error() && (listHasRows() || error() !== emptyList().text)) { <span class="err" role="alert" [title]="error()">{{ error() }}</span> }
+            @if (source() === 'his' && remote.problems().length) { <span class="err" role="alert" [title]="remote.problems().join(' ')">{{ remote.problems().join(' ') }}</span> }
+            @if (source() === 'his') { @for (coming of remote.retrieving() | keyvalue; track coming.key) { <span class="busy" role="status">{{ 'ret.running' | t: { pct: coming.value } }}</span> } }
+            @if (source() === 'his' && remote.searching(); as search) { <span class="busy" role="status">{{ 'img.searching' | t: search }}</span> }
             @if (loading()) { <span class="busy" role="status">{{ progress() ? ('wl.loadingDays' | t: progress()!) : ('wl.loading' | t) }}</span> }
             @for (s of sorts(); track $index; let i = $index) {
               <select class="pp-select sortsel" [ngModel]="s.field" (ngModelChange)="setSortField(i, $event)" [attr.aria-label]="'wl.sortKey' | t: { n: i + 1 }" [disabled]="source() === 'orders'">
@@ -169,7 +172,7 @@
             }
           </div>
 
-          <div class="grid" role="grid" [attr.aria-rowcount]="source() === 'orders' ? orders().length : total()"
+          <div class="grid" role="grid" [attr.aria-rowcount]="source() === 'orders' ? orders().length : total() + rows().length - localRows().length"
                [style.--cols]="source() === 'orders' ? orderCols.template() : examCols.template()"
                [style.--grid-w.px]="source() === 'orders' ? orderCols.minWidth() : examCols.minWidth()">
             @if (source() !== 'orders') {
@@ -183,15 +186,15 @@
               </div>
               <cdk-virtual-scroll-viewport #viewport class="vp" [itemSize]="rowHeight" minBufferPx="400" maxBufferPx="800" (scrolledIndexChange)="onScrolled()" (scroll)="syncHeader($event, ghead)">
                 <div *cdkVirtualFor="let r of rows(); let i = index; trackBy: trackRow" class="gr gcols" role="row" [class.alt]="i % 2 === 1"
-                     [class.sel]="selectedIds().has(r.id)" [class.focus]="focused()?.id === r.id" [class.stat]="r.priority === 'STAT'" [class.urgent]="r.priority === 'URGENT'"
+                     [class.sel]="selectedIds().has(r.id)" [class.focus]="focused()?.id === r.id" [class.stat]="r.priority === 'STAT'" [class.urgent]="r.priority === 'URGENT'" [class.away]="away(r)"
                      (click)="rowClick(r, i, $event)" (dblclick)="rowDoubleClick()" (contextmenu)="rowMenu($event, r, i)">
-                  <span class="ic"><pp-icon name="image" /></span>
+                  <span class="ic"><pp-icon [name]="away(r) ? 'import' : 'image'" /></span>
                   @for (c of examVisible(); track c.id) {
                     <span [class.t]="!c.center" [class.c]="c.center" [class.key]="c.key" [class.rep]="!!c.state" [attr.data-state]="c.state ? c.state(r) : null">{{ c.text(r) }}</span>
                   }
                 </div>
               </cdk-virtual-scroll-viewport>
-              @if (!rows().length && !loading()) { <ng-container [ngTemplateOutlet]="emptyRows" /> }
+              @if (!rows().length && !loading() && !(source() === 'his' && remote.searching())) { <ng-container [ngTemplateOutlet]="emptyRows" /> }
             } @else {
               <div class="gh ocols" #ohead role="row" (contextmenu)="headerMenu($event, 'orders')">
                 <span></span>
@@ -260,8 +263,8 @@
               <div class="rhead">{{ focused() ? header(focused()!) : '' }}</div>
               <div class="rimpression"><input class="imp" [placeholder]="'wl.impression' | t" [ngModel]="impression()" (ngModelChange)="impression.set($event); reportDirty.set(true)" [disabled]="!canEditReport()" [attr.aria-label]="'wl.impression' | t" /></div>
               <div class="rbar">
-                <button type="button" class="pp-btn" [disabled]="!focused()" (click)="run('pdf')">{{ 'common.print' | t }}</button>
-                <button type="button" class="pp-btn" [disabled]="!focused()" (click)="preview.set(!preview())">{{ preview() ? ('common.edit' | t) : ('common.preview' | t) }}</button>
+                <button type="button" class="pp-btn" [disabled]="!held()" (click)="run('pdf')">{{ 'common.print' | t }}</button>
+                <button type="button" class="pp-btn" [disabled]="!held()" (click)="preview.set(!preview())">{{ preview() ? ('common.edit' | t) : ('common.preview' | t) }}</button>
                 <span class="rtitle">{{ 'wl.reportTitle' | t }}</span>
                 <span class="rmsg">{{ reportMsg() }}</span>
                 <button type="button" class="pp-btn" [disabled]="!canEditReport() || !reportDirty() || reportBusy()" (click)="saveReport()">{{ 'wl.commentsSave' | t }}</button>
