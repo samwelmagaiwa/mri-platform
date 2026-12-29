@@ -81,5 +81,9 @@ COPY --from=builder /usr/src/app/platform/app/dist/dicom-microscopy-viewer /usr/
 USER root
 RUN chown -R nginx:nginx /usr/share/nginx/html && chmod -R 777 /usr/share/nginx/html
 USER nginx
+# Watchtower (server updates) sends SIGTERM unless told otherwise, but the nginx base image declares SIGQUIT.
+# Docker then does not count the stop as deliberate: the restart policy starts nginx again at once and the update
+# waits out its whole 60 s timeout before forcing the container away.
+LABEL com.centurylinklabs.watchtower.stop-signal="SIGQUIT"
 ENTRYPOINT ["/usr/src/entrypoint.sh"]
 CMD ["nginx", "-g", "daemon off;"]
