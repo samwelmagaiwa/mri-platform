@@ -131,18 +131,12 @@
                 <label class="datebox"><input type="checkbox" [checked]="filters().toOn" (change)="setFilter('toOn', $any($event.target).checked, true)" />
                   <input class="pp-input date" type="date" [ngModel]="filters().to" (ngModelChange)="setFilter('to', $event, true)" [disabled]="!filters().dateOn || !filters().toOn" [class.bad]="!!dateProblem()" [attr.aria-invalid]="!!dateProblem()" [title]="dateProblem()" [attr.aria-label]="'wl.toDate' | t" /></label>
               }
-              <span class="spacer"></span>
+              <input class="wide" [placeholder]="'wl.searchPlaceholder' | t" [ngModel]="filters().search" (ngModelChange)="setFilter('search', $event)" (keydown.enter)="reload()" [attr.aria-label]="'common.search' | t" />
+              <button type="button" class="pp-btn gosearch" (click)="reload()"><pp-icon name="search" /> {{ 'common.search' | t }}</button>
               <button type="button" class="sideico" [title]="('cm.report' | t) + ' (F2)'" [disabled]="!focused()" (click)="run('report')"><pp-icon name="report" /></button>
-              <button type="button" class="sideico" [title]="'common.search' | t" (click)="reload()"><pp-icon name="search" /></button>
               <button type="button" class="sideico" [title]="'wl.clearFilters' | t" (click)="clearFilters()"><pp-icon name="reset" /></button>
             </div>
           </section>
-            }
-            @case ('search') {
-          <div class="searchbar">
-            <input class="wide" [placeholder]="'wl.searchPlaceholder' | t" [ngModel]="filters().search" (ngModelChange)="setFilter('search', $event)" (keydown.enter)="reload()" [attr.aria-label]="'common.search' | t" />
-            <button type="button" class="pp-btn" (click)="reload()">* {{ 'common.search' | t }}</button>
-          </div>
             }
             @case ('grid') {
           <div class="sourcebar">

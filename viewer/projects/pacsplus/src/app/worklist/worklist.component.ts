@@ -852,7 +852,7 @@ export class WorklistComponent implements OnInit {
   }
 
   private static readonly SECTION_LABELS: Record<SectionId, TranslationKey> = {
-    filters: 'wl.secFilters', search: 'wl.secSearch', grid: 'wl.secGrid', report: 'wl.secReport',
+    filters: 'wl.secFilters', grid: 'wl.secGrid', report: 'wl.secReport',
   };
 
   sectionLabel(id: SectionId): TranslationKey { return WorklistComponent.SECTION_LABELS[id]; }

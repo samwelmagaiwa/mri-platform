@@ -6,19 +6,23 @@ describe('section order', () => {
   });
 
   it('keeps a valid stored order', () => {
-    expect(sanitizeSectionOrder(['report', 'grid', 'search', 'filters'])).toEqual(['report', 'grid', 'search', 'filters']);
+    expect(sanitizeSectionOrder(['report', 'grid', 'filters'])).toEqual(['report', 'grid', 'filters']);
+  });
+
+  it('drops the former search section from an order saved by an earlier version', () => {
+    expect(sanitizeSectionOrder(['report', 'search', 'grid', 'filters'])).toEqual(['report', 'grid', 'filters']);
   });
 
   it('drops unknown and duplicate ids and appends missing sections, so none can be hidden', () => {
-    expect(sanitizeSectionOrder(['grid', 'evil', 'grid', 7, '__proto__', 'report'])).toEqual(['grid', 'report', 'filters', 'search']);
+    expect(sanitizeSectionOrder(['grid', 'evil', 'grid', 7, '__proto__', 'report'])).toEqual(['grid', 'report', 'filters']);
   });
 
   it('moves a section up or down and clamps the target', () => {
     const o = [...SECTION_IDS];
-    expect(moveSection(o, 3, 0)).toEqual(['report', 'filters', 'search', 'grid']);
-    expect(moveSection(o, 0, 2)).toEqual(['search', 'grid', 'filters', 'report']);
-    expect(moveSection(o, 1, 99)).toEqual(['filters', 'grid', 'report', 'search']);
-    expect(moveSection(o, 2, -5)).toEqual(['grid', 'filters', 'search', 'report']);
+    expect(moveSection(o, 2, 0)).toEqual(['report', 'filters', 'grid']);
+    expect(moveSection(o, 0, 2)).toEqual(['grid', 'report', 'filters']);
+    expect(moveSection(o, 1, 99)).toEqual(['filters', 'report', 'grid']);
+    expect(moveSection(o, 2, -5)).toEqual(['report', 'filters', 'grid']);
   });
 
   it('ignores an invalid source index and never mutates its input', () => {
