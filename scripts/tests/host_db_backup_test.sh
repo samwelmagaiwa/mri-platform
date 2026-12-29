@@ -35,6 +35,7 @@ cat >"$work/bin/docker" <<'STUB'
 echo "$*" >>"$STUB_LOG"
 case "$*" in
   *' pg_restore '*) cat >/dev/null; [[ "${STUB_RESTORE:-ok}" != fail ]] ;;
+  *attachedfiles*) printf 'aabb0000-0000-0000-0000-000000000001\nccdd0000-0000-0000-0000-000000000002\n' ;;
   *' psql '*) cat >/dev/null; printf 'public.users 3\npublic.studies 4\n' ;;
 esac
 STUB
@@ -200,6 +201,21 @@ check "it reports tables and rows" said 'restore ok: 2 tables, 7 rows'
 check "the container has no network" grep -q -- '--network none' "$STUB_LOG"
 check "the data stays in memory" grep -q -- '--tmpfs /pgdata -e PGDATA=/pgdata/db ' "$STUB_LOG"
 check "the container is removed" grep -q '^rm -f -v mri-restore-drill-' "$STUB_LOG"
+
+images="$work/images"
+mkdir -p "$images/aa/bb" "$images/cc/dd"
+echo x >"$images/aa/bb/aabb0000-0000-0000-0000-000000000001"
+echo x >"$images/cc/dd/ccdd0000-0000-0000-0000-000000000002.gpg"
+RESTORE_IMAGES_DIR="$images" drill_run "$work/good.dump"
+check "a drill with every image present succeeds" test "$status" -eq 0
+check "and says so, encrypted files included" said 'images ok: all 2 files'
+check "it does not need the index's owner role" grep -q -- 'pg_restore .*--no-owner' "$STUB_LOG"
+rm "$images/cc/dd/ccdd0000-0000-0000-0000-000000000002.gpg"
+RESTORE_IMAGES_DIR="$images" drill_run "$work/good.dump"
+check "a missing image fails the drill" test "$status" -ne 0
+check "and says how many" said '1 of 2 image files'
+RESTORE_IMAGES_DIR="$work/nowhere" drill_run "$work/good.dump"
+check "a wrong images folder is refused" test "$status" -ne 0
 
 STUB_RESTORE=fail drill_run "$work/good.dump"
 check "a dump that does not restore fails the drill" test "$status" -ne 0

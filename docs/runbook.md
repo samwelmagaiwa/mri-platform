@@ -117,54 +117,96 @@ Checklist:
 
 ### 3.1 PostgreSQL on the host (hospital server)
 
-`scripts/backup_host_db.sh`, run by a systemd timer at 02:15, dumps `mri_platform` into
-`/var/backups/mri-platform-db/` (only `postgres` can read it). It reads each dump back to the
-end before keeping it, then removes dumps older than 30 days but always keeps the newest 7.
+An administrator sets the schedule in the desktop app (**Backup** tab, then the gear). A small
+service on the server, `scripts/backup_agent.py`, looks every 5 minutes, runs what is due and
+reports back. Until it is installed the tab says "Not running" and nothing is backed up.
 
-**It does not cover** the Orthanc index database, the image storage volume, `env/secrets.env`,
-or the loss of this server: the dumps sit on the same disk as the database. Copy them to
-another machine, preferably by having that machine fetch them.
+| Plan | What is copied | Default |
+|------|----------------|---------|
+| Database and settings | `mri_platform` (read back before it is kept) and `env/secrets.env` (only when an encryption key is installed) | monthly, day 1, 02:00 |
+| MRI images | the Orthanc index database, then every image file not yet copied; all files the index names must be in the copy | monthly, day 1, 03:00 |
+
+**Monthly means a disk failure can lose up to a month of reports and orders.** Set the database
+to daily (NFR-034 asks for daily). A server with no copy yet runs both plans at once.
+
+Copies are in `/var/backups/mri-backup/copies/`. Database and index dumps older than the
+retention set in the app (default 365 days, at least the newest 6) are removed; the server never
+goes below `minKeepDays` and `minKeepCount` in its own settings. **Image copies are never
+removed**, so a study deleted from the PACS stays in the copy. The first image copy takes as
+much disk as the images themselves; a run stops if less than 1 GB would be left.
 
 **Install.** From a checkout on your PC:
 
 ```bash
-ssh mri-server 'mkdir -p ~/mri-db-backup'
-scp scripts/backup_host_db.sh scripts/restore_drill_host_db.sh \
-    infra/systemd/mri-db-backup.service infra/systemd/mri-db-backup.timer mri-server:mri-db-backup/
+ssh mri-server 'mkdir -p ~/mri-backup'
+scp scripts/backup_agent.py scripts/backup_host_db.sh scripts/restore_drill_host_db.sh \
+    scripts/backup_pull_gate.sh infra/backup/agent.example.json \
+    infra/systemd/mri-backup-agent.service infra/systemd/mri-backup-agent.timer mri-server:mri-backup/
 ```
 
-Then on the server (`PG_BIN` and `PGHOST` in the service file say where PostgreSQL lives):
+Then on the server. Check the paths in `agent.json`, and install that file the first time only:
 
 ```bash
-cd ~/mri-db-backup
-sudo install -m 0755 backup_host_db.sh /usr/local/sbin/mri-db-backup
-sudo install -m 0644 mri-db-backup.service mri-db-backup.timer /etc/systemd/system/
-sudo install -d -o postgres -g postgres -m 0700 /var/backups/mri-platform-db
+cd ~/mri-backup
+sudo install -d -m 0755 /usr/local/lib/mri-backup /etc/mri-backup
+sudo install -m 0755 backup_agent.py backup_host_db.sh backup_pull_gate.sh /usr/local/lib/mri-backup/
+sudo install -m 0644 agent.example.json /etc/mri-backup/agent.json
+sudo install -m 0644 mri-backup-agent.service mri-backup-agent.timer /etc/systemd/system/
+sudo install -d -m 0711 /var/backups/mri-backup
 sudo systemctl daemon-reload
-sudo systemctl enable --now mri-db-backup.timer
-sudo systemctl start mri-db-backup.service        # first backup now
+sudo systemctl start mri-backup-agent.service       # first copies now
+sudo systemctl enable --now mri-backup-agent.timer
+journalctl -u mri-backup-agent -n 40
 ```
 
-Repeat the two `install` lines and `daemon-reload` after changing any of these files.
+If you change `backupRoot`, change `ReadWritePaths` in the service file to match.
 
-**Check it weekly.** A failed run shows in these, but nothing sends a notification:
+**Check it weekly.** The Backup tab shows each run and why it failed. Nothing sends a
+notification. On the server: `systemctl --failed` and `journalctl -u mri-backup-agent --since -7d`.
+
+**Encryption (recommended).** Without it the settings file is not copied at all. Create a key
+pair on a machine that is **not** the server, copy only the public key to
+`/etc/mri-backup/backup.pub.asc` (mode 0644), and set `"encryptionKeyFile"` to that path. Keep
+the private key in two safe places: without it no copy can be restored. Image copies made before
+the key are replaced by encrypted ones on the next image run; older plain dumps stay until they
+age out, so delete them once an encrypted one exists. If you ever change the key, keep the old
+private key too: images already copied are not encrypted again.
+
+**Off-server copy.** The copies are on the same server as the originals: if it is lost, they are
+too. Let another computer fetch them, with a key that can do nothing else. The copies hold
+patient data, so set the encryption key **before** they leave the server. On the server:
 
 ```bash
-systemctl --failed
-journalctl -u mri-db-backup --since -7d
-sudo ls -l /var/backups/mri-platform-db
+sudo useradd --system --user-group --create-home --home-dir /var/lib/mri-backup-pull --shell /bin/sh mri-backup-pull
+sudo install -d -m 0755 /var/lib/mri-backup-pull/.ssh
+sudo tee /var/lib/mri-backup-pull/.ssh/authorized_keys <<'KEY'
+restrict,command="/usr/local/lib/mri-backup/backup_pull_gate.sh /var/backups/mri-backup/copies /var/lib/mri-backup-pull/last-pull" ssh-ed25519 AAAA... fetching-computer
+KEY
 ```
+
+In `/etc/mri-backup/agent.json` set `"pullGroup": "mri-backup-pull"` and
+`"pullMarker": "/var/lib/mri-backup-pull/last-pull"`. On the fetching computer (Linux, or WSL on
+Windows), schedule this at least as often as the backups:
+
+```bash
+rsync -a --exclude='*.partial' mri-backup-pull@<server>:./ /path/to/mri-backup/
+```
+
+Do not add `--delete`: a wiped or broken-into server must not wipe this copy too.
 
 **Restore drill (quarterly, NFR-035).** Restores into a container with no network, held in
-memory; no real database is touched. It prints the row count of every table.
+memory; no real database is touched. The second command also proves that every image named by
+the index is in the copy. Decrypt encrypted dumps first, on the machine that has the private key.
 
 ```bash
-sudo bash ~/mri-db-backup/restore_drill_host_db.sh /var/backups/mri-platform-db/<file>.dump
+sudo bash ~/mri-backup/restore_drill_host_db.sh /var/backups/mri-backup/copies/database/<file>.dump
+sudo RESTORE_IMAGES_DIR=/var/backups/mri-backup/copies/images \
+  bash ~/mri-backup/restore_drill_host_db.sh /var/backups/mri-backup/copies/index/<file>.dump
 ```
 
-**Restore for real.** This replaces the live database, so run the drill on the file first.
-The role `mri_platform` must exist (on a rebuilt server: `createuser mri_platform`, then set
-its password to the one in `env/secrets.env`). From the project folder, run one command at a
+**Restore the database for real.** This replaces the live database, so run the drill on the file
+first. The role `mri_platform` must exist (on a rebuilt server: `createuser mri_platform`, then
+set its password to the one in `env/secrets.env`). From the project folder, run one command at a
 time and stop if one fails:
 
 ```bash
@@ -174,17 +216,27 @@ $compose stop api postgres-exporter
 # Keep what is there now until the restored copy is checked (skip on a rebuilt server).
 sudo -u postgres $PG/psql -c "ALTER DATABASE mri_platform RENAME TO mri_platform_before_restore;"
 sudo -u postgres $PG/createdb mri_platform
-sudo cat /var/backups/mri-platform-db/<file>.dump \
+sudo cat /var/backups/mri-backup/copies/database/<file>.dump \
   | sudo -u postgres $PG/pg_restore --exit-on-error -d mri_platform
 $compose start api postgres-exporter
 ```
 
 Then check `/api/v1/health` and sign in.
 
-**Encryption (optional).** Create a key pair on a machine that is not the server, copy only
-the public key to `/etc/mri-db-backup/backup.pub.asc`, uncomment `BACKUP_GPG_KEY_FILE` in the
-service file and reinstall it. Without the private key the dumps cannot be restored; decrypt
-with `gpg --decrypt` before a drill or a restore.
+**Restore the images for real** (not yet rehearsed on the hospital server). `<owner>` is the
+owner of the current `orthanc` database (`psql -l`). Encrypted image files must be decrypted
+before they are copied back.
+
+```bash
+$compose stop orthanc
+sudo -u postgres $PG/psql -c "ALTER DATABASE orthanc RENAME TO orthanc_before_restore;"
+sudo -u postgres $PG/createdb -O <owner> orthanc
+sudo cat /var/backups/mri-backup/copies/index/<file>.dump \
+  | sudo -u postgres $PG/pg_restore --exit-on-error -d orthanc
+sudo rsync -rt --chmod=D755,F644 --exclude='*.partial' --exclude='*.gpg' \
+  /var/backups/mri-backup/copies/images/ /var/lib/docker/volumes/mri-platform_orthanc_storage/_data/
+$compose start orthanc
+```
 
 ---
 

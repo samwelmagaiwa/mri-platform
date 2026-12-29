@@ -1,0 +1,14 @@
+{
+  "backupRoot": "/var/backups/mri-backup",
+  "imageStorage": "/var/lib/docker/volumes/mri-platform_orthanc_storage/_data",
+  "settingsFile": "/www/wwwroot/mri-platform/env/secrets.env",
+  "database": "mri_platform",
+  "indexDatabase": "orthanc",
+  "pgBin": "/www/server/pgsql/bin",
+  "pgHost": "/tmp",
+  "encryptionKeyFile": "",
+  "pullGroup": "",
+  "pullMarker": "",
+  "minKeepDays": 30,
+  "minKeepCount": 3
+}

@@ -2,8 +2,8 @@
 # backup_host_db.sh — verified backup of a PostgreSQL database that runs on the host.
 #
 # For servers where PostgreSQL is not in Docker, so scripts/backup.sh does not apply.
-# Installed as /usr/local/sbin/mri-db-backup and run daily by infra/systemd/mri-db-backup.timer
-# as the postgres user (peer authentication, so no password is stored). See docs/runbook.md §3.
+# Run by scripts/backup_agent.py as the postgres user (peer authentication, so no password is
+# stored), and usable by hand with the settings below. See docs/runbook.md §3.
 #
 # A dump gets its final name only after it has been read back to the end, and older dumps are
 # removed only after that, so a failed run never costs an existing backup.

@@ -197,10 +197,19 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Lint
-        run: shellcheck scripts/backup_host_db.sh scripts/restore_drill_host_db.sh scripts/tests/host_db_backup_test.sh
+        run: shellcheck scripts/backup_host_db.sh scripts/restore_drill_host_db.sh scripts/backup_pull_gate.sh scripts/tests/host_db_backup_test.sh
 
       - name: Failure-path tests
         run: bash scripts/tests/host_db_backup_test.sh
+
+      - name: Backup service tests (schedule, and full runs against PostgreSQL)
+        env:
+          MRI_BACKUP_IT: '1'
+          PGHOST: localhost
+          PGUSER: mri_platform
+          PGPASSWORD: ci_password
+          PGDATABASE: mri_platform
+        run: python3 -B scripts/tests/backup_agent_test.py
 
       - name: Back up a real database and restore it
         env:
@@ -215,9 +224,7 @@ jobs:
           grep -q '^public.drill_check 100$' drill.txt
 
       - name: Check the systemd units
-        run: |
-          sudo install -m 0755 scripts/backup_host_db.sh /usr/local/sbin/mri-db-backup
-          systemd-analyze verify infra/systemd/mri-db-backup.service infra/systemd/mri-db-backup.timer
+        run: systemd-analyze verify infra/systemd/mri-backup-agent.service infra/systemd/mri-backup-agent.timer
 
   compose-build:
     name: Docker Compose — image build check

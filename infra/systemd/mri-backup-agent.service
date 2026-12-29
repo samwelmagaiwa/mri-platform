@@ -1,0 +1,27 @@
+[Unit]
+Description=MRI platform backups: run what is due and report to the application
+After=postgresql.service docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/mri-backup/backup_agent.py --config /etc/mri-backup/agent.json
+TimeoutStartSec=12h
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+
+# Root, to read the image volume and the settings file; pg_dump and psql are run as postgres.
+NoNewPrivileges=true
+CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER CAP_SETGID CAP_SETUID
+ProtectSystem=strict
+ReadWritePaths=/var/backups/mri-backup
+ProtectHome=true
+PrivateDevices=true
+# No network at all: PostgreSQL is reached over its socket in /tmp (so no PrivateTmp).
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true

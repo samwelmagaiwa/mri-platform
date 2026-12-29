@@ -1,0 +1,6 @@
+{
+  "records": {"enabled": true, "frequency": "MONTHLY", "time": "02:00", "weekday": 7, "monthDay": 1},
+  "images": {"enabled": true, "frequency": "MONTHLY", "time": "03:00", "weekday": 7, "monthDay": 1},
+  "keepDays": 365,
+  "keepCount": 6
+}

@@ -141,6 +141,8 @@
 .status .upd:focus-visible { outline: 1px solid #fff; outline-offset: 1px; }
 .status .upd-note { margin-right: auto; color: #aeb1b6; }
 .cdr { flex: 1; min-height: 0; display: flex; }
+.bktab { flex: 1; min-height: 0; }
+.nowbtn { height: 24px; min-height: 24px; padding: 0 12px; margin-right: 4px; }
 
 /* ── Movable sections ───────────────────────────────────────────────────── */
 .sections { flex: 1; min-height: 0; display: flex; flex-direction: column; }
