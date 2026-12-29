@@ -1,9 +1,9 @@
 import { DEFAULT_VR_QUALITY, MAX_SAMPLES_PER_RAY, VR_QUALITIES, isVrQuality, sampleMultiplier } from './vr-quality';
 
 describe('3D quality', () => {
-  it('knows its levels and defaults to a high one', () => {
+  it('knows its levels and defaults to the sharpest one', () => {
     expect(VR_QUALITIES).toEqual(['standard', 'high', 'ultra']);
-    expect(DEFAULT_VR_QUALITY).toBe('high');
+    expect(DEFAULT_VR_QUALITY).toBe('ultra');
     expect(isVrQuality('ultra')).toBeTrue();
     for (const bad of ['', 'max', 'HIGH', null, undefined, 2, {}]) expect(isVrQuality(bad)).withContext(String(bad)).toBeFalse();
   });

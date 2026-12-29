@@ -68,6 +68,10 @@ export class ViewerCommands {
   /** Functional series (PET) that can be fused onto `mprSeries`, the one of the active tile first; and whether to fuse at once. */
   readonly mprOverlays = signal<ViewSeries[]>([]);
   readonly mprFuse = signal(false);
+  /** Description of the exam being reformatted: tells the planes which body part's windows to offer first. */
+  readonly mprStudy = signal('');
+  /** The reformatted views while they are open; set by the viewer window, which owns their element. */
+  mprView: () => { handleCommand(cmd: string, arg?: string | number | boolean): boolean } | undefined = () => undefined;
   private conferenceFolder: string | null = null;
 
   // ── Opening exams ─────────────────────────────────────────────────────────
@@ -106,6 +110,7 @@ export class ViewerCommands {
     if (check.message) this.engine.message.set(check.message);
     this.mprOverlays.set(overlays);
     this.mprFuse.set(fuse);
+    this.mprStudy.set(this.engine.exams().find((e) => e.key === series.examKey)?.description ?? '');
     this.mprSeries.set(series);
   }
 
@@ -257,6 +262,8 @@ export class ViewerCommands {
   // ── Dispatcher ────────────────────────────────────────────────────────────
   async exec(cmd: string, arg?: string | number | boolean): Promise<void> {
     if (!NOT_RECORDABLE.has(cmd)) this.engine.record(cmd, arg);
+    // With the reformatted views open, window, invert and reset are meant for them, not for the stacks underneath.
+    if (this.mprSeries() && this.mprView()?.handleCommand(cmd, arg)) return;
     const e = this.engine;
     const p = this.prefs.prefs();
     switch (cmd) {

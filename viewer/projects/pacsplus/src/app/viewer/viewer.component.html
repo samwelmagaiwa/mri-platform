@@ -87,7 +87,7 @@
         </section>
       }
     </div>
-    @if (cmd.mprSeries(); as ms) { <pp-mpr [series]="ms" [overlays]="cmd.mprOverlays()" [fuse]="cmd.mprFuse()" (closed)="run('mpr.close')" /> }
+    @if (cmd.mprSeries(); as ms) { <pp-mpr [series]="ms" [study]="cmd.mprStudy()" [overlays]="cmd.mprOverlays()" [fuse]="cmd.mprFuse()" (closed)="run('mpr.close')" /> }
     @if (cmd.loading()) { <div class="busy">{{ 'vw.loadingExam' | t }}</div> }
     @if (cmd.error()) { <div class="fail" role="alert">{{ cmd.error() }}</div> }
   </main>
