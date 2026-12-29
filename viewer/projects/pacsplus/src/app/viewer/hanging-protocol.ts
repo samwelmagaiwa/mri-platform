@@ -31,8 +31,8 @@ export interface Opening {
   fusion?: boolean;
 }
 
-const CHEST = /chest|thorax|thoracic|lung|pulmo/i;
-const BRAIN = /brain|head|cranial|cranium|skull|neuro/i;
+export const CHEST = /chest|thorax|thoracic|lung|pulmo/i;
+export const BRAIN = /brain|head|cranial|cranium|skull|neuro/i;
 const LUNG_SERIES = /lung|pulmo/i;
 const AXIAL = /(^|[^a-z])(ax|axial|tra|transverse)([^a-z]|$)/i;
 

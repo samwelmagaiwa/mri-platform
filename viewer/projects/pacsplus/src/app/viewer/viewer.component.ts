@@ -56,6 +56,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
   private readonly dialog = inject(Dialog);
 
   readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
+  private readonly mpr = viewChild(MprComponent);
   private readonly tileEls = viewChildren<ElementRef<HTMLElement>>('tile');
 
   readonly prefs = computed(() => this.prefsSvc.prefs());
@@ -102,6 +103,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
   readonly syncText = computed(() => this.i18n.t(this.engine.syncMode() === 'position' ? 'vw.syncPosition' : 'vw.syncNumber'));
 
   constructor() {
+    this.cmd.mprView = () => this.mpr();
     // Tile elements are (re)created when the layout changes: hand them to Cornerstone.
     effect(() => {
       const els = this.tileEls();

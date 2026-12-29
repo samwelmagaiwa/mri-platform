@@ -9,6 +9,7 @@ import { VoxelGrid, clampIntoGrid } from './volume-bounds';
 import { DEFAULT_VR_QUALITY, VrQuality, sampleMultiplier } from './vr-quality';
 import { VR_PRESETS, brightEnd, defaultPresetFor, scalePreset } from './vr-presets';
 import { vrView } from './vr-views';
+import { MprTool, isTemporary, markTemporary } from './mpr-tools';
 import { Range, colormapName, clampOpacity, overlayOpacityMapping, suggestOverlayRange, valueRange, windowToRange } from './fusion';
 
 export type MprPlane = 'axial' | 'coronal' | 'sagittal';
@@ -37,6 +38,15 @@ export interface MprElements {
 export const PLANE_IDS: Record<MprPlane, string> = { axial: 'mpr-axial', coronal: 'mpr-coronal', sagittal: 'mpr-sagittal' };
 const VOLUME_VIEWPORT_ID = 'mpr-3d';
 
+/** The measuring tool behind each choice of the left button. */
+const MEASURE_TOOLS: Record<Exclude<MprTool, 'crosshairs'>, { toolName: string }> = {
+  length: csTools.LengthTool,
+  angle: csTools.AngleTool,
+  rectangle: csTools.RectangleROITool,
+  ellipse: csTools.EllipticalROITool,
+  probe: csTools.ProbeTool,
+};
+
 interface CrosshairsLike {
   toolCenter?: number[];
   setToolCenter?(centre: [number, number, number], suppressEvents?: boolean): void;
@@ -62,7 +72,7 @@ export interface OverlayStyle {
 type SlabViewport = {
   setSlabThickness(mm: number): void;
   setBlendMode(mode: unknown): void;
-  setProperties(p: Record<string, unknown>, volumeId?: string): void;
+  setProperties(p: Record<string, unknown>, volumeId?: string, suppressEvents?: boolean): void;
   setCamera?(c: Record<string, unknown>): void;
   getCamera?(): { viewPlaneNormal?: number[]; viewUp?: number[] };
   resetCamera(o?: Record<string, unknown>): void;
@@ -112,6 +122,14 @@ export class MprController {
   private bright: number | null = null;
   private loadToken = 0;
   private cropOn = false;
+  /** Window the planes opened with (the scan's own when it has one). */
+  private opening: Range | null = null;
+  private inverted = false;
+  private tool: MprTool = 'crosshairs';
+  /** Takes the window listeners off the planes. */
+  private unlisten: (() => void)[] = [];
+  /** Told the new window when the reader drags it on a plane (the other planes have already followed). */
+  onWindow: (range: Range) => void = () => {};
   /** Where the 3D model was looking when it opened; `resetCamera` alone keeps the current orientation. */
   private volumeHome: { viewPlaneNormal: number[]; viewUp: number[] } | null = null;
 
@@ -134,6 +152,25 @@ export class MprController {
     if (this.disposed || detail?.toolGroupId !== TG_MPR) return;
     const inside = clampIntoGrid(detail.toolCenter, this.voxelGrid());
     if (inside) this.crosshairs()?.setToolCenter?.(inside);
+  };
+
+  /**
+   * A window dragged on one plane is given to the other two, so that the three always show the same grey scale.
+   * The planes' own changes are made silently, so only the reader's drag arrives here.
+   */
+  private readonly followWindow = (evt: Event): void => {
+    const d = (evt as CustomEvent<{ viewportId?: string; volumeId?: string; range?: Range }>).detail;
+    if (this.disposed || d?.volumeId !== this.volumeId || !d.range) return;
+    const range = { lower: d.range.lower, upper: d.range.upper };
+    this.applyRange(range, d.viewportId);
+    this.onWindow(range);
+  };
+
+  /** Marks what is drawn on these views, so that it is never saved with the reading or acted on by the stack. */
+  private readonly markMeasurement = (evt: Event): void => {
+    const d = (evt as CustomEvent<{ renderingEngineId?: string; annotation?: { metadata?: { toolName?: string } } }>).detail;
+    const name = d?.annotation?.metadata?.toolName;
+    if (d?.renderingEngineId === RE_ID && d.annotation && Object.values(MEASURE_TOOLS).some((t) => t.toolName === name)) markTemporary(d.annotation);
   };
 
   /** The main volume's voxel grid, or null before it exists. */
@@ -165,6 +202,7 @@ export class MprController {
     this.viewportIds = [...MPR_PLANES.map((p) => PLANE_IDS[p]), VOLUME_VIEWPORT_ID];
     this.setupTools(re.id);
     eventTarget.addEventListener(csTools.Enums.Events.CROSSHAIR_TOOL_CENTER_CHANGED, this.keepCentreInside);
+    eventTarget.addEventListener(csTools.Enums.Events.ANNOTATION_ADDED, this.markMeasurement);
 
     const volume = await volumeLoader.createAndCacheVolume(this.volumeId, { imageIds });
     if (this.disposed) { this.freeVolume(); return; }
@@ -188,6 +226,13 @@ export class MprController {
     for (const p of MPR_PLANES) {
       const vp = this.viewport(PLANE_IDS[p]);
       if (this.voi) vp?.setProperties({ voiRange: this.voi });
+    }
+    const shown = this.voi ?? this.viewport(PLANE_IDS.axial)?.getProperties().voiRange;
+    this.opening = shown ? { lower: shown.lower, upper: shown.upper } : null;
+    for (const p of MPR_PLANES) {
+      const el = this.els[p];
+      el.addEventListener(Enums.Events.VOI_MODIFIED, this.followWindow);
+      this.unlisten.push(() => el.removeEventListener(Enums.Events.VOI_MODIFIED, this.followWindow));
     }
     const home = (this.viewport(VOLUME_VIEWPORT_ID)?.getCamera?.() ?? {}) as { viewPlaneNormal?: number[]; viewUp?: number[] };
     this.volumeHome = home.viewPlaneNormal && home.viewUp ? { viewPlaneNormal: [...home.viewPlaneNormal], viewUp: [...home.viewUp] } : null;
@@ -330,7 +375,7 @@ export class MprController {
   }
 
   private setupTools(renderingEngineId: string): void {
-    for (const cls of [csTools.CrosshairsTool, csTools.StackScrollTool, csTools.WindowLevelTool, csTools.ZoomTool, csTools.PanTool, csTools.TrackballRotateTool, csTools.VolumeCroppingTool]) {
+    for (const cls of [csTools.CrosshairsTool, csTools.StackScrollTool, csTools.WindowLevelTool, csTools.ZoomTool, csTools.PanTool, csTools.TrackballRotateTool, csTools.VolumeCroppingTool, ...Object.values(MEASURE_TOOLS)]) {
       try { csTools.addTool(cls as never); } catch { /* already registered */ }
     }
     const B = csTools.Enums.MouseBindings;
@@ -351,7 +396,8 @@ export class MprController {
     mpr.addTool(csTools.WindowLevelTool.toolName);
     mpr.addTool(csTools.ZoomTool.toolName);
     mpr.addTool(csTools.PanTool.toolName);
-    mpr.setToolActive(csTools.CrosshairsTool.toolName, { bindings: [{ mouseButton: B.Primary }] });
+    for (const t of Object.values(MEASURE_TOOLS)) mpr.addTool(t.toolName);
+    this.applyTool();
     mpr.setToolActive(csTools.WindowLevelTool.toolName, { bindings: [{ mouseButton: B.Secondary }] });
     mpr.setToolActive(csTools.PanTool.toolName, { bindings: [{ mouseButton: B.Auxiliary }] });
     mpr.setToolActive(csTools.StackScrollTool.toolName, { bindings: [{ mouseButton: B.Wheel }] });
@@ -364,6 +410,47 @@ export class MprController {
     vol.setToolActive(csTools.TrackballRotateTool.toolName, { bindings: [{ mouseButton: B.Primary }] });
     vol.setToolActive(csTools.ZoomTool.toolName, { bindings: [{ mouseButton: B.Secondary }, { mouseButton: B.Wheel }] });
     vol.setToolActive(csTools.PanTool.toolName, { bindings: [{ mouseButton: B.Auxiliary }] });
+  }
+
+  /** Gives the left button to the crosshairs or to a measuring tool. */
+  setTool(tool: MprTool): void {
+    if (this.disposed) return;
+    this.tool = tool;
+    // Changing the crosshair tool's mode makes it recompute its centre: keep the point the reader was looking at.
+    const crosshairs = this.crosshairs();
+    const centre = crosshairs?.toolCenter ? ([...crosshairs.toolCenter] as [number, number, number]) : null;
+    this.applyTool();
+    if (centre && crosshairs?.setToolCenter) crosshairs.setToolCenter(centre);
+  }
+
+  private applyTool(): void {
+    const group = ToolGroupManager.getToolGroup(TG_MPR);
+    if (!group) return;
+    const cross = csTools.CrosshairsTool.toolName;
+    const chosen = this.tool === 'crosshairs' ? cross : MEASURE_TOOLS[this.tool].toolName;
+    // Free the left button first: Cornerstone gives a press to the first active tool bound to it.
+    if (chosen !== cross) group.setToolPassive(cross, { removeAllBindings: true });
+    for (const { toolName } of Object.values(MEASURE_TOOLS)) {
+      if (toolName === chosen) continue;
+      group.setToolDisabled(toolName);
+      // While measuring, other measurements can be adjusted; while navigating they are only shown.
+      if (chosen === cross) group.setToolEnabled(toolName);
+      else group.setToolPassive(toolName, { removeAllBindings: true });
+    }
+    group.setToolActive(chosen, { bindings: [{ mouseButton: csTools.Enums.MouseBindings.Primary }] });
+  }
+
+  /** The measurements drawn on these views, all of them or only the selected ones. */
+  private measurements(selectedOnly: boolean): string[] {
+    return csTools.annotation.state.getAllAnnotations()
+      .filter((a) => isTemporary(a) && a.annotationUID && (!selectedOnly || csTools.annotation.selection.isAnnotationSelected(a.annotationUID)))
+      .map((a) => a.annotationUID as string);
+  }
+
+  removeMeasurements(selectedOnly = false): void {
+    const uids = this.measurements(selectedOnly);
+    for (const uid of uids) csTools.annotation.state.removeAnnotation(uid);
+    if (uids.length && !this.disposed) this.renderPlanes();
   }
 
   viewport(id: string): SlabViewport | undefined {
@@ -513,9 +600,37 @@ export class MprController {
   }
 
   setWindow(center: number, width: number): void {
+    this.applyRange(windowToRange(center, width));
+  }
+
+  /** Back to the window the planes opened with; returns it, or null when it is not known. */
+  resetWindow(): Range | null {
+    if (this.opening) this.applyRange(this.opening);
+    return this.opening ? { ...this.opening } : null;
+  }
+
+  /** The window the planes opened with. */
+  openingWindow(): Range | null {
+    return this.opening ? { ...this.opening } : null;
+  }
+
+  private applyRange(range: Range, except?: string): void {
+    for (const p of MPR_PLANES) {
+      if (PLANE_IDS[p] === except) continue;
+      const vp = this.viewport(PLANE_IDS[p]);
+      vp?.setProperties({ voiRange: { ...range } }, this.volumeId, true);
+      vp?.render();
+    }
+  }
+
+  /** Black on white instead of white on black, on the three planes. */
+  setInvert(on: boolean): void {
+    // Cornerstone flips the grey scale every time the value differs from what it holds, so only real changes are sent.
+    if (on === this.inverted || this.disposed) return;
+    this.inverted = on;
     for (const p of MPR_PLANES) {
       const vp = this.viewport(PLANE_IDS[p]);
-      vp?.setProperties({ voiRange: { lower: center - width / 2, upper: center + width / 2 } });
+      vp?.setProperties({ invert: on }, this.volumeId, true);
       vp?.render();
     }
   }
@@ -527,9 +642,8 @@ export class MprController {
       if (id === VOLUME_VIEWPORT_ID && this.volumeHome) vp?.setCamera?.({ ...this.volumeHome });
       vp?.resetCamera();
     }
-    for (const p of MPR_PLANES) {
-      if (this.voi) this.viewport(PLANE_IDS[p])?.setProperties({ voiRange: this.voi });
-    }
+    this.setInvert(false);
+    this.resetWindow();
     this.setSlab(1, 'avg');
     this.setCrop(false);
     this.resetOverlayWindow();
@@ -562,6 +676,9 @@ export class MprController {
     this.loadToken++;
     this.overlayToken++;
     eventTarget.removeEventListener(csTools.Enums.Events.CROSSHAIR_TOOL_CENTER_CHANGED, this.keepCentreInside);
+    eventTarget.removeEventListener(csTools.Enums.Events.ANNOTATION_ADDED, this.markMeasurement);
+    for (const off of this.unlisten.splice(0)) off();
+    this.removeMeasurements();
     this.destroyToolGroups();
     try { getRenderingEngine(RE_ID)?.destroy(); } catch { /* already gone */ }
     this.freeOverlay();
