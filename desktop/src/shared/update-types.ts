@@ -22,6 +22,8 @@ export interface UpdateState {
   /** 0..1 while downloading. */
   progress?: number;
   error?: UpdateErrorCode;
+  /** True with `current` when the server has no release at all, which is not the same as having the latest one. */
+  unpublished?: boolean;
   /** When the last check finished (ms since the epoch). */
   checkedAt?: number;
 }

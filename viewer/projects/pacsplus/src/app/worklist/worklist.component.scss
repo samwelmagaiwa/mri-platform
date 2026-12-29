@@ -158,6 +158,9 @@
 .status .upd:hover { background: #3d8fd8; }
 .status .upd:focus-visible { outline: 1px solid #fff; outline-offset: 1px; }
 .status .upd-note { margin-right: auto; color: #aeb1b6; }
+.status .upd-check { margin-right: auto; border: 0; background: none; color: #aeb1b6; font: inherit; padding: 0; cursor: pointer; }
+.status .upd-check:hover:not(:disabled) { color: #fff; text-decoration: underline; }
+.status .upd-check:focus-visible { outline: 1px solid #fff; outline-offset: 1px; }
 .cdr { flex: 1; min-height: 0; display: flex; }
 .bktab { flex: 1; min-height: 0; }
 .nowbtn { height: 24px; min-height: 24px; padding: 0 12px; margin-right: 4px; }

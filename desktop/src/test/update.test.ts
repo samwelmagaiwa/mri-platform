@@ -194,11 +194,28 @@ describe('Updater: checking', () => {
     const s = await t.u.check();
     assert.deepEqual([s.status, s.error], ['error', 'not-configured']);
   });
-  it('treats "nothing published" as up to date', async () => {
+  it('says when nothing is published, which is not the same as being up to date', async () => {
     const t = setup({ manifest: null });
     const s = await t.u.check();
     assert.equal(s.status, 'current');
+    assert.equal(s.unpublished, true);
     assert.equal(s.error, undefined);
+    const same = setup(release('1.1.0'));
+    assert.equal((await same.u.check()).unpublished, undefined);
+  });
+  it('checks within two minutes of starting, then about every half hour', async (ctx) => {
+    ctx.mock.timers.enable({ apis: ['setTimeout'] });
+    const t = setup({ manifest: null }, { random: () => 0.999 });
+    const settle = async () => { for (let i = 0; i < 20; i++) await new Promise<void>((r) => setImmediate(r)); };
+    t.u.start();
+    ctx.mock.timers.tick(2 * 60_000);
+    await settle();
+    assert.equal(t.fetched.length, 1);
+    t.advance(35 * 60_000);
+    ctx.mock.timers.tick(35 * 60_000);
+    await settle();
+    assert.equal(t.fetched.length, 2);
+    t.u.stop();
   });
   it('is up to date when the published version is the same or older, and fetches no installer', async () => {
     for (const v of ['1.1.0', '1.0.9', '0.9.0']) {

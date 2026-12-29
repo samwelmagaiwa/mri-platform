@@ -5,15 +5,20 @@ when the user agrees (or when the application is closed). This page is for whoev
 
 ## How it works
 
-1. About 30 s to 10 min after start-up (spread randomly so many PCs do not hit the server together), and then every 6 to
-   6.5 hours, the client fetches `http://<server>/updates/latest.json` and `latest.json.sig`.
+1. Within two minutes of start-up (spread randomly so many PCs do not hit the server together), and then every 30 to
+   35 minutes, the client fetches `http://<server>/updates/latest.json` and `latest.json.sig`. **Check for updates** at
+   the bottom left of the worklist does it at once.
 2. It checks the **Ed25519 signature** over `latest.json` with the public key built into the application
    (`desktop/src/main/update-key.ts`). Anything unsigned, signed by another key or malformed is refused.
 3. If the signed version is newer than the running one, it downloads `MNH-Mloganzila PACS-Setup-<version>.exe`, counting bytes
    against the signed size and SHA-512. A mismatch deletes the file.
-4. The worklist status bar shows "Update x.y.z is ready - click to install". Clicking (or Options > Update Check in the
-   viewer) asks, then closes the application, installs silently and starts the new version. If the user does nothing,
-   the update is installed when the application is closed.
+4. A notice on the worklist and sign-in screens names the new version, with **Update now** once it is downloaded; the
+   status bar offers the same. Either one (or Options > Update Check in the viewer) asks, then closes the application,
+   installs silently and starts the new version. If the user does nothing, the update is installed when the application
+   is closed.
+
+**Nothing is offered until a release is published to that server** (below). Building an installer, or approving a Deploy,
+publishes nothing. With an empty `updates/` folder, a manual check says that no update has been published.
 
 Why a custom signature: the installer has no Windows code-signing certificate and the network may be plain HTTP, so
 neither TLS nor Authenticode can vouch for it. `latest.json` names the installer's SHA-512, so one signature covers both.
@@ -37,7 +42,8 @@ node scripts/update-keygen.mjs
 ## Publishing a release
 
 1. Raise `version` in `desktop/package.json` (three numbers, e.g. `1.1.0`; the client orders versions numerically).
-2. Build the web renderer and the installer (as for any release): `npm run dist` in `desktop/`.
+2. Build the screens, then the installer: `npm run pacsplus:build -- --configuration production` in `viewer/`, then
+   `npm run dist` in `desktop/`. `dist` copies the screens that are already built; it does not build them.
 3. Prepare the update files:
 
    ```powershell
@@ -47,8 +53,12 @@ node scripts/update-keygen.mjs
 
    This writes `desktop/release/updates/` with the installer, `latest.json` and `latest.json.sig`, and verifies the
    signature against the key built into the app before it finishes. Notes are plain text, 500 characters at most.
-4. Copy those three files to the server's `updates/` folder (the repository root's `updates/`, mounted read-only into nginx at
-   `/srv/updates`). **Copy the installer first and `latest.json` last**: clients act on `latest.json`.
+4. Publish them to the server's `updates/` folder (mounted read-only into nginx at `/srv/updates`):
+
+   * Hospital server (Git Bash, from the repository root): `./scripts/deploy.sh updates`
+   * A server running on this computer: from `desktop/`, `npm run publish-update -- --out ../updates`
+
+   By hand, copy the installer first and `latest.json` last: clients act on `latest.json`.
 5. Check: `http://<server>/updates/latest.json` shows the new version.
 
 To withdraw a release, delete `latest.json` (clients then see "no update"). To roll back, publish the older installer

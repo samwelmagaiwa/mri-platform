@@ -139,6 +139,32 @@ describe('UpdateService', () => {
   });
 });
 
+describe('UpdateService notice and empty server', () => {
+  it('says that nothing is published rather than that the app is up to date', async () => {
+    const { svc, bridge, messages } = setup();
+    bridge.next = { status: 'current', current: '1.1.0', unpublished: true };
+    await settle();
+    await svc.checkNow();
+    expect(messages.alerts).toEqual([EN['upd.none'].replace('{version}', '1.1.0')]);
+  });
+
+  it('announces each phase of a newer version once', async () => {
+    const { svc, bridge } = setup();
+    await settle();
+    expect(svc.notice()).toBeNull();
+    bridge.listener?.({ status: 'downloading', current: '1.1.0', version: '1.2.0', progress: 0.25 });
+    expect(svc.notice()).toEqual({ version: '1.2.0', ready: false, percent: 25 });
+    svc.dismiss();
+    bridge.listener?.({ status: 'downloading', current: '1.1.0', version: '1.2.0', progress: 0.9 });
+    expect(svc.notice()).toBeNull();
+    bridge.listener?.({ status: 'ready', current: '1.1.0', version: '1.2.0' });
+    expect(svc.notice()?.ready).toBeTrue();
+    svc.dismiss();
+    expect(svc.notice()).toBeNull();
+    expect(svc.readyVersion()).withContext('the status bar button stays').toBe('1.2.0');
+  });
+});
+
 describe('update texts', () => {
   const keys = Object.keys(EN).filter((k) => k.startsWith('upd.'));
   it('exist in both languages with the same placeholders', () => {

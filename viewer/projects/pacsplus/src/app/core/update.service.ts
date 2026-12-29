@@ -43,6 +43,23 @@ export class UpdateService {
     return !!s && s.status !== 'disabled';
   });
 
+  readonly checking = computed(() => this.state()?.status === 'checking');
+  readonly current = computed(() => this.state()?.current ?? '');
+
+  private readonly dismissed = signal('');
+  /** The newer version to tell the user about until they choose Later; it is announced again once it can be installed. */
+  readonly notice = computed(() => {
+    const s = this.state();
+    if (!s?.version || (s.status !== 'ready' && s.status !== 'downloading')) return null;
+    if (this.dismissed() === `${s.version}:${s.status}`) return null;
+    return { version: s.version, ready: s.status === 'ready', percent: this.downloading()?.percent ?? 100 };
+  });
+
+  dismiss(): void {
+    const s = this.state();
+    if (s) this.dismissed.set(`${s.version}:${s.status}`);
+  }
+
   constructor() {
     this.bridge.onUpdateState((s) => this.state.set(s));
     void this.bridge.getUpdateState().then((s) => this.state.update((cur) => cur ?? s)).catch(() => undefined);
@@ -68,7 +85,7 @@ export class UpdateService {
       case 'ready': await this.installNow(); break;
       case 'downloading': await this.messages.alert(this.i18n.t('upd.downloading', { version: s.version ?? '' }), title); break;
       case 'error': await this.messages.alert(this.errorText(s.error), title); break;
-      default: await this.messages.alert(this.i18n.t('upd.current', { version: s.current }), title);
+      default: await this.messages.alert(this.i18n.t(s.unpublished ? 'upd.none' : 'upd.current', { version: s.current }), title);
     }
   }
 
