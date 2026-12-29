@@ -11,11 +11,15 @@ import static org.mockito.Mockito.when;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import mnh.mri.his.HisOrder;
+import mnh.mri.his.HisOrderRepository;
+import mnh.mri.his.HisOrderStatus;
 import mnh.mri.his.source.JeevaHisOrderSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -23,6 +27,7 @@ class ExternalWorklistControllerTest {
 
     private final HisDayRangeReader reader = new HisDayRangeReader();
     private final JeevaHisOrderSource jeeva = mock(JeevaHisOrderSource.class);
+    private final HisOrderRepository savedOrders = mock(HisOrderRepository.class);
 
     @AfterEach
     void stopReader() {
@@ -30,11 +35,11 @@ class ExternalWorklistControllerTest {
     }
 
     private ExternalWorklistController controller() {
-        return new ExternalWorklistController(Optional.of(jeeva), reader);
+        return new ExternalWorklistController(Optional.of(jeeva), reader, savedOrders);
     }
 
     private ExternalWorklistController unconfigured() {
-        return new ExternalWorklistController(Optional.empty(), reader);
+        return new ExternalWorklistController(Optional.empty(), reader, savedOrders);
     }
 
     private static JeevaWorklistItem item(String number, String type, String status) {
@@ -46,6 +51,71 @@ class ExternalWorklistControllerTest {
         return new JeevaWorklistItem(null, number, date, time, type, "R1", "TEST-1", "TEST PATIENT",
             "68.02.01", "M", status, null, "T1", sequence, "S1", "CT CHEST", status, null, null,
             "Radiology", "MLG CT", null);
+    }
+
+    private static HisOrder saved(String number, String date, HisOrderStatus status) {
+        HisOrder order = new HisOrder();
+        order.setExternalOrderId(number);
+        order.setPatientId("TEST-1");
+        order.setPatientName("TEST PATIENT");
+        order.setOrderedModality("CT");
+        order.setScheduledDate(LocalDate.parse(date));
+        order.setStatus(status);
+        return order;
+    }
+
+    @Test
+    void aDayTheHisCannotReturnIsFilledFromTheSavedCopy() {
+        when(jeeva.fetchOrders("20261202")).thenReturn(List.of(item("LIVE", "R", "P", "20261202", "08:00:00", "1")));
+        when(jeeva.fetchOrders("20261201")).thenThrow(new IllegalStateException("404"));
+        when(savedOrders.findByScheduledDateIn(List.of(LocalDate.of(2026, 12, 1)))).thenReturn(List.of(
+            saved("KEPT", "2026-12-01", HisOrderStatus.SCHEDULED),
+            saved("GONE", "2026-12-01", HisOrderStatus.CANCELLED)));
+
+        var page = controller().getExternalWorklist(null, "20261201", "20261202").getBody();
+
+        assertThat(page).isNotNull();
+        assertThat(page.content()).extracting(ExternalWorklistItemDto::orderNumber).containsExactly("LIVE", "KEPT");
+        assertThat(page.content()).extracting(ExternalWorklistItemDto::saved).containsExactly(false, true);
+        assertThat(page.content().get(1).orderStatusLabel()).isEqualTo("SAVED");
+        assertThat(page.content().get(1).patientName()).isEqualTo("Test Patient");
+        assertThat(page.failedDays()).containsExactly(LocalDate.of(2026, 12, 1));
+        assertThat(page.hisAvailable()).isTrue();
+    }
+
+    @Test
+    void oneDayTheHisCannotReturnShowsTheSavedCopyAndStaysUnavailable() {
+        when(jeeva.fetchOrders("20261201")).thenThrow(new IllegalStateException("404"));
+        when(savedOrders.findByScheduledDateIn(List.of(LocalDate.of(2026, 12, 1))))
+            .thenReturn(List.of(saved("KEPT", "2026-12-01", HisOrderStatus.SCHEDULED)));
+
+        var page = controller().getExternalWorklist("20261201", null, null).getBody();
+
+        assertThat(page).isNotNull();
+        assertThat(page.hisAvailable()).isFalse();
+        assertThat(page.content()).extracting(ExternalWorklistItemDto::orderNumber).containsExactly("KEPT");
+    }
+
+    @Test
+    void theSavedCopyIsNotReadWhenTheHisAnswers() {
+        when(jeeva.fetchOrders(anyString())).thenReturn(List.of());
+
+        controller().getExternalWorklist(null, "20261201", "20261202");
+
+        verifyNoInteractions(savedOrders);
+    }
+
+    @Test
+    void aFailingSavedCopyKeepsTheOrdersTheHisReturned() {
+        when(jeeva.fetchOrders("20261202")).thenReturn(List.of(item("LIVE", "R", "P", "20261202", "08:00:00", "1")));
+        when(jeeva.fetchOrders("20261201")).thenThrow(new IllegalStateException("404"));
+        when(savedOrders.findByScheduledDateIn(List.of(LocalDate.of(2026, 12, 1))))
+            .thenThrow(new DataAccessResourceFailureException("database down"));
+
+        var page = controller().getExternalWorklist(null, "20261201", "20261202").getBody();
+
+        assertThat(page).isNotNull();
+        assertThat(page.content()).extracting(ExternalWorklistItemDto::orderNumber).containsExactly("LIVE");
     }
 
     @Test

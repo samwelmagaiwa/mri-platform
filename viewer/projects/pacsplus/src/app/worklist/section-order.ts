@@ -1,5 +1,5 @@
 /** The worklist's movable sections, top to bottom in the default layout. */
-export const SECTION_IDS = ['filters', 'search', 'grid', 'report'] as const;
+export const SECTION_IDS = ['filters', 'grid', 'report'] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 
 const KNOWN = new Set<string>(SECTION_IDS);

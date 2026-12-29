@@ -573,7 +573,9 @@ export class WorklistComponent implements OnInit, AfterViewInit, OnDestroy {
           this.hisItems.set(data.content);
           this.hisState.items.set(data.content);
           this.hisLoading.set(false);
-          if (!data.hisAvailable) {
+          if (data.content.some((i) => i.saved)) {
+            this.hisError.set('HIS could not be read. The orders marked SAVED are a copy kept earlier; others may be missing.');
+          } else if (!data.hisAvailable) {
             this.hisError.set('HIS connection not configured. Set HIS_SOURCE=jeeva in .env to enable.');
           }
         },

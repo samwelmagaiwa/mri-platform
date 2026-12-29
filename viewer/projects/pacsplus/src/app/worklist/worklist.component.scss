@@ -49,21 +49,32 @@
 .sideico:hover:not(:disabled) { color: #a8d3fa; }
 .sideico:disabled { color: #55575c; }
 
-.searchbar { display: flex; gap: 0; margin: 3px 6px 0; border: 1px solid #1a1a1c; background: #323336; padding: 3px; border-radius: 3px; box-shadow: var(--pp-etched); }
-.wide { flex: 1; background: #35363a; border: 1px solid #101012; border-radius: 2px; box-shadow: var(--pp-bevel-in); padding: 0 5px; height: 19px; color: var(--pp-text); }
+/* The search box takes whatever room the dates and buttons leave on their row. */
+.wide { flex: 1; min-width: 160px; background: #35363a; border: 1px solid #101012; border-radius: 2px; box-shadow: var(--pp-bevel-in); padding: 0 5px; height: 21px; color: var(--pp-text); }
 .wide:focus { outline: none; background: #46474b; }
-.searchbar .pp-btn { height: 19px; min-height: 19px; padding: 0 12px; margin-left: 4px; font-size: 11px; }
+.gosearch { display: inline-flex; align-items: center; gap: 4px; height: 21px; min-height: 21px; padding: 0 12px; font-size: 11px; }
+.gosearch pp-icon { font-size: 11px; }
 
 /* ── Source tabs + sorting ──────────────────────────────────────────────── */
 .sourcebar { display: flex; align-items: center; gap: 4px; margin: 6px 6px 0; }
-.srctabs { display: flex; gap: 2px; }
-.srctab {
-  display: inline-flex; align-items: center; gap: 4px; height: 19px; padding: 0 8px; font-size: 11px;
-  background: linear-gradient(#5b5d62, #46474b); border: 1px solid #1e1e20; border-radius: 3px 3px 0 0; color: var(--pp-text); cursor: default;
-  box-shadow: var(--pp-bevel-out-soft);
+.srctabs {
+  display: flex; gap: 3px; padding: 3px; border-radius: 8px; background: #232427; border: 1px solid #101012;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .55), 0 1px 0 rgba(255, 255, 255, .1);
 }
-.srctab.active { background: linear-gradient(#7d7f85, #66686d); color: #fff; }
-.srctab pp-icon { font-size: 10px; }
+.srctab {
+  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 14px; border-radius: 6px;
+  font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
+  background: transparent; border: 1px solid transparent; color: #c4c6cb; cursor: pointer;
+  transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
+}
+.srctab:hover { background: rgba(102, 176, 240, .14); color: #fff; }
+.srctab:focus-visible { outline: 2px solid var(--pp-accent-light); outline-offset: 1px; }
+.srctab.active {
+  background: linear-gradient(#3f95e0, #2367ad); border-color: #1b4f86; color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 2px 8px rgba(61, 143, 216, .45);
+}
+.srctab pp-icon { font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .srctab { transition: none; } }
 .sortsel { height: 19px; width: 108px; font-size: 11px; }
 .dir { height: 19px; min-height: 19px; padding: 0 6px; font-size: 10px; color: #aeb0b5; }
 .err { color: #ff9a96; font-size: 11px; margin-right: 8px; }
@@ -99,12 +110,19 @@
 .gr.stat > span.key { color: #ff9c98; font-weight: 600; }
 .gr.urgent > span.key { color: #ffcf7a; }
 .gr.focus.stat > span.key { color: #a01914; }
+/* The report button of an order: bright when there is a report to read, faint when there is none. */
+.eye { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 17px; padding: 0; border: 0;
+       background: transparent; color: #6cc3ff; font-size: 13px; vertical-align: middle; cursor: pointer; }
+.eye:hover:not(:disabled) { color: #fff; }
+.eye:disabled { color: #cfd0d4; opacity: .22; cursor: default; }
 .gr .ic { display: flex; align-items: center; justify-content: center; color: #cfd0d4; font-size: 10px; line-height: 1; }
 .gr.focus .ic { color: #2d2e31; }
 .rep[data-state='Unread'], .rep[data-state='PENDING'] { color: #f0f0f2; }
 .rep[data-state='Reading'], .rep[data-state='ACCEPTED'] { color: #ffe08a; }
 .rep[data-state='Confirmed'], .rep[data-state='REPORTED'], .rep[data-state='VERIFIED'] { color: #9be39b; }
 .rep[data-state='Failed'], .rep[data-state='CANCELLED'] { color: #ff9a96; }
+/* A copy kept earlier, not what the HIS says now. */
+.rep[data-state='SAVED'] { color: #ffb74d; font-style: italic; }
 .gr.focus .rep { color: #101012; font-weight: 600; }
 .empty { position: absolute; top: 44px; left: 0; right: 0; padding: 0 24px; text-align: center; color: #e4e5e8; }
 .empty.problem, .hnote.problem { color: #ff9a96; }

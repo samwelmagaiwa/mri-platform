@@ -59,10 +59,10 @@ describe('collapsing sections', () => {
   });
 
   it('carries the grid/report divider on the upper of the two, and only while both are open', () => {
-    expect(splitOwner(['filters', 'search', 'grid', 'report'], [])).toBe('grid');
-    expect(splitOwner(['report', 'filters', 'grid', 'search'], [])).toBe('report');
-    expect(splitOwner(['filters', 'search', 'grid', 'report'], ['report'])).toBeNull();
-    expect(splitOwner(['filters', 'search', 'grid', 'report'], ['filters'])).toBe('grid');
+    expect(splitOwner(['filters', 'grid', 'report'], [])).toBe('grid');
+    expect(splitOwner(['report', 'filters', 'grid'], [])).toBe('report');
+    expect(splitOwner(['filters', 'grid', 'report'], ['report'])).toBeNull();
+    expect(splitOwner(['filters', 'grid', 'report'], ['filters'])).toBe('grid');
   });
 });
 

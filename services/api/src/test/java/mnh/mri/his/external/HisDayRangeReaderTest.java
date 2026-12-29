@@ -14,6 +14,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import mnh.mri.his.HisOrderRepository;
 import mnh.mri.his.source.JeevaHisOrderSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
@@ -28,8 +29,10 @@ class HisDayRangeReaderTest {
 
     @Test
     void springCanBuildTheReaderAndTheController() {
-        try (var context = new AnnotationConfigApplicationContext(
-                HisDayRangeReader.class, ExternalWorklistController.class)) {
+        try (var context = new AnnotationConfigApplicationContext()) {
+            context.registerBean(HisOrderRepository.class, () -> mock(HisOrderRepository.class));
+            context.register(HisDayRangeReader.class, ExternalWorklistController.class);
+            context.refresh();
             assertThat(context.getBean(ExternalWorklistController.class)).isNotNull();
         }
     }

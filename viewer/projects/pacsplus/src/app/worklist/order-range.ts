@@ -50,3 +50,13 @@ export function dayStretches(from: string, to: string, size = ORDER_CHUNK_DAYS):
 export function dayCount(s: DayStretch): number {
   return (Date.parse(s.to) - Date.parse(s.from)) / DAY_MS + 1;
 }
+
+/** How many missing days are named before the rest are only counted. */
+const NAMED_DAYS = 3;
+
+/** The days the HIS could not return, oldest first, as the user can quote them: "2026-12-01" or "a, b, c (+2)". */
+export function missingDays(days: readonly string[]): string {
+  const sorted = [...days].sort();
+  const rest = sorted.length - NAMED_DAYS;
+  return sorted.slice(0, NAMED_DAYS).join(', ') + (rest > 0 ? ` (+${rest})` : '');
+}

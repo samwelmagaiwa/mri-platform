@@ -1,6 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, ElementRef, OnDestroy, afterNextRender, computed, effect, inject, input, output, signal, viewChild,
+  ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy, afterNextRender, computed, effect, inject, input, output, signal, viewChild,
 } from '@angular/core';
 import { Enums } from '@cornerstonejs/core';
 import { IconComponent } from '../../ui/icon.component';
@@ -12,7 +12,11 @@ import { MessageService } from '../../ui/messages.service';
 import { ViewSeries } from '../exam.model';
 import { AiFindings } from '../ai/ai-findings.service';
 import { MaskLayer, MaskSource, PlaneViewport } from '../ai/mask-layer';
-import { DEFAULT_FUSION_COLORMAP, DEFAULT_FUSION_OPACITY, FUSION_COLORMAPS, FUSION_CONFIRM_MB, checkFusion, rangeToWindow } from './fusion';
+import { DEFAULT_FUSION_COLORMAP, DEFAULT_FUSION_OPACITY, FUSION_COLORMAPS, FUSION_CONFIRM_MB, Range, checkFusion, rangeToWindow } from './fusion';
+import { MPR_TOOLS, MprTool, mprToolFor } from './mpr-tools';
+import { bodyRegions, groupWindows } from './mpr-window';
+import { Tag, str } from '../../core/dicom-json';
+import { toolLabel } from '../tools';
 import { DEFAULT_VR_QUALITY, VrQuality, isVrQuality } from './vr-quality';
 import { MPR_LAYOUTS, PaneId, isMprLayout, mprLayout, shownPanes, templateAreas } from './mpr-layout';
 import { MPR_PLANES, MprBlend, MprController, MprPlane, OverlayReady, PLANE_COLORS } from './mpr-controller';
@@ -21,7 +25,7 @@ import { VR_VIEWS, isVrViewId } from './vr-views';
 import { DesktopBridge } from '../../core/desktop-bridge.service';
 
 const SLABS: readonly { mm: number; label: TranslationKey | string }[] = [
-  { mm: 1, label: 'mpr.thin' }, { mm: 5, label: '5 mm' }, { mm: 10, label: '10 mm' }, { mm: 20, label: '20 mm' }, { mm: 40, label: '40 mm' },
+  { mm: 1, label: 'mpr.thin' }, { mm: 3, label: '3 mm' }, { mm: 5, label: '5 mm' }, { mm: 10, label: '10 mm' }, { mm: 20, label: '20 mm' }, { mm: 40, label: '40 mm' },
 ];
 const BLENDS: readonly { id: MprBlend; label: TranslationKey | string; hint: TranslationKey }[] = [
   { id: 'avg', label: 'mpr.avg', hint: 'mpr.avgHint' },
@@ -49,23 +53,39 @@ const MAX_REFIT_TRIES = 100;
       <div class="grp" role="group" [attr.aria-label]="'mpr.slabAria' | t">
         <span class="gl">{{ 'mpr.slab' | t }}</span>
         @for (s of slabs; track s.mm) {
-          <button type="button" [class.on]="slab() === s.mm" (click)="setSlab(s.mm)">{{ labelOf(s.label) }}</button>
+          <button type="button" [class.on]="slab() === s.mm" [title]="s.mm === 3 ? ('mpr.slab3Title' | t) : ''" (click)="setSlab(s.mm)">{{ labelOf(s.label) }}</button>
         }
       </div>
       <div class="grp" role="group" [attr.aria-label]="'mpr.slabModeAria' | t" [class.dis]="slab() === 1">
         @for (b of blends; track b.id) {
-          <button type="button" [class.on]="blend() === b.id" [disabled]="slab() === 1" [title]="b.hint | t" (click)="setBlend(b.id)">{{ labelOf(b.label) }}</button>
+          <button type="button" [class.on]="slab() !== 1 && blend() === b.id" [disabled]="slab() === 1" [title]="b.hint | t" (click)="setBlend(b.id)">{{ labelOf(b.label) }}</button>
         }
       </div>
       @if (windows().length) {
         <label class="grp sel">
           <span class="gl">{{ 'mpr.wl' | t }}</span>
           <select (change)="setWindow($event)" [attr.aria-label]="'mpr.wlAria' | t">
-            <option value="">{{ 'mpr.opening' | t }}</option>
-            @for (w of windows(); track w.id) { <option [value]="w.id">{{ w.name }}</option> }
+            <option value="" [selected]="windowId() === ''">0 · {{ 'mpr.opening' | t }}</option>
+            @if (windowId() === 'custom') { <option value="custom" [selected]="true" disabled>{{ 'mpr.wlCustom' | t }}</option> }
+            <optgroup [label]="'mpr.wlForExam' | t">
+              @for (w of windowGroups().suggested; track w.id) { <option [value]="w.id" [selected]="w.id === windowId()">{{ keyOf(w.id) }}{{ w.name }}</option> }
+            </optgroup>
+            @if (windowGroups().other.length) {
+              <optgroup [label]="'mpr.wlOther' | t">
+                @for (w of windowGroups().other; track w.id) { <option [value]="w.id" [selected]="w.id === windowId()">{{ keyOf(w.id) }}{{ w.name }}</option> }
+              </optgroup>
+            }
           </select>
         </label>
       }
+      <button type="button" class="chipbtn" [class.on]="inverted()" [attr.aria-pressed]="inverted()" [title]="toolName('invert') + ' (I)'" [attr.aria-label]="toolName('invert')" (click)="toggleInvert()"><pp-icon name="invert" /></button>
+
+      <div class="grp tools" role="group" [attr.aria-label]="'mpr.toolsAria' | t">
+        @for (d of tools; track d.id) {
+          <button type="button" [class.on]="tool() === d.id" [attr.aria-pressed]="tool() === d.id" [title]="(d.labelKey | t) + ' (' + d.key + ')'" [attr.aria-label]="d.labelKey | t" (click)="chooseTool(d.id)"><pp-icon [name]="d.icon" /></button>
+        }
+        <button type="button" class="txt" [title]="'mpr.clearMeasuresTitle' | t" (click)="clearMeasurements()">{{ 'mpr.clearMeasures' | t }}</button>
+      </div>
       <label class="grp sel">
         <span class="gl">3D</span>
         <select (change)="setPreset($event)" [attr.aria-label]="'mpr.3dAria' | t">
@@ -170,6 +190,9 @@ const MAX_REFIT_TRIES = 100;
         <div class="pane" [class.off]="!shown().has(p)" [attr.aria-hidden]="shown().has(p) ? null : 'true'" [style.grid-area]="p" [style.--pc]="colors[p]">
           <div class="cs" #pane [attr.data-plane]="p"></div>
           <span class="tag"><i></i>{{ p }}</span>
+          @if (level(); as l) {
+            <span class="wl">W {{ l.width | number: '1.0-0' : 'en-US' }} · L {{ l.center | number: '1.0-0' : 'en-US' }} · {{ windowName() }}@if (inverted()) { · {{ toolName('invert') }} }</span>
+          }
         </div>
       }
       <div class="pane vol" [class.off]="!shown().has('volume')" [attr.aria-hidden]="shown().has('volume') ? null : 'true'" [style.grid-area]="'volume'">
@@ -190,8 +213,9 @@ const MAX_REFIT_TRIES = 100;
     </div>
 
     <footer class="hint">
-      <span><b>{{ 'mpr.keyLeft' | t }}</b> {{ 'mpr.doCrosshairs' | t }}</span><span><b>{{ 'mpr.keyRight' | t }}</b> {{ 'mpr.doWindow' | t }}</span><span><b>{{ 'mpr.keyWheel' | t }}</b> {{ 'mpr.doScroll' | t }}</span><span><b>{{ 'mpr.keyMiddle' | t }}</b> {{ 'mpr.doPan' | t }}</span><span><b>{{ 'mpr.keyCtrlLeft' | t }}</b> {{ 'mpr.doZoom' | t }}</span>
-      <span class="grow"></span><span>{{ 'mpr.dragHint' | t }}</span>
+      <span><b>{{ 'mpr.keyLeft' | t }}</b> {{ (tool() === 'crosshairs' ? 'mpr.doCrosshairs' : 'mpr.doMeasure') | t }}</span><span><b>{{ 'mpr.keyRight' | t }}</b> {{ 'mpr.doWindow' | t }}</span><span><b>{{ 'mpr.keyWheel' | t }}</b> {{ 'mpr.doScroll' | t }}</span><span><b>{{ 'mpr.keyMiddle' | t }}</b> {{ 'mpr.doPan' | t }}</span><span><b>{{ 'mpr.keyCtrlLeft' | t }}</b> {{ 'mpr.doZoom' | t }}</span>
+      <span class="grow"></span>
+      @if (tool() === 'crosshairs') { <span>{{ 'mpr.dragHint' | t }}</span> } @else { <span class="note" role="status">{{ 'mpr.measureNotSaved' | t }}</span> }
     </footer>
   `,
     styles: [`
@@ -216,6 +240,9 @@ const MAX_REFIT_TRIES = 100;
     .grp button:hover:not(:disabled) { background: #5d5f65; }
     .grp button.on { background: var(--pp-accent); color: #fff; box-shadow: inset 0 -2px 0 var(--pp-accent-light); }
     .grp button:disabled { cursor: not-allowed; }
+    .tools button { display: inline-flex; align-items: center; padding: 3px 8px; }
+    .tools button.txt { font-size: 11px; }
+    .wl { position: absolute; left: 8px; bottom: 6px; z-index: 3; padding: 2px 8px; border-radius: 3px; background: rgba(27, 27, 28, .7); color: #e8e9eb; font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: none; }
     .sel select { background: #4b4c51; color: #e1e2e4; border: 0; border-left: 1px solid #1e1e20; padding: 3px 6px; font: inherit; }
     .lay select { max-width: 160px; text-overflow: ellipsis; }
     .grow { flex: 1; }
@@ -258,6 +285,7 @@ const MAX_REFIT_TRIES = 100;
     .stream .dim { color: #8fa6bd; }
     .hint { display: flex; gap: 14px; padding: 3px 10px; background: #2b2b2d; border-top: 1px solid #000; color: #a9abb0; font-size: 11px; white-space: nowrap; overflow: hidden; }
     .hint b { color: #ffd27a; font-weight: 600; }
+    .hint .note { color: #ffd27a; }
     @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
   `]
 })
@@ -268,6 +296,8 @@ export class MprComponent implements OnDestroy {
   readonly overlays = input<ViewSeries[]>([]);
   /** Fuse the best overlay as soon as the planes are up (opened from the PET series). */
   readonly fuse = input(false);
+  /** The exam's description, used with the series' own text to offer the windows of that body part first. */
+  readonly study = input('');
 
   readonly ai = inject(AiFindings);
   private readonly prefs = inject(PrefsService);
@@ -307,6 +337,23 @@ export class MprComponent implements OnDestroy {
     return p ? this.i18n.t(p.labelKey) : '';
   });
   readonly windows = computed(() => this.prefs.prefs().wl.filter((w) => w.modality === this.series().modality || w.modality === '*'));
+  readonly windowGroups = computed(() => {
+    const s = this.series();
+    const part = s.images[0]?.meta;
+    return groupWindows(this.windows(), bodyRegions(this.study(), s.description, part ? str(part, Tag.BodyPartExamined) : ''));
+  });
+  /** Chosen window: '' the one the series opened with, a preset id, or 'custom' after a drag. */
+  readonly windowId = signal('');
+  /** Window on the planes now; null until they are up. */
+  readonly level = signal<{ center: number; width: number } | null>(null);
+  readonly windowName = computed(() => {
+    const id = this.windowId();
+    if (!id) return this.i18n.t('mpr.opening');
+    return this.windows().find((w) => w.id === id)?.name ?? this.i18n.t('mpr.wlCustom');
+  });
+  readonly inverted = signal(false);
+  readonly tools = MPR_TOOLS;
+  readonly tool = signal<MprTool>('crosshairs');
 
   // Fusion
   readonly colormaps = FUSION_COLORMAPS;
@@ -341,11 +388,14 @@ export class MprComponent implements OnDestroy {
     if (panes.size !== 3) { this.fail(this.i18n.t('mpr.errViews')); return; }
     const c = new MprController({ axial: panes.get('axial') as HTMLElement, coronal: panes.get('coronal') as HTMLElement, sagittal: panes.get('sagittal') as HTMLElement, volume: this.volEl().nativeElement });
     this.controller = c;
+    c.onWindow = (range) => this.dragged(range);
     if (host) this.watchSize(host);
     this.preset.set(this.presets()[0]?.id ?? '');
     try {
       await c.start(this.series(), (done, total) => this.progress.set(total ? Math.round((done / total) * 100) : 0), (n) => this.missing.set(n));
       this.state.set('ready');
+      this.showLevel(c.openingWindow());
+      c.setTool(this.tool());
       c.setVolumeQuality(this.quality());
       this.attachMasks(panes);
       if (this.fuse() && this.overlays().length) await this.enableFusion(this.overlays()[0]);
@@ -414,6 +464,8 @@ export class MprComponent implements OnDestroy {
   }
 
   setSlab(mm: number): void {
+    // A 3 mm slab is chosen to take the grain out of thin or sharp-kernel slices, which only the average does.
+    if (mm === 3 && this.slab() !== 3) this.blend.set('avg');
     this.slab.set(mm);
     this.controller?.setSlab(mm, this.blend());
   }
@@ -464,14 +516,111 @@ export class MprComponent implements OnDestroy {
   }
 
   setWindow(e: Event): void {
-    const w = this.windows().find((x) => x.id === (e.target as HTMLSelectElement).value);
-    if (w) this.controller?.setWindow(w.center, w.width);
-    else this.controller?.reset();
+    const select = e.target as HTMLSelectElement;
+    this.chooseWindow(select.value);
+    // A list that keeps the focus would change the window again on the next key typed.
+    select.blur();
+  }
+
+  /** '' puts back the window the series opened with; anything else must be one of the series' presets. */
+  chooseWindow(id: string): void {
+    const c = this.controller;
+    if (!c || this.state() !== 'ready') return;
+    if (!id) {
+      this.showLevel(c.resetWindow());
+    } else {
+      const w = this.windows().find((x) => x.id === id);
+      if (!w) return;
+      c.setWindow(w.center, w.width);
+      this.level.set({ center: w.center, width: w.width });
+    }
+    this.windowId.set(id);
+  }
+
+  private showLevel(range: Range | null): void {
+    if (range) this.level.set(rangeToWindow(range));
+  }
+
+  /** A window reported by the planes: it is the reader's own only when it differs from the one already shown. */
+  private dragged(range: Range): void {
+    const next = rangeToWindow(range);
+    const now = this.level();
+    if (now && Math.abs(now.center - next.center) < 1 && Math.abs(now.width - next.width) < 1) return;
+    this.windowId.set('custom');
+    this.level.set(next);
+  }
+
+  /** "3 · " before the name of the third preset: the number that picks it from the keyboard (same order as the menu). */
+  keyOf(id: string): string {
+    const n = this.windows().findIndex((w) => w.id === id) + 1;
+    return n >= 1 && n <= 9 ? `${n} · ` : '';
+  }
+
+  toolName(id: string): string {
+    return toolLabel(this.i18n.t, id);
+  }
+
+  toggleInvert(): void {
+    const on = !this.inverted();
+    this.inverted.set(on);
+    this.controller?.setInvert(on);
+  }
+
+  chooseTool(tool: MprTool): void {
+    this.tool.set(tool);
+    if (this.state() === 'ready') this.controller?.setTool(tool);
+  }
+
+  clearMeasurements(): void {
+    this.controller?.removeMeasurements();
+  }
+
+  /**
+   * A command of the viewer's menus or toolbox while the reformatted views cover the stacks. True when it was for
+   * these views, so that the hidden stacks are not changed behind the reader's back.
+   */
+  handleCommand(cmd: string, arg?: string | number | boolean): boolean {
+    switch (cmd) {
+      case 'wl.preset': this.chooseWindow(String(arg)); return true;
+      case 'wl.reset': case 'auto-wl': this.chooseWindow(''); return true;
+      case 'invert': this.toggleInvert(); return true;
+      case 'reset': this.reset(); return true;
+      case 'edit.delete-annotations': this.controller?.removeMeasurements(true); return true;
+      case 'edit.clear-annotations': this.clearMeasurements(); return true;
+      case 'tool': {
+        const tool = mprToolFor(String(arg));
+        if (tool) this.chooseTool(tool);
+        return false; // the stack takes the same tool, ready for when these views close
+      }
+      default: return false;
+    }
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  onKey(ev: KeyboardEvent): void {
+    const t = ev.target as HTMLElement | null;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT'))) return;
+    if (this.state() !== 'ready' || document.querySelector('.cdk-dialog-container, .cdk-overlay-pane .frame')) return;
+    const key = ev.key.toUpperCase();
+    const tool = MPR_TOOLS.find((d) => d.key === key);
+    if (tool) this.chooseTool(tool.id);
+    else if (key === 'I') this.toggleInvert();
+    else if (key === 'DELETE') this.controller?.removeMeasurements(true);
+    else if (key === '0') this.chooseWindow('');
+    else if (/^[1-9]$/.test(key)) {
+      const preset = this.windows()[Number(key) - 1];
+      if (!preset) return;
+      this.chooseWindow(preset.id);
+    } else return;
+    ev.preventDefault();
   }
 
   reset(): void {
     this.slab.set(1);
     this.controller?.reset();
+    this.windowId.set('');
+    this.showLevel(this.controller?.openingWindow() ?? null);
+    this.inverted.set(false);
     this.crop.set(false);
     this.syncOverlayWindow();
   }
