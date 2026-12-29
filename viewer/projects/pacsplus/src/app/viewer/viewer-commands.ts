@@ -358,7 +358,7 @@ export class ViewerCommands {
       case 'file.exit': if (await this.messages.confirm(this.i18n.t('msg.exitQ'), this.i18n.t('msg.exit'), this.i18n.t('msg.exit'))) await this.bridge.quit(); break;
       // Options & macros
       case 'opt.prefs': this.dialog.open(PreferencesDialogComponent, { hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop' }); break;
-      case 'opt.servers': this.dialog.open(DicomServersDialogComponent, { hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop' }); break;
+      case 'opt.servers': if (this.canManageServers()) this.dialog.open(DicomServersDialogComponent, { hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop' }); break;
       case 'opt.toolbar': this.dialog.open(ToolbarConfigDialogComponent, { hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop' }); break;
       case 'opt.conference': await this.chooseConference(); break;
       case 'opt.update': await this.updates.checkNow(); break;

@@ -112,6 +112,9 @@ public class SystemSettings {
     }
     Map<SettingKey, String> m = new EnumMap<>(SettingKey.class);
     for (SystemSetting row : repo.findAll()) {
+      if (row.getKey().startsWith("backup.")) {
+        continue; // JSON documents that BackupService reads itself
+      }
       try {
         SettingKey key = SettingKey.valueOf(row.getKey());
         m.put(key, normalize(key, row.getValue()));

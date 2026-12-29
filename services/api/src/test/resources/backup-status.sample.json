@@ -1,0 +1,44 @@
+{
+  "agentSeenAt": "2026-12-29T21:01:37+03:00",
+  "agentVersion": "1",
+  "encrypted": false,
+  "timeZone": "Africa/Dar_es_Salaam",
+  "lastRequestId": "11111111-2222-3333-4444-555555555555",
+  "running": null,
+  "plans": {
+    "records": {
+      "nextRunAt": "2027-01-01T02:00:00+03:00",
+      "lastSuccessAt": "2026-12-29T21:01:37+03:00"
+    },
+    "images": {
+      "nextRunAt": "2027-01-01T03:00:00+03:00",
+      "lastSuccessAt": "2026-12-29T21:01:37+03:00"
+    }
+  },
+  "runs": [
+    {
+      "id": "11111111-2222-3333-4444-555555555555",
+      "what": "images",
+      "trigger": "MANUAL",
+      "requestedBy": "admin",
+      "startedAt": "2026-12-29T21:01:37+03:00",
+      "finishedAt": "2026-12-29T21:01:37+03:00",
+      "status": "SUCCEEDED",
+      "sizeBytes": 1393,
+      "message": "1 new image files; 1 in the index, all present in the copy."
+    },
+    {
+      "id": "11111111-2222-3333-4444-555555555555",
+      "what": "records",
+      "trigger": "MANUAL",
+      "requestedBy": "admin",
+      "startedAt": "2026-12-29T21:01:37+03:00",
+      "finishedAt": "2026-12-29T21:01:37+03:00",
+      "status": "SUCCEEDED",
+      "sizeBytes": 3735,
+      "message": "The settings file was not copied: the server has no encryption key."
+    }
+  ],
+  "freeBytes": 910072745984,
+  "offsiteFetchedAt": "2026-12-28T23:10:00+03:00"
+}

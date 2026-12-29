@@ -3,7 +3,17 @@
 <div class="tabrow">
   <button type="button" class="maintab" [class.active]="tab() === 'db'" (click)="tab.set('db')"><pp-icon name="series" /> {{ 'wl.tabDatabase' | t }}</button>
   <button type="button" class="maintab" [class.active]="tab() === 'cdr'" (click)="tab.set('cdr')"><pp-icon name="cd" /> {{ 'wl.tabCdr' | t }}</button>
+  @if (canBackup()) {
+    <button type="button" class="maintab" data-tab="backup" [class.active]="tab() === 'backup'" (click)="tab.set('backup')"><pp-icon name="backup" /> {{ 'wl.tabBackup' | t }}</button>
+  }
   <span class="spacer"></span>
+  @if (tab() === 'backup') {
+    <div class="icons" role="toolbar" [attr.aria-label]="'wl.tabBackup' | t">
+      <button type="button" class="pp-btn nowbtn" data-action="backup-now" [disabled]="!canRunBackup()" (click)="backupTab()?.chooseRun($any($event.currentTarget))">{{ 'bk.backupNow' | t }} ▾</button>
+      <button type="button" class="ico c-sys" data-action="backup-refresh" [title]="'wl.refresh' | t" [attr.aria-label]="'wl.refresh' | t" (click)="backupTab()?.load()"><pp-icon name="refresh" /></button>
+      <button type="button" class="ico c-sys" data-action="backup-settings" [title]="'bk.settings' | t" [attr.aria-label]="'bk.settings' | t" (click)="backupTab()?.openSettings()"><pp-icon name="gear" /></button>
+    </div>
+  }
   @if (tab() === 'db') {
     <div class="icons" role="toolbar" [attr.aria-label]="'wl.actionsAria' | t">
       <button type="button" class="ico c-sys" [class.busy]="loading()" [attr.aria-busy]="loading()" [title]="('wl.refresh' | t) + ' (F5)'" (click)="run('refresh')"><pp-icon name="refresh" /></button>
@@ -56,6 +66,8 @@
 
 @if (tab() === 'cdr') {
   <pp-cdr-tab class="cdr" />
+} @else if (tab() === 'backup') {
+  <pp-backup-tab class="bktab" />
 } @else {
   <div class="sections" cdkDropList cdkDropListOrientation="vertical" (cdkDropListDropped)="dropSection($event)">
     @for (id of sectionOrder(); track id; let i = $index; let first = $first; let last = $last) {

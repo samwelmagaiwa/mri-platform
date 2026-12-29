@@ -15,4 +15,7 @@
 *.json text eol=lf
 *.md text eol=lf
 *.sh text eol=lf
+# Copied to the Linux server as they are
+*.service text eol=lf
+*.timer text eol=lf
 Makefile text eol=lf

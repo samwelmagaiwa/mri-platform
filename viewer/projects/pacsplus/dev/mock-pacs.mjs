@@ -312,6 +312,44 @@ const nodeOf = (b) => ({
   permissions: { store: b.allowStore, worklist: b.allowWorklist, find: b.allowFind, move: b.allowMove, get: b.allowGet, storageCommitment: b.allowStorageCommitment },
 });
 
+// ── Backups: a stand-in for the server's backup service (a requested run "finishes" after a few seconds) ─────────
+const backupDefaults = {
+  records: { enabled: true, frequency: 'MONTHLY', time: '02:00', weekday: 7, monthDay: 1 },
+  images: { enabled: true, frequency: 'MONTHLY', time: '03:00', weekday: 7, monthDay: 1 },
+  keepDays: 365, keepCount: 6,
+};
+let backupConfig = null;
+let backupPending = null;
+const hoursAgo = (h) => new Date(Date.now() - h * 3600_000).toISOString();
+const backupRun = (what, hours, extra = {}) => ({
+  id: randomUUID(), what, trigger: 'SCHEDULED', requestedBy: null, startedAt: hoursAgo(hours), finishedAt: hoursAgo(hours - 0.02),
+  status: 'SUCCEEDED', sizeBytes: what === 'images' ? 1_257_000_000 : 21_500_000, message: null, ...extra,
+});
+const backupRuns = [backupRun('records', 30), backupRun('images', 29), backupRun('records', 750, { status: 'FAILED', sizeBytes: null, message: 'The database could not be reached.' })];
+const nextRun = (plan) => {
+  const [h, min] = plan.time.split(':').map(Number);
+  const at = new Date();
+  at.setHours(h, min, 0, 0);
+  const matches = () => at > new Date() && (plan.frequency === 'DAILY'
+    || (plan.frequency === 'WEEKLY' ? (at.getDay() || 7) === plan.weekday : at.getDate() === plan.monthDay));
+  while (!matches()) at.setDate(at.getDate() + 1);
+  return at.toISOString();
+};
+const backupView = () => {
+  const config = backupConfig ?? backupDefaults;
+  const plans = Object.fromEntries(['records', 'images'].map((k) => [k, {
+    nextRunAt: config[k].enabled ? nextRun(config[k]) : null,
+    lastSuccessAt: backupRuns.find((r) => r.what === k && r.status === 'SUCCEEDED')?.finishedAt ?? null,
+  }]));
+  return {
+    config, customised: backupConfig !== null, updatedAt: null, updatedBy: null, agentOnline: true, pending: backupPending,
+    status: {
+      agentSeenAt: new Date().toISOString(), encrypted: false, timeZone: 'Africa/Dar_es_Salaam', running: null, plans,
+      runs: backupRuns, freeBytes: 207_000_000_000, offsiteFetchedAt: null,
+    },
+  };
+};
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const p = url.pathname;
@@ -372,6 +410,18 @@ const server = http.createServer(async (req, res) => {
   }
   if (p === '/api/v1/departments') return send(res, 200, [{ id: randomUUID(), name: 'Radiology', code: 'RAD' }]);
   if (p.startsWith('/api/v1/dicomweb-tokens')) return send(res, 200, []);
+
+  if (p === '/api/v1/admin/backups' && req.method === 'GET') return send(res, 200, backupView());
+  if (p === '/api/v1/admin/backups/config' && req.method === 'PUT') { backupConfig = JSON.parse(await readBody(req)); return send(res, 200, backupView()); }
+  if (p === '/api/v1/admin/backups/runs' && req.method === 'POST') {
+    const what = JSON.parse(await readBody(req)).what.toLowerCase();
+    backupPending = { id: randomUUID(), what, requestedBy: 'mock', requestedAt: new Date().toISOString() };
+    setTimeout(() => {
+      for (const k of ['records', 'images']) if (what === k || what === 'all') backupRuns.unshift(backupRun(k, 0.02, { trigger: 'MANUAL', requestedBy: 'mock' }));
+      backupPending = null;
+    }, 8000).unref();
+    return send(res, 202, backupView());
+  }
 
   // DICOM servers: in-memory stand-in for the node, search and retrieve endpoints (nothing speaks DICOM here).
   if (p === '/api/v1/pacs-connection') return send(res, 200, { aeTitle: 'MLG_PACS', hostIp: '192.168.30.246', hostName: null, port: 4242, warnings: [] });

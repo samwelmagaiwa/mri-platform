@@ -31,6 +31,7 @@ import { ConfigButton, ConfigFilter, DEFAULT_WORKLIST_CONFIG, dateRange, sameCon
 import { ReportAuthoring } from './report-authoring.service';
 import { applyTemplateTo, expandMacro, forModality, insertAt, templateModality, unfilledPlaceholders } from './report-composer';
 import { CdrTabComponent } from './cdr-tab.component';
+import { BackupTabComponent } from '../backup/backup-tab.component';
 import { PreferencesDialogComponent } from '../ui/preferences-dialog.component';
 import { RetrieveDialogComponent } from '../dicom-servers/retrieve-dialog.component';
 import { SortSpec, WorklistApi, WorklistQuery } from './worklist-api.service';
@@ -49,7 +50,7 @@ import {
   ExamRow, MODALITIES, REPORT_FILTERS, REPORT_STATE_KEY, SORT_FIELDS, displayDateTime, displayName, displayStudyHeader, reportState,
 } from './exam.model';
 
-type MainTab = 'db' | 'cdr';
+type MainTab = 'db' | 'cdr' | 'backup';
 type Source = 'his' | 'local' | 'orders';
 
 interface Filters {
@@ -82,7 +83,7 @@ const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSt
 
 @Component({
     selector: 'pp-worklist',
-    imports: [FormsModule, NgTemplateOutlet, ScrollingModule, DragDropModule, IconComponent, SplitterComponent, TitlebarComponent, CdrTabComponent, TPipe],
+    imports: [FormsModule, NgTemplateOutlet, ScrollingModule, DragDropModule, IconComponent, SplitterComponent, TitlebarComponent, CdrTabComponent, BackupTabComponent, TPipe],
     changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './worklist.component.html',
     styleUrl: './worklist.component.scss'
@@ -256,6 +257,14 @@ export class WorklistComponent implements OnInit {
   readonly canImport = computed(() => this.auth.hasRole(...IMPORT_ROLES));
   /** The roles the server lets search and retrieve from other DICOM servers. */
   readonly canRetrieve = computed(() => this.auth.hasRole('ADMIN', 'RADIOLOGIST', 'TECHNICIAN'));
+  /** Backups are the administrator's; the server refuses everyone else too. */
+  readonly canBackup = computed(() => this.auth.hasRole('ADMIN'));
+  /** The Backup tab while it is shown; its buttons are in the toolbar above it. */
+  readonly backupTab = viewChild(BackupTabComponent);
+  readonly canRunBackup = computed(() => {
+    const view = this.backupTab()?.view();
+    return !!view && view.agentOnline && !view.pending && !view.status.running;
+  });
   /** What the user chose in Worklist Configuration (the standard worklist when nothing was chosen). */
   readonly config = computed(() => sanitizeWorklistConfig(this.prefsService.prefs().worklistConfig));
   /** The filters as they are applied: a field hidden in the configuration cannot hold exams back without being seen. */

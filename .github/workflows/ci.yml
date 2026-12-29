@@ -173,6 +173,63 @@ jobs:
           name: dice-scores
           path: /tmp/dice-test/dice_scores.json
 
+  # The hospital server's database backup (docs/runbook.md §3.1): failure paths, then a real round trip.
+  db-backup:
+    name: Database backup — tests & restore
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: mri_platform
+          POSTGRES_USER: mri_platform
+          POSTGRES_PASSWORD: ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Lint
+        run: shellcheck scripts/backup_host_db.sh scripts/restore_drill_host_db.sh scripts/backup_pull_gate.sh scripts/tests/host_db_backup_test.sh
+
+      - name: Failure-path tests
+        run: bash scripts/tests/host_db_backup_test.sh
+
+      - name: Backup service tests (schedule, and full runs against PostgreSQL)
+        env:
+          MRI_BACKUP_IT: '1'
+          PGHOST: localhost
+          PGUSER: mri_platform
+          PGPASSWORD: ci_password
+          PGDATABASE: mri_platform
+        run: python3 -B scripts/tests/backup_agent_test.py
+
+      - name: Back up a real database and restore it
+        env:
+          PGHOST: localhost
+          PGUSER: mri_platform
+          PGPASSWORD: ci_password
+          BACKUP_DIR: ${{ runner.temp }}/dumps
+        run: |
+          # The drill image must not be older than the pg_dump that writes the file, and the runner's own
+          # pg_dump moves with the runner image (18 on ubuntu-26.04, while the server here is 16).
+          export RESTORE_IMAGE="postgres:$(pg_dump --version | grep -oE '[0-9]+' | head -1)"
+          echo "restoring with $RESTORE_IMAGE"
+          psql -d mri_platform -v ON_ERROR_STOP=1 -c "CREATE TABLE drill_check AS SELECT generate_series(1, 100) AS id"
+          bash scripts/backup_host_db.sh
+          bash scripts/restore_drill_host_db.sh "$BACKUP_DIR"/*.dump | tee drill.txt
+          grep -q '^public.drill_check 100$' drill.txt
+
+      - name: Check the systemd units
+        run: systemd-analyze verify infra/systemd/mri-backup-agent.service infra/systemd/mri-backup-agent.timer
+
   compose-build:
     name: Docker Compose — image build check
     runs-on: ubuntu-latest

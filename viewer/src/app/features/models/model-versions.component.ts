@@ -20,6 +20,7 @@ import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { AuthService } from '../../core/auth/auth.service';
 import { AnalysisService } from '../../core/services/analysis.service';
 import { ModelStatus, ModelVersion } from '../../core/models/analysis.model';
 import { AiModelSwitchesComponent } from './ai-model-switches.component';
@@ -57,6 +58,9 @@ export class ModelVersionsComponent implements OnInit {
   private readonly service = inject(AnalysisService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
+
+  /** Radiologists may read the registry; registering, approving, retiring and switching models is for administrators. */
+  readonly isAdmin = inject(AuthService).isAdmin;
 
   readonly models = signal<ModelVersion[]>([]);
   readonly loading = signal(false);
