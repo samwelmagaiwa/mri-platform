@@ -93,6 +93,9 @@ test in staging, then update the digest.
 
 ## 3. Backups (NFR-034)
 
+Where PostgreSQL runs on the host and not in Docker (the hospital server), `backup.sh` does
+not work: use §3.1.
+
 `scripts/backup.sh` dumps both PostgreSQL databases, the application (`postgres.dump`) and
 the Orthanc index (`orthanc_index.dump`), GPG-encrypted when `BACKUP_GPG_KEY_ID` is set. It
 also archives Orthanc storage to `BACKUP_DIR/<timestamp>/`, pruning anything older than
@@ -111,6 +114,77 @@ Checklist:
 - [ ] `BACKUP_GPG_KEY_ID` configured — otherwise the dump is unencrypted (warning in log)
 - [ ] `BACKUP_DIR` is on a different disk from the Docker volumes, and copied off-site
 - [ ] Orthanc storage is archived while running; schedule backups outside scanning hours
+
+### 3.1 PostgreSQL on the host (hospital server)
+
+`scripts/backup_host_db.sh`, run by a systemd timer at 02:15, dumps `mri_platform` into
+`/var/backups/mri-platform-db/` (only `postgres` can read it). It reads each dump back to the
+end before keeping it, then removes dumps older than 30 days but always keeps the newest 7.
+
+**It does not cover** the Orthanc index database, the image storage volume, `env/secrets.env`,
+or the loss of this server: the dumps sit on the same disk as the database. Copy them to
+another machine, preferably by having that machine fetch them.
+
+**Install.** From a checkout on your PC:
+
+```bash
+ssh mri-server 'mkdir -p ~/mri-db-backup'
+scp scripts/backup_host_db.sh scripts/restore_drill_host_db.sh \
+    infra/systemd/mri-db-backup.service infra/systemd/mri-db-backup.timer mri-server:mri-db-backup/
+```
+
+Then on the server (`PG_BIN` and `PGHOST` in the service file say where PostgreSQL lives):
+
+```bash
+cd ~/mri-db-backup
+sudo install -m 0755 backup_host_db.sh /usr/local/sbin/mri-db-backup
+sudo install -m 0644 mri-db-backup.service mri-db-backup.timer /etc/systemd/system/
+sudo install -d -o postgres -g postgres -m 0700 /var/backups/mri-platform-db
+sudo systemctl daemon-reload
+sudo systemctl enable --now mri-db-backup.timer
+sudo systemctl start mri-db-backup.service        # first backup now
+```
+
+Repeat the two `install` lines and `daemon-reload` after changing any of these files.
+
+**Check it weekly.** A failed run shows in these, but nothing sends a notification:
+
+```bash
+systemctl --failed
+journalctl -u mri-db-backup --since -7d
+sudo ls -l /var/backups/mri-platform-db
+```
+
+**Restore drill (quarterly, NFR-035).** Restores into a container with no network, held in
+memory; no real database is touched. It prints the row count of every table.
+
+```bash
+sudo bash ~/mri-db-backup/restore_drill_host_db.sh /var/backups/mri-platform-db/<file>.dump
+```
+
+**Restore for real.** This replaces the live database, so run the drill on the file first.
+The role `mri_platform` must exist (on a rebuilt server: `createuser mri_platform`, then set
+its password to the one in `env/secrets.env`). From the project folder, run one command at a
+time and stop if one fails:
+
+```bash
+compose="docker compose --env-file env/secrets.env -f docker-compose.yml -f docker-compose.prod.yml"
+PG=/www/server/pgsql/bin
+$compose stop api postgres-exporter
+# Keep what is there now until the restored copy is checked (skip on a rebuilt server).
+sudo -u postgres $PG/psql -c "ALTER DATABASE mri_platform RENAME TO mri_platform_before_restore;"
+sudo -u postgres $PG/createdb mri_platform
+sudo cat /var/backups/mri-platform-db/<file>.dump \
+  | sudo -u postgres $PG/pg_restore --exit-on-error -d mri_platform
+$compose start api postgres-exporter
+```
+
+Then check `/api/v1/health` and sign in.
+
+**Encryption (optional).** Create a key pair on a machine that is not the server, copy only
+the public key to `/etc/mri-db-backup/backup.pub.asc`, uncomment `BACKUP_GPG_KEY_FILE` in the
+service file and reinstall it. Without the private key the dumps cannot be restored; decrypt
+with `gpg --decrypt` before a drill or a restore.
 
 ---
 

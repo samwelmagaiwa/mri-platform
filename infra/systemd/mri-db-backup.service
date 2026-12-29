@@ -1,0 +1,40 @@
+# Verified dump of the MRI platform database on a host PostgreSQL. See docs/runbook.md §3.
+[Unit]
+Description=MRI platform database backup
+# Retry a few times (PostgreSQL still starting after a reboot), then stay failed.
+StartLimitIntervalSec=2h
+StartLimitBurst=4
+
+[Service]
+Type=oneshot
+User=postgres
+Group=postgres
+Environment=BACKUP_DB=mri_platform
+Environment=BACKUP_DIR=/var/backups/mri-platform-db
+# Where this server's PostgreSQL keeps its programs and its socket.
+Environment=PG_BIN=/www/server/pgsql/bin
+Environment=PGHOST=/tmp
+# To encrypt the dumps, install a public key and uncomment:
+#Environment=BACKUP_GPG_KEY_FILE=/etc/mri-db-backup/backup.pub.asc
+ExecStart=/usr/local/sbin/mri-db-backup
+Restart=on-failure
+RestartSec=15min
+TimeoutStartSec=1h
+Nice=10
+UMask=0077
+
+# The job needs the local database socket and its own directory, nothing else.
+# No PrivateTmp: the socket is in /tmp.
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/backups/mri-platform-db
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
