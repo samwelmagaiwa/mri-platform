@@ -149,6 +149,7 @@ export const EN = {
   'wl.errLoad': 'The exam list could not be loaded. {why}',
   'wl.errHis': 'The hospital information system (HIS) did not answer, or is not set up on this server. Ask IT to check it.',
   'wl.errOrders': 'The HIS orders could not be loaded. {why}',
+  'wl.errOrdersSaved': 'HIS could not return {days}. Orders marked SAVED ({count}) are a copy kept earlier; others may be missing.',
   'wl.errOrdersPartial': 'HIS could not return {days}: those orders are missing. If Search does not bring them, report the date to the HIS team.',
   'wl.errDateYear': 'Finish typing the year.',
   'wl.loadingDays': 'Loading… {done} of {total} days',

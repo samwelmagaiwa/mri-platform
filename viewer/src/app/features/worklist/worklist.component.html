@@ -353,7 +353,7 @@
           @for (item of hisFilteredItems(); track item.orderNumber) {
             <tr class="wl-row his-row" [class.row-cancelled]="item.orderStatus === 'C'" (click)="openHisDetail(item)" style="cursor:pointer">
               <td class="col-seq" data-label="Seq">
-                <span class="seq-badge">{{ item.sequenceNumber }}</span>
+                <span class="seq-badge">{{ item.saved ? '—' : item.sequenceNumber }}</span>
               </td>
               <td class="cell-left" data-label="Patient">
                 <span class="wl-patient">

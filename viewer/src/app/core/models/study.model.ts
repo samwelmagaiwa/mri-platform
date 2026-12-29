@@ -1,6 +1,6 @@
 // ── External HIS worklist (Jeeva API) ────────────────────────────────────────
 export type HisOrderStatus = 'P' | 'A' | 'R' | 'V' | 'C';
-export type HisOrderStatusLabel = 'PENDING' | 'ACCEPTED' | 'REPORTED' | 'VERIFIED' | 'CANCELLED';
+export type HisOrderStatusLabel = 'PENDING' | 'ACCEPTED' | 'REPORTED' | 'VERIFIED' | 'CANCELLED' | 'SAVED';
 
 export interface HisWorklistItem {
   orderNumber: string;
@@ -14,12 +14,14 @@ export interface HisWorklistItem {
   orderType: string;           // R=Radiology, L=Laboratory
   serviceName: string;
   modality: string;            // DICOM code: MR, CT, US, CR, MG, RF, XA, NM, PT, OT
-  orderStatus: HisOrderStatus;
+  orderStatus: HisOrderStatus | '';  // empty on a saved row
   orderStatusLabel: HisOrderStatusLabel;
   sequenceNumber: number;      // 1 = do first (lowest = highest priority)
   testCode: string;
   serviceCode: string;
   department: string;
+  /** From the copy the server kept earlier, for a day the HIS cannot return. Its HIS status is unknown. */
+  saved?: boolean;
 }
 
 export interface HisWorklistPage {

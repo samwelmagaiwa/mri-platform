@@ -24,7 +24,7 @@ describe('HIS orders', () => {
   });
 
   it('offers a report only for a reported or verified order', () => {
-    const offered = (['PENDING', 'ACCEPTED', 'REPORTED', 'VERIFIED', 'CANCELLED'] as HisOrderStatusLabel[])
+    const offered = (['PENDING', 'ACCEPTED', 'REPORTED', 'VERIFIED', 'CANCELLED', 'SAVED'] as HisOrderStatusLabel[])
       .filter((s) => hasHisReport(order('A', { orderStatusLabel: s })));
     expect(offered).toEqual(['REPORTED', 'VERIFIED']);
   });

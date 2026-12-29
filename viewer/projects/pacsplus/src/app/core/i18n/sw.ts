@@ -151,6 +151,7 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'wl.errLoad': 'Orodha ya vipimo haikuweza kupakiwa. {why}',
   'wl.errHis': 'Mfumo wa taarifa za hospitali (HIS) haukujibu, au haujawekwa kwenye seva hii. Omba TEHAMA waukague.',
   'wl.errOrders': 'Maombi ya HIS hayakuweza kupakiwa. {why}',
+  'wl.errOrdersSaved': 'HIS imeshindwa kurudisha {days}. Oda zenye alama SAVED ({count}) ni nakala iliyohifadhiwa mapema; nyingine zinaweza kukosekana.',
   'wl.errOrdersPartial': 'HIS imeshindwa kurudisha {days}: oda hizo hazipo hapa. Ukibonyeza Tafuta zisipokuja, ripoti tarehe hiyo kwa timu ya HIS.',
   'wl.errDateYear': 'Malizia kuandika mwaka.',
   'wl.loadingDays': 'Inapakia… siku {done} kati ya {total}',

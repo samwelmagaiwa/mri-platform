@@ -1,6 +1,7 @@
 package mnh.mri.his;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,6 +16,9 @@ public interface HisOrderRepository extends JpaRepository<HisOrder, UUID> {
     List<HisOrder> findByPatientIdAndScheduledDate(String patientId, LocalDate date);
 
     List<HisOrder> findByPatientId(String patientId);
+
+    /** The copy kept of these days' orders, listed when the HIS cannot return them. */
+    List<HisOrder> findByScheduledDateIn(Collection<LocalDate> days);
 
     /** Orders still to be performed from a date onward (imported into the scanner worklist). */
     List<HisOrder> findByStatusAndScheduledDateGreaterThanEqual(HisOrderStatus status, LocalDate from);

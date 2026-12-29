@@ -146,7 +146,7 @@ export class WorklistComponent implements OnInit {
     service: { label: 'wl.colService', text: (o) => o.serviceName },
     orderDate: { label: 'wl.colOrderDate', center: true, text: (o) => `${o.orderDate ?? ''} ${o.orderTime ?? ''}` },
     status: { label: 'wl.colStatus', center: true, text: (o) => o.orderStatusLabel, state: (o) => o.orderStatusLabel },
-    seq: { label: 'wl.colSeq', center: true, text: (o) => String(o.sequenceNumber) },
+    seq: { label: 'wl.colSeq', center: true, text: (o) => (o.saved ? '' : String(o.sequenceNumber)) },
     view: { label: 'wl.colView', center: true, text: () => '' },
     orderNumber: { label: 'wl.colOrderNo', text: (o) => o.orderNumber },
     registrationNumber: { label: 'wl.colRegNo', text: (o) => o.registrationNumber },
@@ -562,7 +562,8 @@ export class WorklistComponent implements OnInit {
       if (gen !== this.generation) return;
       this.fetchedOrders.set(page.content);
       this.rows.set([]);
-      if (!page.hisAvailable) this.error.set(this.i18n.t('wl.errHis'));
+      if (page.content.some((o) => o.saved)) this.reportMissing([day]);
+      else if (!page.hisAvailable) this.error.set(this.i18n.t('wl.errHis'));
     } catch (e) {
       if (gen === this.generation) this.showNoOrders(this.i18n.t('wl.errOrders', { why: this.why(e) }));
     } finally {
@@ -592,7 +593,8 @@ export class WorklistComponent implements OnInit {
       // An older server ignores from/to and answers with today, which must not pass for the range asked for.
       if (!page.failedDays) return this.showNoOrders(this.i18n.t('wl.errRangeUnsupported'));
       // Nothing of a stretch could be read: the HIS is down or has no such days, so asking for older ones is no use.
-      if (!page.hisAvailable) {
+      // Orders the server saved earlier are still listed below before the reading stops.
+      if (!page.hisAvailable && !page.content.some((o) => o.saved)) {
         if (i > 0) return this.stopOrders(stretch.to);
         this.showNoOrders(this.i18n.t('wl.errHis'));
         return;
@@ -605,9 +607,18 @@ export class WorklistComponent implements OnInit {
       }
       done += dayCount(stretch);
       unread.push(...page.failedDays);
-      if (unread.length) this.error.set(this.i18n.t('wl.errOrdersPartial', { days: missingDays(unread) }));
+      if (unread.length) this.reportMissing(unread);
+      if (!page.hisAvailable && i < stretches.length - 1) return this.stopOrders(stretches[i + 1].to);
     }
     this.progress.set(null);
+  }
+
+  /** Names the days the HIS did not return, and says so when saved orders stand in for them. */
+  private reportMissing(days: readonly string[]): void {
+    const count = this.fetchedOrders().filter((o) => o.saved).length;
+    this.error.set(count
+      ? this.i18n.t('wl.errOrdersSaved', { days: missingDays(days), count })
+      : this.i18n.t('wl.errOrdersPartial', { days: missingDays(days) }));
   }
 
   /** What was listed stays; the user is told from which day back it is missing. */

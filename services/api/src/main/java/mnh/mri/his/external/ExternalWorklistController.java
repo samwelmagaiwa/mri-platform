@@ -10,13 +10,17 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import mnh.mri.his.HisOrderRepository;
+import mnh.mri.his.HisOrderStatus;
 import mnh.mri.his.source.JeevaHisOrderSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -56,10 +60,13 @@ public class ExternalWorklistController {
 
     private final Optional<JeevaHisOrderSource> jeevaSource;
     private final HisDayRangeReader rangeReader;
+    private final HisOrderRepository savedOrders;
 
-    public ExternalWorklistController(Optional<JeevaHisOrderSource> jeevaSource, HisDayRangeReader rangeReader) {
+    public ExternalWorklistController(
+            Optional<JeevaHisOrderSource> jeevaSource, HisDayRangeReader rangeReader, HisOrderRepository savedOrders) {
         this.jeevaSource = jeevaSource;
         this.rangeReader = rangeReader;
+        this.savedOrders = savedOrders;
     }
 
     @Operation(
@@ -72,7 +79,9 @@ public class ExternalWorklistController {
             + "newest day first. "
             + "hisAvailable=false means the Jeeva source is not configured or did not answer at all "
             + "(an empty list with hisAvailable=true means no orders). "
-            + "For a range, failedDays names the days that could not be read.")
+            + "For a range, failedDays names the days that could not be read. "
+            + "A day the HIS cannot return is filled from the copy the background sync kept, with saved=true and "
+            + "status SAVED; such a day may still be incomplete.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Worklist items (hisAvailable=false when Jeeva cannot be read)"),
         @ApiResponse(responseCode = "400", description = "Invalid, reversed or too long date range"),
@@ -105,7 +114,7 @@ public class ExternalWorklistController {
         } catch (RuntimeException e) {
             // Say "not reachable" rather than "no orders": the worklist tells the user which it is.
             log.warn("Jeeva HIS worklist for {} unavailable: {}", dateStr, e.getMessage());
-            return page(Collections.emptyList(), false, Collections.emptyList());
+            return page(savedRows(dateStr), false, Collections.emptyList());
         }
         return page(radiologyRows(fetched, WITHIN_A_DAY), true, Collections.emptyList());
     }
@@ -116,7 +125,35 @@ public class ExternalWorklistController {
         }
         HisDayRangeReader.Result read = rangeReader.read(jeevaSource.get(), days);
         boolean anyDayRead = read.failedDays().size() < days.size();
-        return page(radiologyRows(read.items(), NEWEST_DAY_FIRST), anyDayRead, read.failedDays());
+        List<ExternalWorklistItemDto> rows = new ArrayList<>(radiologyRows(read.items(), NEWEST_DAY_FIRST));
+        rows.addAll(savedRows(read.failedDays()));
+        rows.sort(NEWEST_DAY_FIRST);
+        return page(rows, anyDayRead, read.failedDays());
+    }
+
+    private List<ExternalWorklistItemDto> savedRows(String date) {
+        try {
+            return savedRows(List.of(LocalDate.parse(date, DateTimeFormatter.BASIC_ISO_DATE)));
+        } catch (DateTimeParseException e) {
+            return List.of();
+        }
+    }
+
+    /** The copy kept of days the HIS could not return, so that such a day is not simply blank. */
+    private List<ExternalWorklistItemDto> savedRows(List<LocalDate> days) {
+        if (days.isEmpty()) {
+            return List.of();
+        }
+        try {
+            return savedOrders.findByScheduledDateIn(days).stream()
+                .filter(o -> o.getStatus() != HisOrderStatus.CANCELLED)
+                .map(ExternalWorklistItemDto::saved)
+                .toList();
+        } catch (DataAccessException e) {
+            // Only a fallback: it must never take away the orders the HIS did return.
+            log.warn("Saved HIS orders could not be read: {}", e.getClass().getSimpleName());
+            return List.of();
+        }
     }
 
     private static List<LocalDate> rangeDays(String date, String from, String to) {
