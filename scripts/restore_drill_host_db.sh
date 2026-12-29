@@ -10,7 +10,7 @@
 #   sudo RESTORE_IMAGES_DIR=<...>/copies/images bash restore_drill_host_db.sh <index dump>
 #
 # Usage:    sudo bash restore_drill_host_db.sh <dump file>
-# Settings: RESTORE_IMAGE  PostgreSQL image, not older than the server   (default postgres:16)
+# Settings: RESTORE_IMAGE  PostgreSQL image, not older than the pg_dump that wrote the file   (default postgres:16)
 #           RESTORE_ROLE   role that owns the tables                     (default mri_platform)
 #           RESTORE_MEMORY memory limit for the container                (default 1g)
 #           RESTORE_IMAGES_DIR copy of the image files to check against  (default none)
@@ -67,7 +67,7 @@ pg createdb drill </dev/null
 # The image index belongs to another role than the platform's; its owner does not matter for the check.
 owners=()
 if [[ -n "$IMAGES" ]]; then owners=(--no-owner --no-acl); fi
-pg pg_restore --dbname=drill --exit-on-error "${owners[@]}" <"$DUMP" || fail "the dump did not restore"
+pg pg_restore --dbname=drill --exit-on-error "${owners[@]}" <"$DUMP" || fail "the dump did not restore (if pg_restore rejected the file version, set RESTORE_IMAGE to the PostgreSQL version of pg_dump)"
 
 counts="$(pg psql --dbname=drill --no-psqlrc --quiet --tuples-only --no-align \
   --field-separator=' ' --set=ON_ERROR_STOP=1 <<'SQL'

@@ -218,6 +218,10 @@ jobs:
           PGPASSWORD: ci_password
           BACKUP_DIR: ${{ runner.temp }}/dumps
         run: |
+          # The drill image must not be older than the pg_dump that writes the file, and the runner's own
+          # pg_dump moves with the runner image (18 on ubuntu-26.04, while the server here is 16).
+          export RESTORE_IMAGE="postgres:$(pg_dump --version | grep -oE '[0-9]+' | head -1)"
+          echo "restoring with $RESTORE_IMAGE"
           psql -d mri_platform -v ON_ERROR_STOP=1 -c "CREATE TABLE drill_check AS SELECT generate_series(1, 100) AS id"
           bash scripts/backup_host_db.sh
           bash scripts/restore_drill_host_db.sh "$BACKUP_DIR"/*.dump | tee drill.txt
