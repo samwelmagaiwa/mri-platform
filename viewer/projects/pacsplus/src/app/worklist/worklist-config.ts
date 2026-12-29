@@ -71,6 +71,15 @@ export function dateRange(
   return { fromDate: f.fromOn ? f.from : undefined, toDate: f.toOn ? f.to : undefined };
 }
 
+/**
+ * Dates left on "today" follow the calendar in a worklist that stays open over midnight; a date set to anything else
+ * stays as typed. A range that ends today keeps ending today. Null when nothing needs to move.
+ */
+export function rollDates(f: { from: string; to: string }, previousDay: string, today: string): { from: string; to: string } | null {
+  if (previousDay === today || f.to !== previousDay) return null;
+  return { from: f.from === previousDay ? today : f.from, to: today };
+}
+
 /** True when two configurations are the same (for "nothing to save", and for the Load Default button). */
 export function sameConfig(a: WorklistConfig, b: WorklistConfig): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
