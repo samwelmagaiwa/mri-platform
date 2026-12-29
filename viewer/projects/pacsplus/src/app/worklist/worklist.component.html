@@ -336,6 +336,10 @@
   } @else {
     @if (updates.downloading(); as d) {
       <span class="upd-note">{{ 'upd.progress' | t: { version: d.version, percent: d.percent } }}</span>
+    } @else {
+      @if (updates.enabled()) {
+        <button type="button" class="upd-check" [disabled]="updates.checking()" (click)="updates.checkNow()">{{ (updates.checking() ? 'upd.checking' : 'upd.check') | t: { version: updates.current() } }}</button>
+      }
     }
   }
   <span class="stat-text">{{ tab() === 'db' ? statusText() : '' }}</span>

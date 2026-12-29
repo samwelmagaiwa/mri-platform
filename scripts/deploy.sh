@@ -4,6 +4,7 @@
 # Usage:
 #   ./scripts/deploy.sh deploy    Git push + sync + pull images + restart stack
 #   ./scripts/deploy.sh sync      Copy the compose and infra/ files of origin/main to the server
+#   ./scripts/deploy.sh updates   Publish the prepared desktop release to the server's desktop clients
 #   ./scripts/deploy.sh status    Show running container status
 #   ./scripts/deploy.sh logs      Tail all container logs
 #
@@ -139,6 +140,32 @@ cmd_deploy() {
   ok "Server updated → http://pacs.mloganzila.or.tz"
 }
 
+# ── updates ───────────────────────────────────────────────────────────────────
+# Copies a prepared desktop release (desktop/: npm run publish-update) into the server's updates/ folder, where the
+# desktop clients look for it. Each file is uploaded under a temporary name and moved into place. latest.json goes last,
+# so no client reads of a release before its installer is there.
+cmd_updates() {
+  step "Updates: publish the prepared desktop release to the server"
+
+  local dir version file answer part
+  dir="${2:-$(dirname "$0")/../desktop/release/updates}"
+  [[ -f "$dir/latest.json" && -f "$dir/latest.json.sig" ]] ||
+    err "No prepared release in $dir: run 'npm run publish-update' in desktop/ first"
+  version=$(sed -n 's/.*"version": *"\([0-9]\{1,\}\.[0-9]\{1,\}\.[0-9]\{1,\}\)".*/\1/p' "$dir/latest.json")
+  [[ -n "$version" ]] || err "latest.json in $dir names no version"
+  file="MNH-Mloganzila PACS-Setup-$version.exe"
+  [[ -f "$dir/$file" ]] || err "$file is not in $dir"
+
+  read -r -p "Offer version $version to every desktop client of $SSH_HOST? [y/N] " answer || answer=""
+  [[ "$answer" == [yY] ]] || err "Stopped: nothing was published"
+
+  for part in "$file" latest.json.sig latest.json; do
+    log "Uploading $part..."
+    remote "umask 022 && cat > '$REPO_DIR/updates/.upload' && mv -f '$REPO_DIR/updates/.upload' '$REPO_DIR/updates/$part'" <"$dir/$part"
+  done
+  ok "Version $version published → http://pacs.mloganzila.or.tz/updates/latest.json"
+}
+
 # ── status ────────────────────────────────────────────────────────────────────
 cmd_status() {
   step "Status: pilot server containers"
@@ -156,6 +183,7 @@ cmd_logs() {
 case "${1:-help}" in
   deploy)  cmd_deploy ;;
   sync)    cmd_sync ;;
+  updates) cmd_updates "$@" ;;
   status)  cmd_status ;;
   logs)    cmd_logs "$@" ;;
   help|*)
@@ -165,6 +193,7 @@ Usage: $0 <command>
 Commands:
   deploy     git push + sync + pull images + restart containers
   sync       Copy the compose and infra/ files of origin/main to the server (keeps backups)
+  updates    Publish the prepared desktop release (desktop/release/updates) to the server
   status     Show live container status on the server
   logs [svc] Tail logs (all services, or one — e.g. logs api)
 

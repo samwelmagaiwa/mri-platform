@@ -15,10 +15,10 @@ const REQUEST_TIMEOUT_MS = 20_000;
 const STALL_TIMEOUT_MS = 60_000;
 /** Manual checks closer together than this return the last answer instead of asking the server again. */
 const MIN_RECHECK_MS = 5_000;
-const FIRST_CHECK_MIN_MS = 30_000;
-const FIRST_CHECK_SPREAD_MS = 10 * 60_000;
-const CHECK_EVERY_MS = 6 * 60 * 60_000;
-const CHECK_SPREAD_MS = 30 * 60_000;
+const FIRST_CHECK_MIN_MS = 10_000;
+const FIRST_CHECK_SPREAD_MS = 110_000;
+const CHECK_EVERY_MS = 30 * 60_000;
+const CHECK_SPREAD_MS = 5 * 60_000;
 const HASH_CHUNK = 1024 * 1024;
 const INSTALLER_ARGS = ['--updated', '/S', '--force-run'];
 
@@ -90,7 +90,10 @@ export class Updater {
   }
 
   // ── Scheduling ────────────────────────────────────────────────────────────
-  /** Checks soon after start-up (spread out, so many computers opening at 08:00 do not all hit the server at once) and then every few hours. */
+  /**
+   * Checks within two minutes of start-up (spread out, so many computers opening at 08:00 do not all hit the server at
+   * once) and then about every half hour. A check is two small files.
+   */
   start(): void {
     if (!this.deps.enabled || this.timer) return;
     const arm = (delay: number): void => {
@@ -124,7 +127,7 @@ export class Updater {
       if (!origin) throw new UpdateError('not-configured');
       const manifest = await this.fetchManifest(origin);
       if (!manifest) {
-        this.set({ status: keep ? 'ready' : 'current', ...(keep ? { version: keep.version, notes: keep.notes } : {}), checkedAt: this.now() });
+        this.set({ status: keep ? 'ready' : 'current', ...(keep ? { version: keep.version, notes: keep.notes } : { unpublished: true }), checkedAt: this.now() });
         return this.state;
       }
       if (compareVersions(manifest.version, this.deps.current) <= 0) {
