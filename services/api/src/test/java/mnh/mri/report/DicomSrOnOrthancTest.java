@@ -5,7 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import mnh.mri.auth.entity.User;
+import mnh.mri.report.DicomSrService.Copies;
+import mnh.mri.report.DicomSrService.SrRef;
+import mnh.mri.report.entity.Addendum;
 import mnh.mri.report.entity.Report;
 import mnh.mri.settings.SystemSettings;
 import mnh.mri.study.entity.Study;
@@ -98,7 +103,67 @@ class DicomSrOnOrthancTest {
     assertThat(textsOf(sr)).containsExactly(text);
   }
 
+  @Test
+  void anAddendumGivesASecondSrThatNamesTheFirstAndARepeatAddsNothing() {
+    Map<?, ?> image = image(Map.of("PatientID", "TEST-" + UUID.randomUUID()));
+    Report report = report(image, "Findings", "Impression");
+    SrRef signed = sr().store(report, List.of(), "dr.reader", List.of());
+    List<Addendum> addenda = List.of(addendum("Seen again:\nno change"));
+
+    SrRef addended = sr().store(report, addenda, "dr.reader", List.of(signed));
+    SrRef again = sr().store(report, addenda, "dr.reader", List.of(signed));
+
+    assertThat(again).isEqualTo(addended);
+    assertThat(instancesOf(image.get("ParentStudy"))).as("the image and two SRs").hasSize(3);
+    Map<?, ?> tags = tagsOf(instanceWith(addended));
+    assertThat(tags.get("PredecessorDocumentsSequence").toString())
+        .contains(signed.sopInstanceUid(), signed.seriesInstanceUid(), "121361", "Addended report",
+            (String) tags.get("StudyInstanceUID"));
+    assertThat(tags.get("VerifyingObserverSequence").toString())
+        .contains("dr.reader", "20260102101500+0000", "dr.second", "20260103080000+0000");
+    assertThat(textsOf(instanceWith(addended)))
+        .containsExactly("Findings", "Impression", "Seen again:\r\nno change");
+  }
+
+  @Test
+  void theCopyInThePacsIsRecognisedAndAnOutdatedOneIsNot() {
+    Map<?, ?> image = image(Map.of("PatientID", "TEST-" + UUID.randomUUID()));
+    // An odd and an even length, trailing blanks and a value too long for Orthanc to list unasked.
+    Report report = report(image, "Signal ≤ normal – no change. ".repeat(100) + "  \n", "No change");
+    SrRef signed = sr().store(report, List.of(), "dr.reader", List.of());
+
+    assertThat(sr().findCopies(report, List.of(), "dr.reader"))
+        .isEqualTo(new Copies(Optional.of(signed), List.of()));
+    assertThat(sr().findCopies(report, List.of(), "dr.other"))
+        .isEqualTo(new Copies(Optional.empty(), List.of(signed)));
+    assertThat(sr().findCopies(report, List.of(addendum("Later")), "dr.reader"))
+        .isEqualTo(new Copies(Optional.empty(), List.of(signed)));
+  }
+
+  @Test
+  void theStudysModalityStaysThatOfItsImages() {
+    Map<?, ?> image = image(Map.of("PatientID", "TEST-" + UUID.randomUUID()));
+    sign(image, "Findings", null);
+
+    var study = orthanc().fetchStudy((String) image.get("ParentStudy"));
+
+    assertThat(study.modality()).isEqualTo("MR");
+    assertThat(orthanc().sampleInstanceTags((String) image.get("ParentStudy"))).containsEntry("Modality", "MR");
+  }
+
   private String sign(Map<?, ?> image, String content, String impression) {
+    return instanceWith(sr().store(report(image, content, impression), List.of(), "dr.reader", List.of()));
+  }
+
+  private static OrthancClient orthanc() {
+    return new OrthancClient(new RestTemplateBuilder(), URL, "", "");
+  }
+
+  private static DicomSrService sr() {
+    return new DicomSrService(orthanc(), SystemSettings.defaults());
+  }
+
+  private static Report report(Map<?, ?> image, String content, String impression) {
     Study study = new Study();
     study.setOrthancId((String) image.get("ParentStudy"));
     Report report = new Report();
@@ -107,11 +172,28 @@ class DicomSrOnOrthancTest {
     report.setContent(content);
     report.setImpression(impression);
     report.setSignedAt(Instant.parse("2026-01-02T10:15:00Z"));
+    return report;
+  }
 
-    var orthanc = new OrthancClient(new RestTemplateBuilder(), URL, "", "");
-    String sr = new DicomSrService(orthanc, SystemSettings.defaults()).createForReport(report, List.of(), "dr.reader");
-    assertThat(sr).as("Orthanc stored the SR").isNotNull();
-    return sr;
+  private static Addendum addendum(String content) {
+    User author = new User();
+    author.setUsername("dr.second");
+    Addendum addendum = new Addendum();
+    addendum.setAuthor(author);
+    addendum.setContent(content);
+    addendum.setCreatedAt(Instant.parse("2026-01-03T08:00:00Z"));
+    return addendum;
+  }
+
+  /** The Orthanc ID of the stored instance with that SOP Instance UID. */
+  private String instanceWith(SrRef sr) {
+    List<?> found = rest.postForObject(URL + "/tools/lookup", sr.sopInstanceUid(), List.class);
+    assertThat(found).as("Orthanc stored the SR").hasSize(1);
+    return (String) ((Map<?, ?>) found.get(0)).get("ID");
+  }
+
+  private List<?> instancesOf(Object studyId) {
+    return rest.getForObject(URL + "/studies/{id}/instances", List.class, studyId);
   }
 
   /** A new study of one MR image; returns Orthanc's answer (instance and study IDs). */

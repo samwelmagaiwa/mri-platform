@@ -35,7 +35,7 @@ public class ReportService {
   private final UserRepository userRepo;
   private final AuditService auditService;
   private final NotificationService notificationService;
-  private final DicomSrService dicomSrService;
+  private final ReportSrService reportSrService;
 
   public ReportService(
       ReportRepository reportRepo,
@@ -44,14 +44,14 @@ public class ReportService {
       UserRepository userRepo,
       AuditService auditService,
       NotificationService notificationService,
-      DicomSrService dicomSrService) {
+      ReportSrService reportSrService) {
     this.reportRepo = reportRepo;
     this.addendumRepo = addendumRepo;
     this.studyRepo = studyRepo;
     this.userRepo = userRepo;
     this.auditService = auditService;
     this.notificationService = notificationService;
-    this.dicomSrService = dicomSrService;
+    this.reportSrService = reportSrService;
   }
 
   /** The study's report, or empty when nothing has been written yet (the normal case for new studies). */
@@ -146,13 +146,13 @@ public class ReportService {
     auditService.log(
         "REPORT_SIGNED", "SUCCESS", authorId, "report", saved.getId().toString(), null, null);
 
-    // Generate DICOM SR in Orthanc (non-fatal — sign succeeds even if SR creation fails).
-    dicomSrService.createForReport(saved, addenda, signer.getUsername());
-
     // Notify assigned radiologist / requesters that report is ready
     var notice = new NotificationService.ReportSignedNotice(
         study.getId(), study.getPatientId(), study.getPatientName(), saved.getAuthor().getUsername());
     AfterCommit.run(() -> notificationService.notifyReportSigned(notice));
+
+    // The PACS copy (DICOM SR), once the signature is committed; signing succeeds even if it cannot be written.
+    reportSrService.storeAfterCommit(saved.getId(), signer.getUsername(), authorId);
 
     return ReportDto.from(saved, addenda);
   }
@@ -185,6 +185,8 @@ public class ReportService {
 
     auditService.log(
         "ADDENDUM_ADDED", "SUCCESS", authorId, "report", report.getId().toString(), null, null);
+    // A new SR holding the addendum too supersedes the one in the PACS.
+    reportSrService.storeAfterCommit(report.getId(), null, authorId);
     List<Addendum> allAddenda = addendumRepo.findByReportIdOrderByCreatedAtAsc(report.getId());
     return ReportDto.from(report, allAddenda);
   }
