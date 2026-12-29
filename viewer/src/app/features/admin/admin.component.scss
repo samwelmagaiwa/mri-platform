@@ -339,8 +339,35 @@
 
   &.perm-locked {
     cursor: default;
-    mat-icon { color: #2e7d32 !important; }
+    mat-icon { color: #b0bec5 !important; }
+    &.perm-on mat-icon { color: #2e7d32 !important; }
   }
+
+  /* Cannot be granted: a small padlock, so it does not pass for a setting that is merely off. */
+  &.perm-closed mat-icon {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+  }
+
+  /* Stored but read by nothing. */
+  &.perm-inert { opacity: .4; }
+}
+
+.perm-note {
+  margin: 0;
+  padding: 8px 16px;
+  font-size: 12px;
+  color: #546e7a;
+}
+
+/* Carries the tooltip for a button that may be disabled. */
+.perm-hint { display: inline-flex; }
+
+.perm-unused {
+  margin-left: 6px;
+  font-size: 11px;
+  color: #78909c;
 }
 
 @keyframes fade-in-out {

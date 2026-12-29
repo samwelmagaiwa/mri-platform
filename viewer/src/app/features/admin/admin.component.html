@@ -48,6 +48,10 @@
           }
         </div>
       }
+      <p class="perm-note">
+        These settings choose which pages show in each role's menu. They do not change what a role is allowed to do:
+        the server decides that. A locked cell cannot be changed; hold the pointer over it to see why.
+      </p>
       <div class="perm-scroll">
         <table class="rtable perm-table">
           <thead>
@@ -71,18 +75,25 @@
                 <td class="col-module cell-left">
                   <mat-icon class="perm-row-icon">{{ feat.icon }}</mat-icon>
                   {{ feat.label }}
+                  @if (!hasPage(feat.featureKey)) {
+                    <span class="perm-unused">not used yet</span>
+                  }
                 </td>
                 @for (role of allRoles; track role) {
                   <td class="col-role" [class.col-role-locked]="role === 'ADMIN'">
-                    <button type="button" class="perm-cell"
-                            [class.perm-on]="isAllowed(feat.featureKey, role)"
-                            [class.perm-locked]="role === 'ADMIN'"
-                            [disabled]="role === 'ADMIN'"
-                            (click)="togglePerm(feat.featureKey, role)"
-                            [matTooltip]="role === 'ADMIN' ? 'Admin always has full access' :
-                              (isAllowed(feat.featureKey, role) ? 'Click to revoke' : 'Click to grant')">
-                      <mat-icon>{{ isAllowed(feat.featureKey, role) ? 'check_circle' : 'remove' }}</mat-icon>
-                    </button>
+                    <!-- The tooltip sits on a wrapper: a disabled button gets no pointer events. -->
+                    <span class="perm-hint" [matTooltip]="cellHint(feat.featureKey, role)">
+                      <button type="button" class="perm-cell"
+                              [class.perm-on]="isAllowed(feat.featureKey, role)"
+                              [class.perm-locked]="cellState(feat.featureKey, role) !== 'editable'"
+                              [class.perm-closed]="cellState(feat.featureKey, role) === 'closed'"
+                              [class.perm-inert]="cellState(feat.featureKey, role) === 'unused'"
+                              [disabled]="cellState(feat.featureKey, role) !== 'editable'"
+                              [attr.aria-label]="feat.label + ', ' + roleLabels[role] + ': ' + cellHint(feat.featureKey, role)"
+                              (click)="togglePerm(feat.featureKey, role)">
+                        <mat-icon>{{ cellIcon(feat.featureKey, role) }}</mat-icon>
+                      </button>
+                    </span>
                   </td>
                 }
               </tr>
