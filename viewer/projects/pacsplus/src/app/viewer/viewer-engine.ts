@@ -88,10 +88,13 @@ const NO_MASK: MaskStyle = { visible: false, opacity: 0, fill: false, outline: f
 const EMPTY_LABELS: OrientationLabels = { top: '', bottom: '', left: '', right: '' };
 
 /** Percentile window of an image's pixel data, used by "W/L (auto)". */
-function autoWindow(image: { getPixelData(): ArrayLike<number>; slope?: number; intercept?: number; minPixelValue: number; maxPixelValue: number }): [number, number] {
+function autoWindow(image: { getPixelData(): ArrayLike<number>; slope?: number; intercept?: number; preScale?: { scaled?: boolean }; minPixelValue: number; maxPixelValue: number }): [number, number] {
   const px = image.getPixelData();
-  const slope = image.slope ?? 1;
-  const intercept = image.intercept ?? 0;
+  // The loader usually hands over pixels already rescaled (HU on CT) while still reporting the file's slope and
+  // intercept; applying them a second time moves a CT window down by 1024 HU and the image comes out white.
+  const scaled = !!image.preScale?.scaled;
+  const slope = scaled ? 1 : image.slope ?? 1;
+  const intercept = scaled ? 0 : image.intercept ?? 0;
   const step = Math.max(1, Math.floor(px.length / 60000));
   const samples: number[] = [];
   for (let i = 0; i < px.length; i += step) samples.push(px[i] * slope + intercept);
@@ -152,7 +155,8 @@ export class ViewerEngine {
   private toolGroup: ReturnType<typeof ToolGroupManager.createToolGroup> | null = null;
   private els = new Map<string, HTMLElement>();
   private readonly listeners = new Map<string, () => void>();
-  private propagating = false;
+  /** The tile a pointer is held down on. Only a window dragged by hand is copied to other viewports. */
+  private heldTile: string | null = null;
   private cine: ReturnType<typeof setInterval> | null = null;
   private recorded: { cmd: string; arg?: string | number | boolean }[] = [];
   private mountedIds = '';
@@ -350,8 +354,11 @@ export class ViewerEngine {
       else this.scrollSlot(Number(id.slice(1).split('_')[0]), dir);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
-    const onDown = () => this.activeTile.set(id);
+    const onDown = () => { this.activeTile.set(id); this.heldTile = id; };
+    const onUp = () => { if (this.heldTile === id) this.heldTile = null; };
     el.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('pointerup', onUp, true);
+    window.addEventListener('pointercancel', onUp, true);
     this.listeners.set(id, () => {
       layer.dispose();
       this.maskLayers.delete(id);
@@ -359,6 +366,8 @@ export class ViewerEngine {
       el.removeEventListener(Events.VOI_MODIFIED, onVoi);
       el.removeEventListener('wheel', onWheel);
       el.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('pointerup', onUp, true);
+      window.removeEventListener('pointercancel', onUp, true);
     });
   }
 
@@ -538,23 +547,19 @@ export class ViewerEngine {
     }
   }
 
+  /** Shares a dragged window. Commands (presets, auto, reset, hanging rules) set their own viewports themselves. */
   private propagateVoi(sourceId: string, ev: CustomEvent): void {
-    if (this.propagating) return;
+    if (this.heldTile !== sourceId) return;
     const scope = this.wlScope();
     if (scope === 'single') return;
     const range = (ev.detail as { range?: { lower: number; upper: number } } | undefined)?.range;
     if (!range) return;
-    this.propagating = true;
-    try {
-      const slotOfSource = Number(sourceId.slice(1).split('_')[0]);
-      for (const t of this.tiles()) {
-        if (t.id === sourceId) continue;
-        if (scope === 'series' && t.slot !== slotOfSource) continue;
-        const vp = this.viewport(t.id);
-        if (vp) { vp.setProperties({ voiRange: { lower: range.lower, upper: range.upper } }); vp.render(); }
-      }
-    } finally {
-      this.propagating = false;
+    const slotOfSource = Number(sourceId.slice(1).split('_')[0]);
+    for (const t of this.tiles()) {
+      if (t.id === sourceId) continue;
+      if (scope === 'series' && t.slot !== slotOfSource) continue;
+      const vp = this.viewport(t.id);
+      if (vp) { vp.setProperties({ voiRange: { lower: range.lower, upper: range.upper } }); vp.render(); }
     }
   }
 
@@ -563,24 +568,43 @@ export class ViewerEngine {
     this.forTargets(scope, (vp) => vp.setProperties({ voiRange: { lower: center - w / 2, upper: center + w / 2 } }));
   }
 
-  applyWlPreset(p: WlPreset): void {
-    const scope = this.wlScope() === 'single' ? 'tile' : this.wlScope() === 'series' ? 'slot' : 'all';
-    this.setWindow(p.center, p.width, scope);
+  /** The viewports a window change reaches under the chosen W/L tool: the active one, its series, or all. */
+  private wlTargets(): 'tile' | 'slot' | 'all' {
+    const scope = this.wlScope();
+    return scope === 'single' ? 'tile' : scope === 'series' ? 'slot' : 'all';
   }
 
+  applyWlPreset(p: WlPreset): void {
+    this.setWindow(p.center, p.width, this.wlTargets());
+  }
+
+  /** One window per series, from the image being read: one series' window is meaningless on another. */
   autoWl(): void {
-    const scope = this.wlScope() === 'single' ? 'tile' : this.wlScope() === 'series' ? 'slot' : 'all';
-    this.forTargets(scope, (vp) => {
-      const id = vp.getCurrentImageId();
-      const image = cache.getImage(id);
-      if (!image) { vp.resetProperties(); return; }
-      const [lo, hi] = autoWindow(image as never);
-      vp.setProperties({ voiRange: { lower: lo, upper: hi } });
-    });
+    const ranges = new Map<number, [number, number]>();
+    // The active tile goes first, so its image decides for its series.
+    for (const id of new Set([this.activeTile(), ...this.targets(this.wlTargets())])) {
+      const vp = this.viewport(id);
+      const imageId = vp?.getCurrentImageId();
+      if (!vp || !imageId) continue;
+      const slot = Number(id.slice(1).split('_')[0]);
+      let range = ranges.get(slot);
+      if (!range) {
+        const image = cache.getImage(imageId);
+        if (image) ranges.set(slot, range = autoWindow(image as never));
+      }
+      if (range) vp.setProperties({ voiRange: { lower: range[0], upper: range[1] } });
+      else vp.resetProperties();
+      vp.render();
+    }
   }
 
   resetWl(): void {
-    this.forTargets('tile', (vp) => { const p = vp.getProperties(); vp.resetProperties(); vp.setProperties({ invert: p.invert, colormap: p.colormap }); });
+    this.resetTargets((vp) => { const p = vp.getProperties(); vp.resetProperties(); vp.setProperties({ invert: p.invert, colormap: p.colormap }); });
+  }
+
+  /** Resets the viewports the W/L tool reaches that hold an image, each to its own image's window. */
+  private resetTargets(reset: (vp: Types.IStackViewport) => void): void {
+    this.forTargets(this.wlTargets(), (vp) => { if (vp.getCurrentImageId()) reset(vp); });
   }
 
   applyLut(p: LutPreset): void {
@@ -625,7 +649,7 @@ export class ViewerEngine {
   }
 
   resetView(): void {
-    this.forTargets('tile', (vp) => { vp.resetCamera(); vp.resetProperties(); });
+    this.resetTargets((vp) => { vp.resetCamera(); vp.resetProperties(); });
     this.realSize.set(false);
   }
 
@@ -990,7 +1014,7 @@ export class ViewerEngine {
         const stats = roiStats(frame, mode === 'roi-wl-rect' ? 'rect' : 'circle', pts.map((p) => this.toPixel(vp, p)));
         if (!stats) return;
         const w = windowFromRoi(stats);
-        this.setWindow(w.center, w.width, 'tile');
+        this.setWindow(w.center, w.width, this.wlTargets());
         return;
       }
       case 'profile': {
