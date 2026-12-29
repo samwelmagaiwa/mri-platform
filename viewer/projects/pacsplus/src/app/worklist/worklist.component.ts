@@ -27,7 +27,7 @@ import { TitlebarComponent } from '../ui/titlebar.component';
 import { MenuItem } from '../ui/menu.model';
 import { ExamCommands, ExamMenuContext, IMPORT_ROLES } from './exam-commands.service';
 import { WorklistConfigDialogComponent, WorklistConfigDialogData, WorklistConfigResult } from './worklist-config-dialog.component';
-import { ConfigButton, ConfigFilter, DEFAULT_WORKLIST_CONFIG, dateRange, sameConfig, sanitizeWorklistConfig } from './worklist-config';
+import { ConfigButton, ConfigFilter, DEFAULT_WORKLIST_CONFIG, dateRange, rollDates, sameConfig, sanitizeWorklistConfig } from './worklist-config';
 import { ReportAuthoring } from './report-authoring.service';
 import { applyTemplateTo, expandMacro, forModality, insertAt, templateModality, unfilledPlaceholders } from './report-composer';
 import { CdrTabComponent } from './cdr-tab.component';
@@ -192,6 +192,8 @@ export class WorklistComponent implements OnInit {
   readonly tab = signal<MainTab>('db');
   readonly source = signal<Source>('his');
   readonly filters = signal<Filters>(this.defaultFilters());
+  /** The day last seen, against which dates left on "today" are recognised. */
+  private day = isoDay(new Date());
   readonly sorts = signal<SortSpec[]>([{ field: 'receivedAt', dir: 'desc' }, { field: 'patientName', dir: 'asc' }, { field: 'modality', dir: 'asc' }]);
   readonly departments = signal<Department[]>([]);
   readonly templates = signal<ReportTemplate[]>([]);
@@ -356,7 +358,7 @@ export class WorklistComponent implements OnInit {
   constructor() {
     this.refilter.pipe(debounceTime(350), takeUntilDestroyed()).subscribe(() => void this.reload());
     this.search$.pipe(debounceTime(0), takeUntilDestroyed()).subscribe(() => void this.reload());
-    interval(30_000).pipe(takeUntilDestroyed()).subscribe(() => this.silentRefresh());
+    interval(30_000).pipe(takeUntilDestroyed()).subscribe(() => { if (!this.followDay()) this.silentRefresh(); });
   }
 
   ngOnInit(): void {
@@ -404,13 +406,12 @@ export class WorklistComponent implements OnInit {
   }
 
   // ── Filters ────────────────────────────────────────────────────────────────
+  /** Today's exams only; an earlier range is one date away. */
   private defaultFilters(): Filters {
-    const to = new Date();
-    const from = new Date();
-    from.setDate(from.getDate() - 30);
+    const today = isoDay(new Date());
     return {
       patientId: '', patientName: '', modality: '', studyDesc: '', report: '', priority: '', accession: '', dept: '',
-      dateOn: true, fromOn: true, toOn: true, from: isoDay(from), to: isoDay(to), search: '',
+      dateOn: true, fromOn: true, toOn: true, from: today, to: today, search: '',
     };
   }
 
@@ -580,6 +581,17 @@ export class WorklistComponent implements OnInit {
     let last = rows.length - 1;
     while (last >= 0 && rows[last].remote) last--;
     if (vp.getRenderedRange().end >= last + 1 - 20) void this.loadMore();
+  }
+
+  /** True when a new day moved the dates, so the list has been read again. */
+  private followDay(): boolean {
+    const previous = this.day;
+    this.day = isoDay(new Date());
+    const moved = rollDates(this.filters(), previous, this.day);
+    if (!moved) return false;
+    this.filters.update((f) => ({ ...f, ...moved }));
+    void this.reload();
+    return true;
   }
 
   private silentRefresh(): void {

@@ -1,5 +1,5 @@
 import {
-  CLICK_ACTIONS, CONFIG_BUTTONS, CONFIG_FILTERS, DEFAULT_WORKLIST_CONFIG, ENTER_ACTIONS, dateRange, sameConfig, sanitizeWorklistConfig,
+  CLICK_ACTIONS, CONFIG_BUTTONS, CONFIG_FILTERS, DEFAULT_WORKLIST_CONFIG, ENTER_ACTIONS, dateRange, rollDates, sameConfig, sanitizeWorklistConfig,
 } from './worklist-config';
 
 describe('sanitizeWorklistConfig', () => {
@@ -79,5 +79,23 @@ describe('sameConfig', () => {
   it('compares by content', () => {
     expect(sameConfig(sanitizeWorklistConfig({}), DEFAULT_WORKLIST_CONFIG)).toBeTrue();
     expect(sameConfig(sanitizeWorklistConfig({ hiddenButtons: ['open'] }), DEFAULT_WORKLIST_CONFIG)).toBeFalse();
+  });
+});
+
+describe('rollDates', () => {
+  const today = { from: '2026-12-29', to: '2026-12-29' };
+
+  it('moves "today" forward when the day changes', () => {
+    expect(rollDates(today, '2026-12-29', '2026-12-30')).toEqual({ from: '2026-12-30', to: '2026-12-30' });
+  });
+
+  it('keeps a chosen start and lets a range that ends today keep ending today', () => {
+    expect(rollDates({ from: '2026-12-01', to: '2026-12-29' }, '2026-12-29', '2026-12-30'))
+      .toEqual({ from: '2026-12-01', to: '2026-12-30' });
+  });
+
+  it('leaves dates the user chose, and does nothing within the same day', () => {
+    expect(rollDates({ from: '2026-12-01', to: '2026-12-15' }, '2026-12-29', '2026-12-30')).toBeNull();
+    expect(rollDates(today, '2026-12-29', '2026-12-29')).toBeNull();
   });
 });
