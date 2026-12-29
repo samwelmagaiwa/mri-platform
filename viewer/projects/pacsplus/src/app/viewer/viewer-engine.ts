@@ -15,6 +15,7 @@ import {
 import { OrientationLabels, canPositionSync, nearestIndex, orientationLabels, signedDistance, sliceNormal } from './sync';
 import {
   PixelFrame, Profile, cardiothoracicRatio, dist3, profileAlong, roiStats, solveAxisScales, spacingScale, windowFromRoi, isPlausibleSpacing } from './measure-tools';
+import { isTemporary } from './mpr/mpr-tools';
 import { ANNOTATION_TOOLS, CS_TOOL_CLASSES, TOOL_BY_ID, VIEW_TOOLS, toolLabel } from './tools';
 import { I18nService } from '../core/i18n/i18n.service';
 import type { TranslationKey } from '../core/i18n/en';
@@ -700,7 +701,7 @@ export class ViewerEngine {
   /** Every annotation currently drawn on an image of `exam` (any tool; the document writer filters what it can store). */
   annotationsOf(exam: ViewExam): ReturnType<typeof annotation.state.getAllAnnotations> {
     const ids = new Set(exam.series.flatMap((s) => s.images.map((i) => i.imageId)));
-    return annotation.state.getAllAnnotations().filter((a) => ids.has(String(a.metadata?.referencedImageId)));
+    return annotation.state.getAllAnnotations().filter((a) => !isTemporary(a) && ids.has(String(a.metadata?.referencedImageId)));
   }
 
   /** Adds annotations read back from the server (already validated) and redraws. */
@@ -900,7 +901,7 @@ export class ViewerEngine {
     if (this.cancelling) return;
     const a = (ev as CustomEvent<{ annotation?: CompletedAnnotation }>).detail?.annotation;
     const def = TOOL_BY_ID.get(this.tool());
-    if (!a || !def?.mode || def.mode === 'wl' || a.metadata?.toolName !== def.cs) return;
+    if (!a || isTemporary(a) || !def?.mode || def.mode === 'wl' || a.metadata?.toolName !== def.cs) return;
     this.runMode(def.mode, a).catch(() => { this.message.set(this.i18n.t('en.measureFail')); });
   };
 

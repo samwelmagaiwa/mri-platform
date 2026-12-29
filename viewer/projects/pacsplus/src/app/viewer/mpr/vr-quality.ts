@@ -2,7 +2,7 @@
 export type VrQuality = 'standard' | 'high' | 'ultra';
 
 export const VR_QUALITIES: readonly VrQuality[] = ['standard', 'high', 'ultra'];
-export const DEFAULT_VR_QUALITY: VrQuality = 'high';
+export const DEFAULT_VR_QUALITY: VrQuality = 'ultra';
 
 /** Sampling step relative to Cornerstone's default (1 = half a voxel on average). */
 const STEP: Record<VrQuality, number> = { standard: 1, high: 0.5, ultra: 0.25 };
