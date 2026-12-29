@@ -1,5 +1,6 @@
 package mnh.mri.admin;
 
+import java.util.Collection;
 import java.util.List;
 import mnh.mri.admin.dto.FeaturePermissionDto;
 import org.springframework.stereotype.Service;
@@ -15,9 +16,17 @@ public class FeaturePermissionService {
     }
 
     public List<FeaturePermissionDto> getAll() {
-        return repo.findAll().stream()
-                .map(fp -> new FeaturePermissionDto(fp.getFeatureKey(), fp.getRole(), fp.isAllowed()))
-                .toList();
+        return repo.findAll().stream().map(FeaturePermissionService::toDto).toList();
+    }
+
+    /** Only the rows of these roles: a user learns what their own menu shows, not what others may open. */
+    public List<FeaturePermissionDto> getForRoles(Collection<String> roles) {
+        if (roles.isEmpty()) return List.of();
+        return repo.findByRoleIn(roles).stream().map(FeaturePermissionService::toDto).toList();
+    }
+
+    private static FeaturePermissionDto toDto(FeaturePermission fp) {
+        return new FeaturePermissionDto(fp.getFeatureKey(), fp.getRole(), fp.isAllowed());
     }
 
     @Transactional

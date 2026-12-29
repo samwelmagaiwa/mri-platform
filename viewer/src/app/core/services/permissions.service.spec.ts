@@ -113,4 +113,40 @@ describe('PermissionsService', () => {
       expect(svc.canAccess()('user_management')).toBeFalse();
     });
   });
+
+  describe('load() for someone who is not an administrator', () => {
+    const mine = '/api/v1/me/feature-permissions';
+
+    beforeEach(() => setup(['TECHNICIAN']));
+
+    it('asks only for the rows of their own roles and applies them', () => {
+      svc.load().subscribe();
+      http.expectOne(mine).flush([{ featureKey: 'upload_studies', role: 'TECHNICIAN', allowed: false }]);
+
+      expect(svc.canAccess()('upload_studies')).toBeFalse();
+      expect(svc.loaded()).toBeTrue();
+    });
+
+    it('keeps the built-in values when the request fails', () => {
+      svc.load().subscribe();
+      http.expectOne(mine).flush('error', { status: 500, statusText: 'Server Error' });
+
+      expect(svc.canAccess()('upload_studies')).toBeTrue();
+      expect(svc.loaded()).toBeTrue();
+    });
+
+    it('drops the rows of whoever was signed in before', () => {
+      svc.load().subscribe();
+      http.expectOne(mine).flush([{ featureKey: 'intake', role: 'TECHNICIAN', allowed: false }]);
+
+      authSvc.currentUser.and.returnValue({ username: 'someone-else', roles: ['RADIOLOGIST'] });
+      svc.load().subscribe();
+
+      // before the answer arrives, the new user sees the built-in values, not the previous user's rows
+      expect(svc.loaded()).toBeFalse();
+      expect(svc.canAccess()('report_editor')).toBeTrue();
+      http.expectOne(mine).flush([]);
+      expect(svc.canAccess()('report_editor')).toBeTrue();
+    });
+  });
 });

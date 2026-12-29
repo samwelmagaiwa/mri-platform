@@ -17,7 +17,8 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../../core/auth/auth.service';
-import { PermissionsService } from '../../../core/services/permissions.service';
+import { FEATURE_PAGES, PermissionsService } from '../../../core/services/permissions.service';
+import { pageRoles } from '../../../core/auth/auth.guard';
 import { ToolbarSlotService } from '../../../core/services/toolbar-slot.service';
 
 interface NavItem {
@@ -35,34 +36,10 @@ interface NavItem {
 /** Below this width the sidebar collapses to the icon-only rail. */
 const COMPACT_QUERY = '(max-width: 960px)';
 
-/** Administration pages: only administrators may open them (roleGuard('ADMIN') in app.routes.ts), so the menu
- *  offers them to nobody else, whatever the access matrix says. */
-const ADMIN_ONLY_ROUTES: ReadonlySet<string> = new Set([
-  '/dashboard', '/monitoring', '/ai-analytics', '/admin', '/departments', '/dicom-nodes', '/audit', '/system-settings',
-]);
-
-/** Routes that map 1-to-1 to a permission feature key.
- *  When a user is already on one of these pages and the permission is revoked,
- *  the shell redirects them away immediately. */
-const GUARDED_ROUTES: { prefix: string; feature: string }[] = [
-  { prefix: '/dashboard',        feature: 'statistics_dashboard' },
-  { prefix: '/monitoring',       feature: 'platform_monitoring'  },
-  { prefix: '/critical-results', feature: 'critical_results'     },
-  { prefix: '/scanner-worklist', feature: 'scanner_worklist'     },
-  { prefix: '/intake',           feature: 'intake'               },
-  { prefix: '/report-templates', feature: 'report_templates'     },
-  { prefix: '/fhir-orders',      feature: 'fhir_orders'          },
-  { prefix: '/research-exports', feature: 'research_export'      },
-  { prefix: '/models',           feature: 'ai_models'            },
-  { prefix: '/ai-analytics',     feature: 'ai_analytics'         },
-  { prefix: '/upload',           feature: 'upload_studies'       },
-  { prefix: '/admin',            feature: 'user_management'      },
-  { prefix: '/departments',      feature: 'departments'          },
-  { prefix: '/dicom-nodes',      feature: 'dicom_nodes'          },
-  { prefix: '/audit',            feature: 'audit_log'            },
-  { prefix: '/clinician-portal', feature: 'clinician_portal'    },
-  { prefix: '/peer-reviews',     feature: 'peer_review'         },
-];
+/** Pages the user is sent away from when the matrix no longer grants them. The worklist is where they are sent. */
+const GUARDED_ROUTES = Object.entries(FEATURE_PAGES)
+  .filter(([feature]) => feature !== 'worklist')
+  .map(([feature, prefix]) => ({ feature, prefix }));
 
 @Component({
     selector: 'app-shell',
@@ -299,7 +276,11 @@ export class ShellComponent {
       items.push({ label: 'Audit Log',   icon: 'assignment', route: '/audit' });
     items.push({ label: 'System Settings', icon: 'tune', route: '/system-settings' });
 
-    return isAdmin ? items : items.filter((item) => !ADMIN_ONLY_ROUTES.has(item.route));
+    // The matrix only chooses among the pages a role can open: a link the route guard would refuse is never offered.
+    return items.filter((item) => {
+      const admitted = pageRoles(this.router.config, item.route);
+      return !admitted || admitted.some((role) => this.userRoles().includes(role));
+    });
   });
 }
 

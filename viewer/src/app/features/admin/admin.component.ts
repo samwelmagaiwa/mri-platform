@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal, ChangeDetectionStrategy } 
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
+import { Router } from '@angular/router';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -16,7 +17,8 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { UserService } from '../../core/services/user.service';
-import { PermissionsService, FeaturePermission } from '../../core/services/permissions.service';
+import { PermissionsService, FeaturePermission, FEATURE_PAGES } from '../../core/services/permissions.service';
+import { pageRoles } from '../../core/auth/auth.guard';
 import { UserSummary } from '../../core/models/user.model';
 import { AddUserDialogComponent } from './add-user-dialog.component';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
@@ -69,6 +71,13 @@ interface SyncResult {
   registered: number; skipped: number; failed: number; errors: string[];
 }
 
+/** What a cell of the matrix can do: be changed, or be fixed for one of these reasons. */
+type CellState =
+  | 'editable'
+  | 'admin'       // administrators always have full access
+  | 'closed'      // the page refuses this role, so granting it would only put a dead link in the menu
+  | 'unused';     // no menu page reads this setting
+
 type UserFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
 type UserSortKey = 'username' | 'email' | 'status' | 'createdAt';
 
@@ -101,6 +110,7 @@ export class AdminComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
+  private readonly router = inject(Router);
 
   // ── Permission matrix ──────────────────────────────────────────────────────
   readonly features = FEATURES;
@@ -116,12 +126,40 @@ export class AdminComponent implements OnInit {
 
   togglePermMatrix(): void { this.showPermMatrix.update(v => !v); }
 
+  cellState(featureKey: string, role: string): CellState {
+    if (role === 'ADMIN') return 'admin';
+    const page = FEATURE_PAGES[featureKey];
+    if (!page) return 'unused';
+    const admitted = pageRoles(this.router.config, page);
+    return !admitted || admitted.includes(role) ? 'editable' : 'closed';
+  }
+
+  /** A page that refuses the role reads as not granted, whatever is stored. */
   isAllowed(featureKey: string, role: string): boolean {
-    return this.draft().some((p) => p.featureKey === featureKey && p.role === role && p.allowed);
+    return this.cellState(featureKey, role) !== 'closed'
+      && this.draft().some((p) => p.featureKey === featureKey && p.role === role && p.allowed);
+  }
+
+  cellHint(featureKey: string, role: AppRole): string {
+    switch (this.cellState(featureKey, role)) {
+      case 'admin':  return 'Admin always has full access';
+      case 'closed': return `${ROLE_LABELS[role]} cannot open this page`;
+      case 'unused': return 'Not used by the menu yet: changing it would have no effect';
+      default:       return this.isAllowed(featureKey, role) ? 'Click to revoke' : 'Click to grant';
+    }
+  }
+
+  cellIcon(featureKey: string, role: string): string {
+    if (this.cellState(featureKey, role) === 'closed') return 'lock';
+    return this.isAllowed(featureKey, role) ? 'check_circle' : 'remove';
+  }
+
+  hasPage(featureKey: string): boolean {
+    return featureKey in FEATURE_PAGES;
   }
 
   togglePerm(featureKey: string, role: string): void {
-    if (role === 'ADMIN') return; // Admin always has full access
+    if (this.cellState(featureKey, role) !== 'editable') return;
     this.draft.update((list) => {
       const existing = list.find((p) => p.featureKey === featureKey && p.role === role);
       if (existing) {

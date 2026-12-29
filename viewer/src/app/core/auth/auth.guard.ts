@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateFn, Router, Routes } from '@angular/router';
 import { AuthService } from './auth.service';
 import { safeReturnUrl } from './return-url';
 
@@ -15,9 +15,12 @@ export const authGuard: CanActivateFn = (_route, state) => {
   return router.createUrlTree(['/login'], returnUrl && returnUrl !== '/' ? { queryParams: { returnUrl } } : undefined);
 };
 
+/** A role guard says which roles it admits, so the menu and the access matrix can ask it. */
+export type RoleGuard = CanActivateFn & { readonly roles: readonly string[] };
+
 /** Allows the route when the user holds any of the given roles. */
-export const roleGuard = (...requiredRoles: string[]): CanActivateFn => {
-  return () => {
+export const roleGuard = (...requiredRoles: string[]): RoleGuard => {
+  const guard: CanActivateFn = () => {
     const auth = inject(AuthService);
     const router = inject(Router);
     const user = auth.currentUser();
@@ -26,4 +29,12 @@ export const roleGuard = (...requiredRoles: string[]): CanActivateFn => {
     if (requiredRoles.some(r => user.roles.includes(r))) return true;
     return router.createUrlTree(['/unauthorized']);
   };
+  return Object.assign(guard, { roles: requiredRoles });
 };
+
+/** The roles the guard of the page at `path` admits; null when every signed-in user may open it. */
+export function pageRoles(routes: Routes, path: string): readonly string[] | null {
+  const page = routes.flatMap((route) => route.children ?? []).find((child) => `/${child.path}` === path);
+  const guard = page?.canActivate?.find((g): g is RoleGuard => typeof g === 'function' && 'roles' in g);
+  return guard?.roles ?? null;
+}

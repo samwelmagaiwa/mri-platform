@@ -9,6 +9,28 @@ export interface FeaturePermission {
   allowed: boolean;
 }
 
+/** The page each feature of the access matrix puts in the menu. A feature not listed has no page there. */
+export const FEATURE_PAGES: Readonly<Record<string, string>> = {
+  statistics_dashboard: '/dashboard',
+  platform_monitoring:  '/monitoring',
+  worklist:             '/worklist',
+  critical_results:     '/critical-results',
+  scanner_worklist:     '/scanner-worklist',
+  intake:               '/intake',
+  report_templates:     '/report-templates',
+  fhir_orders:          '/fhir-orders',
+  research_export:      '/research-exports',
+  ai_models:            '/models',
+  ai_analytics:         '/ai-analytics',
+  upload_studies:       '/upload',
+  user_management:      '/admin',
+  departments:          '/departments',
+  dicom_nodes:          '/dicom-nodes',
+  audit_log:            '/audit',
+  clinician_portal:     '/clinician-portal',
+  peer_review:          '/peer-reviews',
+};
+
 /** Static defaults used before the API responds (matches V26+V27 migration seed). */
 const DEFAULTS: FeaturePermission[] = [
   { featureKey: 'statistics_dashboard', role: 'ADMIN',         allowed: true  },
@@ -136,6 +158,9 @@ export class PermissionsService {
   private readonly _permissions = signal<FeaturePermission[]>(DEFAULTS);
   readonly loaded = signal(false);
 
+  /** Whose rows are held: this service outlives a sign-out, and one user's rows say nothing about another's. */
+  private heldFor: string | null = null;
+
   /** All stored permissions (reactive signal). */
   readonly permissions = this._permissions.asReadonly();
 
@@ -147,16 +172,22 @@ export class PermissionsService {
     );
   });
 
+  /** Administrators get the whole matrix (they edit it); everyone else the rows of their own roles. */
   load(): Observable<FeaturePermission[]> {
-    return this.http.get<FeaturePermission[]>('/api/v1/admin/feature-permissions').pipe(
+    const user = this.auth.currentUser();
+    if ((user?.username ?? null) !== this.heldFor) {
+      this.heldFor = user?.username ?? null;
+      this._permissions.set(DEFAULTS);
+      this.loaded.set(false);
+    }
+    const url = user?.roles.includes('ADMIN') ? '/api/v1/admin/feature-permissions' : '/api/v1/me/feature-permissions';
+    return this.http.get<FeaturePermission[]>(url).pipe(
       tap((data) => {
-        if (data?.length) {
-          this._permissions.set(data);
-          this.loaded.set(true);
-        }
+        if (data?.length) this._permissions.set(data);
+        this.loaded.set(true);
       }),
       catchError(() => {
-        // On error keep the in-memory defaults so the UI still works
+        // On error keep what is held so the UI still works. This only shapes the menu; the API enforces access.
         this.loaded.set(true);
         return of(this._permissions());
       }),
