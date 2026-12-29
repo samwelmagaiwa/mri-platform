@@ -21,12 +21,27 @@ describe('grid columns', () => {
     }
   });
 
-  it('shows the first-release columns by default and keeps the extra ones hidden', () => {
+  it('shows the first-release columns and the ones added since, and keeps the extra ones hidden', () => {
     for (const id of IDS) {
       const spec = GRIDS[id];
-      expect(defaultColumns(id)).toEqual(spec.columns.slice(0, spec.legacy).map((c) => c.id));
-      expect(spec.columns.slice(spec.legacy).every((c) => !c.shown)).withContext(id).toBeTrue();
+      const firstRelease = spec.columns.filter((c) => !c.added).slice(0, spec.legacy);
+      expect(defaultColumns(id)).toEqual(spec.columns.filter((c) => c.added || firstRelease.includes(c)).map((c) => c.id));
+      expect(spec.columns.filter((c) => !c.added).slice(spec.legacy).every((c) => !c.shown)).withContext(id).toBeTrue();
     }
+  });
+
+  describe('a column added after layouts were saved', () => {
+    const saved = { columns: ['patientName', 'status', 'seq', 'orderNumber'], widths: { patientName: 200, seq: 60 } };
+
+    it('shows up after its neighbour in a layout that knows nothing of it', () => {
+      expect(sanitizeLayout('orders', saved).columns).toEqual(['patientName', 'status', 'seq', 'view', 'orderNumber']);
+      expect(sanitizeLayout('orders', { columns: ['patientName'], widths: {} }).columns).toEqual(['patientName', 'view']);
+    });
+
+    it('stays hidden once the user has hidden it', () => {
+      const hidden = withColumns('orders', sanitizeLayout('orders', saved), ['patientName', 'seq']);
+      expect(sanitizeLayout('orders', hidden).columns).toEqual(['patientName', 'seq']);
+    });
   });
 
   describe('sanitizeLayout', () => {

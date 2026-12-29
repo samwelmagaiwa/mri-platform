@@ -18,6 +18,8 @@ export interface ColumnLimits {
   max: number;
   /** Shown until the user hides it. The extra columns (not part of the first release) are hidden by default. */
   shown: boolean;
+  /** Added after layouts could already be saved: a saved layout that knows nothing of it shows it. */
+  added?: boolean;
 }
 
 export interface GridSpec {
@@ -48,7 +50,7 @@ export const GRIDS: Readonly<Record<GridId, GridSpec>> = {
     columns: [
       col('patientId', 60, 120, 260), col('patientName', 80, 220, 420), col('sex', 28, 44, 80), col('age', 36, 70, 120),
       col('modality', 40, 70, 140), col('service', 80, 240, 600), col('orderDate', 90, 168, 260), col('status', 50, 100, 200),
-      col('seq', 30, 50, 120),
+      col('seq', 30, 50, 120), { ...col('view', 36, 52, 90), added: true },
       col('orderNumber', 60, 120, 240, false), col('registrationNumber', 60, 120, 240, false), col('department', 60, 140, 320, false),
       col('orderType', 36, 60, 120, false), col('serviceCode', 50, 100, 240, false), col('testCode', 50, 100, 240, false),
     ],
@@ -104,7 +106,7 @@ export function sanitizeLayout(grid: GridId, stored: unknown): GridLayout {
   const base = defaultLayout(grid);
   if (Array.isArray(stored)) {
     if (stored.length !== spec.legacy) return base;
-    spec.columns.slice(0, spec.legacy).forEach((c, i) => { if (isNum(stored[i])) base.widths[c.id] = clampWidth(c, stored[i]); });
+    spec.columns.filter((c) => !c.added).slice(0, spec.legacy).forEach((c, i) => { if (isNum(stored[i])) base.widths[c.id] = clampWidth(c, stored[i]); });
     return base;
   }
   if (!isPlainObject(stored)) return base;
@@ -116,8 +118,22 @@ export function sanitizeLayout(grid: GridId, stored: unknown): GridLayout {
     const seen = new Set<string>();
     for (const id of stored['columns'].slice(0, MAX_STORED_IDS)) if (typeof id === 'string' && limitsOf(grid, id)) seen.add(id);
     if (seen.size) base.columns = [...seen];
+    // Every layout this app saves has widths; a list of columns without them is shown as it is.
+    if (isPlainObject(stored['widths'])) showAdded(spec, base.columns, widths);
   }
   return base;
+}
+
+/**
+ * Puts each column the stored layout predates after its neighbour. A layout saved since holds a width for it, so hiding
+ * it sticks.
+ */
+function showAdded(spec: GridSpec, columns: string[], widths: Record<string, unknown>): void {
+  spec.columns.forEach((c, i) => {
+    if (!c.added || !c.shown || own(widths, c.id) || columns.includes(c.id)) return;
+    const before = spec.columns.slice(0, i).reverse().find((p) => columns.includes(p.id));
+    columns.splice(before ? columns.indexOf(before.id) + 1 : columns.length, 0, c.id);
+  });
 }
 
 /** The stored layouts of every table: unknown tables and values of an unknown shape are dropped. */

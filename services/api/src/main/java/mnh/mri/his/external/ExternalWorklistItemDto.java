@@ -1,5 +1,6 @@
 package mnh.mri.his.external;
 
+import mnh.mri.his.HisOrder;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Arrays;
@@ -35,7 +36,8 @@ public record ExternalWorklistItemDto(
     int sequenceNumber,
     String testCode,
     String serviceCode,
-    String department
+    String department,
+    boolean saved              // from the copy kept earlier, not from the HIS just now
 ) {
 
     public static ExternalWorklistItemDto from(JeevaWorklistItem item) {
@@ -56,8 +58,19 @@ public record ExternalWorklistItemDto(
             parseSeq(item.sequenceNumber()),
             item.testCode(),
             item.serviceCode(),
-            item.labDepartmentDescription()
+            item.labDepartmentDescription(),
+            false
         );
+    }
+
+    /**
+     * A row from the copy the background sync keeps, for a day the HIS cannot return. The copy has no service, age,
+     * sex, time, sequence or HIS status, so the row is labelled SAVED and is never taken for a current order.
+     */
+    public static ExternalWorklistItemDto saved(HisOrder order) {
+        return new ExternalWorklistItemDto(
+            order.getExternalOrderId(), order.getPatientId(), "", formatName(order.getPatientName()), "", "",
+            order.getScheduledDate(), null, "R", "", order.getOrderedModality(), "", "SAVED", 0, "", "", "", true);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────

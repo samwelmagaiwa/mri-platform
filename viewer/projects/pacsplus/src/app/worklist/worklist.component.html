@@ -131,18 +131,12 @@
                 <label class="datebox"><input type="checkbox" [checked]="filters().toOn" (change)="setFilter('toOn', $any($event.target).checked, true)" />
                   <input class="pp-input date" type="date" [ngModel]="filters().to" (ngModelChange)="setFilter('to', $event, true)" [disabled]="!filters().dateOn || !filters().toOn" [class.bad]="!!dateProblem()" [attr.aria-invalid]="!!dateProblem()" [title]="dateProblem()" [attr.aria-label]="'wl.toDate' | t" /></label>
               }
-              <span class="spacer"></span>
+              <input class="wide" [placeholder]="'wl.searchPlaceholder' | t" [ngModel]="filters().search" (ngModelChange)="setFilter('search', $event)" (keydown.enter)="reload()" [attr.aria-label]="'common.search' | t" />
+              <button type="button" class="pp-btn gosearch" (click)="reload()"><pp-icon name="search" /> {{ 'common.search' | t }}</button>
               <button type="button" class="sideico" [title]="('cm.report' | t) + ' (F2)'" [disabled]="!focused()" (click)="run('report')"><pp-icon name="report" /></button>
-              <button type="button" class="sideico" [title]="'common.search' | t" (click)="reload()"><pp-icon name="search" /></button>
               <button type="button" class="sideico" [title]="'wl.clearFilters' | t" (click)="clearFilters()"><pp-icon name="reset" /></button>
             </div>
           </section>
-            }
-            @case ('search') {
-          <div class="searchbar">
-            <input class="wide" [placeholder]="'wl.searchPlaceholder' | t" [ngModel]="filters().search" (ngModelChange)="setFilter('search', $event)" (keydown.enter)="reload()" [attr.aria-label]="'common.search' | t" />
-            <button type="button" class="pp-btn" (click)="reload()">* {{ 'common.search' | t }}</button>
-          </div>
             }
             @case ('grid') {
           <div class="sourcebar">
@@ -190,7 +184,7 @@
               <div class="gh ocols" #ohead role="row" (contextmenu)="headerMenu($event, 'orders')">
                 <span></span>
                 @for (c of orderVisible(); track c.id; let i = $index) {
-                  <span role="columnheader" [class.c]="c.center">{{ c.label | t }}<pp-splitter variant="edge" [label]="resizeLabel(c.label)"
+                  <span role="columnheader" [class.c]="c.center" [attr.aria-sort]="c.id === 'patientName' ? 'ascending' : null">{{ c.label | t }}{{ c.id === 'patientName' ? ' ▲' : '' }}<pp-splitter variant="edge" [label]="resizeLabel(c.label)"
                     (dragStart)="orderCols.begin(i)" (dragMove)="orderCols.drag(i, $event)" (dragEnd)="orderCols.end()" (nudge)="orderCols.nudge(i, $event)" (reset)="fitColumn('orders', i)" /></span>
                 }
                 <span class="fill"></span>
@@ -199,7 +193,15 @@
                 <div *cdkVirtualFor="let o of orders(); let i = index; trackBy: trackOrder" class="gr ocols" role="row" [class.alt]="i % 2 === 1">
                   <span class="ic"><pp-icon name="report" /></span>
                   @for (c of orderVisible(); track c.id) {
-                    <span [class.t]="!c.center" [class.c]="c.center" [class.rep]="!!c.state" [attr.data-state]="c.state ? c.state(o) : null">{{ c.text(o) }}</span>
+                    @if (c.id === 'view') {
+                      <span class="c">
+                        <button type="button" class="eye" [disabled]="!hasReport(o)" (click)="viewReport(o)"
+                                [attr.aria-label]="'wl.viewReport' | t: { name: o.patientName }"
+                                [title]="(hasReport(o) ? 'wl.viewReportHint' : 'wl.noReportHint') | t"><pp-icon name="eye" /></button>
+                      </span>
+                    } @else {
+                      <span [class.t]="!c.center" [class.c]="c.center" [class.rep]="!!c.state" [attr.data-state]="c.state ? c.state(o) : null">{{ c.text(o) }}</span>
+                    }
                   }
                 </div>
               </cdk-virtual-scroll-viewport>

@@ -157,7 +157,7 @@ import { HisWorklistItem } from '../../core/models/study.model';
         </div>
         <div class="hod-row">
           <dt>Sequence Priority</dt>
-          <dd>{{ item.sequenceNumber }}</dd>
+          <dd>{{ item.saved ? '—' : item.sequenceNumber }}</dd>
         </div>
         <div class="hod-row">
           <dt>Status</dt>
