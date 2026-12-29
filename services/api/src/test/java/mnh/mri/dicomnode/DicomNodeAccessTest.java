@@ -2,6 +2,9 @@ package mnh.mri.dicomnode;
 
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.any;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -91,6 +94,26 @@ class DicomNodeAccessTest {
           .andExpect(status().isOk())
           .andExpect(content().json("[{\"name\":\"CLV\",\"location\":\"MLG\"}]", true));
     }
+  }
+
+  @Test
+  void whoeverMayRetrieveMayFileWhatArrivedAndNobodyElse() throws Exception {
+    UUID study = UUID.randomUUID();
+    when(service.registerReceived(eq("1.2.3"), any())).thenReturn(study);
+
+    for (String role : List.of("ADMIN", "TECHNICIAN", "RADIOLOGIST")) {
+      signInWith(role);
+      mvc.perform(post("/api/v1/dicom-nodes/received").contentType("application/json")
+              .content("{\"studyInstanceUid\":\"1.2.3\"}"))
+          .andExpect(status().isOk())
+          .andExpect(content().json("{\"studyId\":\"" + study + "\"}", true));
+    }
+    Mockito.reset(service);
+    signInWith("CLINICIAN");
+    mvc.perform(post("/api/v1/dicom-nodes/received").contentType("application/json")
+            .content("{\"studyInstanceUid\":\"1.2.3\"}"))
+        .andExpect(status().isForbidden());
+    verifyNoInteractions(service);
   }
 
   @Test

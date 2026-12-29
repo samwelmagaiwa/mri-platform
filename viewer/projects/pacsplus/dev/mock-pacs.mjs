@@ -431,6 +431,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (p === '/api/v1/dicom-nodes/sources') return send(res, 200, [...dicomNodes.values()].map(({ name, location, autoSearch }) => ({ name, location, autoSearch })));
   if (p === '/api/v1/dicom-nodes/destinations') return send(res, 200, [...dicomNodes.values()].filter((n) => n.nodeType !== 'PRINTER').map(({ name, location }) => ({ name, location })));
+  if (p === '/api/v1/dicom-nodes/received') return send(res, 200, { studyId: STUDIES[0].id });
   m = p.match(/^\/api\/v1\/dicom-nodes\/jobs\/([^/]+)$/);
   if (m) return send(res, 200, { jobId: m[1], state: 'Success', progress: 100, error: null });
   m = p.match(/^\/api\/v1\/dicom-nodes\/([^/]+?)(\/echo|\/query|\/retrieve)?$/);
@@ -438,7 +439,7 @@ const server = http.createServer(async (req, res) => {
     const name = decodeURIComponent(m[1]);
     if (!dicomNodes.has(name)) return send(res, 404, { message: 'DICOM node not found' });
     if (m[2] === '/echo') return send(res, 200, { name, reachable: true, latencyMs: 12, message: 'ok' });
-    if (m[2] === '/query') return send(res, 200, [{ studyInstanceUid: '1.2.3.4', patientId: 'REMOTE-1', patientName: 'REMOTE^PATIENT', studyDate: '20261201', studyDescription: 'MR BRAIN (remote)', accessionNumber: 'R1', modalitiesInStudy: 'MR', alreadyInPacs: false }]);
+    if (m[2] === '/query') return send(res, 200, [{ studyInstanceUid: '1.2.3.4', patientId: 'REMOTE-1', patientName: 'REMOTE^PATIENT', studyDate: '20261201', studyDescription: 'MR BRAIN (remote)', accessionNumber: 'R1', modalitiesInStudy: 'MR', alreadyInPacs: false, studyTime: '101500', patientSex: 'F', patientBirthDate: '19800214', seriesCount: 4, imageCount: 212, studyId: null }]);
     if (m[2] === '/retrieve') return send(res, 200, { jobId: 'job-1', state: 'Running', progress: 40, error: null });
     if (req.method === 'DELETE') { dicomNodes.delete(name); return send(res, 204); }
     const b = JSON.parse(await readBody(req)); dicomNodes.delete(name); const n = nodeOf(b); dicomNodes.set(n.name, n); return send(res, 200, n);

@@ -2,7 +2,18 @@ import type { StudyStatus, StudySummary } from '@mri/core/models/study.model';
 import type { TranslationKey } from '../core/i18n/en';
 import { formatDicomDate, formatDicomTime, formatPersonName } from '../core/dicom-json';
 
-export type ExamRow = StudySummary;
+/** Where a row's study is, when it is another DICOM server that was searched rather than the platform's list. */
+export interface RemoteOrigin {
+  server: string;
+  uid: string;
+  sex: string;
+  birthDate: string;
+  accession: string;
+  /** The platform's identifier once it holds the study too. */
+  studyId: string | null;
+}
+
+export type ExamRow = StudySummary & { remote?: RemoteOrigin };
 
 /** The reference client's "Report" column, derived from the platform's study workflow status. */
 export type ReportState = 'Unread' | 'Reading' | 'Confirmed' | 'Failed';

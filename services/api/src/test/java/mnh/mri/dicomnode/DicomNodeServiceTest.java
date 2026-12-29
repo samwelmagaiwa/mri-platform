@@ -22,7 +22,13 @@ import mnh.mri.audit.AuditService;
 import mnh.mri.dicomnode.dto.RemoteStudyQuery;
 import mnh.mri.dicomnode.dto.SaveDicomNodeRequest;
 import mnh.mri.study.entity.Study;
+import mnh.mri.study.entity.StudyPriority;
+import mnh.mri.study.entity.StudyStatus;
+import mnh.mri.study.StudyIngestionService;
 import mnh.mri.study.repository.StudyRepository;
+import java.util.Set;
+import java.time.Instant;
+import static org.mockito.Mockito.verifyNoInteractions;
 import mnh.mri.webhook.OrthancClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,6 +42,7 @@ class DicomNodeServiceTest {
   private DicomNodeMetadataRepository metaRepo;
   private StudyRepository studyRepo;
   private AuditService audit;
+  private StudyIngestionService ingestion;
   private DicomNodeService service;
   private final UUID admin = UUID.randomUUID();
 
@@ -45,7 +52,8 @@ class DicomNodeServiceTest {
     metaRepo = mock(DicomNodeMetadataRepository.class);
     studyRepo = mock(StudyRepository.class);
     audit = mock(AuditService.class);
-    service = new DicomNodeService(orthanc, metaRepo, studyRepo, audit);
+    ingestion = mock(StudyIngestionService.class);
+    service = new DicomNodeService(orthanc, metaRepo, studyRepo, audit, ingestion);
     when(metaRepo.findById(anyString())).thenReturn(Optional.empty());
   }
 
@@ -194,15 +202,76 @@ class DicomNodeServiceTest {
     pacs.setNodeType(DicomNodeType.REMOTE_PACS);
     when(metaRepo.findById("PACS")).thenReturn(Optional.of(pacs));
     when(orthanc.queryStudies(eq("PACS"), anyMap())).thenReturn(List.of(
-        Map.of("StudyInstanceUID", "1.2.3", "PatientName", "JUMA^ASHA"),
-        Map.of("StudyInstanceUID", "1.2.4", "PatientName", "JUMA^ALI")));
-    when(studyRepo.findFirstByStudyInstanceUidAndDeletedAtIsNull("1.2.3")).thenReturn(Optional.of(new Study()));
-    when(studyRepo.findFirstByStudyInstanceUidAndDeletedAtIsNull("1.2.4")).thenReturn(Optional.empty());
+        Map.of("StudyInstanceUID", "1.2.3", "PatientName", "JUMA^ASHA", "StudyTime", "101500", "PatientSex", "F",
+            "PatientBirthDate", "19900102", "NumberOfStudyRelatedSeries", "2", "NumberOfStudyRelatedInstances", "48"),
+        Map.of("StudyInstanceUID", "1.2.4", "PatientName", "JUMA^ALI", "NumberOfStudyRelatedInstances", "many")));
+    UUID ours = UUID.randomUUID();
+    var held = ref("1.2.3", ours);
+    when(studyRepo.findByStudyInstanceUidInAndDeletedAtIsNull(Set.of("1.2.3", "1.2.4"))).thenReturn(List.of(held));
 
     var results = service.queryRemote("PACS", new RemoteStudyQuery(null, "JUMA*", null, null, null), admin);
 
     assertThat(results).extracting("alreadyInPacs").containsExactly(true, false);
+    assertThat(results).extracting("studyId").containsExactly(ours, null);
+    assertThat(results).extracting("status").containsExactly(StudyStatus.REPORTED, null);
+    assertThat(results).extracting("priority").containsExactly(StudyPriority.STAT, null);
+    assertThat(results.get(0))
+        .extracting("studyTime", "patientSex", "patientBirthDate", "seriesCount", "imageCount")
+        .containsExactly("101500", "F", "19900102", 2, 48);
+    assertThat(results.get(1).imageCount()).as("a value that is not a count").isNull();
     verify(audit).log(eq("DICOM_REMOTE_QUERY"), any(), eq(admin), any(), eq("PACS"), any(), any());
+  }
+
+  private static StudyRepository.StudyRef ref(String uid, UUID id) {
+    StudyRepository.StudyRef ref = mock(StudyRepository.StudyRef.class);
+    when(ref.getStudyInstanceUid()).thenReturn(uid);
+    when(ref.getId()).thenReturn(id);
+    when(ref.getStatus()).thenReturn(StudyStatus.REPORTED);
+    when(ref.getPriority()).thenReturn(StudyPriority.STAT);
+    return ref;
+  }
+
+  private Study filed(String uid, String orthancId) {
+    when(orthanc.findStudyId(uid)).thenReturn(Optional.of(orthancId));
+    Study study = mock(Study.class);
+    when(study.getId()).thenReturn(UUID.randomUUID());
+    when(studyRepo.findByOrthancId(orthancId)).thenReturn(Optional.of(study));
+    return study;
+  }
+
+  @Test
+  void aRetrievedStudyIsFiledAtOnceAndAudited() {
+    UUID ours = filed("1.2.3", "orthanc-1").getId();
+
+    assertThat(service.registerReceived("1.2.3", admin)).isEqualTo(ours);
+
+    verify(ingestion).ingest("orthanc-1");
+    verify(audit).log(eq("DICOM_STUDY_RECEIVED"), any(), eq(admin), eq("study"), eq(ours.toString()), any(), any());
+  }
+
+  @Test
+  void aStudyThatHasNotArrivedIsNotFiled() {
+    when(orthanc.findStudyId("1.2.3")).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.registerReceived("1.2.3", admin)).hasMessageContaining("has not arrived");
+
+    verifyNoInteractions(ingestion);
+  }
+
+  @Test
+  void aStudyDeletedFromThePlatformIsNotBroughtBack() {
+    Study study = filed("1.2.3", "orthanc-1");
+    when(study.getDeletedAt()).thenReturn(Instant.now());
+
+    assertThatThrownBy(() -> service.registerReceived("1.2.3", admin)).hasMessageContaining("was deleted");
+  }
+
+  @Test
+  void filingRejectsMalformedUids() {
+    for (String uid : new String[] {null, "", "1.2.3\\*", "../1", "1".repeat(65)}) {
+      assertThatThrownBy(() -> service.registerReceived(uid, admin)).hasMessageContaining("Invalid StudyInstanceUID");
+    }
+    verifyNoInteractions(orthanc, ingestion);
   }
 
   @Test

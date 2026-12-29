@@ -1,3 +1,4 @@
+import type { StudyPriority, StudyStatus } from '@mri/core/models/study.model';
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -21,6 +22,16 @@ export interface RemoteStudy {
   accessionNumber: string | null;
   modalitiesInStudy: string | null;
   alreadyInPacs: boolean;
+  /** Left out by servers that cannot tell, and by a platform that is older than this app. */
+  studyTime?: string | null;
+  patientSex?: string | null;
+  patientBirthDate?: string | null;
+  seriesCount?: number | null;
+  imageCount?: number | null;
+  /** The platform's own identifier, report state and priority, when it already holds the study. */
+  studyId?: string | null;
+  status?: StudyStatus | null;
+  priority?: StudyPriority | null;
 }
 
 export interface RetrieveJob { jobId: string; state: string; progress: number; error: string | null }
@@ -90,6 +101,11 @@ export class DicomServersApi {
 
   retrieve(name: string, studyInstanceUid: string): Observable<RetrieveJob> {
     return this.http.post<RetrieveJob>(`${node(name)}/retrieve`, { studyInstanceUid });
+  }
+
+  /** Files a study that has just arrived, so it can be opened at once. */
+  register(studyInstanceUid: string): Observable<{ studyId: string }> {
+    return this.http.post<{ studyId: string }>(`${BASE}/received`, { studyInstanceUid });
   }
 
   job(jobId: string): Observable<RetrieveJob> {

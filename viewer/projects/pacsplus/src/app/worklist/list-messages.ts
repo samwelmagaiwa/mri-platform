@@ -47,6 +47,8 @@ export interface ListState {
   filters: readonly string[];
   /** 'his': exams the server matched. 'local': exams opened here that loaded. 'orders': orders for the dates. */
   found: number;
+  /** 'his': why no other server's studies could be listed. */
+  imageServer?: 'none' | 'noneAdmin' | 'noCriterion';
 }
 
 export interface EmptyNote {
@@ -77,6 +79,13 @@ export function emptyNote(s: ListState, t: Translate, lang: Lang): EmptyNote {
     return note(t('wl.emptyLocal'));
   }
 
+  const listed = examNote(s, t, when, filters, dated);
+  if (!s.imageServer) return listed;
+  const key = { none: 'img.noServer', noneAdmin: 'img.noServerAdmin', noCriterion: 'img.needCriterion' } as const;
+  return { ...listed, hint: t(key[s.imageServer]) };
+}
+
+function examNote(s: ListState, t: Translate, when: string, filters: string, dated: boolean): EmptyNote {
   // The server matched exams, but filters it cannot apply removed every one of those loaded.
   if (s.found > 0) return note(t('list.noneLoadedMatch', { total: s.found, filters }), t('list.hintSpelling'));
   if (filters) {
