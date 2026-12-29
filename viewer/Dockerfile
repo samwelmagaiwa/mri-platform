@@ -56,5 +56,10 @@ RUN printf '%s\n' \
 
 EXPOSE 80
 
+# Watchtower (server updates) sends SIGTERM unless told otherwise, but the nginx base image declares SIGQUIT.
+# Docker then does not count the stop as deliberate: the restart policy starts nginx again at once and the update
+# waits out its whole 60 s timeout before forcing the container away.
+LABEL com.centurylinklabs.watchtower.stop-signal="SIGQUIT"
+
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
     CMD wget -qO- http://127.0.0.1/health || exit 1

@@ -246,6 +246,19 @@ jobs:
           ORTHANC_WEBHOOK_SECRET: ci-only-webhook-secret-not-used-in-production
           GRAFANA_ADMIN_PASSWORD: ci_password
 
+      # The server's updater (Watchtower) sends SIGTERM unless an image's label names another signal. Where that is not
+      # the signal the image declares (nginx: SIGQUIT), Docker restarts the container instead of stopping it, and every
+      # update waits out the updater's whole timeout.
+      - name: Check the updater stops each image with its own stop signal
+        run: |
+          for name in web api ohif inference; do
+            image="samwelmagaiwa/mri-platform:${name}-latest"
+            declared=$(docker image inspect "$image" --format '{{.Config.StopSignal}}')
+            sent=$(docker image inspect "$image" --format '{{index .Config.Labels "com.centurylinklabs.watchtower.stop-signal"}}')
+            echo "$name: declares '${declared:-SIGTERM}', updater sends '${sent:-SIGTERM}'"
+            test "${sent:-SIGTERM}" = "${declared:-SIGTERM}"
+          done
+
   desktop:
     name: Desktop — unit tests & Electron e2e
     runs-on: windows-latest

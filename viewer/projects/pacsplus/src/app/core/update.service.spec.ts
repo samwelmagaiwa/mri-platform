@@ -4,6 +4,7 @@ import { MessageService } from '../ui/messages.service';
 import { DesktopBridge } from './desktop-bridge.service';
 import { UpdateService } from './update.service';
 import { EN } from './i18n/en';
+import { I18nService } from './i18n/i18n.service';
 import { SW } from './i18n/sw';
 
 class FakeBridge {
@@ -136,6 +137,33 @@ describe('UpdateService', () => {
     await svc.checkNow();
     expect(messages.alerts[0]).toContain('1.2.0');
     expect(bridge.installs).toBe(0);
+  });
+});
+
+describe('UpdateService notice and empty server', () => {
+  it('says that nothing is published rather than that the app is up to date', async () => {
+    const { svc, bridge, messages } = setup();
+    bridge.next = { status: 'current', current: '1.1.0', unpublished: true };
+    await settle();
+    await svc.checkNow();
+    // In whatever language the app is in: another test may have left it switched.
+    expect(messages.alerts).toEqual([TestBed.inject(I18nService).t('upd.none', { version: '1.1.0' })]);
+  });
+
+  it('announces each phase of a newer version once', async () => {
+    const { svc, bridge } = setup();
+    await settle();
+    expect(svc.notice()).toBeNull();
+    bridge.listener?.({ status: 'downloading', current: '1.1.0', version: '1.2.0', progress: 0.25 });
+    expect(svc.notice()).toEqual({ version: '1.2.0', ready: false, percent: 25 });
+    svc.dismiss();
+    bridge.listener?.({ status: 'downloading', current: '1.1.0', version: '1.2.0', progress: 0.9 });
+    expect(svc.notice()).toBeNull();
+    bridge.listener?.({ status: 'ready', current: '1.1.0', version: '1.2.0' });
+    expect(svc.notice()?.ready).toBeTrue();
+    svc.dismiss();
+    expect(svc.notice()).toBeNull();
+    expect(svc.readyVersion()).withContext('the status bar button stays').toBe('1.2.0');
   });
 });
 
