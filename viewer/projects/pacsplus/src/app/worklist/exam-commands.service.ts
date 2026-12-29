@@ -195,8 +195,8 @@ export class ExamCommands {
       { label: t('cm.mergeSeries'), ...none('cm.hintUnsupported') },
       { id: 'split', label: t('cm.splitExam'), disabled: !can(...FIX_ROLES), hint: fixHint, run: () => this.open(SplitExamDialogComponent, exam, ctx, true) },
       { label: t('cm.splitSeries'), ...none('cm.hintUnsupported') },
-      SEP,
-      { id: 'delete', label: t('cm.delete'), disabled: !can('ADMIN'), hint: can('ADMIN') ? undefined : t('cm.hintAdmin'), run: () => void this.softDelete(exam, ctx) },
+      // Administration: not offered at all to anyone else.
+      ...(can('ADMIN') ? [SEP, { id: 'delete', label: t('cm.delete'), run: () => void this.softDelete(exam, ctx) }] : []),
     ];
   }
 

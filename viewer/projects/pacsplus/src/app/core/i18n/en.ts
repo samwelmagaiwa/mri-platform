@@ -285,7 +285,6 @@ export const EN = {
   'bi.stFailed': 'Failed',
   'cm.logoff': 'Log off',
   'cm.hintRadiologist': 'Needs the radiologist role.',
-  'cm.hintAdmin': 'Needs the administrator role.',
   'cm.hintAdminTech': 'Needs the administrator or technician role.',
   'cm.hintWorkflow': 'Set automatically by the reporting workflow.',
   'cm.hintPdf': 'Saves the signed report as a PDF to print',

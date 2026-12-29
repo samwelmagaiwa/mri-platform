@@ -286,7 +286,6 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'bi.stFailed': 'Imeshindwa',
   'cm.logoff': 'Toka',
   'cm.hintRadiologist': 'Inahitaji jukumu la mtaalamu wa radiolojia.',
-  'cm.hintAdmin': 'Inahitaji jukumu la msimamizi.',
   'cm.hintAdminTech': 'Inahitaji jukumu la msimamizi au fundi.',
   'cm.hintWorkflow': 'Huwekwa kiotomatiki na mtiririko wa kuandaa ripoti.',
   'cm.hintPdf': 'Huhifadhi ripoti iliyotiwa saini kama PDF ili kuchapisha',

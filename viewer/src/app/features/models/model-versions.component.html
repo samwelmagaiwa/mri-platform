@@ -9,15 +9,17 @@
     <button mat-icon-button (click)="load()" matTooltip="Refresh" aria-label="Refresh model list">
       <mat-icon>refresh</mat-icon>
     </button>
-    <button mat-stroked-button class="header-btn" (click)="openSwitchesDialog()"
-            matTooltip="Switch AI models on or off for Run AI">
-      <mat-icon>toggle_on</mat-icon>
-      <span class="btn-label">AI models on / off</span>
-    </button>
-    <button mat-stroked-button class="header-btn" (click)="openRegisterDialog()">
-      <mat-icon>add</mat-icon>
-      <span class="btn-label">Register Model</span>
-    </button>
+    @if (isAdmin()) {
+      <button mat-stroked-button class="header-btn" (click)="openSwitchesDialog()"
+              matTooltip="Switch AI models on or off for Run AI">
+        <mat-icon>toggle_on</mat-icon>
+        <span class="btn-label">AI models on / off</span>
+      </button>
+      <button mat-stroked-button class="header-btn" (click)="openRegisterDialog()">
+        <mat-icon>add</mat-icon>
+        <span class="btn-label">Register Model</span>
+      </button>
+    }
   </mat-toolbar>
 
   @if (loading()) {
@@ -60,7 +62,9 @@
           <th scope="col" class="col-desc">Description</th>
           <th scope="col" mat-sort-header="status" class="col-status">Status</th>
           <th scope="col" mat-sort-header="createdAt" class="col-date">Registered</th>
-          <th scope="col" class="col-actions">Actions</th>
+          @if (isAdmin()) {
+            <th scope="col" class="col-actions">Actions</th>
+          }
         </tr>
       </thead>
       <tbody>
@@ -86,43 +90,49 @@
               </span>
             </td>
             <td data-label="Registered" class="col-date">{{ m.createdAt | date: 'dd MMM yyyy' }}</td>
-            <td data-label="Actions" class="col-actions">
-              <div class="actions">
-                @if (busyId() === m.id) {
-                  <mat-spinner diameter="20"></mat-spinner>
-                } @else {
-                  @if (m.status === 'CANDIDATE') {
-                    <button mat-flat-button class="btn-green" (click)="approve(m.id)"
-                            matTooltip="Approve for clinical inference">
-                      <mat-icon>verified</mat-icon> Approve
-                    </button>
-                  }
-                  @if (m.status !== 'RETIRED') {
-                    <button mat-stroked-button color="warn" (click)="retire(m.id)"
-                            matTooltip="Retire this version">
-                      <mat-icon>block</mat-icon> Retire
-                    </button>
+            @if (isAdmin()) {
+              <td data-label="Actions" class="col-actions">
+                <div class="actions">
+                  @if (busyId() === m.id) {
+                    <mat-spinner diameter="20"></mat-spinner>
                   } @else {
-                    <span class="muted" matTooltip="Retired: kept so past AI results stay traceable; it cannot run">
-                      <mat-icon>lock</mat-icon> Read-only
-                    </span>
-                    <button mat-stroked-button (click)="reinstate(m.id)"
-                            matTooltip="Bring this version back as a Candidate — it must be approved again before it runs">
-                      <mat-icon>settings_backup_restore</mat-icon> Reinstate
-                    </button>
+                    @if (m.status === 'CANDIDATE') {
+                      <button mat-flat-button class="btn-green" (click)="approve(m.id)"
+                              matTooltip="Approve for clinical inference">
+                        <mat-icon>verified</mat-icon> Approve
+                      </button>
+                    }
+                    @if (m.status !== 'RETIRED') {
+                      <button mat-stroked-button color="warn" (click)="retire(m.id)"
+                              matTooltip="Retire this version">
+                        <mat-icon>block</mat-icon> Retire
+                      </button>
+                    } @else {
+                      <span class="muted" matTooltip="Retired: kept so past AI results stay traceable; it cannot run">
+                        <mat-icon>lock</mat-icon> Read-only
+                      </span>
+                      <button mat-stroked-button (click)="reinstate(m.id)"
+                              matTooltip="Bring this version back as a Candidate — it must be approved again before it runs">
+                        <mat-icon>settings_backup_restore</mat-icon> Reinstate
+                      </button>
+                    }
                   }
-                }
-              </div>
-            </td>
+                </div>
+              </td>
+            }
           </tr>
         } @empty {
           <tr class="empty-row">
-            <td colspan="7">
+            <td [attr.colspan]="isAdmin() ? 7 : 6">
               @if (loading()) {
                 Loading models…
               } @else if (models().length === 0) {
                 <mat-icon>memory</mat-icon>
-                <div>No AI models registered yet. Click <strong>Register Model</strong> to add one.</div>
+                @if (isAdmin()) {
+                  <div>No AI models registered yet. Click <strong>Register Model</strong> to add one.</div>
+                } @else {
+                  <div>No AI models registered yet. Ask an administrator to register one.</div>
+                }
               } @else {
                 <mat-icon>search_off</mat-icon>
                 <div>No records found</div>

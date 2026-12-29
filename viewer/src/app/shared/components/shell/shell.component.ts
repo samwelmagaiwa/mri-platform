@@ -35,6 +35,12 @@ interface NavItem {
 /** Below this width the sidebar collapses to the icon-only rail. */
 const COMPACT_QUERY = '(max-width: 960px)';
 
+/** Administration pages: only administrators may open them (roleGuard('ADMIN') in app.routes.ts), so the menu
+ *  offers them to nobody else, whatever the access matrix says. */
+const ADMIN_ONLY_ROUTES: ReadonlySet<string> = new Set([
+  '/dashboard', '/monitoring', '/ai-analytics', '/admin', '/departments', '/dicom-nodes', '/audit', '/system-settings',
+]);
+
 /** Routes that map 1-to-1 to a permission feature key.
  *  When a user is already on one of these pages and the permission is revoked,
  *  the shell redirects them away immediately. */
@@ -291,9 +297,9 @@ export class ShellComponent {
       items.push({ label: 'DICOM Nodes', icon: 'wifi',       route: '/dicom-nodes' });
     if (can('audit_log'))
       items.push({ label: 'Audit Log',   icon: 'assignment', route: '/audit' });
-      items.push({ label: 'System Settings', icon: 'tune', route: '/system-settings' });
+    items.push({ label: 'System Settings', icon: 'tune', route: '/system-settings' });
 
-    return items;
+    return isAdmin ? items : items.filter((item) => !ADMIN_ONLY_ROUTES.has(item.route));
   });
 }
 

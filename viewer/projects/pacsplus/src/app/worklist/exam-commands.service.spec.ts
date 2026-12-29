@@ -61,3 +61,34 @@ describe('ExamCommands.softDelete', () => {
     expect(ctx.reload).not.toHaveBeenCalled();
   });
 });
+
+describe('ExamCommands.menuFor', () => {
+  function menu(role: string) {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: StudyService, useValue: {} },
+        { provide: ReportService, useValue: {} },
+        { provide: DesktopBridge, useValue: {} },
+        { provide: PpAuthService, useValue: { hasRole: (...wanted: string[]) => wanted.includes(role) } },
+        { provide: MessageService, useValue: {} },
+        { provide: Dialog, useValue: {} },
+      ],
+    });
+    const ctx = { selection: [], templates: () => [] } as unknown as ExamMenuContext;
+    return TestBed.inject(ExamCommands).menuFor(exam, ctx);
+  }
+
+  it('offers an administrator Delete', () => {
+    const entry = menu('ADMIN').find((item) => item.id === 'delete');
+    expect(entry).toBeDefined();
+    expect(entry!.disabled).toBeFalsy();
+  });
+
+  for (const role of ['RADIOLOGIST', 'TECHNICIAN', 'CLINICIAN']) {
+    it(`does not show Delete to a ${role.toLowerCase()}`, () => {
+      const items = menu(role);
+      expect(items.some((item) => item.id === 'delete')).toBeFalse();
+      expect(items[items.length - 1].separator).withContext('no line left dangling at the end').toBeFalsy();
+    });
+  }
+});
