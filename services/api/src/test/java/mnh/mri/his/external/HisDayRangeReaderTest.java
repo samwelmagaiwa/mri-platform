@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import mnh.mri.his.HisOrderRepository;
 import mnh.mri.his.source.JeevaHisOrderSource;
+import mnh.mri.study.access.StudyAccessPolicy;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
@@ -31,6 +32,7 @@ class HisDayRangeReaderTest {
     void springCanBuildTheReaderAndTheController() {
         try (var context = new AnnotationConfigApplicationContext()) {
             context.registerBean(HisOrderRepository.class, () -> mock(HisOrderRepository.class));
+            context.registerBean(StudyAccessPolicy.class, () -> mock(StudyAccessPolicy.class));
             context.register(HisDayRangeReader.class, ExternalWorklistController.class);
             context.refresh();
             assertThat(context.getBean(ExternalWorklistController.class)).isNotNull();
