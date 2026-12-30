@@ -34,7 +34,7 @@ export interface RemoteStudy {
   priority?: StudyPriority | null;
 }
 
-export interface RetrieveJob { jobId: string; state: string; progress: number; error: string | null }
+export interface RetrieveJob { jobId: string; state: string; progress: number; error: string | null; streamed?: boolean }
 
 /** What an administrator of the other server has to enter so that it accepts us. */
 export interface OwnDicomAddress { aeTitle: string | null; hostIp: string | null; hostName: string | null; port: number; warnings: string[] }

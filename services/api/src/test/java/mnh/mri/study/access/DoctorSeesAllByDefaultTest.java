@@ -128,7 +128,7 @@ class DoctorSeesAllByDefaultTest {
   @Test
   void aDoctorReadsAnyStudysImages_butCannotStoreAnything() {
     // Orthanc is unreachable on purpose (port 1): a request let through ends as 502, a refusal as 403.
-    var proxy = new DicomWebProxyController(mock(AuditService.class), policy, new RestTemplateBuilder(), "http://127.0.0.1:1", "orthanc", "x");
+    var proxy = new DicomWebProxyController(mock(AuditService.class), policy, mock(mnh.mri.dicomnode.RemoteCopyService.class), new RestTemplateBuilder(), "http://127.0.0.1:1", "orthanc", "x");
     signInAs("CLINICIAN");
 
     for (String path : List.of("/studies/1.2.3/series", "/studies/9.9.9/series/1.1/metadata", "/studies")) {

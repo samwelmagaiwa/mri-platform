@@ -11,6 +11,7 @@ import java.util.Enumeration;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import mnh.mri.dicomnode.RemoteCopyService;
 import mnh.mri.audit.AuditService;
 import mnh.mri.common.ClientInfo;
 import mnh.mri.dicom.token.DicomWebTokenGrant;
@@ -47,16 +48,19 @@ public class DicomWebProxyController {
   private final String orthancDicomWebBase;
   private final AuditService auditService;
   private final StudyAccessPolicy access;
+  private final RemoteCopyService copies;
 
   public DicomWebProxyController(
       AuditService auditService,
       StudyAccessPolicy access,
+      RemoteCopyService copies,
       RestTemplateBuilder builder,
       @Value("${orthanc.base-url:http://orthanc:8042}") String orthancBaseUrl,
       @Value("${orthanc.username:orthanc}") String username,
       @Value("${orthanc.password:}") String password) {
     this.auditService = auditService;
     this.access = access;
+    this.copies = copies;
     this.orthancDicomWebBase = orthancBaseUrl + "/dicomweb";
     this.restTemplate = builder
         .basicAuthentication(username, password)
@@ -70,7 +74,8 @@ public class DicomWebProxyController {
           "Forwards WADO-RS, STOW-RS, and QIDO-RS requests to Orthanc under /dicom-web. "
               + "Requires a valid JWT, or a DICOMweb token (mnhdw_…) for desktop viewers such as "
               + "3D Slicer — see /api/v1/dicomweb-tokens. "
-              + "Orthanc Basic-auth credentials are injected server-side — never exposed to the client.")
+              + "Orthanc Basic-auth credentials are injected server-side — never exposed to the client. "
+              + "A read of a study whose temporary copy was removed first fetches its images again from their server.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "Response from Orthanc forwarded"),
     @ApiResponse(responseCode = "401", description = "Missing or invalid JWT / DICOMweb token"),
@@ -78,7 +83,8 @@ public class DicomWebProxyController {
     @ApiResponse(responseCode = "404", description = "A doctor (CLINICIAN) asked for anything but a read of one study of their own patients"),
     @ApiResponse(responseCode = "413", description = "STOW-RS request larger than 64 MiB"),
     @ApiResponse(responseCode = "415", description = "STOW-RS request is not multipart/related"),
-    @ApiResponse(responseCode = "502", description = "Orthanc unreachable or returned an error"),
+    @ApiResponse(responseCode = "502", description = "Orthanc unreachable or returned an error, or the images could not be fetched again"),
+    @ApiResponse(responseCode = "503", description = "The images are still being fetched from their server; ask again shortly"),
   })
   @RequestMapping(value = "/**", method = {
       RequestMethod.GET, RequestMethod.POST, RequestMethod.OPTIONS
@@ -101,6 +107,11 @@ public class DicomWebProxyController {
       if (studyUid.isEmpty() || !access.mayViewStudyUid(caller, studyUid.get())) {
         return ResponseEntity.status(404).build();
       }
+    }
+    // A study read from another server is a temporary copy here: bring its images back if they were removed.
+    if ("GET".equalsIgnoreCase(request.getMethod())) {
+      UUID userId = caller != null && caller.getPrincipal() instanceof UUID id ? id : null;
+      DicomWebScope.singleStudyUid(path, request.getParameterMap()).ifPresent(uid -> copies.ensure(uid, userId));
     }
     String queryString = request.getQueryString();
     String targetUrl = orthancDicomWebBase + path

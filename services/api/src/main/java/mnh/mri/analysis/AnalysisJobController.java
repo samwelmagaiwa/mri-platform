@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.UUID;
+import mnh.mri.dicomnode.RemoteCopyService;
 import mnh.mri.study.access.StudyAccessPolicy;
 import mnh.mri.aimodel.AiModelService;
 import mnh.mri.aimodel.dto.AiPlanDto;
@@ -28,8 +29,11 @@ public class AnalysisJobController {
 
   private final AnalysisJobService service;
   private final AiModelService aiModelService;
+  private final RemoteCopyService copies;
 
-  public AnalysisJobController(AnalysisJobService service, AiModelService aiModelService, StudyAccessPolicy access) {
+  public AnalysisJobController(AnalysisJobService service, AiModelService aiModelService, StudyAccessPolicy access,
+      RemoteCopyService copies) {
+    this.copies = copies;
     this.access = access;
     this.service = service;
     this.aiModelService = aiModelService;
@@ -54,6 +58,7 @@ public class AnalysisJobController {
   public ResponseEntity<AnalysisJobDto> triggerAnalysis(
       @PathVariable UUID studyId,
       @RequestBody(required = false) TriggerAnalysisRequest request) {
+    copies.ensureStudy(studyId, currentUserId());
     return ResponseEntity.status(HttpStatus.ACCEPTED)
         .body(service.triggerAnalysis(studyId, currentUserId(),
             request != null ? request.models() : null));
@@ -72,6 +77,7 @@ public class AnalysisJobController {
   @GetMapping("/models")
   @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
   public ResponseEntity<AiPlanDto> availableModels(@PathVariable UUID studyId) {
+    copies.ensureStudy(studyId, currentUserId());
     return ResponseEntity.ok(aiModelService.planForStudy(studyId));
   }
 

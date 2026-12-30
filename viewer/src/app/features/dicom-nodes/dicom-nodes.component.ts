@@ -54,6 +54,8 @@ export interface DicomNode {
   permissions: DicomNodePermissions;
   location?: string | null;
   autoSearch?: boolean;
+  /** Image streaming port; null when studies are retrieved with C-MOVE. */
+  streamPort?: number | null;
 }
 
 export interface EchoResult {

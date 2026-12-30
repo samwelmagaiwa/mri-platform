@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.UUID;
+import mnh.mri.dicomnode.RemoteCopyService;
 import mnh.mri.send.dto.StudySendJobDto;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,8 +22,10 @@ import org.springframework.web.bind.annotation.*;
 public class StudySendController {
 
   private final StudySendService sendService;
+  private final RemoteCopyService copies;
 
-  public StudySendController(StudySendService sendService) {
+  public StudySendController(StudySendService sendService, RemoteCopyService copies) {
+    this.copies = copies;
     this.sendService = sendService;
   }
 
@@ -39,6 +42,7 @@ public class StudySendController {
   public ResponseEntity<StudySendJobDto> send(
       @PathVariable UUID studyId, @RequestParam String nodeName) {
     UUID userId = (UUID) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+    copies.ensureStudy(studyId, userId);
     return ResponseEntity.status(HttpStatus.ACCEPTED)
         .body(StudySendJobDto.of(sendService.enqueue(studyId, nodeName, userId)));
   }

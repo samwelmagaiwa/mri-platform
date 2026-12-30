@@ -33,6 +33,9 @@ public class DicomNodeMetadata {
   @Column(name = "auto_search", nullable = false)
   private boolean autoSearch = true;
 
+  /** Port of the node's image streaming service; null when studies are retrieved with C-MOVE. */
+  @Column(name = "stream_port")
+  private Integer streamPort;
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt = Instant.now();
 

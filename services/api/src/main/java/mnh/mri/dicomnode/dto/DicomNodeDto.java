@@ -11,5 +11,6 @@ public record DicomNodeDto(
     String nodeType,  // "SCANNER" | "REMOTE_PACS" | "PRINTER" | "WORKSTATION"
     DicomNodePermissions permissions,
     String location,
-    boolean autoSearch
+    boolean autoSearch,
+    Integer streamPort
 ) {}

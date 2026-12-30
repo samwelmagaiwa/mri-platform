@@ -37,12 +37,13 @@ class DicomWebDoctorAccessTest {
   private final StudyRepository studies = mock(StudyRepository.class);
   private final ClinicianPatientAccessRepository grants = mock(ClinicianPatientAccessRepository.class);
   private final AuditService audit = mock(AuditService.class);
+  private final mnh.mri.dicomnode.RemoteCopyService copies = mock(mnh.mri.dicomnode.RemoteCopyService.class);
   private DicomWebProxyController proxy;
 
   @BeforeEach
   void doctorWithOnePatient() {
     var policy = new StudyAccessPolicy(grants, studies, true);
-    proxy = new DicomWebProxyController(audit, policy, new RestTemplateBuilder(), "http://127.0.0.1:1", "orthanc", "x");
+    proxy = new DicomWebProxyController(audit, policy, copies, new RestTemplateBuilder(), "http://127.0.0.1:1", "orthanc", "x");
 
     var access = new ClinicianPatientAccess();
     access.setClinicianId(doctor);
@@ -154,5 +155,25 @@ class DicomWebDoctorAccessTest {
     status("GET", "/studies/" + OTHERS + "/series");
     status("POST", "/studies");
     verifyNoInteractions(audit);
+  }
+
+  @Test
+  void aTemporaryCopyIsBroughtBackOnlyForWhoMaySeeTheStudy() {
+    signInAs("CLINICIAN");
+
+    assertThat(status("GET", "/studies/" + MINE + "/series")).isEqualTo(502);
+    assertThat(status("GET", "/studies/" + OTHERS + "/series")).isEqualTo(404);
+
+    org.mockito.Mockito.verify(copies).ensure(MINE, doctor);
+    org.mockito.Mockito.verifyNoMoreInteractions(copies);
+  }
+
+  @Test
+  void storingImagesDoesNotFetchAnything() {
+    signInAs("RADIOLOGIST");
+
+    status("POST", "/studies/" + MINE);
+
+    org.mockito.Mockito.verifyNoInteractions(copies);
   }
 }

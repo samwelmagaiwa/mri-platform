@@ -98,7 +98,8 @@ class AnalysisEndpointsTest {
   void jobControllerDelegatesWithTheSignedInUserAndOptionalModelChoice() {
     AnalysisJobService jobs = mock(AnalysisJobService.class);
     AiModelService models = mock(AiModelService.class);
-    AnalysisJobController c = new AnalysisJobController(jobs, models, mock(mnh.mri.study.access.StudyAccessPolicy.class));
+    AnalysisJobController c = new AnalysisJobController(jobs, models, mock(mnh.mri.study.access.StudyAccessPolicy.class),
+        mock(mnh.mri.dicomnode.RemoteCopyService.class));
     UUID study = UUID.randomUUID();
     UUID job = UUID.randomUUID();
 

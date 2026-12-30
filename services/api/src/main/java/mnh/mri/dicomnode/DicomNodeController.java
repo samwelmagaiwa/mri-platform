@@ -159,12 +159,14 @@ public class DicomNodeController {
 
   public record RetrieveRequest(@NotBlank String studyInstanceUid) {}
 
-  @Operation(summary = "Retrieve a study from a remote PACS (C-MOVE)",
-      description = "Asks the remote node to send the study to us; it then arrives through normal "
-          + "ingestion and appears on the worklist. Returns a job to follow. Audited.")
+  @Operation(summary = "Retrieve a study from a remote PACS",
+      description = "Fetches it over the node's image streaming service when a streaming port is set, otherwise asks "
+          + "the node to send it (C-MOVE). It then arrives through normal ingestion and appears on the worklist. "
+          + "Returns a job to follow. Audited.")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "Retrieval started"),
       @ApiResponse(responseCode = "400", description = "Invalid UID or wrong node type"),
+      @ApiResponse(responseCode = "429", description = "Too many studies are already being fetched"),
       @ApiResponse(responseCode = "502", description = "The retrieval could not start"),
   })
   @PostMapping("/{name}/retrieve")

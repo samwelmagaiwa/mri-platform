@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.UUID;
+import mnh.mri.dicomnode.RemoteCopyService;
 import mnh.mri.study.entity.Study;
 import mnh.mri.study.repository.StudyRepository;
 import org.springframework.http.HttpStatus;
@@ -33,12 +34,15 @@ public class StudyDownloadController {
   private final StudyRepository studyRepo;
   private final OrthancExportClient orthanc;
   private final DownloadTicketService tickets;
+  private final RemoteCopyService copies;
 
   public StudyDownloadController(
-      StudyRepository studyRepo, OrthancExportClient orthanc, DownloadTicketService tickets) {
+      StudyRepository studyRepo, OrthancExportClient orthanc, DownloadTicketService tickets,
+      RemoteCopyService copies) {
     this.studyRepo = studyRepo;
     this.orthanc = orthanc;
     this.tickets = tickets;
+    this.copies = copies;
   }
 
   @Operation(summary = "Get a one-time link to download the study's DICOM images",
@@ -67,6 +71,7 @@ public class StudyDownloadController {
     if (orthancId == null || orthancId.isBlank()) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Study images are not in the PACS yet");
     }
+    copies.ensureStudy(studyId, userId);
     boolean dicomDir = format == Format.DICOMDIR;
     String ticket = tickets.issue(new DownloadTicketService.DownloadTicket(
         userId,
