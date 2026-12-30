@@ -21,7 +21,7 @@ from app.core.config import settings
 
 log = structlog.get_logger()
 
-_cache: dict[str, "LoadedBundle"] = {}
+_cache: dict[str, LoadedBundle] = {}
 _lock = threading.Lock()
 
 
@@ -34,7 +34,7 @@ class LoadedBundle:
     name: str
     version: str
     root: Path
-    parser: Any                    # monai.bundle.ConfigParser
+    parser: Any  # monai.bundle.ConfigParser
     network: torch.nn.Module
 
     @property
@@ -83,13 +83,19 @@ def _force_device(cfg: object) -> None:
     CPU-only server ("Found no NVIDIA driver").  Network weights are device-agnostic,
     so the model itself is unchanged.
     """
-    items = cfg.items() if isinstance(cfg, dict) else enumerate(cfg) if isinstance(cfg, list) else []
+    items = (
+        cfg.items() if isinstance(cfg, dict) else enumerate(cfg) if isinstance(cfg, list) else []
+    )
     for key, value in list(items):
         if isinstance(value, (dict, list)):
             _force_device(value)
-        elif isinstance(value, str) and "cuda" in value and (key == "device" or "torch.device(" in value):
-            if value.lstrip("$").strip().startswith("torch.device("):
-                cfg[key] = "@device"
+        elif (
+            isinstance(value, str)
+            and "cuda" in value
+            and (key == "device" or "torch.device(" in value)
+            and value.lstrip("$").strip().startswith("torch.device(")
+        ):
+            cfg[key] = "@device"
 
 
 def load(name: str) -> LoadedBundle:
@@ -114,24 +120,30 @@ def load(name: str) -> LoadedBundle:
 
         parser["bundle_root"] = str(root)
         parser["device"] = f"$torch.device('{settings.device}')"
-        if "arch_ckpt" in parser.config:                      # pancreas DiNTS search code
+        if "arch_ckpt" in parser.config:  # pancreas DiNTS search code
             # PyTorch ≥ 2.6 defaults to weights_only=True, which rejects this
             # file's numpy arrays; it ships inside the trusted bundle.
-            parser["arch_ckpt"] = "$torch.load(@arch_ckpt_path, map_location='cpu', weights_only=False)"
-        _force_device(parser.config)                          # released configs hard-code CUDA
-        if "displayable_configs" in parser.config:            # wholeBody: 3 mm vs 1.5 mm
+            parser["arch_ckpt"] = (
+                "$torch.load(@arch_ckpt_path, map_location='cpu', weights_only=False)"
+            )
+        _force_device(parser.config)  # released configs hard-code CUDA
+        if "displayable_configs" in parser.config:  # wholeBody: 3 mm vs 1.5 mm
             parser["displayable_configs"]["highres"] = settings.wholebody_highres
 
         weights = _weights_file(name, root)
         if name == "wholeBody_ct_segmentation" and weights.name == "model.pt":
-            parser["displayable_configs"]["highres"] = True     # only the 1.5 mm file exists
+            parser["displayable_configs"]["highres"] = True  # only the 1.5 mm file exists
 
         network = parser.get_parsed_content("network_def", instantiate=True)
         state = _state_dict(torch.load(weights, map_location="cpu", weights_only=False))
         missing, unexpected = network.load_state_dict(state, strict=False)
         if missing:
-            log.warning("bundle_weights_partial", bundle=name, missing=len(missing),
-                        unexpected=len(unexpected))
+            log.warning(
+                "bundle_weights_partial",
+                bundle=name,
+                missing=len(missing),
+                unexpected=len(unexpected),
+            )
         network.to(torch.device(settings.device)).eval()
 
         loaded = LoadedBundle(name=name, version=version, root=root, parser=parser, network=network)

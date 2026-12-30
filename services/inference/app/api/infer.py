@@ -8,7 +8,7 @@ It is never exposed through Nginx.
 
 import asyncio
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Any
 
@@ -33,11 +33,13 @@ def _slots() -> asyncio.Semaphore:
     global _run_slots
     if _run_slots is None:
         from app.core.config import settings
+
         _run_slots = asyncio.Semaphore(max(1, settings.max_concurrent_jobs))
     return _run_slots
 
 
-class JobStatus(str, Enum):
+# Not StrEnum (UP042): that would change what str() and f-strings give for these values.
+class JobStatus(str, Enum):  # noqa: UP042
     QUEUED = "QUEUED"
     RUNNING = "RUNNING"
     DONE = "DONE"
@@ -47,7 +49,9 @@ class JobStatus(str, Enum):
 
 class InferRequest(BaseModel):
     orthanc_study_id: str = Field(..., description="Orthanc internal study ID")
-    model_name: str = Field(..., description="Model name (must be APPROVED in model_versions table)")
+    model_name: str = Field(
+        ..., description="Model name (must be APPROVED in model_versions table)"
+    )
     model_version: str = Field(..., description="Exact model version string")
     job_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     models: list[str] | None = Field(
@@ -76,7 +80,7 @@ class PlanResult(BaseModel):
     modality: str | None
     regions: list[str]
     functions: list[FunctionInfo]
-    reason: str | None = None   # why nothing applies (e.g. CT head)
+    reason: str | None = None  # why nothing applies (e.g. CT head)
 
 
 class SuggestedRegion(BaseModel):
@@ -111,7 +115,7 @@ async def submit_inference(request: InferRequest, background_tasks: BackgroundTa
         "model_name": request.model_name,
         "model_version": request.model_version,
         "orthanc_study_id": request.orthanc_study_id,
-        "requested_at": datetime.now(timezone.utc).isoformat(),
+        "requested_at": datetime.now(UTC).isoformat(),
         "completed_at": None,
         "suggested_regions": [],
         "error_message": None,
@@ -128,11 +132,19 @@ def _function_infos(applicable: set[str] | None) -> list[FunctionInfo]:
     from app.pipelines import bundles
     from app.pipelines.routing import FUNCTIONS
 
-    return [FunctionInfo(
-        id=f.id, name=f.name, description=f.description, modality=f.modality, region=f.region,
-        typical_minutes=f.typical_minutes, installed=bundles.available(f.bundle),
-        applicable=None if applicable is None else f.bundle in applicable,
-    ) for f in FUNCTIONS]
+    return [
+        FunctionInfo(
+            id=f.id,
+            name=f.name,
+            description=f.description,
+            modality=f.modality,
+            region=f.region,
+            typical_minutes=f.typical_minutes,
+            installed=bundles.available(f.bundle),
+            applicable=None if applicable is None else f.bundle in applicable,
+        )
+        for f in FUNCTIONS
+    ]
 
 
 @router.get("/functions", response_model=list[FunctionInfo])
@@ -181,6 +193,7 @@ async def _run_inference_now(job_id: str) -> None:
 
     try:
         from app.pipelines.segmentation import run_segmentation
+
         regions = await run_segmentation(
             orthanc_study_id=job["orthanc_study_id"],
             model_name=job["model_name"],
@@ -189,18 +202,18 @@ async def _run_inference_now(job_id: str) -> None:
         )
         job["suggested_regions"] = [r.model_dump() for r in regions]
         job["status"] = JobStatus.DONE
-        job["completed_at"] = datetime.now(timezone.utc).isoformat()
+        job["completed_at"] = datetime.now(UTC).isoformat()
         log.info("inference_job_done", job_id=job_id, region_count=len(regions))
 
     except UnsupportedStudyError as exc:
         # No model applies (e.g. CT head, knee MRI): retrying cannot help.
         job["status"] = JobStatus.FAILED
         job["error_message"] = f"Not analysed: {exc}"
-        job["completed_at"] = datetime.now(timezone.utc).isoformat()
+        job["completed_at"] = datetime.now(UTC).isoformat()
         log.info("inference_job_unsupported", job_id=job_id, reason=str(exc))
 
     except Exception as exc:
         job["status"] = JobStatus.FAILED_RETRYABLE
         job["error_message"] = str(exc)
-        job["completed_at"] = datetime.now(timezone.utc).isoformat()
+        job["completed_at"] = datetime.now(UTC).isoformat()
         log.error("inference_job_failed", job_id=job_id, error=str(exc))

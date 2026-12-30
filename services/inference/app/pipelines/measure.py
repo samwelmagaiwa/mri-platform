@@ -28,7 +28,7 @@ def voxel_volume_ml(affine: np.ndarray) -> float:
 
 def spacing_mm(affine: np.ndarray) -> np.ndarray:
     a = np.asarray(affine, dtype=float)[:3, :3]
-    return np.sqrt((a ** 2).sum(axis=0))
+    return np.sqrt((a**2).sum(axis=0))
 
 
 def to_world(affine: np.ndarray, ijk: np.ndarray) -> np.ndarray:
@@ -74,8 +74,14 @@ def mask_measurements(comp: np.ndarray, affine: np.ndarray, midline_x: float) ->
     idx = np.argwhere(comp)
     lo, hi = idx.min(axis=0), idx.max(axis=0)
     # World box through the outer voxel faces (±0.5 voxel), any orientation
-    corners = np.array([[x, y, z] for x in (lo[0] - .5, hi[0] + .5)
-                        for y in (lo[1] - .5, hi[1] + .5) for z in (lo[2] - .5, hi[2] + .5)])
+    corners = np.array(
+        [
+            [x, y, z]
+            for x in (lo[0] - 0.5, hi[0] + 0.5)
+            for y in (lo[1] - 0.5, hi[1] + 0.5)
+            for z in (lo[2] - 0.5, hi[2] + 0.5)
+        ]
+    )
     world = to_world(affine, corners)
     world_lo, world_hi = world.min(axis=0), world.max(axis=0)
     size_rl, size_ap, size_si = (float(v) for v in (world_hi - world_lo))
@@ -87,20 +93,26 @@ def mask_measurements(comp: np.ndarray, affine: np.ndarray, midline_x: float) ->
         "size_mm": {"rl": round(size_rl, 1), "ap": round(size_ap, 1), "si": round(size_si, 1)},
         "max_diameter_mm": round(max(size_rl, size_ap, size_si), 1),
         "centre_ras_mm": [round(float(c), 1) for c in centre],
-        "bounds_ras_mm": {"min": [round(float(v), 1) for v in world_lo],
-                          "max": [round(float(v), 1) for v in world_hi]},
+        "bounds_ras_mm": {
+            "min": [round(float(v), 1) for v in world_lo],
+            "max": [round(float(v), 1) for v in world_hi],
+        },
         "side": laterality(float(centre[0]), midline_x),
         "crosses_midline": crosses,
         # legacy normalised box (array axes 0/1/2 → d/h/w)
-        "d_min": round(float(lo[0] / shape[0]), 4), "d_max": round(float(hi[0] / shape[0]), 4),
-        "h_min": round(float(lo[1] / shape[1]), 4), "h_max": round(float(hi[1] / shape[1]), 4),
-        "w_min": round(float(lo[2] / shape[2]), 4), "w_max": round(float(hi[2] / shape[2]), 4),
+        "d_min": round(float(lo[0] / shape[0]), 4),
+        "d_max": round(float(hi[0] / shape[0]), 4),
+        "h_min": round(float(lo[1] / shape[1]), 4),
+        "h_max": round(float(hi[1] / shape[1]), 4),
+        "w_min": round(float(lo[2] / shape[2]), 4),
+        "w_max": round(float(hi[2] / shape[2]), 4),
         "voxel_count": int(comp.sum()),
     }
 
 
-def region(label: str, confidence: float, finding: str, provenance: dict[str, Any],
-           **measures: Any) -> SuggestedRegion:
+def region(
+    label: str, confidence: float, finding: str, provenance: dict[str, Any], **measures: Any
+) -> SuggestedRegion:
     """Build a SuggestedRegion with a self-describing geometry payload."""
     geometry = {"type": "BoundingBox3D", "finding": finding, **provenance, **measures}
     return SuggestedRegion(

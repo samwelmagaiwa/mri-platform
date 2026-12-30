@@ -25,7 +25,6 @@ from pathlib import Path
 import numpy as np
 import structlog
 
-
 log = structlog.get_logger()
 
 SOFTWARE = "MNH AI Router 2.1 (MONAI)"
@@ -33,15 +32,17 @@ SOFTWARE = "MNH AI Router 2.1 (MONAI)"
 
 # ── Segment definitions ──────────────────────────────────────────────────────
 
+
 @dataclass
 class Segment:
     """One coloured finding/structure in a model's grid (RAS affine, mm)."""
-    name: str                       # shown in legend / OHIF segment list
-    color: tuple[int, int, int]     # sRGB
-    mask: np.ndarray                # bool (X, Y, Z) in the model grid
-    affine: np.ndarray              # 4×4 RAS voxel→mm
-    category: str                   # "lesion" | "organ"
-    snomed: tuple[str, str]         # (code, meaning) for SegmentedPropertyType
+
+    name: str  # shown in legend / OHIF segment list
+    color: tuple[int, int, int]  # sRGB
+    mask: np.ndarray  # bool (X, Y, Z) in the model grid
+    affine: np.ndarray  # 4×4 RAS voxel→mm
+    category: str  # "lesion" | "organ"
+    snomed: tuple[str, str]  # (code, meaning) for SegmentedPropertyType
     model: str
     model_version: str
     region_index: int | None = None  # index into the job's region list (set later)
@@ -51,19 +52,20 @@ class Segment:
 @dataclass
 class SeriesOverlay:
     """All segments to draw on one source series, plus how to window it."""
-    series_id: str                  # Orthanc series ID of the source series
-    window: tuple[float, float] | None   # (centre, width); None → percentile window (MR)
+
+    series_id: str  # Orthanc series ID of the source series
+    window: tuple[float, float] | None  # (centre, width); None → percentile window (MR)
     segments: list[Segment] = field(default_factory=list)
 
 
 # Colours chosen to stay distinct on grey-scale images
 COLORS = {
-    "enhancing": (229, 57, 53),       # red
-    "core": (255, 152, 0),            # orange
-    "oedema": (255, 235, 59),         # yellow
-    "nodule": (0, 229, 255),          # cyan
+    "enhancing": (229, 57, 53),  # red
+    "core": (255, 152, 0),  # orange
+    "oedema": (255, 235, 59),  # yellow
+    "nodule": (0, 229, 255),  # cyan
     "pancreatic_lesion": (224, 64, 251),  # magenta
-    "pancreas": (102, 187, 106),      # green
+    "pancreas": (102, 187, 106),  # green
     "liver": (161, 136, 127),
     "spleen": (126, 87, 194),
     "kidney right": (66, 165, 245),
@@ -106,6 +108,7 @@ def hex_color(rgb: tuple[int, int, int]) -> str:
 
 # ── Model grid → original DICOM slices ──────────────────────────────────────
 
+
 def _read_source(dicom_dir: Path):
     """(sitk image, ordered file paths) exactly as dicom_loader assembled them."""
     import SimpleITK as sitk
@@ -132,10 +135,11 @@ def resample_to_source(mask: np.ndarray, affine: np.ndarray, source) -> np.ndarr
     img.SetDirection([float(v) for v in direction.flatten()])
     img.SetOrigin([float(v) for v in origin])
     out = sitk.Resample(img, source, sitk.Transform(), sitk.sitkNearestNeighbor, 0, sitk.sitkUInt8)
-    return sitk.GetArrayFromImage(out).astype(bool)           # (z, y, x) = (slice, row, col)
+    return sitk.GetArrayFromImage(out).astype(bool)  # (z, y, x) = (slice, row, col)
 
 
 # ── DICOM SEG ────────────────────────────────────────────────────────────────
+
 
 def build_seg(datasets: list, masks: list[np.ndarray], segments: list[Segment]):
     import highdicom as hd
@@ -145,18 +149,24 @@ def build_seg(datasets: list, masks: list[np.ndarray], segments: list[Segment]):
     descriptions = []
     for n, seg in enumerate(segments, start=1):
         code, meaning = seg.snomed
-        descriptions.append(hd.seg.SegmentDescription(
-            segment_number=n,
-            segment_label=seg.name[:64],
-            segmented_property_category=(codes.SCT.MorphologicallyAbnormalStructure
-                                         if seg.is_lesion else codes.SCT.Organ),
-            segmented_property_type=hd.sr.CodedConcept(code, "SCT", meaning),
-            algorithm_type=hd.seg.SegmentAlgorithmTypeValues.AUTOMATIC,
-            algorithm_identification=hd.AlgorithmIdentificationSequence(
-                name=seg.model, version=seg.model_version, family=codes.cid7162.ArtificialIntelligence),
-            display_color=hd.color.CIELabColor.from_rgb(*seg.color),
-        ))
-    pixel_array = np.stack(masks, axis=-1).astype(np.uint8)   # (frames, rows, cols, segments)
+        descriptions.append(
+            hd.seg.SegmentDescription(
+                segment_number=n,
+                segment_label=seg.name[:64],
+                segmented_property_category=(
+                    codes.SCT.MorphologicallyAbnormalStructure if seg.is_lesion else codes.SCT.Organ
+                ),
+                segmented_property_type=hd.sr.CodedConcept(code, "SCT", meaning),
+                algorithm_type=hd.seg.SegmentAlgorithmTypeValues.AUTOMATIC,
+                algorithm_identification=hd.AlgorithmIdentificationSequence(
+                    name=seg.model,
+                    version=seg.model_version,
+                    family=codes.cid7162.ArtificialIntelligence,
+                ),
+                display_color=hd.color.CIELabColor.from_rgb(*seg.color),
+            )
+        )
+    pixel_array = np.stack(masks, axis=-1).astype(np.uint8)  # (frames, rows, cols, segments)
     first = datasets[0]
     return hd.seg.Segmentation(
         source_images=datasets,
@@ -181,7 +191,10 @@ def build_seg(datasets: list, masks: list[np.ndarray], segments: list[Segment]):
 
 # ── Colour overlay (Secondary Capture) ───────────────────────────────────────
 
-def _window(pixels: np.ndarray, window: tuple[float, float] | None, volume: np.ndarray) -> np.ndarray:
+
+def _window(
+    pixels: np.ndarray, window: tuple[float, float] | None, volume: np.ndarray
+) -> np.ndarray:
     if window is None:
         lo, hi = np.percentile(volume[volume > 0] if (volume > 0).any() else volume, [1, 99.5])
     else:
@@ -192,11 +205,13 @@ def _window(pixels: np.ndarray, window: tuple[float, float] | None, volume: np.n
 
 def _boundary(mask: np.ndarray) -> np.ndarray:
     from scipy import ndimage
+
     return mask & ~ndimage.binary_erosion(mask, iterations=1)
 
 
-def render_slice(gray: np.ndarray, masks: list[np.ndarray], segments: list[Segment],
-                 title: str) -> np.ndarray:
+def render_slice(
+    gray: np.ndarray, masks: list[np.ndarray], segments: list[Segment], title: str
+) -> np.ndarray:
     """RGB uint8: grey image + translucent colour fill + solid outline + labels + legend."""
     from PIL import Image, ImageDraw, ImageFont
 
@@ -241,8 +256,9 @@ def render_slice(gray: np.ndarray, masks: list[np.ndarray], segments: list[Segme
         text((int(x), int(y)), label, segments[i].color)
 
     # title + colour key in the bottom-left corner (top edge stays clear for viewer captions)
-    rows = [(None, title, (255, 255, 255))] + [(segments[i].color, segments[i].name, (255, 255, 255))
-                                                for i in present]
+    rows = [(None, title, (255, 255, 255))] + [
+        (segments[i].color, segments[i].name, (255, 255, 255)) for i in present
+    ]
     y = h - 6 - len(rows) * (size + 3)
     for colour, label, fill in rows:
         x = 6
@@ -254,9 +270,14 @@ def render_slice(gray: np.ndarray, masks: list[np.ndarray], segments: list[Segme
     return np.asarray(img)
 
 
-def build_overlay_instances(datasets: list, volume: np.ndarray, masks: list[np.ndarray],
-                            segments: list[Segment], window: tuple[float, float] | None,
-                            max_slices: int = 200) -> list:
+def build_overlay_instances(
+    datasets: list,
+    volume: np.ndarray,
+    masks: list[np.ndarray],
+    segments: list[Segment],
+    window: tuple[float, float] | None,
+    max_slices: int = 200,
+) -> list:
     """Secondary Capture RGB instances for slices that contain any finding."""
     import pydicom
     from pydicom.dataset import FileDataset, FileMetaDataset
@@ -266,11 +287,11 @@ def build_overlay_instances(datasets: list, volume: np.ndarray, masks: list[np.n
     for m in masks:
         union |= m
     lesion_union = np.zeros(volume.shape, dtype=bool)
-    for m, s in zip(masks, segments):
+    for m, s in zip(masks, segments, strict=False):
         if s.is_lesion:
             lesion_union |= m
     slices = [k for k in range(volume.shape[0]) if union[k].any()]
-    if len(slices) > max_slices:          # keep every lesion slice, thin out organ-only slices
+    if len(slices) > max_slices:  # keep every lesion slice, thin out organ-only slices
         lesion_slices = [k for k in slices if lesion_union[k].any()]
         other = [k for k in slices if k not in set(lesion_slices)]
         step = max(1, len(other) // max(1, max_slices - len(lesion_slices)))
@@ -281,17 +302,35 @@ def build_overlay_instances(datasets: list, volume: np.ndarray, masks: list[np.n
     for n, k in enumerate(slices, start=1):
         src = datasets[k]
         gray = _window(volume[k], window, volume)
-        rgb = render_slice(gray, [m[k] for m in masks], segments,
-                           f"AI FINDINGS - advisory  |  slice {k + 1}/{volume.shape[0]}")
+        rgb = render_slice(
+            gray,
+            [m[k] for m in masks],
+            segments,
+            f"AI FINDINGS - advisory  |  slice {k + 1}/{volume.shape[0]}",
+        )
         meta = FileMetaDataset()
-        meta.MediaStorageSOPClassUID = "1.2.840.10008.5.1.4.1.1.7"      # Secondary Capture
+        meta.MediaStorageSOPClassUID = "1.2.840.10008.5.1.4.1.1.7"  # Secondary Capture
         meta.MediaStorageSOPInstanceUID = generate_uid()
         meta.TransferSyntaxUID = ExplicitVRLittleEndian
         ds = FileDataset(None, {}, file_meta=meta, preamble=b"\0" * 128)
-        for tag in ("PatientName", "PatientID", "PatientBirthDate", "PatientSex", "StudyInstanceUID",
-                    "StudyDate", "StudyTime", "StudyID", "AccessionNumber", "StudyDescription",
-                    "ReferringPhysicianName", "FrameOfReferenceUID", "ImagePositionPatient",
-                    "ImageOrientationPatient", "PixelSpacing", "SliceThickness"):
+        for tag in (
+            "PatientName",
+            "PatientID",
+            "PatientBirthDate",
+            "PatientSex",
+            "StudyInstanceUID",
+            "StudyDate",
+            "StudyTime",
+            "StudyID",
+            "AccessionNumber",
+            "StudyDescription",
+            "ReferringPhysicianName",
+            "FrameOfReferenceUID",
+            "ImagePositionPatient",
+            "ImageOrientationPatient",
+            "PixelSpacing",
+            "SliceThickness",
+        ):
             if tag in src:
                 setattr(ds, tag, getattr(src, tag))
         ds.SOPClassUID = meta.MediaStorageSOPClassUID
@@ -308,8 +347,10 @@ def build_overlay_instances(datasets: list, volume: np.ndarray, masks: list[np.n
         ds.SoftwareVersions = SOFTWARE
         on_slice = [str(i + 1) for i, m in enumerate(masks) if m[k].any()]
         # Parsed by the app's side-by-side page: slice, segments shown, source image
-        ds.ImageComments = (f"AI overlay of slice {k + 1}; segments {','.join(on_slice)}; "
-                            f"source SOP {src.SOPInstanceUID}")
+        ds.ImageComments = (
+            f"AI overlay of slice {k + 1}; segments {','.join(on_slice)}; "
+            f"source SOP {src.SOPInstanceUID}"
+        )
         ref = pydicom.Dataset()
         ref.ReferencedSOPClassUID = src.SOPClassUID
         ref.ReferencedSOPInstanceUID = src.SOPInstanceUID
@@ -324,6 +365,7 @@ def build_overlay_instances(datasets: list, volume: np.ndarray, masks: list[np.n
 
 # ── Orchestration ────────────────────────────────────────────────────────────
 
+
 def _to_bytes(ds) -> bytes:
     buf = io.BytesIO()
     ds.save_as(buf, enforce_file_format=True)
@@ -337,7 +379,7 @@ def build_series_outputs(dicom_dir: Path, overlay: SeriesOverlay) -> tuple[list[
 
     source, files = _read_source(dicom_dir)
     datasets = [pydicom.dcmread(f) for f in files]
-    volume = sitk.GetArrayFromImage(source).astype(np.float32)      # (slices, rows, cols)
+    volume = sitk.GetArrayFromImage(source).astype(np.float32)  # (slices, rows, cols)
 
     segs, masks = [], []
     for s in overlay.segments:
@@ -354,9 +396,16 @@ def build_series_outputs(dicom_dir: Path, overlay: SeriesOverlay) -> tuple[list[
         "seg_series_uid": str(seg.SeriesInstanceUID),
         "overlay_series_uid": str(sc[0].SeriesInstanceUID) if sc else None,
         "source_series_uid": str(datasets[0].SeriesInstanceUID),
-        "segments": [{"segment_number": n, "name": s.name, "color": hex_color(s.color),
-                      "region_index": s.region_index, "is_lesion": s.is_lesion}
-                     for n, s in enumerate(segs, start=1)],
+        "segments": [
+            {
+                "segment_number": n,
+                "name": s.name,
+                "color": hex_color(s.color),
+                "region_index": s.region_index,
+                "is_lesion": s.is_lesion,
+            }
+            for n, s in enumerate(segs, start=1)
+        ],
     }
     log.info("overlay_built", series=overlay.series_id, segments=len(segs), overlay_slices=len(sc))
     return [_to_bytes(seg)] + [_to_bytes(d) for d in sc], info
@@ -368,5 +417,7 @@ async def upload(blobs: list[bytes]) -> None:
 
     async with _client() as client:
         for b in blobs:
-            r = await client.post("/instances", content=b, headers={"Content-Type": "application/dicom"})
+            r = await client.post(
+                "/instances", content=b, headers={"Content-Type": "application/dicom"}
+            )
             r.raise_for_status()

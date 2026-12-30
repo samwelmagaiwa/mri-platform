@@ -25,9 +25,9 @@ class Settings(BaseSettings):
     # ── Brain MRI (brats_mri_segmentation) ──────────────────────────────────
     sliding_window_roi: tuple[int, int, int] = (240, 240, 160)
     sliding_window_overlap: float = 0.5
-    confidence_threshold: float = 0.5   # min probability for a voxel to count as lesion
-    min_region_voxels: int = 50          # discard tiny false-positive specks
-    min_lesion_ml: float = 0.1           # ignore segmented lesions smaller than this
+    confidence_threshold: float = 0.5  # min probability for a voxel to count as lesion
+    min_region_voxels: int = 50  # discard tiny false-positive specks
+    min_lesion_ml: float = 0.1  # ignore segmented lesions smaller than this
 
     # ── Chest CT (lung_nodule_ct_detection) ─────────────────────────────────
     nodule_score_threshold: float = 0.5  # detector score needed to report a nodule
