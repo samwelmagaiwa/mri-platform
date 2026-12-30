@@ -40,6 +40,10 @@ public class Report {
   @Column(columnDefinition = "TEXT")
   private String impression;
 
+  /** Number of saved versions; 0 only before the first save. */
+  @Column(nullable = false)
+  private long revision;
+
   @Column(name = "signed_at")
   private Instant signedAt;
 

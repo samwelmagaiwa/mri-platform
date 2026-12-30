@@ -151,6 +151,7 @@
 .rbar .pp-btn { height: 20px; min-height: 20px; font-size: 11px; padding: 0 10px; }
 .rtitle { flex: 1; min-width: 70px; text-align: center; color: #cfd0d4; }
 .rmsg { color: var(--pp-text-dim); font-size: 11px; margin-right: 6px; }
+.rlock { padding: 5px 28px; font-weight: 600; color: #ffe2b0; background: #5c3d10; }
 .rtext { flex: 1; min-height: 0; resize: none; background: #5b5d62; border: 0; box-shadow: var(--pp-bevel-in); color: #fff; padding: 8px 10px; user-select: text; font: 13px/1.5 "Segoe UI", Tahoma, Arial, sans-serif; }
 .rtext:focus { outline: none; background: #606268; }
 .rtext.preview { margin: 0; overflow: auto; white-space: pre-wrap; background: #f2f2f2; color: #111; }

@@ -69,6 +69,16 @@
           </div>
         }
 
+        @if (lock.holder()) {
+          <div class="re-locked-banner" role="alert">
+            <mat-icon>lock</mat-icon>
+            <div>
+              <strong>You can't edit this report</strong>
+              <p><strong>{{ lock.holder() }}</strong> is working on it now. You can still read it and open the images. It unlocks here when they finish.</p>
+            </div>
+          </div>
+        }
+
         <!-- Report header -->
         <div class="re-report__header">
           <div class="re-report__title">
@@ -76,7 +86,7 @@
             <h2>Diagnostic Report</h2>
           </div>
           <span class="re-report__mode" [class.re-report__mode--signed]="isSigned()">
-            {{ isSigned() ? 'READ ONLY' : 'DRAFTING' }}
+            {{ isSigned() ? 'READ ONLY' : lock.holder() ? 'LOCKED' : 'DRAFTING' }}
           </span>
         </div>
 
@@ -111,7 +121,7 @@
         }
 
         <!-- Template picker -->
-        @if (!isSigned() && templates().length > 0) {
+        @if (!isSigned() && !lock.holder() && templates().length > 0) {
           <div class="re-template-bar">
             <mat-icon>description</mat-icon>
             <span class="re-template-bar__label">Load template:</span>
@@ -129,7 +139,7 @@
           <div class="re-form__group">
             <div class="re-form__label-row">
               <label class="re-form__label"><mat-icon>biotech</mat-icon>Clinical Findings &amp; Observations</label>
-              @if (!isSigned() && speechSupported) {
+              @if (!isSigned() && !lock.holder() && speechSupported) {
                 <button type="button" class="re-mic-btn" [class.re-mic-btn--active]="isListening() && dictationTarget() === 'content'"
                         (click)="toggleDictation('content')"
                         [title]="isListening() && dictationTarget() === 'content' ? 'Stop dictation' : 'Dictate findings'">
@@ -149,7 +159,7 @@
           <div class="re-form__group">
             <div class="re-form__label-row">
               <label class="re-form__label"><mat-icon>fact_check</mat-icon>Impression / Conclusion</label>
-              @if (!isSigned() && speechSupported) {
+              @if (!isSigned() && !lock.holder() && speechSupported) {
                 <button type="button" class="re-mic-btn" [class.re-mic-btn--active]="isListening() && dictationTarget() === 'impression'"
                         (click)="toggleDictation('impression')"
                         [title]="isListening() && dictationTarget() === 'impression' ? 'Stop dictation' : 'Dictate impression'">
@@ -169,7 +179,7 @@
           @if (!isSigned()) {
             <div class="re-form__actions">
               <button type="button" mat-stroked-button class="re-btn-save"
-                      [disabled]="saving() || confirmingSign()"
+                      [disabled]="saving() || confirmingSign() || !!lock.holder()"
                       (click)="saveDraft()">
                 @if (saving()) { <mat-spinner diameter="16"></mat-spinner> }
                 @else { <mat-icon>save</mat-icon> }
@@ -178,7 +188,7 @@
 
               @if (!confirmingSign()) {
                 <button type="button" mat-flat-button class="re-btn-sign"
-                        [disabled]="!canSign() || signing()"
+                        [disabled]="!canSign() || signing() || !!lock.holder()"
                         (click)="requestSign()">
                   @if (signing()) { <mat-spinner diameter="16"></mat-spinner> }
                   @else { <mat-icon>check_circle</mat-icon> }
@@ -237,7 +247,7 @@
         @if (isSigned()) {
           <div class="re-addendum-ctrl">
             @if (!showAddendumForm()) {
-              <button mat-stroked-button class="re-btn-save" (click)="showAddendumForm.set(true)">
+              <button mat-stroked-button class="re-btn-save" [disabled]="!!lock.holder()" (click)="openAddendum()">
                 <mat-icon>add</mat-icon>
                 Add Formal Addendum
               </button>
@@ -246,11 +256,11 @@
                 <label class="re-form__label">Addendum Note</label>
                 <textarea class="re-textarea" rows="4"
                   [value]="addendumText()"
-                  (input)="addendumText.set($any($event.target).value)"
+                  (input)="typeAddendum($any($event.target).value)"
                   placeholder="Enter supplementary clinical findings or corrections..."
                 ></textarea>
                 <div class="re-addendum-form__actions">
-                  <button mat-button (click)="showAddendumForm.set(false)">Cancel</button>
+                  <button mat-button (click)="closeAddendum()">Cancel</button>
                   <button mat-flat-button class="re-btn-primary"
                           [disabled]="!addendumText().trim() || addingAddendum()"
                           (click)="submitAddendum()">

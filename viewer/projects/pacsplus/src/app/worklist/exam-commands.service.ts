@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import type { StudyPriority, StudySummary } from '@mri/core/models/study.model';
 import { StudyService } from '@mri/core/services/study.service';
 import { ReportService } from '@mri/core/services/report.service';
+import { apiError } from '../core/api-error';
 import { DesktopBridge } from '../core/desktop-bridge.service';
 import { PpAuthService } from '../core/auth/pp-auth.service';
 import { MessageService } from '../ui/messages.service';
@@ -68,15 +69,16 @@ export class ExamCommands {
     }
   }
 
-  async confirmReport(exam: StudySummary, ctx: ExamMenuContext): Promise<void> {
+  /** @param baseRevision the revision on screen, when the report is shown: a newer one is not signed */
+  async confirmReport(exam: StudySummary, ctx: ExamMenuContext, baseRevision?: number): Promise<void> {
     const ok = await this.messages.confirm(
       this.i18n.t('ec.confirmQ', { name: displayName(exam) }), this.i18n.t('ec.confirmTitle'), this.i18n.t('common.confirm'));
     if (!ok) return;
     try {
-      await firstValueFrom(this.reports.signReport(exam.id));
+      await firstValueFrom(this.reports.signReport(exam.id, baseRevision));
       ctx.reload();
-    } catch {
-      await this.messages.alert(this.i18n.t('ec.confirmFail'));
+    } catch (e) {
+      await this.messages.alert(apiError(e, this.i18n, 'ec.confirmFail'));
     }
   }
 

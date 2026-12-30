@@ -11,10 +11,13 @@ import java.util.UUID;
 import mnh.mri.common.ClientInfo;
 import mnh.mri.report.dto.AddendumRequest;
 import mnh.mri.report.dto.ReportDto;
-import mnh.mri.report.entity.ReportStatus;
-import mnh.mri.study.access.StudyAccessPolicy;
 import mnh.mri.report.dto.ReportSaveRequest;
+import mnh.mri.report.dto.ReportSignRequest;
+import mnh.mri.report.entity.ReportStatus;
+import mnh.mri.report.lock.ReportLockDto;
+import mnh.mri.report.lock.ReportLockService;
 import mnh.mri.report.pdf.PdfReportService;
+import mnh.mri.study.access.StudyAccessPolicy;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -33,9 +36,12 @@ public class ReportController {
   private final ReportService reportService;
   private final PdfReportService pdfService;
   private final StudyAccessPolicy access;
+  private final ReportLockService locks;
 
-  public ReportController(ReportService reportService, PdfReportService pdfService, StudyAccessPolicy access) {
+  public ReportController(
+      ReportService reportService, PdfReportService pdfService, StudyAccessPolicy access, ReportLockService locks) {
     this.access = access;
+    this.locks = locks;
     this.reportService = reportService;
     this.pdfService = pdfService;
   }
@@ -62,10 +68,12 @@ public class ReportController {
 
   @Operation(
       summary = "Save report draft",
-      description = "Creates or updates a DRAFT report. Fails if the report is already SIGNED.")
+      description = "Creates or updates a DRAFT report. Fails if the report is already SIGNED, while another user "
+          + "is editing it, or when baseRevision is older than the stored report.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "Draft saved"),
-    @ApiResponse(responseCode = "409", description = "Report already signed"),
+    @ApiResponse(responseCode = "409", description = "Report already signed, or changed since baseRevision"),
+    @ApiResponse(responseCode = "423", description = "Another user is editing the report"),
   })
   @PutMapping
   @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
@@ -82,12 +90,15 @@ public class ReportController {
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "Report signed"),
     @ApiResponse(responseCode = "400", description = "Cannot sign an empty report"),
-    @ApiResponse(responseCode = "409", description = "Already signed"),
+    @ApiResponse(responseCode = "409", description = "Already signed, or changed since baseRevision"),
+    @ApiResponse(responseCode = "423", description = "Another user is editing the report"),
   })
   @PostMapping("/sign")
   @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
-  public ResponseEntity<ReportDto> signReport(@PathVariable UUID studyId) {
-    return ResponseEntity.ok(reportService.signReport(studyId, currentUserId()));
+  public ResponseEntity<ReportDto> signReport(
+      @PathVariable UUID studyId, @RequestBody(required = false) ReportSignRequest request) {
+    Long baseRevision = request == null ? null : request.baseRevision();
+    return ResponseEntity.ok(reportService.signReport(studyId, currentUserId(), baseRevision));
   }
 
   @Operation(
@@ -97,12 +108,53 @@ public class ReportController {
     @ApiResponse(responseCode = "200", description = "Addendum added"),
     @ApiResponse(responseCode = "400", description = "Report is not signed yet"),
     @ApiResponse(responseCode = "404", description = "No report found"),
+    @ApiResponse(responseCode = "423", description = "Another user is editing the report"),
   })
   @PostMapping("/addenda")
   @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
   public ResponseEntity<ReportDto> addAddendum(
       @PathVariable UUID studyId, @Valid @RequestBody AddendumRequest request) {
     return ResponseEntity.ok(reportService.addAddendum(studyId, request, currentUserId()));
+  }
+
+  @Operation(summary = "Who is editing the report",
+      description = "Reading a report and its images is never blocked; only writing is, one user at a time.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Editing state"),
+    @ApiResponse(responseCode = "403", description = "Only those who write reports"),
+  })
+  @GetMapping("/lock")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  public ResponseEntity<ReportLockDto> lockState(@PathVariable UUID studyId) {
+    return ResponseEntity.ok(locks.state(studyId, currentUserId()));
+  }
+
+  @Operation(summary = "Start or keep editing the report",
+      description = "Takes the report for the caller for two minutes, or renews that. An editor calls this when the "
+          + "user starts to write and then while they keep working.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "The caller holds the report"),
+    @ApiResponse(responseCode = "403", description = "Only those who write reports"),
+    @ApiResponse(responseCode = "404", description = "Study not found"),
+    @ApiResponse(responseCode = "423", description = "Another user is editing the report; the message names them"),
+  })
+  @PutMapping("/lock")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  public ResponseEntity<ReportLockDto> claimLock(@PathVariable UUID studyId) {
+    return ResponseEntity.ok(locks.claim(studyId, currentUserId()));
+  }
+
+  @Operation(summary = "Finish editing the report",
+      description = "Frees the report for others. Does nothing when the caller does not hold it.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "204", description = "Released"),
+    @ApiResponse(responseCode = "403", description = "Only those who write reports"),
+  })
+  @DeleteMapping("/lock")
+  @PreAuthorize("hasAnyRole('ADMIN', 'RADIOLOGIST')")
+  public ResponseEntity<Void> releaseLock(@PathVariable UUID studyId) {
+    locks.release(studyId, currentUserId());
+    return ResponseEntity.noContent().build();
   }
 
   @Operation(summary = "Download signed report as PDF",

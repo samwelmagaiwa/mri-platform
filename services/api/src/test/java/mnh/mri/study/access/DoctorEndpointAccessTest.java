@@ -63,7 +63,8 @@ class DoctorEndpointAccessTest {
   private final AssignmentService assignmentService = mock(AssignmentService.class);
 
   private final StudyController studyController = new StudyController(studyService, policy);
-  private final ReportController reportController = new ReportController(reportService, mock(PdfReportService.class), policy);
+  private final ReportController reportController = new ReportController(
+      reportService, mock(PdfReportService.class), policy, mock(mnh.mri.report.lock.ReportLockService.class));
   private final AnalysisJobController analysisController =
       new AnalysisJobController(jobService, mock(mnh.mri.aimodel.AiModelService.class), policy);
   private final CriticalResultController criticalController = new CriticalResultController(criticalService, policy);
@@ -103,7 +104,7 @@ class DoctorEndpointAccessTest {
   }
 
   private static ReportDto report(UUID studyId, ReportStatus status) {
-    return new ReportDto(UUID.randomUUID(), studyId, UUID.randomUUID(), "dr.radiology", status, "findings", "impression",
+    return new ReportDto(UUID.randomUUID(), studyId, UUID.randomUUID(), "dr.radiology", status, 1, "findings", "impression",
         status == ReportStatus.SIGNED ? Instant.now() : null, Instant.now(), Instant.now(), List.of());
   }
 

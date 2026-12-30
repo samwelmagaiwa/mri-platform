@@ -1109,6 +1109,8 @@ export const EN = {
   'hist.none': 'No exams found for this patient.',
   'hist.failed': 'The patient\'s exams could not be loaded. {why}',
   'rpt.loadFailed': 'The report could not be loaded, so it cannot be edited. {why}',
+  'rpt.lockedBy': 'You can’t edit this report: {name} is working on it now. You can still read it and open the images.',
+  'rpt.changed': 'Someone else changed this report after you opened it. Copy your text, then press {clear} to load the saved report.',
   'tpl.failed': '(templates could not be loaded)',
   'tpl.none': '(no templates match)',
   'phr.failed': '(phrases could not be loaded)',

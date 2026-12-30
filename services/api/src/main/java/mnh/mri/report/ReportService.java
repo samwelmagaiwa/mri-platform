@@ -2,6 +2,7 @@ package mnh.mri.report;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.List;
 import java.util.UUID;
 import mnh.mri.audit.AuditService;
 import mnh.mri.auth.entity.User;
@@ -14,6 +15,7 @@ import mnh.mri.report.dto.ReportSaveRequest;
 import mnh.mri.report.entity.Addendum;
 import mnh.mri.report.entity.Report;
 import mnh.mri.report.entity.ReportStatus;
+import mnh.mri.report.lock.ReportLockService;
 import mnh.mri.report.pdf.PdfReportService;
 import mnh.mri.report.repository.AddendumRepository;
 import mnh.mri.report.repository.ReportRepository;
@@ -24,7 +26,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import java.util.List;
 
 @Service
 public class ReportService {
@@ -36,6 +37,7 @@ public class ReportService {
   private final AuditService auditService;
   private final NotificationService notificationService;
   private final DicomSrService dicomSrService;
+  private final ReportLockService locks;
 
   public ReportService(
       ReportRepository reportRepo,
@@ -44,7 +46,8 @@ public class ReportService {
       UserRepository userRepo,
       AuditService auditService,
       NotificationService notificationService,
-      DicomSrService dicomSrService) {
+      DicomSrService dicomSrService,
+      ReportLockService locks) {
     this.reportRepo = reportRepo;
     this.addendumRepo = addendumRepo;
     this.studyRepo = studyRepo;
@@ -52,6 +55,7 @@ public class ReportService {
     this.auditService = auditService;
     this.notificationService = notificationService;
     this.dicomSrService = dicomSrService;
+    this.locks = locks;
   }
 
   /** The study's report, or empty when nothing has been written yet (the normal case for new studies). */
@@ -63,6 +67,8 @@ public class ReportService {
 
   @Transactional
   public ReportDto saveReport(UUID studyId, ReportSaveRequest request, UUID authorId) {
+    locks.claim(studyId, authorId); // first, so that saves of the same report take turns
+
     Study study =
         studyRepo
             .findById(studyId)
@@ -91,6 +97,8 @@ public class ReportService {
     if (report.getStatus() == ReportStatus.SIGNED) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Cannot edit a signed report");
     }
+    requireUnchanged(request.baseRevision(), report);
+    report.setRevision(report.getRevision() + 1);
 
     if (request.content() != null) {
       report.setContent(request.content());
@@ -111,7 +119,9 @@ public class ReportService {
   }
 
   @Transactional
-  public ReportDto signReport(UUID studyId, UUID authorId) {
+  public ReportDto signReport(UUID studyId, UUID authorId, Long baseRevision) {
+    locks.claim(studyId, authorId);
+
     Report report =
         reportRepo
             .findByStudyId(studyId)
@@ -120,6 +130,7 @@ public class ReportService {
     if (report.getStatus() == ReportStatus.SIGNED) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Report is already signed");
     }
+    requireUnchanged(baseRevision, report); // nobody signs text they have not seen
 
     if (report.getContent().isBlank()) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot sign an empty report");
@@ -154,11 +165,15 @@ public class ReportService {
         study.getId(), study.getPatientId(), study.getPatientName(), saved.getAuthor().getUsername());
     AfterCommit.run(() -> notificationService.notifyReportSigned(notice));
 
+    locks.release(studyId, authorId);
+
     return ReportDto.from(saved, addenda);
   }
 
   @Transactional
   public ReportDto addAddendum(UUID studyId, AddendumRequest request, UUID authorId) {
+    locks.claim(studyId, authorId);
+
     Report report =
         reportRepo
             .findByStudyId(studyId)
@@ -186,7 +201,17 @@ public class ReportService {
     auditService.log(
         "ADDENDUM_ADDED", "SUCCESS", authorId, "report", report.getId().toString(), null, null);
     List<Addendum> allAddenda = addendumRepo.findByReportIdOrderByCreatedAtAsc(report.getId());
+    locks.release(studyId, authorId);
     return ReportDto.from(report, allAddenda);
+  }
+
+  /** Refuses a write made from an older copy than the one stored. Clients that send no revision are not checked. */
+  private static void requireUnchanged(Long baseRevision, Report report) {
+    if (baseRevision != null && baseRevision != report.getRevision()) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT,
+          "Someone else changed this report after you opened it. Copy your text, then open the report again.");
+    }
   }
 
   /** Report status of a study, or empty when no report has been written. */

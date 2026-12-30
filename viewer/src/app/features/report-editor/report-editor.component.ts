@@ -4,6 +4,8 @@ import {
   inject,
   signal,
   computed,
+  effect,
+  untracked,
   ChangeDetectionStrategy
 } from '@angular/core';
 
@@ -11,7 +13,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { switchMap, catchError, of } from 'rxjs';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatCardModule } from '@angular/material/card';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -27,6 +29,7 @@ import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/c
 import { StudyService } from '../../core/services/study.service';
 import { ReportOutputService } from '../../core/services/report-output.service';
 import { ReportService } from '../../core/services/report.service';
+import { ReportLockSession } from '../../core/services/report-lock.session';
 import { ReportTemplateService } from '../../core/services/study.service';
 import { ReportTemplate } from '../../core/models/study.model';
 import { AnalysisService } from '../../core/services/analysis.service';
@@ -53,6 +56,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
     MatSnackBarModule,
     MatDialogModule
 ],
+    providers: [ReportLockSession],
     templateUrl: './report-editor.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './report-editor.component.scss'
@@ -69,6 +73,10 @@ export class ReportEditorComponent implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
   private readonly reportOutput = inject(ReportOutputService);
   private readonly dialog = inject(MatDialog);
+  /** Keeps two people from writing this report at once; the page stays readable for everyone else. */
+  readonly lock = inject(ReportLockSession);
+  /** True while the form is being filled with the saved copy, which is not the user writing. */
+  private showingSaved = false;
 
   readonly studyId = signal<string>('');
   readonly analysisJob = signal<AnalysisJob | null>(null);
@@ -122,7 +130,7 @@ export class ReportEditorComponent implements OnInit {
   readonly hasAiImages = computed(() =>
     collectFindings(this.aiRegions()).some(f => !!(f.geo as Record<string, unknown>)['overlay_series_uid']));
   readonly canGenerateDraft = computed(
-    () => !this.isSigned() && this.analysisJob()?.status === 'DONE'
+    () => !this.isSigned() && !this.lock.holder() && this.analysisJob()?.status === 'DONE'
   );
   /** "Not analysed: …" reason when the AI rejected the study (e.g. CT head). */
   readonly aiNotAnalysedReason = computed(() => {
@@ -130,9 +138,31 @@ export class ReportEditorComponent implements OnInit {
     return j?.status === 'FAILED' && j.errorMessage ? j.errorMessage.replace(/^Not analysed:\s*/, '') : null;
   });
 
+  constructor() {
+    this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      if (!this.showingSaved) this.lock.changed();
+    });
+    // What the other person wrote is loaded before the fields open again; unsaved text here is left alone.
+    this.lock.freed.pipe(takeUntilDestroyed()).subscribe(id => {
+      if (!this.form.dirty) this.loadReport(id);
+    });
+    effect(() => {
+      const readOnly = this.isSigned() || !!this.lock.holder();
+      untracked(() => {
+        if (readOnly) {
+          this.stopDictation();
+          this.form.disable({ emitEvent: false });
+        } else {
+          this.form.enable({ emitEvent: false });
+        }
+      });
+    });
+  }
+
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('studyId') ?? '';
     this.studyId.set(id);
+    this.lock.watch(id);
     this.loadStudy(id);
     this.loadReport(id);
     this.analysisService.getLatestJob(id).pipe(
@@ -150,6 +180,7 @@ export class ReportEditorComponent implements OnInit {
   }
 
   toggleDictation(target: 'content' | 'impression'): void {
+    if (this.lock.holder()) return;
     if (this.isListening()) {
       this.stopDictation();
     } else {
@@ -190,6 +221,7 @@ export class ReportEditorComponent implements OnInit {
 
   // ── Template picker ──────────────────────────────────────────────────────
   applyTemplate(template: ReportTemplate): void {
+    if (this.lock.holder()) return;
     const v = this.form.getRawValue();
     const apply = () => {
       this.form.patchValue({ content: template.body, impression: '' });
@@ -252,10 +284,10 @@ export class ReportEditorComponent implements OnInit {
           return;
         }
         this.report.set(r);
+        this.showingSaved = true;
         this.form.patchValue({ content: r.content, impression: r.impression ?? '' });
-        if (r.status === 'SIGNED') {
-          this.form.disable();
-        }
+        this.form.markAsPristine();
+        this.showingSaved = false;
         this.loadingReport.set(false);
       },
       error: (err) => {
@@ -267,22 +299,31 @@ export class ReportEditorComponent implements OnInit {
     });
   }
 
+  private draft() {
+    const { content, impression } = this.form.getRawValue();
+    return { content, impression: impression || null, baseRevision: this.report()?.revision ?? 0 };
+  }
+
+  /** The server refused the write because somebody else is on the report: show who. */
+  private noteRefusal(status: number): void {
+    if (status === 423) void this.lock.refresh();
+  }
+
   saveDraft(): void {
     this.saving.set(true);
     this.reportService
-      .saveReport(this.studyId(), {
-        content: this.form.value.content ?? '',
-        impression: this.form.value.impression || null,
-      })
+      .saveReport(this.studyId(), this.draft())
       .subscribe({
         next: (r) => {
           this.report.set(r);
+          this.form.markAsPristine();
           this.saving.set(false);
           this.snackBar.open('Draft saved successfully', 'OK', { panelClass: 'snack-success' });
         },
         error: (err) => {
           this.snackBar.open(err.error?.error ?? 'Failed to save draft', 'Dismiss', { panelClass: 'snack-error' });
           this.saving.set(false);
+          this.noteRefusal(err.status);
         },
       });
   }
@@ -331,26 +372,43 @@ export class ReportEditorComponent implements OnInit {
     this.signing.set(true);
 
     this.reportService
-      .saveReport(this.studyId(), {
-        content: this.form.value.content ?? '',
-        impression: this.form.value.impression || null,
-      })
+      .saveReport(this.studyId(), this.draft())
       .pipe(
-        switchMap(() => this.reportService.signReport(this.studyId())),
+        switchMap(saved => {
+          this.report.set(saved); // so that a retry after a failed signature is not taken for an old copy
+          return this.reportService.signReport(this.studyId(), saved.revision);
+        }),
         catchError((err) => {
           this.snackBar.open(err.error?.error ?? 'Failed to sign report', 'Dismiss', { panelClass: 'snack-error' });
           this.signing.set(false);
+          this.noteRefusal(err.status);
           return of(null);
         })
       )
       .subscribe((r) => {
         if (r) {
           this.report.set(r);
-          this.form.disable();
+          this.lock.release();
           this.signing.set(false);
           this.snackBar.open('Report successfully signed and finalized', 'OK', { panelClass: 'snack-success' });
         }
       });
+  }
+
+  openAddendum(): void {
+    void this.lock.claim().then(mine => {
+      if (mine) this.showAddendumForm.set(true);
+    });
+  }
+
+  typeAddendum(text: string): void {
+    this.addendumText.set(text);
+    this.lock.changed();
+  }
+
+  closeAddendum(): void {
+    this.showAddendumForm.set(false);
+    this.lock.release();
   }
 
   submitAddendum(): void {
@@ -361,13 +419,14 @@ export class ReportEditorComponent implements OnInit {
       next: (r) => {
         this.report.set(r);
         this.addendumText.set('');
-        this.showAddendumForm.set(false);
+        this.closeAddendum();
         this.addingAddendum.set(false);
         this.snackBar.open('Addendum attached to report', 'OK', { panelClass: 'snack-success' });
       },
       error: (err) => {
         this.snackBar.open(err.error?.error ?? 'Failed to add addendum', 'Dismiss', { panelClass: 'snack-error' });
         this.addingAddendum.set(false);
+        this.noteRefusal(err.status);
       },
     });
   }

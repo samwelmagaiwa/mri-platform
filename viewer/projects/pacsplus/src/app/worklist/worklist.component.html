@@ -274,8 +274,9 @@
                 <span class="rmsg">{{ reportMsg() }}</span>
                 <button type="button" class="pp-btn" [disabled]="!canEditReport() || !reportDirty() || reportBusy()" (click)="saveReport()">{{ 'wl.commentsSave' | t }}</button>
                 <button type="button" class="pp-btn" [disabled]="!canEditReport()" (click)="clearReport()">{{ 'wl.commentsClear' | t }}</button>
-                <button type="button" class="pp-btn" [disabled]="!canEditReport()" (click)="reportText.set(report()?.content ?? ''); impression.set(report()?.impression ?? ''); reportDirty.set(false)">{{ 'wl.readingClear' | t }}</button>
+                <button type="button" class="pp-btn" [disabled]="!canEditReport()" (click)="reloadReport()">{{ 'wl.readingClear' | t }}</button>
               </div>
+              @if (lock.holder()) { <div class="rlock" role="alert">{{ 'rpt.lockedBy' | t: { name: lock.holder() } }}</div> }
               @if (preview()) {
                 <pre class="rtext preview">{{ focused() ? header(focused()!) : '' }}
 
@@ -318,7 +319,7 @@
               <label class="rf">{{ 'wl.signed' | t }}<input class="pp-input" readonly [value]="report()?.signedAt ? when(report()!.signedAt) : ''" /></label>
               <div class="rbtns">
                 <button type="button" class="pp-btn" [disabled]="!canEditReport() || reportBusy()" (click)="confirmReport()">{{ 'common.confirm' | t }}</button>
-                <button type="button" class="pp-btn" [disabled]="report()?.status !== 'SIGNED' || !auth.hasRole('ADMIN', 'RADIOLOGIST')" (click)="addAddendum()">{{ 'wl.addendum' | t }}</button>
+                <button type="button" class="pp-btn" [disabled]="report()?.status !== 'SIGNED' || !auth.hasRole('ADMIN', 'RADIOLOGIST') || !!lock.holder()" (click)="addAddendum()">{{ 'wl.addendum' | t }}</button>
               </div>
             </div>
           </div>

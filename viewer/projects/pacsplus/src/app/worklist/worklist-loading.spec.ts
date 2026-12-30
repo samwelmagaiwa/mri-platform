@@ -4,11 +4,13 @@ import { Observable, Subject, of } from 'rxjs';
 import type { HisWorklistItem, HisWorklistPage, StudyDetail } from '@mri/core/models/study.model';
 import { DepartmentService, ReportTemplateService, StudyService } from '@mri/core/services/study.service';
 import { ReportService } from '@mri/core/services/report.service';
+import { ReportLockSession } from '@mri/core/services/report-lock.session';
 import { PpAuthService } from '../core/auth/pp-auth.service';
 import { DesktopBridge } from '../core/desktop-bridge.service';
 import { DicomWebService } from '../core/dicomweb.service';
 import { I18nService } from '../core/i18n/i18n.service';
 import { PrefsService } from '../core/prefs.service';
+import { UnsavedWork } from '../core/unsaved-work.service';
 import { UpdateService } from '../core/update.service';
 import { DicomServersApi } from '../dicom-servers/dicom-servers.api';
 import { ExamCommands } from './exam-commands.service';
@@ -33,6 +35,11 @@ function setup() {
   let answerRange: (call: number) => HisWorklistPage = () => ({ content: [], hisAvailable: true, failedDays: [] }) as unknown as HisWorklistPage;
 
   const searching = signal<{ done: number; total: number } | null>(null);
+  // Nobody else has the report unless a test says so.
+  const lock = {
+    holder: signal(''), freed: new Subject<string>(), watch: () => {}, changed: () => {},
+    claim: async () => true, release: () => {}, refresh: async () => {},
+  };
   TestBed.configureTestingModule({
     providers: [
       { provide: WorklistApi, useValue: { query: () => { const s = new Subject<{ content: StudyDetail[]; totalElements: number }>(); queries.push(s); return s; } } },
@@ -60,7 +67,10 @@ function setup() {
   TestBed.overrideComponent(WorklistComponent, {
     set: {
       template: '', templateUrl: undefined, styles: [], styleUrl: undefined, imports: [],
-      providers: [{ provide: RemoteExams, useValue: { rows: signal([]), servers: signal([]), problems: signal([]), retrieving: signal({}), searching, search: async () => {}, patch: () => {} } }],
+      providers: [
+        { provide: RemoteExams, useValue: { rows: signal([]), servers: signal([]), problems: signal([]), retrieving: signal({}), searching, search: async () => {}, patch: () => {} } },
+        { provide: ReportLockSession, useValue: lock },
+      ],
     },
   });
   const fixture = TestBed.createComponent(WorklistComponent);
@@ -73,7 +83,7 @@ function setup() {
     q.complete();
     await settle();
   };
-  return { list, t, answer, searching, studies, ranges, answerRange: (f: typeof answerRange) => { answerRange = f; } };
+  return { list, t, answer, lock, searching, studies, ranges, answerRange: (f: typeof answerRange) => { answerRange = f; } };
 }
 
 const settle = () => new Promise<void>((r) => setTimeout(r));
@@ -163,5 +173,20 @@ describe('Worklist: while a list is being fetched', () => {
     await after;
     expect(s.list.focused()).toBeNull();
     expect(s.list.reportText()).toBe('');
+  });
+
+  it('still counts typed text as unsaved once somebody else has taken the report', async () => {
+    const s = setup();
+    await s.answer([exam('1')]);
+    s.list.select(s.list.rows()[0], 0);
+    s.list.reportText.set('half a sentence');
+    s.list.reportDirty.set(true);
+    s.lock.holder.set('another.reader');
+    TestBed.tick();
+    expect(s.list.canEditReport()).toBeFalse();
+    expect(TestBed.inject(UnsavedWork).report()).withContext('no restart for an update').toBeTrue();
+    const closing = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+    s.list.onBeforeUnload(closing);
+    expect(closing.defaultPrevented).withContext('closing the window asks first').toBeTrue();
   });
 });

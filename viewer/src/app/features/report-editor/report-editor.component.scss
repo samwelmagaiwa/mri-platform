@@ -392,6 +392,19 @@ $page:        #eef0f6;
 
 @keyframes re-blink { 50% { opacity: .3; } }
 
+.re-locked-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 20px;
+  color: #7a4100;
+  background: #fff4e0;
+  border-bottom: 1px solid #ffe0b2;
+
+  mat-icon { flex: none; font-size: 30px; width: 30px; height: 30px; }
+  p { margin: 2px 0 0; }
+}
+
 .re-signed-banner {
   display: flex;
   align-items: center;
