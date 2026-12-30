@@ -547,14 +547,15 @@ public class OrthancClient {
   }
 
   /**
-   * Returns the configuration for a named modality (AET, Host, Port, Manufacturer).
+   * Returns the configuration for a named modality (AET, Host, Port, Manufacturer), or an empty map when Orthanc
+   * has none. {@code /modalities/{name}} itself only lists what can be done with the node.
    */
   @SuppressWarnings("unchecked")
   public Map<String, Object> getModality(String name) {
     try {
       ResponseEntity<Map> res =
-          restTemplate.exchange(orthancBaseUrl + "/modalities/" + name,
-              HttpMethod.GET, HttpEntity.EMPTY, Map.class);
+          restTemplate.exchange(orthancBaseUrl + "/modalities/{name}/configuration",
+              HttpMethod.GET, HttpEntity.EMPTY, Map.class, name);
       if (res.getStatusCode().is2xxSuccessful() && res.getBody() != null) {
         return res.getBody();
       }
