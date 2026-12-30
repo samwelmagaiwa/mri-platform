@@ -13,6 +13,8 @@ export interface Report {
   authorId: string;
   authorUsername: string;
   status: ReportStatus;
+  /** Saved versions so far; sent back with a save or signature so a newer report is never overwritten. */
+  revision?: number;
   content: string;
   impression: string | null;
   signedAt: string | null;

@@ -1,7 +1,8 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, OnInit, computed, inject, signal, viewChild,
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, OnInit, computed, effect, inject, signal, untracked, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import type { HttpErrorResponse } from '@angular/common/http';
 import { KeyValuePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Dialog } from '@angular/cdk/dialog';
@@ -12,6 +13,7 @@ import type { Department, HisWorklistItem, HisWorklistPage, ReportTemplate, Stud
 import type { Report } from '@mri/core/models/report.model';
 import { DepartmentService, ReportTemplateService, StudyService } from '@mri/core/services/study.service';
 import { ReportService } from '@mri/core/services/report.service';
+import { ReportLockSession } from '@mri/core/services/report-lock.session';
 import { DesktopBridge } from '../core/desktop-bridge.service';
 import { UpdateService } from '../core/update.service';
 import { PpAuthService } from '../core/auth/pp-auth.service';
@@ -94,7 +96,7 @@ const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSt
     changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './worklist.component.html',
     styleUrl: './worklist.component.scss',
-    providers: [RemoteExams]
+    providers: [RemoteExams, ReportLockSession]
 })
 export class WorklistComponent implements OnInit {
   private readonly api = inject(WorklistApi);
@@ -102,6 +104,8 @@ export class WorklistComponent implements OnInit {
   private readonly reportsApi = inject(ReportService);
   private readonly templatesApi = inject(ReportTemplateService);
   private readonly authoring = inject(ReportAuthoring);
+  /** Keeps two people from writing the same report; everybody else can still open and read it. */
+  readonly lock = inject(ReportLockSession);
   private readonly departmentsApi = inject(DepartmentService);
   private readonly commands = inject(ExamCommands);
   private readonly menu = inject(MenuService);
@@ -267,7 +271,7 @@ export class WorklistComponent implements OnInit {
   private readonly refilter = new Subject<void>();
   private readonly search$ = new Subject<void>();
 
-  readonly canEditReport = computed(() => this.auth.hasRole('ADMIN', 'RADIOLOGIST') && this.report()?.status !== 'SIGNED' && this.held() !== null && !this.reportFailed());
+  readonly canEditReport = computed(() => this.auth.hasRole('ADMIN', 'RADIOLOGIST') && this.report()?.status !== 'SIGNED' && this.held() !== null && !this.reportFailed() && !this.lock.holder());
   readonly visibleTemplates = computed(() => {
     const cat = this.tplCategory();
     const kw = this.tplKeyword().trim().toLowerCase();
@@ -359,6 +363,27 @@ export class WorklistComponent implements OnInit {
     this.refilter.pipe(debounceTime(350), takeUntilDestroyed()).subscribe(() => void this.reload());
     this.search$.pipe(debounceTime(0), takeUntilDestroyed()).subscribe(() => void this.reload());
     interval(30_000).pipe(takeUntilDestroyed()).subscribe(() => { if (!this.followDay()) this.silentRefresh(); });
+    this.followReportLock();
+  }
+
+  /** Ties the report panel to the editing lock: which report it is, when it is being written, when it is done. */
+  private followReportLock(): void {
+    effect(() => {
+      const id = this.auth.hasRole('ADMIN', 'RADIOLOGIST') ? (this.held()?.id ?? null) : null;
+      untracked(() => this.lock.watch(id));
+    });
+    effect(() => {
+      this.reportText();
+      this.impression();
+      if (this.reportDirty()) untracked(() => this.lock.changed());
+    });
+    const signed = computed(() => this.report()?.status === 'SIGNED');
+    effect(() => { if (signed()) untracked(() => this.lock.release()); });
+    // What the other person wrote is loaded before the box opens again; unsaved text here is left alone.
+    this.lock.freed.pipe(takeUntilDestroyed()).subscribe((id) => {
+      const exam = this.held();
+      if (exam?.id === id && !this.reportDirty()) this.loadReport(exam);
+    });
   }
 
   ngOnInit(): void {
@@ -1216,15 +1241,36 @@ export class WorklistComponent implements OnInit {
     if (!f || !this.canEditReport()) return;
     this.reportBusy.set(true);
     try {
-      const saved = await firstValueFrom(this.reportsApi.saveReport(f.id, { content: this.reportText(), impression: this.impression().trim() || null }));
+      const saved = await firstValueFrom(this.reportsApi.saveReport(f.id, {
+        content: this.reportText(), impression: this.impression().trim() || null, baseRevision: this.report()?.revision ?? 0,
+      }));
       this.report.set(saved);
       this.reportDirty.set(false);
       this.reportMsg.set(this.i18n.t('wl.saved'));
-    } catch {
-      this.reportMsg.set(this.i18n.t('wl.saveFailed'));
+    } catch (e) {
+      this.reportMsg.set(await this.whyNotSaved(e));
     } finally {
       this.reportBusy.set(false);
     }
+  }
+
+  private async whyNotSaved(error: unknown): Promise<string> {
+    const status = (error as HttpErrorResponse).status;
+    if (status === 409) return this.i18n.t('rpt.changed', { clear: this.i18n.t('wl.readingClear') });
+    if (status !== 423) return apiError(error, this.i18n, 'wl.saveFailed');
+    await this.lock.refresh();
+    return this.i18n.t('rpt.lockedBy', { name: this.lock.holder() });
+  }
+
+  /** Drops unsaved text and shows the report as the server has it now. */
+  reloadReport(): void {
+    const exam = this.held();
+    if (!exam || !this.canEditReport()) return;
+    this.reportText.set(this.report()?.content ?? '');
+    this.impression.set(this.report()?.impression ?? '');
+    this.reportDirty.set(false);
+    this.reportMsg.set('');
+    this.loadReport(exam);
   }
 
   clearReport(): void {
@@ -1237,25 +1283,33 @@ export class WorklistComponent implements OnInit {
   async confirmReport(): Promise<void> {
     const f = this.focused();
     if (!f) return;
-    if (this.reportDirty()) await this.saveReport();
+    if (this.reportDirty()) {
+      await this.saveReport();
+      if (this.reportDirty()) return; // not saved, so there is nothing to sign
+    }
     const open = unfilledPlaceholders(this.reportText(), this.impression());
     if (open.length) {
       const list = open.slice(0, 8).join('\n') + (open.length > 8 ? '\n…' : '');
       const go = await this.messages.confirm(this.i18n.t('rt.unfilledQ', { list }), this.i18n.t('rt.unfilledTitle'), this.i18n.t('common.confirm'));
       if (!go) return;
     }
-    await this.commands.confirmReport(f, this.context());
+    await this.commands.confirmReport(f, this.context(), this.report()?.revision);
   }
 
   async addAddendum(): Promise<void> {
     const f = this.focused();
     if (!f || this.report()?.status !== 'SIGNED' || !this.auth.hasRole('ADMIN', 'RADIOLOGIST')) return;
-    const text = await this.messages.prompt(this.i18n.t('wl.addendumPrompt'), this.i18n.t('wl.addendum'));
-    if (!text?.trim()) return;
+    if (!(await this.lock.claim())) return;
     try {
+      const text = await this.messages.prompt(this.i18n.t('wl.addendumPrompt'), this.i18n.t('wl.addendum'));
+      if (!text?.trim()) return;
       this.report.set(await firstValueFrom(this.reportsApi.addAddendum(f.id, text.trim())));
       this.reportMsg.set(this.i18n.t('wl.addendumAdded'));
-    } catch { this.reportMsg.set(this.i18n.t('wl.addendumFailed')); }
+    } catch (e) {
+      this.reportMsg.set(apiError(e, this.i18n, 'wl.addendumFailed'));
+    } finally {
+      this.lock.release();
+    }
   }
 
   // ── Table columns: fit to content, reset, scroll together ──────────────────

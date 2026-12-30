@@ -122,6 +122,7 @@ class ReportSigningNotificationTest {
     beans.registerSingleton("audit", mock(AuditService.class));
     beans.registerSingleton("dicomSr", mock(DicomSrService.class));
     beans.registerSingleton("mailSender", mailSender);
+    beans.registerSingleton("locks", mock(mnh.mri.report.lock.ReportLockService.class));
     beans.registerSingleton("preferences", mock(NotificationPreferenceRepository.class));
     ctx.register(Proxies.class, ReportService.class, NotificationService.class);
     ctx.refresh();
@@ -135,7 +136,7 @@ class ReportSigningNotificationTest {
 
   @Test
   void onlyTheSigningThreadReadsTheReportEntities() throws Exception {
-    service.signReport(studyId, authorId);
+    service.signReport(studyId, authorId, null);
 
     assertThat(mailSent.await(5, TimeUnit.SECONDS)).isTrue();
     assertThat(entityReaders).containsExactly(Thread.currentThread());
@@ -146,7 +147,7 @@ class ReportSigningNotificationTest {
 
   @Test
   void theEmailLeavesOnlyAfterTheSignatureIsCommitted() throws Exception {
-    service.signReport(studyId, authorId);
+    service.signReport(studyId, authorId, null);
 
     assertThat(transactions.mailLeftBeforeCommit).isFalse();
     assertThat(mailSent.await(5, TimeUnit.SECONDS)).isTrue();
@@ -156,7 +157,7 @@ class ReportSigningNotificationTest {
   void noEmailWhenTheSignatureIsNotCommitted() {
     transactions.failCommit = true;
 
-    assertThatThrownBy(() -> service.signReport(studyId, authorId))
+    assertThatThrownBy(() -> service.signReport(studyId, authorId, null))
         .isInstanceOf(TransactionSystemException.class);
     verify(mailSender, after(500).never()).send(any(SimpleMailMessage.class));
   }
@@ -168,7 +169,7 @@ class ReportSigningNotificationTest {
     signer.setUsername("dr.signer");
     when(ctx.getBean(UserRepository.class).findById(signerId)).thenReturn(Optional.of(signer));
 
-    service.signReport(studyId, signerId);
+    service.signReport(studyId, signerId, null);
 
     verify(ctx.getBean(DicomSrService.class)).createForReport(any(), any(), eq("dr.signer"));
   }

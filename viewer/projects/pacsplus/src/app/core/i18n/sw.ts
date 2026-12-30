@@ -1074,6 +1074,8 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'hist.none': 'Hakuna vipimo vilivyopatikana vya mgonjwa huyu.',
   'hist.failed': 'Vipimo vya mgonjwa havikuweza kupakiwa. {why}',
   'rpt.loadFailed': 'Ripoti haikuweza kupakiwa, kwa hiyo haiwezi kuhaririwa. {why}',
+  'rpt.lockedBy': 'Huwezi kuhariri ripoti hii: {name} anaifanyia kazi sasa. Bado unaweza kuisoma na kufungua picha.',
+  'rpt.changed': 'Mtu mwingine amebadilisha ripoti hii baada ya wewe kuifungua. Nakili maandishi yako, kisha bonyeza {clear} kupakia ripoti iliyohifadhiwa.',
   'tpl.failed': '(violezo havikuweza kupakiwa)',
   'tpl.none': '(hakuna violezo vinavyolingana)',
   'phr.failed': '(misemo haikuweza kupakiwa)',
