@@ -44,6 +44,8 @@ const api: DesktopApi = {
   getUpdateState: () => call('desktop:update-state'),
   checkForUpdates: () => call('desktop:check-updates'),
   installUpdate: () => call('desktop:install-update'),
+  postponeUpdate: () => call('desktop:postpone-update'),
+  viewerOpen: () => call('desktop:viewer-open'),
   onUpdateState: (cb) => {
     const listener = (_e: Electron.IpcRendererEvent, state: UpdateState): void => cb(state);
     ipcRenderer.on('desktop:update-state', listener);

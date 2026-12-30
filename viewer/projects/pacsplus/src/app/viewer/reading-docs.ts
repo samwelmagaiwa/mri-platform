@@ -22,6 +22,7 @@ export const SR_SOP_CLASSES = ['1.2.840.10008.5.1.4.1.1.88.22', '1.2.840.10008.5
 export const KO_SOP_CLASS = '1.2.840.10008.5.1.4.1.1.88.59';
 export const ANNOTATION_SERIES_NUMBER = 9001;
 export const KEY_IMAGE_SERIES_NUMBER = 9002;
+// Written into saved DICOM objects and matched when they are read back: not the product's display name, so never rename it.
 const MANUFACTURER = 'MNH PACS';
 const SERIES_PREFIX = { sr: 'MNH PACS annotations', ko: 'MNH PACS key images' } as const;
 

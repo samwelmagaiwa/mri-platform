@@ -15,6 +15,9 @@ interface MessageData {
   okLabel?: string;
   placeholder?: string;
   danger?: boolean;
+  cancelLabel?: string;
+  /** Cancel gets the focus, so a stray Enter or Space does not go ahead. */
+  preferCancel?: boolean;
 }
 
 /** Electron has no native `prompt()`, and a bare `alert()` would not match the client's look. */
@@ -30,7 +33,9 @@ interface MessageData {
                (keydown.enter)="ref.close(value)" #field />
       }
       <ng-container footer>
-        @if (data.kind !== 'alert') { <button type="button" class="pp-btn" (click)="ref.close(null)">{{ 'common.cancel' | t }}</button> }
+        @if (data.kind !== 'alert') {
+          <button type="button" class="pp-btn cancel" (click)="ref.close(null)">{{ data.cancelLabel ?? ('common.cancel' | t) }}</button>
+        }
         <button type="button" class="pp-btn primary" [class.danger]="data.danger"
                 (click)="ref.close(data.kind === 'prompt' ? value : true)">{{ data.okLabel ?? ('common.ok' | t) }}</button>
       </ng-container>
@@ -56,21 +61,24 @@ export class MessageService {
   private readonly i18n = inject(I18nService);
 
   /** Titles and button labels default to the product name / the current language's OK and Confirm. */
-  alert(text: string, title = 'MNH PACS'): Promise<void> {
+  alert(text: string, title = 'MNH-MLG PACS'): Promise<void> {
     return this.show({ title, text, kind: 'alert' }).then(() => undefined);
   }
 
-  async confirm(text: string, title = this.i18n.t('common.confirm'), okLabel = this.i18n.t('common.ok'), danger = false): Promise<boolean> {
-    return (await this.show({ title, text, kind: 'confirm', okLabel, danger })) === true;
+  async confirm(text: string, title = this.i18n.t('common.confirm'), okLabel = this.i18n.t('common.ok'), danger = false,
+                cancel: { label?: string; preferred?: boolean } = {}): Promise<boolean> {
+    const r = await this.show({ title, text, kind: 'confirm', okLabel, danger, cancelLabel: cancel.label, preferCancel: cancel.preferred });
+    return r === true;
   }
 
-  async prompt(text: string, title = 'MNH PACS', value = '', placeholder = ''): Promise<string | null> {
+  async prompt(text: string, title = 'MNH-MLG PACS', value = '', placeholder = ''): Promise<string | null> {
     const r = await this.show({ title, text, kind: 'prompt', value, placeholder });
     return typeof r === 'string' ? r : null;
   }
 
   private show(data: MessageData): Promise<unknown> {
-    const ref = this.dialog.open(MessageDialogComponent, { data, hasBackdrop: true, disableClose: false, autoFocus: 'first-tabbable' });
+    const autoFocus = data.preferCancel ? '.pp-btn.cancel' : 'first-tabbable';
+    const ref = this.dialog.open(MessageDialogComponent, { data, hasBackdrop: true, disableClose: false, autoFocus });
     return firstValueFrom(ref.closed);
   }
 }

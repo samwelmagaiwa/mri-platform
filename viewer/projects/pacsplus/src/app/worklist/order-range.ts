@@ -4,6 +4,9 @@
  */
 export const ORDER_CHUNK_DAYS = 31;
 
+/** The first request of a long range is kept small, so that the newest orders are on screen within a couple of seconds. */
+export const ORDER_FIRST_DAYS = 8;
+
 /** An earlier year is one still being typed into the date box; listing from it would call the HIS for centuries. */
 const FIRST_PLAUSIBLE_DATE = '1900-01-01';
 
@@ -34,14 +37,14 @@ export function orderQuery(fromDate: string | undefined, toDate: string | undefi
   return { kind: 'range', from: fromDate, to };
 }
 
-/** The range cut into stretches of at most `size` days, the newest first. Both ends count. */
-export function dayStretches(from: string, to: string, size = ORDER_CHUNK_DAYS): DayStretch[] {
+/** The range cut into stretches of at most `size` days (the newest one at most `newest`), newest first. Both ends count. */
+export function dayStretches(from: string, to: string, size = ORDER_CHUNK_DAYS, newest = size): DayStretch[] {
   // Both parse as UTC midnight, so every step is a whole number of days.
   const first = Date.parse(from);
   const day = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
   const stretches: DayStretch[] = [];
-  for (let last = Date.parse(to); last >= first; last -= size * DAY_MS) {
-    stretches.push({ from: day(Math.max(first, last - (size - 1) * DAY_MS)), to: day(last) });
+  for (let last = Date.parse(to), span = newest; last >= first; last -= span * DAY_MS, span = size) {
+    stretches.push({ from: day(Math.max(first, last - (span - 1) * DAY_MS)), to: day(last) });
   }
   return stretches;
 }

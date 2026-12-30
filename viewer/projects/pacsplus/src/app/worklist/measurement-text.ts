@@ -15,6 +15,7 @@ export interface MeasurementLine {
 const MAX_LINES = 200;
 const MAX_NODES = 20_000;
 const MAX_DEPTH = 10;
+// Written into saved DICOM objects and matched when they are read back: not the product's display name, so never rename it.
 const MANUFACTURER = 'MNH PACS';
 /** Units are written into report text, so only plain unit symbols pass. */
 const SAFE_UNIT = /^[A-Za-z0-9%µ²³^/ ._-]{1,16}$/;

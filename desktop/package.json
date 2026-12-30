@@ -1,7 +1,7 @@
 {
   "name": "mnh-pacs-desktop",
-  "productName": "MNH PACS",
-  "version": "1.0.9",
+  "productName": "MNH-MLG PACS",
+  "version": "1.0.11",
   "description": "Windows desktop client of the Muhimbili-Mloganzila MRI/PACS platform",
   "author": "Muhimbili National Hospital - Mloganzila",
   "license": "UNLICENSED",

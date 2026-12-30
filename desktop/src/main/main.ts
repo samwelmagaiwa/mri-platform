@@ -11,12 +11,14 @@ import { APP_SCHEME, isAppUrl } from './security';
 import { SessionVault, type FetchLike } from './session';
 import { UPDATE_PUBLIC_KEY } from './update-key';
 import { Updater } from './updater';
+import { keepUserDataFolder } from './user-data';
 import { lockDownSession, PARTITION, WindowManager } from './windows';
 
 protocol.registerSchemesAsPrivileged([
   { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ]);
 
+keepUserDataFolder(app); // before anything reads a path, including the single-instance lock
 app.enableSandbox();
 app.commandLine.appendSwitch('disable-features', 'Translate,MediaRouter');
 
@@ -77,6 +79,7 @@ async function start(): Promise<void> {
       app.quit();
     },
     onState: (state) => windows.broadcast('desktop:update-state', state),
+    viewerOpen: () => windows.hasViewers(),
     log,
   });
 
@@ -99,12 +102,11 @@ async function start(): Promise<void> {
 
   app.on('second-instance', () => windows.focusMain());
   app.on('window-all-closed', () => app.quit());
-  app.on('before-quit', () => {
-    vault.clear();
-    updater.installOnQuit();
-  });
+  // Not before-quit: a window can still refuse to close (unsaved work), and the session has to survive that.
+  app.on('will-quit', () => vault.clear());
 
-  windows.openWorklist();
+  // Once the window has loaded, so that its loading screen can be seen before an install closes the application.
+  windows.openWorklist().webContents.once('did-finish-load', () => void updater.updateOnOpen());
   updater.start();
   log('info', `started v${app.getVersion()}`);
 }

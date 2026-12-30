@@ -4,9 +4,9 @@
  * Pure types: no Node or Electron imports, so the Angular renderer can import it.
  */
 
-import type { UpdateState } from './update-types';
+import type { InstallOutcome, UpdateState } from './update-types';
 
-export type { UpdateErrorCode, UpdateState } from './update-types';
+export type { InstallOutcome, UpdateErrorCode, UpdateState } from './update-types';
 
 export interface DesktopInfo {
   version: string;
@@ -98,7 +98,11 @@ export interface DesktopApi {
   /** Asks the server for a newer release now (it downloads in the background) and resolves with the outcome. */
   checkForUpdates(): Promise<UpdateState>;
   /** Installs the downloaded update: the application closes, installs silently and starts again. */
-  installUpdate(): Promise<void>;
+  installUpdate(): Promise<InstallOutcome>;
+  /** Carry on working instead of waiting for the update found at start-up. It keeps downloading. */
+  postponeUpdate(): Promise<void>;
+  /** Whether an image viewer window is open, which is no time to ask about restarting. */
+  viewerOpen(): Promise<boolean>;
   /** Called whenever the update state changes (checking, download progress, ready, error). */
   onUpdateState(cb: (state: UpdateState) => void): () => void;
 }
