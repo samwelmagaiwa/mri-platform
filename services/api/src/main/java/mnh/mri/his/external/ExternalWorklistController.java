@@ -15,14 +15,17 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import mnh.mri.his.HisOrderRepository;
 import mnh.mri.his.HisOrderStatus;
 import mnh.mri.his.source.JeevaHisOrderSource;
+import mnh.mri.study.access.StudyAccessPolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -37,6 +40,7 @@ import org.springframework.web.server.ResponseStatusException;
  *
  * Only R (Radiology) orders are returned. Within a day, results are sorted by sequenceNumber
  * ascending (lower = do first) then by orderTime; a range lists the newest day first.
+ * Who sees which patient's orders is decided by {@link StudyAccessPolicy}.
  */
 @RestController
 @RequestMapping("/api/v1/worklist/external")
@@ -61,12 +65,15 @@ public class ExternalWorklistController {
     private final Optional<JeevaHisOrderSource> jeevaSource;
     private final HisDayRangeReader rangeReader;
     private final HisOrderRepository savedOrders;
+    private final StudyAccessPolicy access;
 
     public ExternalWorklistController(
-            Optional<JeevaHisOrderSource> jeevaSource, HisDayRangeReader rangeReader, HisOrderRepository savedOrders) {
+            Optional<JeevaHisOrderSource> jeevaSource, HisDayRangeReader rangeReader, HisOrderRepository savedOrders,
+            StudyAccessPolicy access) {
         this.jeevaSource = jeevaSource;
         this.rangeReader = rangeReader;
         this.savedOrders = savedOrders;
+        this.access = access;
     }
 
     @Operation(
@@ -81,7 +88,8 @@ public class ExternalWorklistController {
             + "(an empty list with hisAvailable=true means no orders). "
             + "For a range, failedDays names the days that could not be read. "
             + "A day the HIS cannot return is filled from the copy the background sync kept, with saved=true and "
-            + "status SAVED; such a day may still be incomplete.")
+            + "status SAVED; such a day may still be incomplete. "
+            + "Where the hospital limits doctors to their assigned patients, a doctor gets those patients' orders only.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Worklist items (hisAvailable=false when Jeeva cannot be read)"),
         @ApiResponse(responseCode = "400", description = "Invalid, reversed or too long date range"),
@@ -199,9 +207,14 @@ public class ExternalWorklistController {
             .toList();
     }
 
-    private static ResponseEntity<ExternalWorklistPageDto> page(
+    /** Every answer leaves through here, so no path (live, saved copy, range) can skip the patient rule. */
+    private ResponseEntity<ExternalWorklistPageDto> page(
             List<ExternalWorklistItemDto> items, boolean hisAvailable, List<LocalDate> failedDays) {
-        return ResponseEntity.ok(new ExternalWorklistPageDto(items, items.size(), hisAvailable, failedDays));
+        Predicate<String> mayView = access.patientFilter(SecurityContextHolder.getContext().getAuthentication());
+        List<ExternalWorklistItemDto> visible = items.stream()
+            .filter(item -> mayView.test(item.medicalRecordNumber()))
+            .toList();
+        return ResponseEntity.ok(new ExternalWorklistPageDto(visible, visible.size(), hisAvailable, failedDays));
     }
 
     public record ExternalWorklistPageDto(

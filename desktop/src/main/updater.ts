@@ -21,6 +21,10 @@ const CHECK_EVERY_MS = 30 * 60_000;
 const CHECK_SPREAD_MS = 5 * 60_000;
 const HASH_CHUNK = 1024 * 1024;
 const INSTALLER_ARGS = ['--updated', '/S', '--force-run'];
+/** How long "installing" is on screen before the application closes to let the installer work. */
+export const INSTALL_NOTICE_MS = 3_000;
+/** Records the release an install was started for, so that one that did not take is not started again by itself. */
+const ATTEMPT_NAME = 'install-attempted';
 
 export interface UpdaterDeps {
   /** The version that is running. */
@@ -33,6 +37,8 @@ export interface UpdaterDeps {
   stagingDir: () => string;
   /** False in development builds and when switched off: the updater then only reports `disabled`. */
   enabled: boolean;
+  /** True while an image viewer window is open, which a restart would close. */
+  viewerOpen?: () => boolean;
   /** Starts the installer so that it outlives this process. */
   launch: (installer: string, args: string[]) => void;
   quit: () => void;
@@ -40,6 +46,7 @@ export interface UpdaterDeps {
   log: (level: 'info' | 'warn' | 'error', message: string) => void;
   now?: () => number;
   random?: () => number;
+  wait?: (ms: number) => Promise<void>;
 }
 
 /** Hex SHA-512 of a file, read in chunks so a big installer never sits in memory. */
@@ -61,9 +68,11 @@ export function hashFile(file: string): string {
 
 const sameHash = (a: string, b: string): boolean => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
+const attemptStamp = (m: UpdateManifest): string => `${m.version} ${m.sha512}`;
+
 /**
- * Looks for a newer release on the PACS server, downloads it in the background and installs it when the user agrees (or
- * when the application is closed). Nothing from the server is trusted until its signature checks out (see
+ * Looks for a newer release on the PACS server, downloads it in the background and installs it when the user agrees, or
+ * at the next start. Nothing from the server is trusted until its signature checks out (see
  * update-manifest.ts); the installer is only ever run after its SHA-512, taken from the signed manifest, matches.
  */
 export class Updater {
@@ -71,6 +80,8 @@ export class Updater {
   private inflight: Promise<UpdateState> | null = null;
   private ready: { file: string; manifest: UpdateManifest } | null = null;
   private launched = false;
+  private installing = false;
+  private opening = false;
   private timer: NodeJS.Timeout | null = null;
   private lastFinished = 0;
 
@@ -80,12 +91,15 @@ export class Updater {
 
   private now(): number { return (this.deps.now ?? Date.now)(); }
   private random(): number { return (this.deps.random ?? Math.random)(); }
+  private wait(ms: number): Promise<void> {
+    return (this.deps.wait ?? ((d: number) => new Promise<void>((done) => { setTimeout(done, d); })))(ms);
+  }
 
   get snapshot(): UpdateState { return this.state; }
 
   private set(patch: Partial<UpdateState> & Pick<UpdateState, 'status'>): void {
     const { current } = this.state;
-    this.state = { current, ...patch };
+    this.state = { current, ...patch, ...(this.opening ? { onOpen: true } : {}) };
     this.deps.onState(this.state);
   }
 
@@ -110,9 +124,37 @@ export class Updater {
     this.timer = null;
   }
 
+  // ── At start-up ───────────────────────────────────────────────────────────
+  /**
+   * A newer release is installed as soon as the application opens (downloading it first if need be), so that a computer
+   * that was closed, or whose reader chose Later, comes up to date. Only a release the server still offers is
+   * installed, so withdrawing one works. Each release is tried once: if it did not take, the application opens as usual.
+   */
+  async updateOnOpen(): Promise<void> {
+    if (!this.deps.enabled || !this.deps.origin()) return;
+    this.opening = true;
+    await this.check();
+    const ready = this.ready;
+    if (!this.opening || this.state.status !== 'ready' || !ready || this.attempted(ready.manifest)) {
+      this.postpone();
+      return;
+    }
+    this.opening = false;
+    await this.install().catch((e: unknown) => this.deps.log('warn', `update at start-up not started: ${e instanceof UpdateError ? e.code : 'error'}`));
+  }
+
+  /** Stops waiting at start-up: the download goes on, and the update is offered once it is ready. */
+  postpone(): void {
+    if (!this.opening) return;
+    this.opening = false;
+    const { onOpen: _, ...state } = this.state;
+    this.state = state;
+    this.deps.onState(this.state);
+  }
+
   // ── Checking and downloading ──────────────────────────────────────────────
   check(): Promise<UpdateState> {
-    if (!this.deps.enabled) return Promise.resolve(this.state);
+    if (!this.deps.enabled || this.installing) return Promise.resolve(this.state);
     if (this.inflight) return this.inflight;
     if (this.state.status !== 'error' && this.now() - this.lastFinished < MIN_RECHECK_MS) return Promise.resolve(this.state);
     this.inflight = this.run().finally(() => { this.inflight = null; this.lastFinished = this.now(); });
@@ -126,6 +168,7 @@ export class Updater {
       const origin = this.deps.origin();
       if (!origin) throw new UpdateError('not-configured');
       const manifest = await this.fetchManifest(origin);
+      if (this.installing) return this.state; // the staged files are spoken for
       if (!manifest) {
         this.set({ status: keep ? 'ready' : 'current', ...(keep ? { version: keep.version, notes: keep.notes } : { unpublished: true }), checkedAt: this.now() });
         return this.state;
@@ -146,6 +189,7 @@ export class Updater {
       this.deps.log('info', `update ${manifest.version} downloaded and verified`);
       this.set({ status: 'ready', version: manifest.version, notes: manifest.notes, checkedAt: this.now() });
     } catch (e) {
+      if (this.installing) return this.state;
       const code: UpdateErrorCode = e instanceof UpdateError ? e.code : 'network';
       this.deps.log(code === 'network' ? 'info' : 'warn', `update check failed: ${code}${e instanceof UpdateError && e.message !== e.code ? ` (${e.message})` : ''}`);
       if (keep) this.set({ status: 'ready', version: keep.version, notes: keep.notes, checkedAt: this.now() });
@@ -214,10 +258,10 @@ export class Updater {
     return dir;
   }
 
-  /** Removes every file of the staging folder except `keep`: earlier installers and unfinished downloads. */
+  /** Removes earlier installers and unfinished downloads: every file except `keep` and the record of the last attempt. */
   private tidy(dir: string, keep: string): void {
     try {
-      for (const name of fs.readdirSync(dir)) if (name !== keep) fs.rmSync(path.join(dir, name), { force: true, recursive: true });
+      for (const name of fs.readdirSync(dir)) if (name !== keep && name !== ATTEMPT_NAME) fs.rmSync(path.join(dir, name), { force: true, recursive: true });
     } catch { /* tidying is best effort */ }
   }
 
@@ -281,39 +325,57 @@ export class Updater {
   }
 
   // ── Installing ────────────────────────────────────────────────────────────
-  /** Starts the installer, which closes this application, installs silently and starts the new version. */
-  install(): void {
-    this.launchInstaller(true);
-  }
-
-  /** Called when the application is closing: a downloaded update is installed without restarting the application. */
-  installOnQuit(): void {
-    if (this.state.status !== 'ready' || this.launched) return;
-    try {
-      this.launchInstaller(false);
-    } catch (e) {
-      this.deps.log('warn', `update on quit not started: ${e instanceof UpdateError ? e.code : 'error'}`);
-    }
-  }
-
-  private launchInstaller(restart: boolean): void {
-    if (this.launched) throw new UpdateError('launch', 'already started');
+  /**
+   * Says that the update is being installed, then starts the installer, which closes this application, installs
+   * silently and starts the new version.
+   */
+  async install(): Promise<void> {
     const ready = this.ready;
-    if (this.state.status !== 'ready' || !ready) throw new UpdateError('launch', 'nothing to install');
-    // The file sits in a folder the user can write to: check it again right before it is run.
-    if (!this.matches(ready.file, ready.manifest)) {
-      this.ready = null;
-      this.set({ status: 'error', error: 'hash', checkedAt: this.now() });
-      throw new UpdateError('hash');
-    }
-    if (compareVersions(ready.manifest.version, this.deps.current) <= 0) throw new UpdateError('launch', 'not newer');
+    if (this.launched || this.installing || this.state.status !== 'ready' || !ready) throw new UpdateError('launch', 'nothing to install');
+    const { version, notes } = ready.manifest;
+    this.installing = true;
+    this.set({ status: 'installing', version, notes });
+    await this.wait(INSTALL_NOTICE_MS);
     try {
-      this.deps.launch(ready.file, restart ? INSTALLER_ARGS : INSTALLER_ARGS.filter((a) => a !== '--force-run'));
+      this.launchInstaller(ready);
+    } catch (e) {
+      this.installing = false;
+      if (e instanceof UpdateError && e.code === 'hash') {
+        this.ready = null;
+        this.set({ status: 'error', error: 'hash', checkedAt: this.now() });
+      } else {
+        this.set({ status: 'ready', version, notes, checkedAt: this.now() });
+      }
+      throw e;
+    }
+  }
+
+  private launchInstaller({ file, manifest }: { file: string; manifest: UpdateManifest }): void {
+    if (this.deps.viewerOpen?.()) throw new UpdateError('launch', 'viewer open');
+    // The file sits in a folder the user can write to: check it again right before it is run.
+    if (!this.matches(file, manifest)) throw new UpdateError('hash');
+    if (compareVersions(manifest.version, this.deps.current) <= 0) throw new UpdateError('launch', 'not newer');
+    // Before starting it: an install that fails must not be started again at every start-up.
+    try {
+      fs.writeFileSync(path.join(this.stage(), ATTEMPT_NAME), attemptStamp(manifest), { mode: 0o600 });
+    } catch {
+      throw new UpdateError('disk');
+    }
+    try {
+      this.deps.launch(file, INSTALLER_ARGS);
     } catch {
       throw new UpdateError('launch');
     }
     this.launched = true;
-    this.deps.log('info', `installing update ${ready.manifest.version}`);
-    if (restart) this.deps.quit();
+    this.deps.log('info', `installing update ${manifest.version}`);
+    this.deps.quit();
+  }
+
+  private attempted(manifest: UpdateManifest): boolean {
+    try {
+      return fs.readFileSync(path.join(this.deps.stagingDir(), ATTEMPT_NAME), 'utf8') === attemptStamp(manifest);
+    } catch {
+      return false;
+    }
   }
 }

@@ -2,6 +2,7 @@ package mnh.mri.study.access;
 
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import mnh.mri.clinician.repository.ClinicianPatientAccessRepository;
 import mnh.mri.study.entity.Study;
@@ -24,8 +25,8 @@ import org.springframework.web.server.ResponseStatusException;
  * {@code mri.doctors.restricted-to-assigned-patients=true} (env {@code MRI_DOCTORS_RESTRICTED_TO_ASSIGNED_PATIENTS}).
  * A restricted doctor then sees only the studies of patients an administrator assigned to them (table
  * {@code clinician_patient_access}), and radiology staff (administrator, radiologist, technician, head of radiology)
- * still see everything. Every endpoint that returns or streams study data (details, reports, images, AI results)
- * asks this one class, so the rule cannot drift between endpoints. A refused study is reported as "not found",
+ * still see everything. Every endpoint that returns or streams patient data (studies, reports, images, AI results, HIS
+ * orders) asks this one class, so the rule cannot drift between endpoints. A refused study is reported as "not found",
  * never "forbidden", so a doctor cannot use the API to find out which studies exist.
  */
 @Component
@@ -84,6 +85,19 @@ public class StudyAccessPolicy {
     UUID userId = userId(auth);
     return userId != null && patientId != null && !patientId.isBlank()
         && grants.findByClinicianIdAndPatientId(userId, patientId).isPresent();
+  }
+
+  /**
+   * {@link #mayViewPatient} for a list that is filtered in memory: it accepts the patient IDs the user may see, and
+   * reads a restricted doctor's assignments once rather than once per row.
+   */
+  public Predicate<String> patientFilter(Authentication auth) {
+    if (!isClinicianOnly(auth)) {
+      return patientId -> true;
+    }
+    UUID userId = userId(auth);
+    Set<String> granted = userId == null ? Set.of() : grantedPatientIds(userId);
+    return patientId -> patientId != null && !patientId.isBlank() && granted.contains(patientId);
   }
 
   public boolean mayViewStudy(Authentication auth, Study study) {

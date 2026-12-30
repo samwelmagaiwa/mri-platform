@@ -136,6 +136,11 @@
               {
                 "glob": "**/*",
                 "input": "projects/pacsplus/public"
+              },
+              {
+                "glob": "mnh-logo.png",
+                "input": "src/assets",
+                "output": "assets"
               }
             ],
             "styles": [
@@ -200,6 +205,11 @@
               {
                 "glob": "**/*",
                 "input": "projects/pacsplus/public"
+              },
+              {
+                "glob": "mnh-logo.png",
+                "input": "src/assets",
+                "output": "assets"
               }
             ],
             "styles": [

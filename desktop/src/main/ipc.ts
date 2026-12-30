@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { DesktopInfo, FileFilter, FolderListing, PickedLocation, ServerUrlResult } from '../shared/desktop-api';
-import type { UpdateState } from '../shared/update-types';
+import type { InstallOutcome, UpdateState } from '../shared/update-types';
 import type { Config } from './config';
 import { HandleRegistry, listFolder, MAX_WRITE_BYTES, prepareWrite, readHeadInside, readInside, UserError, validHeadBytes, writeInside } from './handles';
 import { log } from './log';
@@ -236,9 +236,13 @@ export function registerIpc(deps: IpcDeps): void {
 
   handle('desktop:update-state', (): UpdateState => updater.snapshot);
   handle('desktop:check-updates', (): Promise<UpdateState> => updater.check());
-  handle('desktop:install-update', (): void => {
+  handle('desktop:postpone-update', (): void => updater.postpone());
+  handle('desktop:viewer-open', (): boolean => windows.hasViewers());
+  handle('desktop:install-update', async (): Promise<InstallOutcome> => {
+    if (windows.hasViewers()) return 'viewer-open';
     try {
-      updater.install();
+      await updater.install();
+      return 'started';
     } catch (e) {
       if (e instanceof UpdateError) throw new UserError(e.code === 'hash' ? 'The downloaded update failed its integrity check and was not installed.' : 'The update could not be started.');
       throw e;

@@ -11,16 +11,24 @@ import static org.mockito.Mockito.when;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
+import mnh.mri.clinician.entity.ClinicianPatientAccess;
+import mnh.mri.clinician.repository.ClinicianPatientAccessRepository;
 import mnh.mri.his.HisOrder;
 import mnh.mri.his.HisOrderRepository;
 import mnh.mri.his.HisOrderStatus;
 import mnh.mri.his.source.JeevaHisOrderSource;
+import mnh.mri.study.access.StudyAccessPolicy;
+import mnh.mri.study.repository.StudyRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
 class ExternalWorklistControllerTest {
@@ -28,18 +36,48 @@ class ExternalWorklistControllerTest {
     private final HisDayRangeReader reader = new HisDayRangeReader();
     private final JeevaHisOrderSource jeeva = mock(JeevaHisOrderSource.class);
     private final HisOrderRepository savedOrders = mock(HisOrderRepository.class);
+    private final ClinicianPatientAccessRepository grants = mock(ClinicianPatientAccessRepository.class);
+    private final UUID user = UUID.randomUUID();
 
     @AfterEach
-    void stopReader() {
+    void stopReaderAndSignOut() {
         reader.close();
+        SecurityContextHolder.clearContext();
     }
 
     private ExternalWorklistController controller() {
-        return new ExternalWorklistController(Optional.of(jeeva), reader, savedOrders);
+        return controller(Optional.of(jeeva), false);
     }
 
     private ExternalWorklistController unconfigured() {
-        return new ExternalWorklistController(Optional.empty(), reader, savedOrders);
+        return controller(Optional.empty(), false);
+    }
+
+    /** As in a hospital that limits doctors to their assigned patients. */
+    private ExternalWorklistController limitingDoctors() {
+        return controller(Optional.of(jeeva), true);
+    }
+
+    private ExternalWorklistController controller(Optional<JeevaHisOrderSource> source, boolean limitDoctors) {
+        return new ExternalWorklistController(source, reader, savedOrders,
+            new StudyAccessPolicy(grants, mock(StudyRepository.class), limitDoctors));
+    }
+
+    private void signInAs(String role) {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+            user, null, List.of(new SimpleGrantedAuthority("ROLE_" + role))));
+    }
+
+    private void assignToUser(String medicalRecordNumber) {
+        var access = new ClinicianPatientAccess();
+        access.setClinicianId(user);
+        access.setPatientId(medicalRecordNumber);
+        when(grants.findByClinicianId(user)).thenReturn(List.of(access));
+    }
+
+    private static JeevaWorklistItem orderFor(String number, String medicalRecordNumber, String date) {
+        return new JeevaWorklistItem(null, number, date, "09:00:00", "R", "R1", medicalRecordNumber, "TEST PATIENT",
+            "68.02.01", "M", "P", null, "T1", "1", "S1", "CT CHEST", "P", null, null, "Radiology", "MLG CT", null);
     }
 
     private static JeevaWorklistItem item(String number, String type, String status) {
@@ -250,5 +288,67 @@ class ExternalWorklistControllerTest {
             .isInstanceOfSatisfying(ResponseStatusException.class,
                 e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
         verifyNoInteractions(jeeva);
+    }
+
+    // ── A hospital that limits doctors to their assigned patients ─────────────
+
+    @Test
+    void aLimitedDoctorGetsOnlyTheirPatientsOrders() {
+        assignToUser("MINE");
+        signInAs("CLINICIAN");
+        when(jeeva.fetchOrders("20261220")).thenReturn(List.of(orderFor("A", "MINE", "20261220"),
+            orderFor("B", "OTHER", "20261220"), orderFor("C", null, "20261220")));
+        when(jeeva.fetchOrders("20261221")).thenReturn(List.of(orderFor("D", "OTHER", "20261221")));
+
+        var range = limitingDoctors().getExternalWorklist(null, "20261220", "20261221").getBody();
+        var day = limitingDoctors().getExternalWorklist("20261220", null, null).getBody();
+
+        assertThat(range).isNotNull();
+        assertThat(range.content()).extracting(ExternalWorklistItemDto::orderNumber).containsExactly("A");
+        assertThat(range.total()).isEqualTo(1);
+        assertThat(day).isNotNull();
+        assertThat(day.content()).extracting(ExternalWorklistItemDto::orderNumber).containsExactly("A");
+        assertThat(day.total()).isEqualTo(1);
+    }
+
+    @Test
+    void theSavedCopyIsLimitedTheSameWay() {
+        assignToUser("TEST-1");
+        signInAs("CLINICIAN");
+        HisOrder notMine = saved("OTHER", "2026-12-01", HisOrderStatus.SCHEDULED);
+        notMine.setPatientId("TEST-2");
+        when(jeeva.fetchOrders("20261201")).thenThrow(new IllegalStateException("404"));
+        when(savedOrders.findByScheduledDateIn(List.of(LocalDate.of(2026, 12, 1))))
+            .thenReturn(List.of(saved("KEPT", "2026-12-01", HisOrderStatus.SCHEDULED), notMine));
+
+        var page = limitingDoctors().getExternalWorklist("20261201", null, null).getBody();
+
+        assertThat(page).isNotNull();
+        assertThat(page.content()).extracting(ExternalWorklistItemDto::orderNumber).containsExactly("KEPT");
+    }
+
+    @Test
+    void aLimitedDoctorWithNoAssignedPatientsGetsAnEmptyList() {
+        signInAs("CLINICIAN");
+        when(jeeva.fetchOrders("20261220")).thenReturn(List.of(orderFor("A", "MINE", "20261220")));
+
+        var page = limitingDoctors().getExternalWorklist("20261220", null, null).getBody();
+
+        assertThat(page).isNotNull();
+        assertThat(page.content()).isEmpty();
+        assertThat(page.hisAvailable()).isTrue();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"CLINICIAN,false", "ADMIN,true", "RADIOLOGIST,true", "TECHNICIAN,true", "RADIOLOGY_HOD,true"})
+    void everyoneElseStillSeesEveryOrder(String role, boolean limitDoctors) {
+        signInAs(role);
+        when(jeeva.fetchOrders("20261220")).thenReturn(List.of(
+            orderFor("A", "MINE", "20261220"), orderFor("B", "OTHER", "20261220")));
+
+        var page = controller(Optional.of(jeeva), limitDoctors).getExternalWorklist("20261220", null, null).getBody();
+
+        assertThat(page).isNotNull();
+        assertThat(page.total()).isEqualTo(2);
     }
 }

@@ -65,6 +65,19 @@ class StudyAccessPolicyTest {
     return s;
   }
 
+  // ── Lists ────────────────────────────────────────────────────────────────
+
+  @Test
+  void theListFilterAnswersLikeTheSinglePatientCheck() {
+    for (Authentication auth : List.of(as(doctor, "CLINICIAN"), as(doctor, "RADIOLOGIST"), as("not-an-id", "CLINICIAN"))) {
+      var filter = policy.patientFilter(auth);
+      for (String patient : java.util.Arrays.asList("A", "B", "a", "", "  ", null)) {
+        assertThat(filter.test(patient)).as("%s %s", auth.getAuthorities(), patient)
+            .isEqualTo(policy.mayViewPatient(auth, patient));
+      }
+    }
+  }
+
   // ── Who is restricted ────────────────────────────────────────────────────
 
   @Test

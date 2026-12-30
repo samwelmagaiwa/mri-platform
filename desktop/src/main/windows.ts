@@ -32,6 +32,17 @@ function baseOptions(): Electron.BrowserWindowConstructorOptions {
   };
 }
 
+/** A page blocks unloading while it holds unsaved work; ask what to do instead of closing silently (or not at all). */
+function askBeforeDiscarding(win: BrowserWindow, text: { stay: string; message: string; detail: string }): void {
+  win.webContents.on('will-prevent-unload', (event) => {
+    const choice = dialog.showMessageBoxSync(win, {
+      type: 'warning', buttons: ['Close without saving', text.stay], defaultId: 1, cancelId: 1, noLink: true,
+      title: 'Unsaved changes', message: text.message, detail: text.detail,
+    });
+    if (choice === 0) event.preventDefault(); // preventDefault here means "go ahead and unload"
+  });
+}
+
 /** Owns every BrowserWindow. Windows can only ever show `app://pacsplus/…`. */
 export class WindowManager {
   private worklist: BrowserWindow | null = null;
@@ -82,10 +93,13 @@ export class WindowManager {
       height: Math.min(900, workArea.height),
       minWidth: 1100,
       minHeight: 640,
-      title: 'MNH PACS – Worklist',
+      title: 'MNH-MLG PACS – Worklist',
     });
     this.worklist = win;
     this.harden(win);
+    askBeforeDiscarding(win, {
+      stay: 'Keep editing', message: 'A report has changes that are not saved.', detail: 'Choose Keep editing, then save the report.',
+    });
     win.on('closed', () => {
       this.worklist = null;
       this.onWorklistClosed();
@@ -114,19 +128,14 @@ export class WindowManager {
       height: workArea.height - offset,
       minWidth: 900,
       minHeight: 600,
-      title: 'MNH PACS – Viewer',
+      title: 'MNH-MLG PACS – Viewer',
     });
     this.viewers.add(win);
     log('info', `viewer opened (${req.localHandleId ? 'local folder' : `${req.studyIds.length} exam(s)`}, mode ${req.mode})`);
     this.harden(win);
-    // The viewer blocks unloading while annotations or key images are unsaved; ask what to do instead of closing silently.
-    win.webContents.on('will-prevent-unload', (event) => {
-      const choice = dialog.showMessageBoxSync(win, {
-        type: 'warning', buttons: ['Close without saving', 'Keep viewing'], defaultId: 1, cancelId: 1, noLink: true,
-        title: 'Unsaved changes', message: 'This exam has annotations or key images that are not saved.',
-        detail: 'Press Ctrl+S in the viewer to save them to the server.',
-      });
-      if (choice === 0) event.preventDefault(); // preventDefault here means "go ahead and unload"
+    askBeforeDiscarding(win, {
+      stay: 'Keep viewing', message: 'This exam has annotations or key images that are not saved.',
+      detail: 'Press Ctrl+S in the viewer to save them to the server.',
     });
     win.on('closed', () => this.viewers.delete(win));
     win.once('ready-to-show', () => win.maximize());
@@ -146,6 +155,10 @@ export class WindowManager {
     win.setBounds(next.workArea);
     win.maximize();
     if (wasFull) win.setFullScreen(true);
+  }
+
+  hasViewers(): boolean {
+    return [...this.viewers].some((w) => !w.isDestroyed());
   }
 
   closeViewers(): void {

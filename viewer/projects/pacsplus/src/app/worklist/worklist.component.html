@@ -163,7 +163,7 @@
             @if (source() === 'his' && remote.problems().length) { <span class="err" role="alert" [title]="remote.problems().join(' ')">{{ remote.problems().join(' ') }}</span> }
             @if (source() === 'his') { @for (coming of remote.retrieving() | keyvalue; track coming.key) { <span class="busy" role="status">{{ 'ret.running' | t: { pct: coming.value } }}</span> } }
             @if (source() === 'his' && remote.searching(); as search) { <span class="busy" role="status">{{ 'img.searching' | t: search }}</span> }
-            @if (loading()) { <span class="busy" role="status">{{ progress() ? ('wl.loadingDays' | t: progress()!) : ('wl.loading' | t) }}</span> }
+            @if (loading()) { <span class="busy" role="status">{{ progress() && source() === 'orders' ? ('wl.loadingDays' | t: progress()!) : ('wl.loading' | t) }}</span> }
             @for (s of sorts(); track $index; let i = $index) {
               <select class="pp-select sortsel" [ngModel]="s.field" (ngModelChange)="setSortField(i, $event)" [attr.aria-label]="'wl.sortKey' | t: { n: i + 1 }" [disabled]="source() === 'orders'">
                 @for (f of sortFields; track f.field) { <option [value]="f.field">{{ f.label | t }}</option> }
@@ -221,6 +221,11 @@
                 </div>
               </cdk-virtual-scroll-viewport>
               @if (!orders().length && !loading()) { <ng-container [ngTemplateOutlet]="emptyRows" /> }
+            }
+            @if (listLoader(); as l) {
+              <div class="list-loading" [class.first]="firstLoad()">
+                <div class="fit"><app-scan-loader [message]="l.message" [progress]="l.percent" /></div>
+              </div>
             }
             <ng-template #emptyRows>
               <div class="empty" [class.problem]="emptyList().problem" [attr.role]="emptyList().problem ? 'alert' : 'status'">
