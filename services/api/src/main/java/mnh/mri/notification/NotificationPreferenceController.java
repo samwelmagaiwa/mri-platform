@@ -34,7 +34,6 @@ public class NotificationPreferenceController {
     UUID userId = currentUserId();
     NotificationPreference pref = prefRepo.findById(userId).orElseGet(() -> defaultPrefs(userId));
     pref.setUserId(userId);
-    pref.setEmailOnReportSigned(req.emailOnReportSigned());
     pref.setEmailOnStatArrived(req.emailOnStatArrived());
     pref.setUpdatedAt(Instant.now());
     return ResponseEntity.ok(prefRepo.save(pref));
@@ -50,5 +49,5 @@ public class NotificationPreferenceController {
     return (UUID) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
   }
 
-  public record NotificationPrefRequest(boolean emailOnReportSigned, boolean emailOnStatArrived) {}
+  public record NotificationPrefRequest(boolean emailOnStatArrived) {}
 }

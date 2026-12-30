@@ -6,8 +6,6 @@ import java.util.UUID;
 import mnh.mri.audit.AuditService;
 import mnh.mri.auth.entity.User;
 import mnh.mri.auth.repository.UserRepository;
-import mnh.mri.common.AfterCommit;
-import mnh.mri.notification.NotificationService;
 import mnh.mri.report.dto.AddendumRequest;
 import mnh.mri.report.dto.ReportDto;
 import mnh.mri.report.dto.ReportSaveRequest;
@@ -34,7 +32,6 @@ public class ReportService {
   private final StudyRepository studyRepo;
   private final UserRepository userRepo;
   private final AuditService auditService;
-  private final NotificationService notificationService;
   private final DicomSrService dicomSrService;
 
   public ReportService(
@@ -43,14 +40,12 @@ public class ReportService {
       StudyRepository studyRepo,
       UserRepository userRepo,
       AuditService auditService,
-      NotificationService notificationService,
       DicomSrService dicomSrService) {
     this.reportRepo = reportRepo;
     this.addendumRepo = addendumRepo;
     this.studyRepo = studyRepo;
     this.userRepo = userRepo;
     this.auditService = auditService;
-    this.notificationService = notificationService;
     this.dicomSrService = dicomSrService;
   }
 
@@ -148,11 +143,6 @@ public class ReportService {
 
     // Generate DICOM SR in Orthanc (non-fatal — sign succeeds even if SR creation fails).
     dicomSrService.createForReport(saved, addenda, signer.getUsername());
-
-    // Notify assigned radiologist / requesters that report is ready
-    var notice = new NotificationService.ReportSignedNotice(
-        study.getId(), study.getPatientId(), study.getPatientName(), saved.getAuthor().getUsername());
-    AfterCommit.run(() -> notificationService.notifyReportSigned(notice));
 
     return ReportDto.from(saved, addenda);
   }

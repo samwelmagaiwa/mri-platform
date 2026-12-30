@@ -9,7 +9,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { NotificationPrefService } from '../../core/services/study.service';
 
-interface NotifPrefs { emailOnReportSigned: boolean; emailOnStatArrived: boolean; }
+interface NotifPrefs { emailOnStatArrived: boolean; }
 
 @Component({
     selector: 'app-notification-prefs',
@@ -31,15 +31,6 @@ interface NotifPrefs { emailOnReportSigned: boolean; emailOnStatArrived: boolean
       @if (loading()) { <mat-progress-bar class="loading-bar" mode="indeterminate"></mat-progress-bar> }
       <div class="notif-body">
         <p class="notif-sub">Manage what email alerts you receive from the system.</p>
-        <div class="notif-row">
-          <div class="notif-desc">
-            <strong>Report signed</strong>
-            <span>Get an email when a report is signed on a study you are assigned to.</span>
-          </div>
-          <mat-slide-toggle color="primary" [checked]="prefs().emailOnReportSigned"
-                            (change)="toggle('emailOnReportSigned', $event.checked)">
-          </mat-slide-toggle>
-        </div>
         <div class="notif-row">
           <div class="notif-desc">
             <strong>STAT study arrived</strong>
@@ -81,7 +72,7 @@ export class NotificationPrefsComponent implements OnInit {
   private readonly svc = inject(NotificationPrefService);
   private readonly snack = inject(MatSnackBar);
 
-  readonly prefs = signal<NotifPrefs>({ emailOnReportSigned: false, emailOnStatArrived: false });
+  readonly prefs = signal<NotifPrefs>({ emailOnStatArrived: false });
   readonly loading = signal(false);
 
   ngOnInit(): void {
