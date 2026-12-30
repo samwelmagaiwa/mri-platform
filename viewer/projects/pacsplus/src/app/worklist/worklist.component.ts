@@ -276,6 +276,8 @@ export class WorklistComponent implements OnInit {
   private readonly search$ = new Subject<void>();
 
   readonly canEditReport = computed(() => this.auth.hasRole('ADMIN', 'RADIOLOGIST') && this.report()?.status !== 'SIGNED' && this.held() !== null && !this.reportFailed() && !this.lock.holder());
+  /** Text typed and not saved. It still counts once somebody else holds the report, so that it can be copied out. */
+  private readonly unsavedReport = computed(() => this.reportDirty() && (this.canEditReport() || this.lock.holder() !== ''));
   readonly visibleTemplates = computed(() => {
     const cat = this.tplCategory();
     const kw = this.tplKeyword().trim().toLowerCase();
@@ -382,7 +384,7 @@ export class WorklistComponent implements OnInit {
 
   constructor() {
     // Tell the rest of the application, which must not restart over an unsaved report.
-    effect(() => this.unsavedWork.report.set(this.reportDirty() && this.canEditReport()));
+    effect(() => this.unsavedWork.report.set(this.unsavedReport()));
     this.destroyRef.onDestroy(() => this.unsavedWork.report.set(false));
     this.refilter.pipe(debounceTime(350), takeUntilDestroyed()).subscribe(() => void this.reload());
     this.search$.pipe(debounceTime(0), takeUntilDestroyed()).subscribe(() => void this.reload());
@@ -964,7 +966,7 @@ export class WorklistComponent implements OnInit {
   /** Closing the window or quitting with an unsaved report asks first; the desktop shell shows the question. */
   @HostListener('window:beforeunload', ['$event'])
   onBeforeUnload(ev: BeforeUnloadEvent): void {
-    if (!this.reportDirty() || !this.canEditReport()) return;
+    if (!this.unsavedReport()) return;
     ev.preventDefault();
     ev.returnValue = false as never;
   }

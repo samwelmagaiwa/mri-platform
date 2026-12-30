@@ -10,6 +10,7 @@ import { DesktopBridge } from '../core/desktop-bridge.service';
 import { DicomWebService } from '../core/dicomweb.service';
 import { I18nService } from '../core/i18n/i18n.service';
 import { PrefsService } from '../core/prefs.service';
+import { UnsavedWork } from '../core/unsaved-work.service';
 import { UpdateService } from '../core/update.service';
 import { DicomServersApi } from '../dicom-servers/dicom-servers.api';
 import { ExamCommands } from './exam-commands.service';
@@ -172,5 +173,20 @@ describe('Worklist: while a list is being fetched', () => {
     await after;
     expect(s.list.focused()).toBeNull();
     expect(s.list.reportText()).toBe('');
+  });
+
+  it('still counts typed text as unsaved once somebody else has taken the report', async () => {
+    const s = setup();
+    await s.answer([exam('1')]);
+    s.list.select(s.list.rows()[0], 0);
+    s.list.reportText.set('half a sentence');
+    s.list.reportDirty.set(true);
+    s.lock.holder.set('another.reader');
+    TestBed.tick();
+    expect(s.list.canEditReport()).toBeFalse();
+    expect(TestBed.inject(UnsavedWork).report()).withContext('no restart for an update').toBeTrue();
+    const closing = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+    s.list.onBeforeUnload(closing);
+    expect(closing.defaultPrevented).withContext('closing the window asks first').toBeTrue();
   });
 });
