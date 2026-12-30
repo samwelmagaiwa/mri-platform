@@ -7,6 +7,7 @@ import { PpAuthService } from '../core/auth/pp-auth.service';
 import { PrefsService } from '../core/prefs.service';
 import { LutPreset, WlPreset } from '../core/prefs.model';
 import { initCornerstone } from './cs-init';
+import { destroyRenderingEngine } from './graphics';
 import { SlicePrefetcher, estimateImageBytes } from './slice-prefetch';
 import { ViewExam, ViewImage, ViewSeries } from './exam.model';
 import {
@@ -218,7 +219,7 @@ export class ViewerEngine {
     this.resizeObs?.disconnect();
     for (const off of this.listeners.values()) off();
     this.listeners.clear();
-    this.re?.destroy();
+    destroyRenderingEngine(this.re);
     this.re = null;
     ToolGroupManager.destroyToolGroup(TG_ID);
     this.toolGroup = null;

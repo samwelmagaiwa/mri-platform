@@ -101,6 +101,14 @@ export class ViewerCommands {
   }
 
   /** Reformats the series of the active tile, after checking that it can be and that the memory it needs is acceptable. */
+  /** Builds the reformatted views again from nothing, after the graphics card dropped them. */
+  reopenMpr(): void {
+    const series = this.mprSeries();
+    if (!series) return;
+    this.mprSeries.set(null);
+    setTimeout(() => this.mprSeries.set(series));
+  }
+
   private async openMpr(): Promise<void> {
     const active = this.engine.slots()[this.engine.activeSlot()]?.series ?? null;
     const { series, overlays, fuse } = this.fusionPlan(active);
