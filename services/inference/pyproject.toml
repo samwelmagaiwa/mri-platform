@@ -12,11 +12,13 @@ dependencies = [
     "fastapi>=0.111.0",
     "uvicorn[standard]>=0.29.0",
     "monai>=1.3.0",
-    # CPU-only torch — install with:
-    #   pip install torch --extra-index-url https://download.pytorch.org/whl/cpu
-    # The Dockerfile handles this explicitly; listing the version bound here.
+    # CPU-only torch. The image and CI install the locks made from this file, not these ranges:
+    # after editing them, run scripts/lock_dependencies.py.
     # Below 2.16: that release removed torch.jit.interface, which MONAI still uses when it is imported.
     "torch>=2.2.0,<2.16",
+    # The chest CT detector: MONAI builds its RetinaNet backbone with torchvision but does not require it,
+    # so without it the service starts and every chest CT job fails.
+    "torchvision>=0.17.0",
     "numpy>=1.26.0",
     "pydicom>=2.4.0",
     "nibabel>=5.2.0",       # NIfTI support for model I/O
@@ -39,6 +41,7 @@ dev = [
     "httpx>=0.27.0",
     "ruff>=0.3.0",
     "black>=24.3.0",
+    "packaging>=23.0",     # tests/test_dependency_locks.py reads version ranges
 ]
 
 [tool.ruff]

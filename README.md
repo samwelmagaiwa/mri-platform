@@ -34,6 +34,7 @@ make logs        # tail all service logs
 make test        # run all unit tests
 make lint        # run all linters
 make build       # build all images
+make lock-inference  # re-lock the AI service after editing its pyproject.toml
 make migrate     # run Flyway migrations manually
 make backup      # run PostgreSQL backup
 ```

@@ -137,7 +137,8 @@ jobs:
           cache: pip
           cache-dependency-path: services/inference/requirements-ci.txt
 
-      # Exact versions and hashes (the file's header says how to rebuild it); torch is the CPU build.
+      # The image's locked set (requirements.txt) plus the dev tools, hash-checked; torch is the CPU build.
+      # scripts/lock_dependencies.py rebuilds both; a test fails if they differ.
       - name: Install dependencies
         run: pip install --require-hashes --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-ci.txt
 
@@ -276,6 +277,29 @@ jobs:
           ORTHANC_WEBHOOK_SECRET: ci-only-webhook-secret-not-used-in-production
           GRAFANA_ADMIN_PASSWORD: ci_password
 
+      # A release that cannot import its model stack has reached the server before. Fail here instead.
+      # Building the networks matters as much as importing: MONAI only asks for some packages (torchvision) then.
+      # No weights are needed; the pancreas network is left out because its layout is read from a weights file.
+      - name: Check the AI image can import and build its models
+        run: |
+          docker run --rm -i --entrypoint python samwelmagaiwa/mri-platform:inference-latest - <<'PY'
+          import highdicom, nibabel, pydicom, scipy.ndimage, SimpleITK, torch
+          import monai.apps.detection.networks.retinanet_detector
+          import monai.transforms
+          from monai.bundle import ConfigParser
+
+          import app.main
+          from app.core.config import settings
+
+          assert torch.version.cuda is None, "this is the CUDA build of torch"
+          for name in ("brats_mri_segmentation", "lung_nodule_ct_detection", "wholeBody_ct_segmentation"):
+              parser = ConfigParser()
+              parser.read_config(str(settings.bundle_dir / name / "configs" / "inference.json"))
+              parser.get_parsed_content("network_def", instantiate=True)
+              print("built", name)
+          print("torch", torch.__version__, "monai", monai.__version__)
+          PY
+
       # The server's updater (Watchtower) sends SIGTERM unless an image's label names another signal. Where that is not
       # the signal the image declares (nginx: SIGQUIT), Docker restarts the container instead of stopping it, and every
       # update waits out the updater's whole timeout.
@@ -350,4 +374,5 @@ jobs:
             --lockfile=viewer/package-lock.json
             --lockfile=desktop/package-lock.json
             --lockfile=services/api/pom.xml
+            --lockfile=requirements.txt:services/inference/requirements.txt
             --lockfile=requirements.txt:services/inference/requirements-ci.txt
