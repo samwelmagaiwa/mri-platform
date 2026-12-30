@@ -5,6 +5,7 @@ import * as csTools from '@cornerstonejs/tools';
 import { ToolGroupManager } from '@cornerstonejs/tools';
 import { I18nError } from '../../core/i18n/i18n.service';
 import { ViewSeries } from '../exam.model';
+import { destroyRenderingEngine, volumesLostGraphics } from '../graphics';
 import { VoxelGrid, clampIntoGrid } from './volume-bounds';
 import { DEFAULT_VR_QUALITY, VrQuality, sampleMultiplier } from './vr-quality';
 import { VR_PRESETS, brightEnd, defaultPresetFor, scalePreset } from './vr-presets';
@@ -143,6 +144,13 @@ export class MprController {
 
   constructor(private readonly els: MprElements) {}
 
+  /** Called when the graphics card stops drawing these views (driver reset, out of memory). */
+  onGraphicsLost: (() => void) | null = null;
+
+  private readonly watchGraphics = (e: Event) => {
+    if (!this.disposed && volumesLostGraphics(e, RE_ID, getRenderingEngine(RE_ID))) this.onGraphicsLost?.();
+  };
+
   /**
    * Keeps the crosshair centre inside the volume. Dragging a reference line past the picture would otherwise leave the
    * centre in empty space, and the plane through it (sagittal, say) renders black with no way to see why.
@@ -192,6 +200,7 @@ export class MprController {
     const imageIds = series.images.map((i) => i.imageId);
     this.voi = readVoi(imageIds[Math.floor(imageIds.length / 2)]);
     const re = new RenderingEngine(RE_ID);
+    eventTarget.addEventListener(Enums.Events.WEBGL_CONTEXT_LOST, this.watchGraphics);
     const T = Enums.ViewportType;
     const O = Enums.OrientationAxis;
     const plane = (p: MprPlane, o: Enums.OrientationAxis) => ({ viewportId: PLANE_IDS[p], type: T.ORTHOGRAPHIC, element: this.els[p] as HTMLDivElement, defaultOptions: { orientation: o, background: BACKGROUND } });
@@ -680,7 +689,8 @@ export class MprController {
     for (const off of this.unlisten.splice(0)) off();
     this.removeMeasurements();
     this.destroyToolGroups();
-    try { getRenderingEngine(RE_ID)?.destroy(); } catch { /* already gone */ }
+    eventTarget.removeEventListener(Enums.Events.WEBGL_CONTEXT_LOST, this.watchGraphics);
+    try { destroyRenderingEngine(getRenderingEngine(RE_ID)); } catch { /* already gone */ }
     this.freeOverlay();
     this.freeVolume();
   }

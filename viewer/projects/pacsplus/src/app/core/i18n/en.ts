@@ -893,6 +893,8 @@ export const EN = {
   'mpr.incomplete': '{n} slices could not be loaded.',
   'mpr.incompleteHint': 'The views may have gaps. Close and reopen the reformat to try again.',
   'mpr.building': 'Building the volume… {pct}%',
+  'mpr.graphicsLost': 'The graphics card stopped drawing these views. Reload them; if it happens again, set Quality to Standard.',
+  'mpr.reload': 'Reload views',
   'mpr.keyLeft': 'Left',
   'mpr.doCrosshairs': 'crosshairs',
   'mpr.keyRight': 'Right',

@@ -891,6 +891,8 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'mpr.incomplete': 'Vipande {n} havikuweza kupakiwa.',
   'mpr.incompleteHint': 'Mwonekano unaweza kuwa na mapengo. Funga na ufungue tena ili ujaribu upya.',
   'mpr.building': 'Inajenga volume… {pct}%',
+  'mpr.graphicsLost': 'Kadi ya picha imeacha kuchora views hizi. Zipakie upya; ikitokea tena, weka Ubora kuwa Kawaida.',
+  'mpr.reload': 'Pakia views upya',
   'mpr.keyLeft': 'Kushoto',
   'mpr.doCrosshairs': 'mistari mtambuka',
   'mpr.keyRight': 'Kulia',

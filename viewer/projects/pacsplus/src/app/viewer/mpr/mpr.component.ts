@@ -210,6 +210,13 @@ const MAX_REFIT_TRIES = 100;
       @if (state() === 'error') {
         <div class="veil err" role="alert"><pp-icon name="warning" /><div>{{ error() }}</div></div>
       }
+      @if (state() === 'lost') {
+        <div class="veil err" role="alert">
+          <pp-icon name="warning" />
+          <div>{{ 'mpr.graphicsLost' | t }}</div>
+          <button type="button" class="chipbtn" (click)="reload.emit()">{{ 'mpr.reload' | t }}</button>
+        </div>
+      }
     </div>
 
     <footer class="hint">
@@ -292,6 +299,8 @@ const MAX_REFIT_TRIES = 100;
 export class MprComponent implements OnDestroy {
   readonly series = input.required<ViewSeries>();
   readonly closed = output<void>();
+  /** Asks the viewer to build these views again from nothing. */
+  readonly reload = output<void>();
   /** Functional series (PET) that can be fused onto `series`, best first; empty when there is none to offer. */
   readonly overlays = input<ViewSeries[]>([]);
   /** Fuse the best overlay as soon as the planes are up (opened from the PET series). */
@@ -315,7 +324,7 @@ export class MprComponent implements OnDestroy {
   readonly blends = BLENDS;
   readonly slab = signal(1);
   readonly blend = signal<MprBlend>('mip');
-  readonly state = signal<'loading' | 'ready' | 'error'>('loading');
+  readonly state = signal<'loading' | 'ready' | 'error' | 'lost'>('loading');
   readonly progress = signal(0);
   /** Slices that could not be loaded even after retrying; 0 while the volume is complete or still arriving. */
   readonly missing = signal(0);
@@ -389,11 +398,12 @@ export class MprComponent implements OnDestroy {
     const c = new MprController({ axial: panes.get('axial') as HTMLElement, coronal: panes.get('coronal') as HTMLElement, sagittal: panes.get('sagittal') as HTMLElement, volume: this.volEl().nativeElement });
     this.controller = c;
     c.onWindow = (range) => this.dragged(range);
+    c.onGraphicsLost = () => this.state.set('lost');
     if (host) this.watchSize(host);
     this.preset.set(this.presets()[0]?.id ?? '');
     try {
       await c.start(this.series(), (done, total) => this.progress.set(total ? Math.round((done / total) * 100) : 0), (n) => this.missing.set(n));
-      this.state.set('ready');
+      if (this.state() !== 'lost') this.state.set('ready');
       this.showLevel(c.openingWindow());
       c.setTool(this.tool());
       c.setVolumeQuality(this.quality());
