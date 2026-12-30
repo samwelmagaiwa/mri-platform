@@ -16,7 +16,9 @@ log = structlog.get_logger()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    log.info("inference_service_starting", device=settings.device, model_dir=str(settings.model_dir))
+    log.info(
+        "inference_service_starting", device=settings.device, model_dir=str(settings.model_dir)
+    )
     yield
     log.info("inference_service_stopped")
 

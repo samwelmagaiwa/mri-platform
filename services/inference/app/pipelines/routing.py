@@ -31,7 +31,8 @@ ALL_BUNDLES = (BRAIN_MR, LUNG_NODULE, PANCREAS, WHOLEBODY)
 @dataclass(frozen=True)
 class AiFunction:
     """A model as users see it: named by the clinical job it performs."""
-    id: str            # stable id used by the API / UI
+
+    id: str  # stable id used by the API / UI
     name: str
     description: str
     bundle: str
@@ -41,18 +42,42 @@ class AiFunction:
 
 
 FUNCTIONS: tuple[AiFunction, ...] = (
-    AiFunction("brain-tumour-segmentation", "Brain Tumour Segmentation",
-               "Outlines brain tumours on MRI: enhancing tumour, necrotic core and oedema, with volumes.",
-               BRAIN_MR, "MR", "brain", "2–5"),
-    AiFunction("lung-nodule-detection", "Lung Nodule Detection",
-               "Finds pulmonary nodules on chest CT with size, location and probability.",
-               LUNG_NODULE, "CT", "chest", "2–5"),
-    AiFunction("pancreatic-lesion-detection", "Pancreatic Lesion Detection",
-               "Outlines the pancreas and suspected pancreatic tumours on abdominal CT.",
-               PANCREAS, "CT", "abdomen", "5–10"),
-    AiFunction("abdominal-organ-volumetry", "Abdominal Organ Volumetry",
-               "Measures liver, spleen, kidney and other organ volumes on abdominal CT.",
-               WHOLEBODY, "CT", "abdomen", "3–8"),
+    AiFunction(
+        "brain-tumour-segmentation",
+        "Brain Tumour Segmentation",
+        "Outlines brain tumours on MRI: enhancing tumour, necrotic core and oedema, with volumes.",
+        BRAIN_MR,
+        "MR",
+        "brain",
+        "2–5",
+    ),
+    AiFunction(
+        "lung-nodule-detection",
+        "Lung Nodule Detection",
+        "Finds pulmonary nodules on chest CT with size, location and probability.",
+        LUNG_NODULE,
+        "CT",
+        "chest",
+        "2–5",
+    ),
+    AiFunction(
+        "pancreatic-lesion-detection",
+        "Pancreatic Lesion Detection",
+        "Outlines the pancreas and suspected pancreatic tumours on abdominal CT.",
+        PANCREAS,
+        "CT",
+        "abdomen",
+        "5–10",
+    ),
+    AiFunction(
+        "abdominal-organ-volumetry",
+        "Abdominal Organ Volumetry",
+        "Measures liver, spleen, kidney and other organ volumes on abdominal CT.",
+        WHOLEBODY,
+        "CT",
+        "abdomen",
+        "3–8",
+    ),
 )
 FUNCTION_BY_ID = {f.id: f for f in FUNCTIONS}
 FUNCTION_BY_BUNDLE = {f.bundle: f for f in FUNCTIONS}
@@ -65,13 +90,34 @@ class UnsupportedStudyError(Exception):
 # Word-boundary keyword sets (upper-case; matched against all text tags)
 _BRAIN = ("BRAIN", "HEAD", "CEREBR", "CRANI", "SKULL", "NEURO", "PITUIT", "IAM", "ORBIT")
 _CHEST = ("CHEST", "THORAX", "THORAC", "LUNG", "PULMON", "CTPA", "HRCT", "TORSO")
-_ABDOMEN = ("ABD", "ABDOMEN", "ABDOMINAL", "PELVIS", "PELVIC", "PANCREA", "LIVER", "HEPAT",
-            "KUB", "UROGRAM", "RENAL", "KIDNEY", "TORSO")
+_ABDOMEN = (
+    "ABD",
+    "ABDOMEN",
+    "ABDOMINAL",
+    "PELVIS",
+    "PELVIC",
+    "PANCREA",
+    "LIVER",
+    "HEPAT",
+    "KUB",
+    "UROGRAM",
+    "RENAL",
+    "KIDNEY",
+    "TORSO",
+)
 _WHOLEBODY = ("WHOLE BODY", "WHOLEBODY", "TRAUMA", "CAP", "TAP", "C/A/P", "CH/ABD")
 # Body-part tag values (DICOM CID 4031 style)
 _BP_BRAIN = {"HEAD", "BRAIN", "SKULL"}
 _BP_CHEST = {"CHEST", "THORAX", "LUNG"}
-_BP_ABDOMEN = {"ABDOMEN", "PELVIS", "ABDOMENPELVIS", "ABDOMEN_PELVIS", "KIDNEY", "LIVER", "PANCREAS"}
+_BP_ABDOMEN = {
+    "ABDOMEN",
+    "PELVIS",
+    "ABDOMENPELVIS",
+    "ABDOMEN_PELVIS",
+    "KIDNEY",
+    "LIVER",
+    "PANCREAS",
+}
 _BP_WHOLEBODY = {"WHOLEBODY", "WHOLE BODY", "CHEST_ABDOMEN_PELVIS", "CHESTABDOMENPELVIS", "TORSO"}
 
 
@@ -91,8 +137,9 @@ def _has(text: str, words: tuple[str, ...]) -> bool:
 @dataclass
 class Plan:
     """Which bundles run and on which series."""
+
     modality: str
-    regions: list[str] = field(default_factory=list)         # e.g. ["chest", "abdomen"]
+    regions: list[str] = field(default_factory=list)  # e.g. ["chest", "abdomen"]
     tasks: dict[str, list[SeriesInfo]] = field(default_factory=dict)  # bundle → series
 
     def describe(self) -> str:
@@ -128,16 +175,36 @@ def _body_regions(series: list[SeriesInfo]) -> set[str]:
 
 # ── MRI: map series to the four BraTS input sequences ───────────────────────
 
+
 def classify_mr_sequence(s: SeriesInfo) -> str | None:
     """Return 'FLAIR' | 'T1C' | 'T1' | 'T2' | None for one MR series."""
     t = s.text
-    if _has(t, ("DWI", "ADC", "DIFFUS", "TRACE", "PERF", "DSC", "SWI", "SWAN", "MRA", "TOF",
-                "ANGIO", "SPECT", "MRS", "FIESTA", "CISS")):
+    if _has(
+        t,
+        (
+            "DWI",
+            "ADC",
+            "DIFFUS",
+            "TRACE",
+            "PERF",
+            "DSC",
+            "SWI",
+            "SWAN",
+            "MRA",
+            "TOF",
+            "ANGIO",
+            "SPECT",
+            "MRS",
+            "FIESTA",
+            "CISS",
+        ),
+    ):
         return None
     if "FLAIR" in t:
         return "FLAIR"
     contrast = bool(s.contrast_agent.strip()) or _has(
-        t, ("POST", "GAD", "GD", "+C", "C+", "CONTRAST", "CE ", "T1CE", "T1C", "ENHANC", "MPRAGE+"))
+        t, ("POST", "GAD", "GD", "+C", "C+", "CONTRAST", "CE ", "T1CE", "T1C", "ENHANC", "MPRAGE+")
+    )
     if _has(t, ("T1", "MPRAGE", "SPGR", "BRAVO", "TFE", "FSPGR", "VIBE")):
         return "T1C" if contrast else "T1"
     if _has(t, ("T2", "TSE", "FSE")):
@@ -151,8 +218,11 @@ def _is_platform_output(s: SeriesInfo) -> bool:
 
 
 def _volumetric(series: list[SeriesInfo], modality: str) -> list[SeriesInfo]:
-    return [s for s in series
-            if s.modality == modality and not s.is_localizer and not _is_platform_output(s)]
+    return [
+        s
+        for s in series
+        if s.modality == modality and not s.is_localizer and not _is_platform_output(s)
+    ]
 
 
 def _pick_mr_channels(candidates: list[SeriesInfo]) -> dict[str, SeriesInfo]:
@@ -179,6 +249,7 @@ def _z_coverage_mm(s: SeriesInfo) -> float:
 
 def _pick_ct(candidates: list[SeriesInfo], prefer_lung_kernel: bool) -> SeriesInfo:
     """Axial, thin-slice, many-slice series; lung or soft-tissue kernel as requested."""
+
     def score(s: SeriesInfo) -> tuple:
         lungish = _has(s.text, _LUNG_KERNEL)
         thin = -(s.slice_thickness or 5.0)
@@ -222,7 +293,8 @@ def plan_study(series: list[SeriesInfo], selected: list[str] | None = None) -> P
         names = ", ".join(FUNCTION_BY_ID[s].name for s in selected)
         fits = ", ".join(FUNCTION_BY_BUNDLE[b].name for b in plan.tasks) or "none"
         raise UnsupportedStudyError(
-            f"{names} does not apply to this study. Models that fit it: {fits}.")
+            f"{names} does not apply to this study. Models that fit it: {fits}."
+        )
     plan.tasks = chosen
     return plan
 
@@ -257,8 +329,11 @@ def _plan_all(series: list[SeriesInfo]) -> Plan:
                 "the brain-tumour model needs at least one of these sequences."
             )
         order = ["T1C", "T1", "T2", "FLAIR"]
-        return Plan(modality="MR", regions=["brain"],
-                    tasks={BRAIN_MR: [channels[k] for k in order if k in channels]})
+        return Plan(
+            modality="MR",
+            regions=["brain"],
+            tasks={BRAIN_MR: [channels[k] for k in order if k in channels]},
+        )
 
     # ── CT ───────────────────────────────────────────────────────────────
     ct = _volumetric(series, "CT")

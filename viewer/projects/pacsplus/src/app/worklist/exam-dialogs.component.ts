@@ -308,7 +308,7 @@ export class SplitExamDialogComponent implements OnInit {
   }
 
   toggle(id: string): void {
-    this.chosen.update((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+    this.chosen.update((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   }
 
   split(): void {

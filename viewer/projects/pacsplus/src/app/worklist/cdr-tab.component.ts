@@ -169,7 +169,7 @@ export class CdrTabComponent implements OnDestroy {
   isOn(s: CdStudy): boolean { return this.picked().has(s.uid); }
 
   toggle(s: CdStudy): void {
-    this.picked.update((set) => { const n = new Set(set); n.has(s.uid) ? n.delete(s.uid) : n.add(s.uid); return n; });
+    this.picked.update((set) => { const n = new Set(set); if (n.has(s.uid)) n.delete(s.uid); else n.add(s.uid); return n; });
   }
 
   selectAll(on: boolean): void {

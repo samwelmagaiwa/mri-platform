@@ -315,7 +315,7 @@ export class ViewerCommands {
       case 'scroll': e.scrollSlot(e.activeSlot(), Number(arg)); break;
       case 'first': e.goTo(e.activeSlot(), 0); break;
       case 'last': e.goTo(e.activeSlot(), 1e9); break;
-      case 'play': e.playing() ? e.stopCine() : e.startCine(); break;
+      case 'play': if (e.playing()) e.stopCine(); else e.startCine(); break;
       case 'exam.next': this.switchExam(1); break;
       case 'exam.prev': this.switchExam(-1); break;
       case 'refresh': await this.reloadExams(); break;
@@ -344,7 +344,7 @@ export class ViewerCommands {
       case 'edit.hide': e.hideCurrentImage(); break;
       case 'edit.undo': e.undoHidden(); break;
       case 'edit.copy': await this.copyImage(); break;
-      case 'edit.delete-annotations': e.deleteSelectedAnnotations() || e.clearAnnotations(); break;
+      case 'edit.delete-annotations': if (!e.deleteSelectedAnnotations()) e.clearAnnotations(); break;
       case 'edit.clear-annotations': e.clearAnnotations(); break;
       case 'edit.select-all': e.selectAllAnnotations(true); break;
       case 'edit.deselect-all': e.selectAllAnnotations(false); break;

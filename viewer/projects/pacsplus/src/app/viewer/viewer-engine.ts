@@ -783,7 +783,7 @@ export class ViewerEngine {
     const exam = this.examOf(s.series);
     if (!img || !exam) return;
     const set = this.keyStore(exam);
-    set.has(img.sopUid) ? set.delete(img.sopUid) : set.add(img.sopUid);
+    if (set.has(img.sopUid)) set.delete(img.sopUid); else set.add(img.sopUid);
     this.keyImageVersion.update((v) => v + 1);
     this.markInfo(t);
   }

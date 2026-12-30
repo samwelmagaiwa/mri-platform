@@ -39,11 +39,11 @@ class SeriesInfo:
     study_description: str
     body_part: str
     num_instances: int
-    orientation: str = ""            # ImageOrientationPatient (first instance)
+    orientation: str = ""  # ImageOrientationPatient (first instance)
     slice_thickness: float | None = None
-    image_type: str = ""             # e.g. ORIGINAL\PRIMARY\AXIAL
-    kernel: str = ""                 # CT ConvolutionKernel
-    contrast_agent: str = ""         # ContrastBolusAgent
+    image_type: str = ""  # e.g. ORIGINAL\PRIMARY\AXIAL
+    kernel: str = ""  # CT ConvolutionKernel
+    contrast_agent: str = ""  # ContrastBolusAgent
     series_uid: str = ""
     extra: dict[str, Any] = field(default_factory=dict)
 
@@ -51,8 +51,14 @@ class SeriesInfo:
     def text(self) -> str:
         """All free-text descriptors, upper-cased, for keyword matching."""
         return " ".join(
-            [self.series_description, self.study_description, self.body_part,
-             self.image_type, self.kernel, self.contrast_agent]
+            [
+                self.series_description,
+                self.study_description,
+                self.body_part,
+                self.image_type,
+                self.kernel,
+                self.contrast_agent,
+            ]
         ).upper()
 
     @property
@@ -74,7 +80,10 @@ class SeriesInfo:
     def is_localizer(self) -> bool:
         t = self.text
         return (
-            "LOCALIZER" in t or "SCOUT" in t or "TOPOGRAM" in t or "SURVEY" in t
+            "LOCALIZER" in t
+            or "SCOUT" in t
+            or "TOPOGRAM" in t
+            or "SURVEY" in t
             or self.num_instances < settings.min_series_slices
         )
 
@@ -121,20 +130,26 @@ async def list_series(orthanc_study_id: str) -> list[SeriesInfo]:
                     first = await _get_json(client, f"/instances/{instances[0]}/simplified-tags")
                 except httpx.HTTPError:
                     first = {}
-            out.append(SeriesInfo(
-                orthanc_id=sid,
-                modality=(tags.get("Modality") or first.get("Modality") or "").upper(),
-                series_description=tags.get("SeriesDescription", "") or first.get("SeriesDescription", "") or "",
-                study_description=study_desc or first.get("StudyDescription", "") or "",
-                body_part=(tags.get("BodyPartExamined") or first.get("BodyPartExamined") or ""),
-                num_instances=len(instances),
-                orientation=first.get("ImageOrientationPatient", "") or tags.get("ImageOrientationPatient", "") or "",
-                slice_thickness=_float(first.get("SliceThickness")),
-                image_type=first.get("ImageType", "") or "",
-                kernel=first.get("ConvolutionKernel", "") or "",
-                contrast_agent=first.get("ContrastBolusAgent", "") or "",
-                series_uid=tags.get("SeriesInstanceUID", "") or "",
-            ))
+            out.append(
+                SeriesInfo(
+                    orthanc_id=sid,
+                    modality=(tags.get("Modality") or first.get("Modality") or "").upper(),
+                    series_description=tags.get("SeriesDescription", "")
+                    or first.get("SeriesDescription", "")
+                    or "",
+                    study_description=study_desc or first.get("StudyDescription", "") or "",
+                    body_part=(tags.get("BodyPartExamined") or first.get("BodyPartExamined") or ""),
+                    num_instances=len(instances),
+                    orientation=first.get("ImageOrientationPatient", "")
+                    or tags.get("ImageOrientationPatient", "")
+                    or "",
+                    slice_thickness=_float(first.get("SliceThickness")),
+                    image_type=first.get("ImageType", "") or "",
+                    kernel=first.get("ConvolutionKernel", "") or "",
+                    contrast_agent=first.get("ContrastBolusAgent", "") or "",
+                    series_uid=tags.get("SeriesInstanceUID", "") or "",
+                )
+            )
     log.info("study_series_listed", study=orthanc_study_id, series=len(out))
     return out
 
@@ -156,7 +171,9 @@ async def series_to_nifti(series: SeriesInfo, work_dir: Path) -> Path:
                 (dicom_dir / f"{i:05d}.dcm").write_bytes(zf.read(name))
 
     out = work_dir / f"{series.orthanc_id}.nii.gz"
-    image = assemble_volume(dicom_dir, out, clamp_min=CT_AIR_HU if series.modality == "CT" else None)
+    image = assemble_volume(
+        dicom_dir, out, clamp_min=CT_AIR_HU if series.modality == "CT" else None
+    )
     log.info(
         "series_converted",
         series=series.orthanc_id,

@@ -866,7 +866,7 @@ export class WorklistComponent implements OnInit {
       this.selectedIds.set(new Set(this.rows().slice(a, b + 1).map((r) => r.id)));
     } else if (ev?.ctrlKey || ev?.metaKey) {
       const next = new Set(this.selectedIds());
-      next.has(row.id) ? next.delete(row.id) : next.add(row.id);
+      if (next.has(row.id)) next.delete(row.id); else next.add(row.id);
       this.selectedIds.set(next);
       this.anchorIndex = index;
     } else {

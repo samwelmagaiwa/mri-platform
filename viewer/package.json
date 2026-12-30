@@ -12,7 +12,7 @@
     "build": "ng build --configuration production",
     "build:dev": "ng build --configuration development",
     "test": "ng test --browsers ChromeHeadless --watch=false --code-coverage",
-    "lint": "eslint \"src/**/*.ts\"",
+    "lint": "eslint \"src/**/*.ts\" \"projects/pacsplus/src/**/*.ts\"",
     "e2e": "playwright test",
     "pacsplus:assets": "node projects/pacsplus/tools/build-assets.mjs",
     "pacsplus:serve": "npm run pacsplus:assets && ng serve pacsplus",

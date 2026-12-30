@@ -19,7 +19,7 @@ function fakePorts(cached: Set<string> = new Set()) {
     /** Finishes everything in flight, repeatedly, until the prefetcher has nothing left. */
     async drain(p: SlicePrefetcher, fail = false) {
       for (let i = 0; i < 1000 && (waiting.size || p.pending); i++) {
-        for (const [id, w] of [...waiting]) { waiting.delete(id); fail ? w.reject(new Error('503')) : w.resolve(); }
+        for (const [id, w] of [...waiting]) { waiting.delete(id); if (fail) w.reject(new Error('503')); else w.resolve(); }
         await Promise.resolve(); await Promise.resolve();
       }
     },
@@ -191,7 +191,7 @@ describe('SlicePrefetcher', () => {
     const ports = fakePorts();
     const p = new SlicePrefetcher(ports, { concurrency: 1, failuresBeforePause: 2 });
     p.schedule('a', ids(5), 0);
-    const settle = async (fail: boolean) => { for (const [id, w] of [...ports.waiting]) { ports.waiting.delete(id); fail ? w.reject(new Error('x')) : w.resolve(); } await Promise.resolve(); await Promise.resolve(); };
+    const settle = async (fail: boolean) => { for (const [id, w] of [...ports.waiting]) { ports.waiting.delete(id); if (fail) w.reject(new Error('x')); else w.resolve(); } await Promise.resolve(); await Promise.resolve(); };
     await settle(true); await settle(false); await settle(true);
     expect(p.paused).toBeFalse();
   });

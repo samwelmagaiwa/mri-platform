@@ -120,6 +120,36 @@ jobs:
           name: viewer-coverage
           path: viewer/coverage/
 
+  inference:
+    name: AI service — lint & tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/inference
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: services/inference/requirements-ci.txt
+
+      # Exact versions and hashes (the file's header says how to rebuild it); torch is the CPU build.
+      - name: Install dependencies
+        run: pip install --require-hashes --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-ci.txt
+
+      - name: Lint
+        run: |
+          ruff check .
+          black --check .
+
+      # Tests that need the downloaded MONAI bundles are skipped here; -rs lists them.
+      - name: Tests
+        run: python -m pytest -q -rs
+
   dice-eval:
     name: Dice evaluation smoke test
     runs-on: ubuntu-latest
@@ -320,3 +350,4 @@ jobs:
             --lockfile=viewer/package-lock.json
             --lockfile=desktop/package-lock.json
             --lockfile=services/api/pom.xml
+            --lockfile=requirements.txt:services/inference/requirements-ci.txt

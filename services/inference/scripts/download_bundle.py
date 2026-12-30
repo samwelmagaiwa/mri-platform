@@ -31,7 +31,7 @@ BUNDLE_DIR = Path(__file__).resolve().parent.parent / "bundles"
 # (github.com/Project-MONAI/model-zoo  models/model_info.json).  Versions in the
 # repository's development branch can be ahead of what has been released.
 BUNDLES: dict[str, str] = {
-    "brats_mri_segmentation": "0.5.2",           # newest release: 0.5.4
+    "brats_mri_segmentation": "0.5.2",  # newest release: 0.5.4
     "lung_nodule_ct_detection": "0.6.10",
     "pancreas_ct_dints_segmentation": "0.5.2",
     "wholeBody_ct_segmentation": "0.2.7",
@@ -75,6 +75,7 @@ def fetch(name: str, version: str) -> bool:
     if _missing(name) and has_manifest:
         try:
             from monai.bundle.scripts import download_large_files
+
             print(f"↓ {name}: large files …")
             download_large_files(bundle_path=str(root))
         except Exception as exc:  # noqa: BLE001
@@ -103,8 +104,11 @@ def main() -> None:
         sys.exit(2)
 
     ok = all([fetch(n, BUNDLES[n]) for n in wanted])
-    print("\nAll bundles ready — rebuild with:  docker compose up -d --build inference"
-          if ok else "\nSome bundles are incomplete — see messages above.")
+    print(
+        "\nAll bundles ready — rebuild with:  docker compose up -d --build inference"
+        if ok
+        else "\nSome bundles are incomplete — see messages above."
+    )
     sys.exit(0 if ok else 1)
 
 
