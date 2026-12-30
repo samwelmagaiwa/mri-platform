@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import type {
-  DesktopApi, DesktopInfo, FileFilter, FolderListing, OpenViewerRequest, PickedLocation, ServerUrlResult, UpdateState,
+  DesktopApi, DesktopInfo, FileFilter, InstallOutcome, FolderListing, OpenViewerRequest, PickedLocation, ServerUrlResult, UpdateState,
 } from '@desktop/desktop-api';
 
 export type { DesktopInfo, FileFilter, FolderListing, OpenViewerRequest, PickedLocation, UpdateState };
@@ -151,8 +151,16 @@ export class DesktopBridge {
     return this.api ? this.api.checkForUpdates() : Promise.resolve(DesktopBridge.WEB_UPDATE);
   }
 
-  installUpdate(): Promise<void> {
+  installUpdate(): Promise<InstallOutcome> {
     return this.api ? this.api.installUpdate() : Promise.reject(new Error('Only available in the desktop app.'));
+  }
+
+  postponeUpdate(): Promise<void> {
+    return this.api ? this.api.postponeUpdate() : Promise.resolve();
+  }
+
+  viewerOpen(): Promise<boolean> {
+    return this.api ? this.api.viewerOpen() : Promise.resolve(false);
   }
 
   onUpdateState(cb: (state: UpdateState) => void): () => void {

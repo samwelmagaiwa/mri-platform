@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import type { UpdateState } from '@desktop/desktop-api';
+import type { InstallOutcome, UpdateState } from '@desktop/desktop-api';
 import { MessageService } from '../ui/messages.service';
 import { DesktopBridge } from './desktop-bridge.service';
 import { UpdateService } from './update.service';
+import { UnsavedWork } from './unsaved-work.service';
 import { EN } from './i18n/en';
 import { I18nService } from './i18n/i18n.service';
 import { SW } from './i18n/sw';
@@ -17,7 +18,12 @@ class FakeBridge {
   listener: ((s: UpdateState) => void) | null = null;
   getUpdateState = async () => this.initial;
   checkForUpdates = async () => { this.checks++; if (this.checkFails) throw new Error('x'); return this.next; };
-  installUpdate = async () => { this.installs++; if (this.installFails) throw new Error('x'); };
+  outcome: InstallOutcome = 'started';
+  viewer = false;
+  postponed = 0;
+  installUpdate = async () => { this.installs++; if (this.installFails) throw new Error('x'); return this.outcome; };
+  postponeUpdate = async () => { this.postponed++; };
+  viewerOpen = async () => this.viewer;
   onUpdateState = (cb: (s: UpdateState) => void) => { this.listener = cb; return () => { this.listener = null; }; };
 }
 
@@ -26,7 +32,8 @@ class FakeMessages {
   confirms: string[] = [];
   answer = true;
   alert = async (text: string) => { this.alerts.push(text); };
-  confirm = async (text: string) => { this.confirms.push(text); return this.answer; };
+  asked: unknown[][] = [];
+  confirm = async (...args: unknown[]) => { this.asked.push(args); this.confirms.push(args[0] as string); return this.answer; };
 }
 
 function setup(initial?: UpdateState) {
@@ -164,6 +171,103 @@ describe('UpdateService notice and empty server', () => {
     svc.dismiss();
     expect(svc.notice()).toBeNull();
     expect(svc.readyVersion()).withContext('the status bar button stays').toBe('1.2.0');
+  });
+});
+
+describe('UpdateService popup', () => {
+  const ready: UpdateState = { status: 'ready', current: '1.1.0', version: '1.2.0' };
+  const start = async () => {
+    const t = setup();
+    await settle();
+    t.bridge.listener?.(ready);
+    return t;
+  };
+  const t9n = () => TestBed.inject(I18nService);
+
+  it('asks once per version, with Later preselected', async () => {
+    const t = await start();
+    await t.svc.offerWhenFree();
+    await t.svc.offerWhenFree();
+    expect(t.messages.asked.length).toBe(1);
+    expect(t.messages.asked[0][4]).toEqual({ label: t9n().t('upd.later'), preferred: true });
+    expect(t.bridge.installs).toBe(1);
+    t.bridge.listener?.({ ...ready, version: '1.3.0' });
+    await t.svc.offerWhenFree();
+    expect(t.messages.asked.length).toBe(2);
+  });
+  it('lets the user carry on: Later installs nothing and takes the card away', async () => {
+    const t = await start();
+    t.messages.answer = false;
+    await t.svc.offerWhenFree();
+    expect(t.bridge.installs).toBe(0);
+    expect(t.svc.notice()).toBeNull();
+    expect(t.svc.readyVersion()).withContext('the status bar button stays').toBe('1.2.0');
+  });
+  it('waits while a report is not saved', async () => {
+    const t = await start();
+    const unsaved = TestBed.inject(UnsavedWork);
+    unsaved.report.set(true);
+    await t.svc.offerWhenFree();
+    expect(t.messages.asked.length).toBe(0);
+    await t.svc.installNow();
+    expect(t.messages.alerts).toEqual([t9n().t('upd.unsaved')]);
+    expect(t.bridge.installs).toBe(0);
+    unsaved.report.set(false);
+    await t.svc.offerWhenFree();
+    expect(t.bridge.installs).toBe(1);
+  });
+  it('waits while the image viewer is open', async () => {
+    const t = await start();
+    t.bridge.viewer = true;
+    await t.svc.offerWhenFree();
+    expect(t.messages.asked.length).toBe(0);
+    t.bridge.viewer = false;
+    await t.svc.offerWhenFree();
+    expect(t.messages.asked.length).toBe(1);
+  });
+  it('says to close the image viewer when the application refuses to restart over it', async () => {
+    const t = await start();
+    t.bridge.outcome = 'viewer-open';
+    await t.svc.installNow();
+    expect(t.messages.alerts).toEqual([t9n().t('upd.viewerOpen')]);
+  });
+});
+
+describe('UpdateService loading screen', () => {
+  const downloading: UpdateState = { status: 'downloading', current: '1.1.0', version: '1.2.0', progress: 0.4 };
+
+  it('stays away for a download nobody is waiting for', async () => {
+    const { svc, bridge } = setup();
+    await settle();
+    bridge.listener?.(downloading);
+    expect(svc.banner()).toBeNull();
+  });
+  it('shows the real progress at start-up, until the user chooses to carry on', async () => {
+    const { svc, bridge } = setup();
+    await settle();
+    bridge.listener?.({ ...downloading, onOpen: true });
+    expect(svc.banner()).toEqual({ installing: false, version: '1.2.0', percent: 40 });
+    svc.continueWorking();
+    expect(bridge.postponed).toBe(1);
+  });
+  it('shows a download the user asked for, until they carry on', async () => {
+    const { svc, bridge } = setup();
+    await settle();
+    let finish: (s: UpdateState) => void = () => {};
+    bridge.checkForUpdates = () => new Promise<UpdateState>((r) => { finish = r; });
+    const checking = svc.checkNow();
+    bridge.listener?.(downloading);
+    expect(svc.banner()?.percent).toBe(40);
+    svc.continueWorking();
+    expect(svc.banner()).toBeNull();
+    finish({ status: 'current', current: '1.1.0' });
+    await checking;
+  });
+  it('shows the installation', async () => {
+    const { svc, bridge } = setup();
+    await settle();
+    bridge.listener?.({ status: 'installing', current: '1.1.0', version: '1.2.0' });
+    expect(svc.banner()).toEqual({ installing: true, version: '1.2.0', percent: null });
   });
 });
 

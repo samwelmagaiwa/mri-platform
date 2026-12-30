@@ -12,9 +12,10 @@ const CEILING = 92;
  * coils, a laser line sweeping the bore, signal pulses), with one status line and
  * a percentage.
  *
- * The viewer (OHIF in an iframe) reports no loading progress, so the percentage is
- * an eased estimate that slows down towards {@link CEILING} and jumps to 100 % when
- * `done` turns true. Motion stops for users who ask for reduced motion.
+ * Where the work reports its progress, that is the percentage shown. The viewer
+ * (OHIF in an iframe) reports none, so there it is an eased estimate that slows down
+ * towards {@link CEILING} and jumps to 100 % when `done` turns true. Motion stops for
+ * users who ask for reduced motion.
  */
 @Component({
   selector: 'app-scan-loader',
@@ -28,11 +29,13 @@ export class ScanLoaderComponent implements OnInit {
   readonly message = input('');
   /** True once the work has finished: the percentage completes to 100 %. */
   readonly done = input(false);
+  /** The real progress (0..100) when the caller knows it, else null. */
+  readonly progress = input<number | null>(null);
 
   /** The eased estimate while the work runs. */
   private readonly estimate = signal(0);
-  /** The percentage shown: the estimate, then 100 % once the work is done. */
-  readonly percent = computed(() => (this.done() ? 100 : this.estimate()));
+  /** The percentage shown: the real progress or else the estimate, then 100 % once the work is done. */
+  readonly percent = computed(() => (this.done() ? 100 : this.progress() ?? this.estimate()));
 
   private readonly destroyRef = inject(DestroyRef);
   private started = 0;
