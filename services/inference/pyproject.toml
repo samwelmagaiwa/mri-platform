@@ -15,7 +15,8 @@ dependencies = [
     # CPU-only torch — install with:
     #   pip install torch --extra-index-url https://download.pytorch.org/whl/cpu
     # The Dockerfile handles this explicitly; listing the version bound here.
-    "torch>=2.2.0",
+    # Below 2.16: that release removed torch.jit.interface, which MONAI still uses when it is imported.
+    "torch>=2.2.0,<2.16",
     "numpy>=1.26.0",
     "pydicom>=2.4.0",
     "nibabel>=5.2.0",       # NIfTI support for model I/O

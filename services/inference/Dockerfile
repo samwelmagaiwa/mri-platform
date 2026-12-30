@@ -12,9 +12,10 @@ COPY pyproject.toml .
 # Install CPU-only PyTorch from the official CPU index first so uv does NOT
 # pull the CUDA build (~2.5 GB of nvidia-* wheels + triton).
 # torch+MONAI CPU: ~400 MB total vs ~3+ GB with CUDA.
+# torch is capped as in pyproject.toml: a build without a layer cache must not pick up a release MONAI cannot import.
 RUN uv pip install --system --no-cache-dir \
       --extra-index-url https://download.pytorch.org/whl/cpu \
-      torch torchvision \
+      "torch<2.16" torchvision \
   && uv pip install --system --no-cache-dir .
 
 # ── Stage 2: Runtime ──────────────────────────────────────────────────────────
