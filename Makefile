@@ -1,4 +1,4 @@
-.PHONY: up down logs build test lint migrate backup backup-schedule restore clean
+.PHONY: up down logs build test lint migrate backup backup-schedule restore clean lock-inference
 
 # ── Stack lifecycle ────────────────────────────────────────────────────────────
 up:
@@ -23,6 +23,10 @@ build-api:
 
 build-inference:
 	docker compose build --no-cache inference
+
+# Rebuild the AI service's dependency locks after editing its pyproject.toml (needs uv)
+lock-inference:
+	python services/inference/scripts/lock_dependencies.py
 
 build-web:
 	docker compose build --no-cache web

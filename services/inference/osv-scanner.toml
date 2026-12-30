@@ -1,4 +1,4 @@
-# OSV-Scanner applies this file only to the manifests in this directory (requirements-ci.txt).
+# OSV-Scanner applies this file only to the manifests in this directory (requirements.txt and requirements-ci.txt).
 # Each entry needs a reason and an expiry date, so it is assessed again instead of being forgotten.
 
 [[IgnoredVulns]]
