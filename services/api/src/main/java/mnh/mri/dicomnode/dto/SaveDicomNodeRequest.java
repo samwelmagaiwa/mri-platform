@@ -36,5 +36,7 @@ public record SaveDicomNodeRequest(
     @Schema(description = "Override: may pull studies (C-GET)") Boolean allowGet,
     @Schema(description = "Override: may request Storage Commitment") Boolean allowStorageCommitment,
     @Size(max = 64) @Schema(description = "Where the node is, e.g. MLG (null = keep, blank = clear)") String location,
-    @Schema(description = "Include in retrieve searches by default (null = keep)") Boolean autoSearch
+    @Schema(description = "Include in retrieve searches by default (null = keep)") Boolean autoSearch,
+    @Min(0) @Max(65535)
+    @Schema(description = "Image streaming port, e.g. 1000 on ClearCanvas (null = keep, 0 = use C-MOVE)") Integer streamPort
 ) {}

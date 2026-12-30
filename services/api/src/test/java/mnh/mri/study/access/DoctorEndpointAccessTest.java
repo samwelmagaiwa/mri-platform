@@ -66,7 +66,8 @@ class DoctorEndpointAccessTest {
   private final ReportController reportController = new ReportController(
       reportService, mock(PdfReportService.class), policy, mock(mnh.mri.report.lock.ReportLockService.class));
   private final AnalysisJobController analysisController =
-      new AnalysisJobController(jobService, mock(mnh.mri.aimodel.AiModelService.class), policy);
+      new AnalysisJobController(jobService, mock(mnh.mri.aimodel.AiModelService.class), policy,
+          mock(mnh.mri.dicomnode.RemoteCopyService.class));
   private final CriticalResultController criticalController = new CriticalResultController(criticalService, policy);
   private final AssignmentController assignmentController = new AssignmentController(assignmentService, policy);
 

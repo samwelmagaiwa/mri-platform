@@ -47,14 +47,16 @@ public class DicomNodeService {
   private final StudyRepository studyRepo;
   private final AuditService audit;
   private final StudyIngestionService ingestion;
+  private final StreamRetrievalService streams;
 
   public DicomNodeService(OrthancClient orthanc, DicomNodeMetadataRepository metadataRepo,
-      StudyRepository studyRepo, AuditService audit, StudyIngestionService ingestion) {
+      StudyRepository studyRepo, AuditService audit, StudyIngestionService ingestion, StreamRetrievalService streams) {
     this.orthanc = orthanc;
     this.metadataRepo = metadataRepo;
     this.studyRepo = studyRepo;
     this.audit = audit;
     this.ingestion = ingestion;
+    this.streams = streams;
   }
 
   public List<DicomNodeDto> listAll() {
@@ -125,6 +127,8 @@ public class DicomNodeService {
         ? meta : metadataRepo.findById(previousName).orElse(meta);
     meta.setLocation(req.location() != null ? blankToNull(req.location()) : stored.getLocation());
     meta.setAutoSearch(req.autoSearch() != null ? req.autoSearch() : stored.isAutoSearch());
+    meta.setStreamPort(req.streamPort() == null ? stored.getStreamPort()
+        : req.streamPort() == 0 ? null : req.streamPort());
     meta.setName(req.name());
     meta.setNodeType(req.nodeType());
     meta.setManufacturerLabel(blankToNull(req.manufacturer()));
@@ -140,7 +144,7 @@ public class DicomNodeService {
         req.aet(), req.host(), req.port(), req.nodeType(), perms);
     return new DicomNodeDto(req.name(), req.aet().trim(), req.host().trim(), req.port(),
         blankToNull(req.manufacturer()), req.nodeType().name(), perms,
-        meta.getLocation(), meta.isAutoSearch());
+        meta.getLocation(), meta.isAutoSearch(), meta.getStreamPort());
   }
 
   public void delete(String name, UUID adminId) {
@@ -212,10 +216,19 @@ public class DicomNodeService {
     return out;
   }
 
-  /** Asks the remote node to send a study to us (C-MOVE). The study arrives through normal ingestion. */
+  /**
+   * Brings a study here from a remote node: over its image streaming service when it has one configured, otherwise by
+   * asking it to send the study (C-MOVE). Either way the study arrives through normal ingestion.
+   */
   public RetrieveJobDto retrieve(String name, String studyInstanceUid, UUID userId) {
     requireRemoteNode(name);
     requireUid(studyInstanceUid);
+    StreamRetrievalService.Source source = streams.source(name).orElse(null);
+    if (source != null) {
+      RetrieveJobDto job = streams.start(source, studyInstanceUid, userId);
+      audit.log("DICOM_REMOTE_RETRIEVE", "SUCCESS", userId, "dicom_node", name + ":" + studyInstanceUid, null, null);
+      return job;
+    }
     String jobId;
     try {
       jobId = orthanc.retrieveStudy(name, studyInstanceUid, orthanc.ownAet());
@@ -255,6 +268,10 @@ public class DicomNodeService {
     if (jobId == null || !jobId.matches("[A-Za-z0-9-]{1,64}")) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid job id");
     }
+    if (jobId.startsWith(StreamRetrievalService.JOB_PREFIX)) {
+      return streams.status(jobId)
+          .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Job not found"));
+    }
     Map<String, Object> job;
     try {
       job = orthanc.getJob(jobId);
@@ -264,7 +281,7 @@ public class DicomNodeService {
     int progress = job.get("Progress") instanceof Number n ? n.intValue() : 0;
     String state = str(job.get("State"));
     String error = "Failure".equals(state) ? str(job.get("ErrorDescription")) : null;
-    return new RetrieveJobDto(jobId, state, progress, error);
+    return new RetrieveJobDto(jobId, state, progress, error, false);
   }
 
   // ── Helpers ──────────────────────────────────────────────────────────────
@@ -304,7 +321,8 @@ public class DicomNodeService {
         meta != null ? meta.getNodeType().name() : "UNKNOWN",
         DicomNodePermissions.fromOrthanc(cfg),
         meta != null ? meta.getLocation() : null,
-        meta == null || meta.isAutoSearch());
+        meta == null || meta.isAutoSearch(),
+        meta != null ? meta.getStreamPort() : null);
   }
 
   private static boolean isRemote(DicomNodeType type) {

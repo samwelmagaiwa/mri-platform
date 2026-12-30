@@ -58,7 +58,7 @@ class StudySendControllerTest {
   void sendAnswersWithTheJobOnly() throws Exception {
     when(service.enqueue(studyId, "CLV", me)).thenReturn(job());
 
-    var res = MockMvcBuilders.standaloneSetup(new StudySendController(service)).build()
+    var res = MockMvcBuilders.standaloneSetup(new StudySendController(service, org.mockito.Mockito.mock(mnh.mri.dicomnode.RemoteCopyService.class))).build()
         .perform(post("/api/v1/studies/{id}/send", studyId).param("nodeName", "CLV"))
         .andExpect(status().isAccepted())
         .andReturn().getResponse();
@@ -70,7 +70,7 @@ class StudySendControllerTest {
   void theJobListCarriesTheJobsOnly() throws Exception {
     when(service.listByStudy(studyId)).thenReturn(List.of(job()));
 
-    var res = MockMvcBuilders.standaloneSetup(new StudySendController(service)).build()
+    var res = MockMvcBuilders.standaloneSetup(new StudySendController(service, org.mockito.Mockito.mock(mnh.mri.dicomnode.RemoteCopyService.class))).build()
         .perform(get("/api/v1/studies/{id}/send", studyId))
         .andExpect(status().isOk())
         .andReturn().getResponse();

@@ -254,6 +254,28 @@ public class OrthancClient {
     }
   }
 
+  /** An instance in our PACS, and whether it was there before it was stored again. */
+  public record StoredInstance(String id, boolean alreadyHeld) {}
+
+  /** Stores a DICOM file, read from disk so that a large object is never held in memory. */
+  @SuppressWarnings("unchecked")
+  public StoredInstance storeInstance(java.nio.file.Path file) {
+    HttpHeaders headers = new HttpHeaders();
+    headers.setContentType(org.springframework.http.MediaType.valueOf("application/dicom"));
+    Map<String, Object> answer = heavyRestTemplate.postForObject(orthancBaseUrl + "/instances",
+        new HttpEntity<>(new org.springframework.core.io.FileSystemResource(file), headers), Map.class);
+    if (answer == null || answer.get("ID") == null) {
+      throw new OrthancUploadException("The PACS did not store the image");
+    }
+    return new StoredInstance(answer.get("ID").toString(), "AlreadyStored".equals(answer.get("Status")));
+  }
+
+  /** The tags (keyword to value) of one instance. */
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> instanceTags(String instanceId) {
+    return restTemplate.getForObject(orthancBaseUrl + "/instances/{id}/simplified-tags", Map.class, instanceId);
+  }
+
   /** The instance ID from Orthanc's answer to POST /instances, or null when the answer says it was already stored. */
   static String idOfNewInstance(java.util.Map<?, ?> answer) {
     return "AlreadyStored".equals(answer.get("Status")) ? null : (String) answer.get("ID");
@@ -378,11 +400,16 @@ public class OrthancClient {
    *
    * @throws RestClientException if Orthanc or the remote node fails
    */
-  @SuppressWarnings("unchecked")
   public java.util.List<Map<String, Object>> queryStudies(String modalityName, Map<String, String> query) {
+    return query(modalityName, "Study", query);
+  }
+
+  /** As {@link #queryStudies}, at any level: {@code Study}, {@code Series} or {@code Instance}. */
+  @SuppressWarnings("unchecked")
+  public java.util.List<Map<String, Object>> query(String modalityName, String level, Map<String, String> query) {
     HttpHeaders headers = new HttpHeaders();
     headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
-    Map<String, Object> body = Map.of("Level", "Study", "Query", query);
+    Map<String, Object> body = Map.of("Level", level, "Query", query);
     // A search over weeks of a busy archive can outlast the ordinary response timeout.
     Map<String, Object> created = heavyRestTemplate.postForObject(
         orthancBaseUrl + "/modalities/" + modalityName + "/query", new HttpEntity<>(body, headers), Map.class);

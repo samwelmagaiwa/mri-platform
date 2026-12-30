@@ -110,6 +110,15 @@ const PERMISSION_LABELS: { key: keyof DicomNodePermissions; label: string; hint:
             @if (fieldError('port')) { <mat-error>{{ fieldError('port') }}</mat-error> }
           </mat-form-field>
         </div>
+        @if (retrievable) {
+          <mat-form-field subscriptSizing="dynamic" appearance="outline">
+            <mat-label>Image streaming port (optional)</mat-label>
+            <mat-icon matPrefix>cloud_download</mat-icon>
+            <input matInput formControlName="streamPort" type="number" placeholder="1000" autocomplete="off">
+            <mat-hint>ClearCanvas: 1000. Empty: studies are retrieved with C-MOVE</mat-hint>
+            @if (fieldError('streamPort')) { <mat-error>{{ fieldError('streamPort') }}</mat-error> }
+          </mat-form-field>
+        }
 
         <fieldset class="perms" formGroupName="permissions">
           <legend>What this node may do on our PACS</legend>
@@ -214,12 +223,21 @@ export class AddEditDicomNodeDialogComponent {
     host:         [this.data.node?.host ?? '', [Validators.required, Validators.maxLength(253),
                    Validators.pattern(/^[A-Za-z0-9.:-]+$/)]],
     port:         [this.data.node?.port ?? 104, [Validators.required, Validators.min(1), Validators.max(65535)]],
+    streamPort:   this.fb.control<number | null>(this.data.node?.streamPort ?? null,
+                   [Validators.min(1), Validators.max(65535)]),
     manufacturer: [this.data.node?.manufacturer ?? 'Generic'],
     nodeType:     [this.initialType, Validators.required],
     permissions:  this.fb.nonNullable.group({ ...this.initialPerms }),
   });
 
+  /** Studies can be retrieved from this kind of node, so it may have an image streaming service. */
+  get retrievable(): boolean {
+    const type = this.form.controls.nodeType.value;
+    return type === 'REMOTE_PACS' || type === 'WORKSTATION';
+  }
+
   applyTypeDefaults(): void {
+    if (!this.retrievable) this.form.controls.streamPort.reset(null);
     if (this.permissionsTouched) return;
     this.form.controls.permissions.setValue({ ...TYPE_DEFAULTS[this.form.controls.nodeType.value] });
   }
@@ -248,6 +266,8 @@ export class AddEditDicomNodeDialogComponent {
       manufacturer: v.manufacturer, nodeType: v.nodeType,
       allowStore: p.store, allowWorklist: p.worklist, allowFind: p.find, allowMove: p.move,
       allowGet: p.get, allowStorageCommitment: p.storageCommitment,
+      // 0 clears it; leaving it out would keep what is stored.
+      streamPort: this.retrievable ? Number(v.streamPort ?? 0) : 0,
     };
     const req$ = this.isEdit
       ? this.http.put<DicomNode>(`/api/v1/dicom-nodes/${encodeURIComponent(this.data.node!.name)}`, payload)

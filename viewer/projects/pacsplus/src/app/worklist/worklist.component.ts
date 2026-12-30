@@ -1055,6 +1055,8 @@ export class WorklistComponent implements OnInit {
   /** Why a study did not come, with what the other server needs to be told when that is the likely cause. */
   private async retrieveProblem(server: string, e: unknown): Promise<string> {
     const error = e instanceof RetrieveFailed ? e.message : apiError(e, this.i18n, 'ret.retrieveFail');
+    // Advice about registering us applies only when the other server had to send the study itself.
+    if (e instanceof RetrieveFailed && e.streamed) return this.i18n.t('img.retrieveFail', { server, error });
     let advice = this.i18n.t('img.askAdmin', { server });
     if (this.auth.hasRole('ADMIN')) {
       try {

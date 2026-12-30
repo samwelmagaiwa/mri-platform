@@ -188,4 +188,13 @@ describe('RemoteExams', () => {
     await expectAsync(coming).toBeRejectedWith(jasmine.any(RetrieveFailed));
     expect(service.retrieving().size).toBe(0);
   });
+
+  it('tells a fetch the platform read itself from one the other server had to send', async () => {
+    await searched();
+    const coming = service.retrieve(service.rows()[0]);
+    http.expectOne('/api/v1/dicom-nodes/ARCHIVE/retrieve')
+      .flush({ jobId: 'stream-1', state: 'Failure', progress: 0, error: 'Nothing was kept', streamed: true });
+
+    await expectAsync(coming).toBeRejectedWith(jasmine.objectContaining({ message: 'Nothing was kept', streamed: true }));
+  });
 });

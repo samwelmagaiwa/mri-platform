@@ -20,6 +20,7 @@ import java.util.Optional;
 import java.util.UUID;
 import mnh.mri.audit.AuditService;
 import mnh.mri.dicomnode.dto.RemoteStudyQuery;
+import mnh.mri.dicomnode.dto.RetrieveJobDto;
 import mnh.mri.dicomnode.dto.SaveDicomNodeRequest;
 import mnh.mri.study.entity.Study;
 import mnh.mri.study.entity.StudyPriority;
@@ -43,6 +44,7 @@ class DicomNodeServiceTest {
   private StudyRepository studyRepo;
   private AuditService audit;
   private StudyIngestionService ingestion;
+  private StreamRetrievalService streams;
   private DicomNodeService service;
   private final UUID admin = UUID.randomUUID();
 
@@ -53,13 +55,19 @@ class DicomNodeServiceTest {
     studyRepo = mock(StudyRepository.class);
     audit = mock(AuditService.class);
     ingestion = mock(StudyIngestionService.class);
-    service = new DicomNodeService(orthanc, metaRepo, studyRepo, audit, ingestion);
+    streams = mock(StreamRetrievalService.class);
+    service = new DicomNodeService(orthanc, metaRepo, studyRepo, audit, ingestion, streams);
     when(metaRepo.findById(anyString())).thenReturn(Optional.empty());
   }
 
   private static SaveDicomNodeRequest req(String name, DicomNodeType type, Boolean allowFind) {
     return new SaveDicomNodeRequest(name, "SIEMENS_MR1", "10.0.5.30", 104, "Siemens Vida", type,
-        null, null, allowFind, null, null, null, null, null);
+        null, null, allowFind, null, null, null, null, null, null);
+  }
+
+  private static SaveDicomNodeRequest streaming(String name, Integer streamPort) {
+    return new SaveDicomNodeRequest(name, "SERVERAE", "10.0.5.30", 104, null, DicomNodeType.REMOTE_PACS,
+        null, null, null, null, null, null, null, null, streamPort);
   }
 
   private static DicomNodeMetadata stored(String name, DicomNodeType type, String location, boolean autoSearch) {
@@ -284,5 +292,41 @@ class DicomNodeServiceTest {
     assertThatThrownBy(() -> service.retrieve("PACS", "1.2.3\\*", admin))
         .hasMessageContaining("Invalid StudyInstanceUID");
     verify(orthanc, never()).retrieveStudy(anyString(), anyString(), anyString());
+  }
+
+  @Test
+  void aNodeWithImageStreamingIsReadFromRatherThanAskedToSend() {
+    when(orthanc.getModality("CLV")).thenReturn(Map.of("AET", "SERVERAE", "Host", "10.0.5.30", "Port", 104));
+    when(metaRepo.findById("CLV")).thenReturn(Optional.of(stored("CLV", DicomNodeType.REMOTE_PACS, "MLG", true)));
+    RetrieveJobDto started = new RetrieveJobDto("stream-1", "Pending", 0, null, true);
+    StreamRetrievalService.Source source = new StreamRetrievalService.Source("CLV", "10.0.5.30", 1000, "SERVERAE");
+    when(streams.source("CLV")).thenReturn(Optional.of(source));
+    when(streams.start(source, "1.2.3", admin)).thenReturn(started);
+
+    assertThat(service.retrieve("CLV", "1.2.3", admin)).isEqualTo(started);
+    verify(orthanc, never()).retrieveStudy(anyString(), anyString(), anyString());
+    verify(audit).log("DICOM_REMOTE_RETRIEVE", "SUCCESS", admin, "dicom_node", "CLV:1.2.3", null, null);
+  }
+
+  @Test
+  void streamingJobsAreAnsweredByTheStreamingService() {
+    RetrieveJobDto running = new RetrieveJobDto("stream-1", "Running", 40, null, true);
+    when(streams.status("stream-1")).thenReturn(Optional.of(running));
+    when(streams.status("stream-2")).thenReturn(Optional.empty());
+
+    assertThat(service.jobStatus("stream-1")).isEqualTo(running);
+    assertThatThrownBy(() -> service.jobStatus("stream-2")).hasMessageContaining("Job not found");
+    verify(orthanc, never()).getJob(anyString());
+  }
+
+  @Test
+  void theStreamingPortIsKeptUnlessItIsSetOrCleared() {
+    DicomNodeMetadata clv = stored("CLV", DicomNodeType.REMOTE_PACS, "MLG", true);
+    clv.setStreamPort(1000);
+    when(metaRepo.findById("CLV")).thenReturn(Optional.of(clv));
+
+    assertThat(service.save("CLV", streaming("CLV", null), admin).streamPort()).isEqualTo(1000);
+    assertThat(service.save("CLV", streaming("CLV", 1001), admin).streamPort()).isEqualTo(1001);
+    assertThat(service.save("CLV", streaming("CLV", 0), admin).streamPort()).isNull();
   }
 }

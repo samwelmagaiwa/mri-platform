@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.UUID;
+import mnh.mri.dicomnode.RemoteCopyService;
 import mnh.mri.burn.dto.BurnDtos.BurnJobDto;
 import mnh.mri.burn.dto.BurnDtos.BurnPlanDto;
 import mnh.mri.burn.dto.BurnDtos.StartBurnRequest;
@@ -35,8 +36,11 @@ public class BurnController {
 
   private final BurnJobService service;
 
-  public BurnController(BurnJobService service) {
+  private final RemoteCopyService copies;
+
+  public BurnController(BurnJobService service, RemoteCopyService copies) {
     this.service = service;
+    this.copies = copies;
   }
 
   @Operation(summary = "Check whether a study can be burned",
@@ -51,7 +55,8 @@ public class BurnController {
       @ApiResponse(responseCode = "502", description = "PACS did not answer"),
   })
   @GetMapping("/studies/{studyId}/burn/plan")
-  public BurnPlanDto plan(@PathVariable UUID studyId) {
+  public BurnPlanDto plan(@PathVariable UUID studyId, @AuthenticationPrincipal UUID userId) {
+    copies.ensureStudy(studyId, userId);
     return service.plan(studyId);
   }
 
@@ -75,6 +80,7 @@ public class BurnController {
   @PostMapping("/studies/{studyId}/burn")
   public ResponseEntity<BurnJobDto> start(@PathVariable UUID studyId, @Valid @RequestBody StartBurnRequest req,
       @AuthenticationPrincipal UUID userId, HttpServletRequest http) {
+    copies.ensureStudy(studyId, userId);
     return ResponseEntity.status(HttpStatus.ACCEPTED)
         .body(service.start(studyId, req, userId, ClientInfo.ip(http), ClientInfo.userAgent(http)));
   }

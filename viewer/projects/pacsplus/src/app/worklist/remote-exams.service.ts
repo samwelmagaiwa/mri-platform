@@ -16,7 +16,12 @@ export const SPACING_MS = 400;
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** The other server ran the retrieval and reported that it failed. */
-export class RetrieveFailed extends Error {}
+export class RetrieveFailed extends Error {
+  /** {@code streamed}: the platform read the images from the server, which then needs no record of the platform. */
+  constructor(message: string, readonly streamed = false) {
+    super(message);
+  }
+}
 
 /**
  * The studies the automatically searched DICOM servers hold, for the IMAGES tab, and fetching one of them. The
@@ -123,7 +128,7 @@ export class RemoteExams {
         if (this.destroyed) return null;
         job = await firstValueFrom(this.api.job(job.jobId));
       }
-      if (job.state === 'Failure') throw new RetrieveFailed(job.error ?? '');
+      if (job.state === 'Failure') throw new RetrieveFailed(job.error ?? '', job.streamed);
       const { studyId } = await firstValueFrom(this.api.register(remote.uid));
       this.rows.update((rows) => rows.map((r) => (r.studyInstanceUid === remote.uid ? { ...r, id: studyId, remote: { ...r.remote!, studyId } } : r)));
       return studyId;
