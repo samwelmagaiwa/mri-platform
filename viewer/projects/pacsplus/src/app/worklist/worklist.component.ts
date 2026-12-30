@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, OnInit, computed, inject, signal, viewChild,
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, OnInit, computed, inject, signal, viewChild, effect,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { KeyValuePipe, NgTemplateOutlet } from '@angular/common';
@@ -8,7 +8,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrolling';
 import { Subject, debounceTime, firstValueFrom, interval } from 'rxjs';
-import type { Department, HisWorklistItem, HisWorklistPage, ReportTemplate, StudySummary } from '@mri/core/models/study.model';
+import type { Department, HisWorklistItem, HisWorklistPage, ReportTemplate, StudyDetail, StudySummary } from '@mri/core/models/study.model';
 import type { Report } from '@mri/core/models/report.model';
 import { DepartmentService, ReportTemplateService, StudyService } from '@mri/core/services/study.service';
 import { ReportService } from '@mri/core/services/report.service';
@@ -40,7 +40,7 @@ import { RemotePlan, isAway, mergeRows, planRemote, remoteMatches } from './remo
 import { ageLabel } from '../core/dicom-json';
 import { apiError } from '../core/api-error';
 import { SortSpec, WorklistApi, WorklistQuery } from './worklist-api.service';
-import { DayStretch, dayCount, dayStretches, missingDays, orderQuery } from './order-range';
+import { ORDER_CHUNK_DAYS, ORDER_FIRST_DAYS, DayStretch, dayCount, dayStretches, missingDays, orderQuery } from './order-range';
 import { byPatientName, hasHisReport } from './his-orders';
 import { HisReportDialogComponent, HisReportDialogData } from './his-report-dialog.component';
 import { allPages } from '../core/all-pages';
@@ -54,6 +54,8 @@ import { GRIDS, GridColumns, GridId, GridLayout } from './grid-columns';
 import {
   ExamRow, MODALITIES, REPORT_FILTERS, REPORT_STATE_KEY, SORT_FIELDS, displayDateTime, displayName, displayStudyHeader, reportState,
 } from './exam.model';
+import { UnsavedWork } from '../core/unsaved-work.service';
+import { ScanLoaderComponent } from '@mri/shared/components/scan-loader/scan-loader.component';
 
 type MainTab = 'db' | 'cdr' | 'backup';
 type Source = 'his' | 'local' | 'orders';
@@ -82,6 +84,7 @@ const ROW_HEIGHT = 20;
 /** The viewer opens at most this many exams together. */
 const MAX_OPEN = 4;
 const RECENT_KEY = 'pp.recent';
+const LOADING_TEXT: Record<Source, TranslationKey> = { his: 'wl.loadingImages', local: 'wl.loadingLocal', orders: 'wl.loadingOrders' };
 const HISTORY_KEY = 'pp.filter-history';
 /** The filters that change which days of HIS orders are fetched; every other one only narrows what was fetched. */
 const DATE_FILTERS: ReadonlySet<keyof Filters> = new Set<keyof Filters>(['dateOn', 'fromOn', 'toOn', 'from', 'to']);
@@ -90,7 +93,7 @@ const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSt
 
 @Component({
     selector: 'pp-worklist',
-    imports: [FormsModule, KeyValuePipe, NgTemplateOutlet, ScrollingModule, DragDropModule, IconComponent, SplitterComponent, TitlebarComponent, CdrTabComponent, BackupTabComponent, TPipe],
+    imports: [FormsModule, KeyValuePipe, NgTemplateOutlet, ScrollingModule, DragDropModule, IconComponent, SplitterComponent, TitlebarComponent, CdrTabComponent, BackupTabComponent, ScanLoaderComponent, TPipe],
     changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './worklist.component.html',
     styleUrl: './worklist.component.scss',
@@ -255,6 +258,7 @@ export class WorklistComponent implements OnInit {
   readonly reportText = signal('');
   readonly impression = signal('');
   readonly reportDirty = signal(false);
+  private readonly unsavedWork = inject(UnsavedWork);
   readonly reportBusy = signal(false);
 
   readonly reportMsg = signal('');
@@ -322,6 +326,23 @@ export class WorklistComponent implements OnInit {
   });
 
   readonly listHasRows = computed(() => (this.source() === 'orders' ? this.orders() : this.rows()).length > 0);
+  /** The load that follows sign-in shows the loader at once; later ones only when they take a moment. */
+  readonly firstLoad = signal(true);
+  /** Which tab's exams `localRows` holds. */
+  private rowsOf: Source = 'his';
+  /** The crest loader's text and percentage while the list on screen has nothing to show yet, else null. */
+  readonly listLoader = computed(() => {
+    if (this.listHasRows()) return null;
+    const source = this.source();
+    const search = source === 'his' ? this.remote.searching() : null;
+    if (!this.loading() && !search) return null;
+    const p = this.progress();
+    return {
+      message: !this.loading() && search ? this.i18n.t('img.searching', search) : this.i18n.t(LOADING_TEXT[source]),
+      // The days read so far where that is known; until the first answer the loader estimates.
+      percent: source === 'orders' && p && p.done > 0 ? Math.floor((p.done / p.total) * 100) : null,
+    };
+  });
 
   /** Shown in place of an empty exam or order list. */
   readonly emptyList = computed(() => {
@@ -356,6 +377,9 @@ export class WorklistComponent implements OnInit {
   });
 
   constructor() {
+    // Tell the rest of the application, which must not restart over an unsaved report.
+    effect(() => this.unsavedWork.report.set(this.reportDirty() && this.canEditReport()));
+    this.destroyRef.onDestroy(() => this.unsavedWork.report.set(false));
     this.refilter.pipe(debounceTime(350), takeUntilDestroyed()).subscribe(() => void this.reload());
     this.search$.pipe(debounceTime(0), takeUntilDestroyed()).subscribe(() => void this.reload());
     interval(30_000).pipe(takeUntilDestroyed()).subscribe(() => { if (!this.followDay()) this.silentRefresh(); });
@@ -365,7 +389,7 @@ export class WorklistComponent implements OnInit {
 
     this.destroyRef.onDestroy(() => this.generation++); // ends a long order listing
     this.loadLookups();
-    void this.reload();
+    void this.reload().finally(() => this.firstLoad.set(false));
   }
 
   /** The choices offered by the department filter, templates and phrases. */
@@ -628,7 +652,7 @@ export class WorklistComponent implements OnInit {
       const day = query.kind === 'day' ? query.date ?? isoDay(new Date()) : '';
       const dates = query.kind === 'range' ? { from: query.from, to: query.to } : { from: day, to: day };
       this.asked.update((a) => ({ ...a, dates }));
-      if (query.kind === 'range') return await this.loadOrderRange(gen, dayStretches(query.from, query.to));
+      if (query.kind === 'range') return await this.loadOrderRange(gen, dayStretches(query.from, query.to, ORDER_CHUNK_DAYS, ORDER_FIRST_DAYS));
       const page = await firstValueFrom(this.studies.getHisWorklist(query.date));
       if (gen !== this.generation) return;
       this.fetchedOrders.set(page.content);
@@ -649,6 +673,7 @@ export class WorklistComponent implements OnInit {
   private async loadOrderRange(gen: number, stretches: DayStretch[]): Promise<void> {
     const total = stretches.reduce((n, s) => n + dayCount(s), 0);
     let done = 0;
+    let listed = false;
     const unread: string[] = [];
     for (const [i, stretch] of stretches.entries()) {
       if (total > dayCount(stretches[0])) this.progress.set({ done, total });
@@ -664,12 +689,16 @@ export class WorklistComponent implements OnInit {
       // An older server ignores from/to and answers with today, which must not pass for the range asked for.
       if (!page.failedDays) return this.showNoOrders(this.i18n.t('wl.errRangeUnsupported'));
       // Nothing of a stretch could be read: the HIS is down or has no such days, so asking for older ones is no use.
-      // Orders the server saved earlier are still listed below before the reading stops.
-      if (!page.hisAvailable && !page.content.some((o) => o.saved)) {
-        if (i > 0) return this.stopOrders(stretch.to);
+      // Orders the server saved earlier are still listed below before the reading stops. The first stretch of a long range
+      // is too short to tell (they may all be days to come), so it never ends the reading by itself.
+      const silent = !page.hisAvailable && !page.content.some((o) => o.saved);
+      const probe = silent && i === 0 && stretches.length > 1;
+      if (silent && !probe) {
+        if (listed) return this.stopOrders(stretch.to);
         this.showNoOrders(this.i18n.t('wl.errHis'));
         return;
       }
+      listed ||= !silent;
       if (i === 0) {
         this.fetchedOrders.set(page.content);
         this.localRows.set([]);
@@ -679,7 +708,7 @@ export class WorklistComponent implements OnInit {
       done += dayCount(stretch);
       unread.push(...page.failedDays);
       if (unread.length) this.reportMissing(unread);
-      if (!page.hisAvailable && i < stretches.length - 1) return this.stopOrders(stretches[i + 1].to);
+      if (!page.hisAvailable && !probe && i < stretches.length - 1) return this.stopOrders(stretches[i + 1].to);
     }
     this.progress.set(null);
   }
@@ -708,9 +737,22 @@ export class WorklistComponent implements OnInit {
     this.loading.set(true);
     try {
       const ids = this.recentIds();
+      // An empty list fills as the studies arrive, so one slow answer does not hold back the rest; a list already on
+      // screen is replaced in one go.
+      const filling = !this.localRows().length;
+      const found: (StudyDetail | null)[] = ids.map(() => null);
+      const arrived = () => found.filter((r): r is StudyDetail => r !== null);
       let failure: unknown;
-      const list = (await Promise.all(ids.map((id) => firstValueFrom(this.studies.getStudy(id)).catch((e: unknown) => { failure = e; return null; }))))
-        .filter((s): s is NonNullable<typeof s> => s !== null);
+      await Promise.all(ids.map(async (id, i) => {
+        try {
+          found[i] = await firstValueFrom(this.studies.getStudy(id));
+        } catch (e) {
+          failure = e;
+          return;
+        }
+        if (filling && gen === this.generation) this.localRows.set(arrived().filter((r) => this.matchesLocalFilters(r)));
+      }));
+      const list = arrived();
       if (gen !== this.generation) return;
       const failed = ids.length - list.length;
       if (failed) {
@@ -753,6 +795,12 @@ export class WorklistComponent implements OnInit {
   setSource(s: Source | 'backup'): void {
     if (s === 'backup') { this.tab.set('cdr'); return; }
     this.source.set(s);
+    // IMAGES and LOCAL share the exam rows: one's must not stand under the other's tab while it loads.
+    if (s !== 'orders' && s !== this.rowsOf) {
+      this.rowsOf = s;
+      this.localRows.set([]);
+      this.total.set(0);
+    }
     this.focus(null); // also clears the previous exam's report and patient history, which would otherwise stay on screen
     this.selectedIds.set(new Set());
     void this.reload();
@@ -868,6 +916,8 @@ export class WorklistComponent implements OnInit {
     const f = this.focused();
     if (!f) return;
     const still = this.rows().find((r) => r.id === f.id);
+    // An exam can leave the list by itself (a new day, another reader's change): unsaved text stays with its exam.
+    if (!still && this.reportDirty()) return;
     if (!still) { this.focus(null); this.selectedIds.set(new Set()); return; } // also clears the gone exam's report and history
     this.focused.set(still);
   }
@@ -884,6 +934,14 @@ export class WorklistComponent implements OnInit {
     // Nothing of the previous exam's report may stay under this one, also when this one's cannot be read.
     this.clearReportBox();
     this.loadReport(row);
+  }
+
+  /** Closing the window or quitting with an unsaved report asks first; the desktop shell shows the question. */
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(ev: BeforeUnloadEvent): void {
+    if (!this.reportDirty() || !this.canEditReport()) return;
+    ev.preventDefault();
+    ev.returnValue = false as never;
   }
 
   @HostListener('window:keydown', ['$event'])

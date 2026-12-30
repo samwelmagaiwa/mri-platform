@@ -12,7 +12,7 @@ export type UpdateErrorCode =
   | 'launch'; // the installer could not be started
 
 export interface UpdateState {
-  status: 'disabled' | 'idle' | 'checking' | 'current' | 'downloading' | 'ready' | 'error';
+  status: 'disabled' | 'idle' | 'checking' | 'current' | 'downloading' | 'ready' | 'installing' | 'error';
   /** The version that is running. */
   current: string;
   /** The newer version that is downloading or ready. */
@@ -24,6 +24,11 @@ export interface UpdateState {
   error?: UpdateErrorCode;
   /** True with `current` when the server has no release at all, which is not the same as having the latest one. */
   unpublished?: boolean;
+  /** True while the application, just opened, is waiting for the download so that it can install it. */
+  onOpen?: boolean;
   /** When the last check finished (ms since the epoch). */
   checkedAt?: number;
 }
+
+/** An install is refused while an image viewer window is open: it could hold annotations that are not saved. */
+export type InstallOutcome = 'started' | 'viewer-open';

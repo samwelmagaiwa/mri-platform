@@ -1,7 +1,7 @@
 # Desktop client updates
 
-The MNH PACS desktop client checks the PACS server for a newer version, downloads it in the background and installs it
-when the user agrees (or when the application is closed). This page is for whoever publishes releases.
+The MNH-MLG PACS desktop client checks the PACS server for a newer version, downloads it in the background and installs it
+when the user agrees, or the next time the application is opened. This page is for whoever publishes releases.
 
 ## How it works
 
@@ -12,10 +12,19 @@ when the user agrees (or when the application is closed). This page is for whoev
    (`desktop/src/main/update-key.ts`). Anything unsigned, signed by another key or malformed is refused.
 3. If the signed version is newer than the running one, it downloads `MNH-Mloganzila PACS-Setup-<version>.exe`, counting bytes
    against the signed size and SHA-512. A mismatch deletes the file.
-4. A notice on the worklist and sign-in screens names the new version, with **Update now** once it is downloaded; the
-   status bar offers the same. Either one (or Options > Update Check in the viewer) asks, then closes the application,
-   installs silently and starts the new version. If the user does nothing, the update is installed when the application
-   is closed.
+4. While it downloads, a small notice names the new version; nobody is blocked. Once it is downloaded the worklist (or
+   sign-in screen) asks **Update now** or **Later**, once per version, with Later preselected. The question waits while
+   an image viewer is open, a report is not saved or another dialog is up. The status bar button and Options > Update
+   Check in the viewer ask the same question.
+5. **Update now** shows the loading screen with the hospital crest, closes the application, installs silently and
+   starts the new version.
+6. **Later** carries on. Closing the application installs nothing. At the next start the client asks the server again
+   and installs what it still offers, behind the loading screen (with the real download percentage and **Continue
+   working** if it has to download). Each release is tried this way once: if the install did not take, the application
+   opens as usual and only asks. While the installer replaces the program (some seconds) nothing is on screen.
+
+So a release can be withdrawn (below) from PCs that have downloaded it but not installed it, and a PC that cannot reach
+the server at start-up installs nothing then. This behaviour is in the client from 1.0.11; older ones install at close.
 
 **Nothing is offered until a release is published to that server** (below). Building an installer, or approving a Deploy,
 publishes nothing. With an empty `updates/` folder, a manual check says that no update has been published.

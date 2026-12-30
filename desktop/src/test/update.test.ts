@@ -171,7 +171,7 @@ function setup(server: Server, over: Partial<UpdaterDeps> = {}) {
   const u = new Updater({
     current: '1.1.0', publicKeyPem: PUB, origin: () => 'http://pacs.test', fetcher, stagingDir: () => path.join(dir, 'updates'), enabled: true,
     launch: (file, args) => { launched.push({ file, args }); }, quit: () => { quits++; }, onState: (s) => states.push(s), log: () => undefined,
-    now: () => clock, random: () => 0.5, ...over,
+    now: () => clock, random: () => 0.5, wait: async () => undefined, ...over,
   });
   return { u, dir, fetched, states, launched, quits: () => quits, advance: (ms: number) => { clock += ms; }, staged: () => path.join(dir, 'updates') };
 }
@@ -357,32 +357,61 @@ describe('Updater: untrusted server', () => {
 });
 
 describe('Updater: installing', () => {
+  const launchError = (e: unknown) => e instanceof UpdateError && e.code === 'launch';
+
   it('starts the verified installer silently with a restart, then quits', async () => {
     const t = setup(release('1.2.0'));
     await t.u.check();
-    t.u.install();
+    await t.u.install();
     assert.equal(t.launched.length, 1);
     assert.equal(path.basename(t.launched[0].file), 'MNH-Mloganzila PACS-Setup-1.2.0.exe');
     assert.deepEqual(t.launched[0].args, ['--updated', '/S', '--force-run']);
     assert.equal(t.quits(), 1);
   });
+  it('says it is installing, and waits, before the application closes', async () => {
+    let go = (): void => undefined;
+    const t = setup(release('1.2.0'), { wait: () => new Promise<void>((done) => { go = done; }) });
+    await t.u.check();
+    const running = t.u.install();
+    assert.equal(t.u.snapshot.status, 'installing');
+    assert.equal(t.u.snapshot.version, '1.2.0');
+    assert.equal(t.launched.length, 0);
+    await assert.rejects(t.u.install(), launchError);
+    t.advance(60_000);
+    assert.equal((await t.u.check()).status, 'installing'); // a check must not disturb it
+    go();
+    await running;
+    assert.equal(t.launched.length, 1);
+  });
   it('refuses to install twice', async () => {
     const t = setup(release('1.2.0'));
     await t.u.check();
-    t.u.install();
-    assert.throws(() => t.u.install(), UpdateError);
+    await t.u.install();
+    await assert.rejects(t.u.install(), UpdateError);
     assert.equal(t.launched.length, 1);
   });
-  it('has nothing to install before an update is ready', () => {
+  it('has nothing to install before an update is ready', async () => {
     const t = setup(release('1.2.0'));
-    assert.throws(() => t.u.install(), (e: unknown) => e instanceof UpdateError && e.code === 'launch');
+    await assert.rejects(t.u.install(), launchError);
     assert.equal(t.launched.length, 0);
+  });
+  it('does not close an open image viewer', async () => {
+    let viewer = true;
+    const t = setup(release('1.2.0'), { viewerOpen: () => viewer });
+    await t.u.check();
+    await assert.rejects(t.u.install(), launchError);
+    assert.equal(t.launched.length, 0);
+    assert.equal(t.quits(), 0);
+    assert.equal(t.u.snapshot.status, 'ready');
+    viewer = false;
+    await t.u.install();
+    assert.equal(t.launched.length, 1);
   });
   it('does not run an installer that was replaced after it was verified', async () => {
     const t = setup(release('1.2.0'));
     await t.u.check();
     fs.writeFileSync(path.join(t.staged(), 'MNH-Mloganzila PACS-Setup-1.2.0.exe'), Buffer.from('replaced by something else'));
-    assert.throws(() => t.u.install(), (e: unknown) => e instanceof UpdateError && e.code === 'hash');
+    await assert.rejects(t.u.install(), (e: unknown) => e instanceof UpdateError && e.code === 'hash');
     assert.equal(t.launched.length, 0);
     assert.equal(t.quits(), 0);
     assert.equal(t.u.snapshot.status, 'error');
@@ -391,41 +420,93 @@ describe('Updater: installing', () => {
     const t = setup(release('1.2.0'));
     await t.u.check();
     fs.rmSync(path.join(t.staged(), 'MNH-Mloganzila PACS-Setup-1.2.0.exe'));
-    assert.throws(() => t.u.install(), UpdateError);
+    await assert.rejects(t.u.install(), UpdateError);
     assert.equal(t.launched.length, 0);
   });
   it('reports a failed launch and does not quit', async () => {
     const t = setup(release('1.2.0'), { launch: () => { throw new Error('spawn failed'); } });
     await t.u.check();
-    assert.throws(() => t.u.install(), (e: unknown) => e instanceof UpdateError && e.code === 'launch');
+    await assert.rejects(t.u.install(), launchError);
     assert.equal(t.quits(), 0);
+    assert.equal(t.u.snapshot.status, 'ready');
   });
-  it('installs a ready update on quit, without restarting the application', async () => {
+  it('does not start an installer it cannot record the attempt for', async () => {
     const t = setup(release('1.2.0'));
     await t.u.check();
-    t.u.installOnQuit();
-    assert.equal(t.launched.length, 1);
-    assert.deepEqual(t.launched[0].args, ['--updated', '/S']);
-    assert.equal(t.quits(), 0);
-    t.u.installOnQuit();
-    assert.equal(t.launched.length, 1);
-  });
-  it('installs nothing on quit when no update is ready, or after the user already started it', async () => {
-    const none = setup(release('1.2.0'));
-    none.u.installOnQuit();
-    assert.equal(none.launched.length, 0);
-    const t = setup(release('1.2.0'));
-    await t.u.check();
-    t.u.install();
-    t.u.installOnQuit();
-    assert.equal(t.launched.length, 1);
-  });
-  it('does not start an installer on quit when its file no longer matches', async () => {
-    const t = setup(release('1.2.0'));
-    await t.u.check();
-    fs.appendFileSync(path.join(t.staged(), 'MNH-Mloganzila PACS-Setup-1.2.0.exe'), 'x');
-    t.u.installOnQuit();
+    fs.mkdirSync(path.join(t.staged(), 'install-attempted'));
+    await assert.rejects(t.u.install(), (e: unknown) => e instanceof UpdateError && e.code === 'disk');
     assert.equal(t.launched.length, 0);
+  });
+});
+
+describe('Updater: at start-up', () => {
+  /** The same computer opened again: same staging folder, still the old version. */
+  const reopen = (first: ReturnType<typeof setup>, server: Server, over: Partial<UpdaterDeps> = {}) =>
+    setup(server, { stagingDir: first.staged, ...over });
+
+  it('downloads and installs a newer release, saying so while it does', async () => {
+    const t = setup(release('1.2.0'));
+    await t.u.updateOnOpen();
+    assert.equal(t.launched.length, 1);
+    assert.equal(t.quits(), 1);
+    const downloading = t.states.filter((s) => s.status === 'downloading');
+    assert.ok(downloading.length > 0 && downloading.every((s) => s.onOpen === true));
+    assert.equal(t.states.filter((s) => s.status === 'installing').length, 1);
+  });
+  it('installs what was already downloaded in an earlier run', async () => {
+    const first = setup(release('1.2.0'));
+    await first.u.check();
+    const next = reopen(first, release('1.2.0'));
+    await next.u.updateOnOpen();
+    assert.equal(next.launched.length, 1);
+    assert.equal(next.fetched.filter((u) => u.endsWith('.exe')).length, 0);
+  });
+  it('does not try again by itself when an install did not take, but still offers it', async () => {
+    const first = setup(release('1.2.0'));
+    await first.u.updateOnOpen();
+    const next = reopen(first, release('1.2.0'));
+    await next.u.updateOnOpen();
+    assert.equal(next.launched.length, 0);
+    assert.equal(next.quits(), 0);
+    assert.equal(next.u.snapshot.status, 'ready');
+    assert.equal(next.u.snapshot.onOpen, undefined);
+    await next.u.install();
+    assert.equal(next.launched.length, 1);
+  });
+  it('tries a release published after one that did not take', async () => {
+    const first = setup(release('1.2.0'));
+    await first.u.updateOnOpen();
+    const next = reopen(first, release('1.3.0'));
+    await next.u.updateOnOpen();
+    assert.equal(next.launched.length, 1);
+    assert.equal(path.basename(next.launched[0].file), 'MNH-Mloganzila PACS-Setup-1.3.0.exe');
+  });
+  it('installs nothing that the server no longer offers, or that cannot be checked', async () => {
+    const first = setup(release('1.2.0'));
+    await first.u.check();
+    for (const server of [{ ...release('1.2.0'), manifest: null }, { ...release('1.2.0'), fail: true }]) {
+      const next = reopen(first, server);
+      await next.u.updateOnOpen();
+      assert.equal(next.launched.length, 0);
+      assert.equal(next.quits(), 0);
+      assert.equal(next.u.snapshot.onOpen, undefined);
+    }
+  });
+  it('lets the user carry on: the download goes on and nothing restarts', async () => {
+    const holder: { u?: Updater } = {};
+    const t = setup(release('1.2.0'), { onState: (s) => { if (s.status === 'downloading') holder.u?.postpone(); } });
+    holder.u = t.u;
+    await t.u.updateOnOpen();
+    assert.equal(t.u.snapshot.status, 'ready');
+    assert.equal(t.u.snapshot.onOpen, undefined);
+    assert.equal(t.launched.length, 0);
+  });
+  it('does nothing when updates are off or no server is set', async () => {
+    for (const over of [{ enabled: false }, { origin: () => null }]) {
+      const t = setup(release('1.2.0'), over);
+      await t.u.updateOnOpen();
+      assert.equal(t.fetched.length, 0);
+    }
   });
 });
 

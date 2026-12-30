@@ -1,5 +1,5 @@
 appId: tz.or.mloganzila.pacs
-productName: MNH PACS
+productName: MNH-MLG PACS
 copyright: Muhimbili National Hospital - Mloganzila
 directories:
   output: release
@@ -15,6 +15,8 @@ compression: normal
 extraMetadata:
   main: dist/main/main.js
 win:
+  # The program file and install folder keep their first name, so pinned taskbar icons and firewall rules survive updates.
+  executableName: MNH PACS
   target:
     - target: nsis
       arch: x64
@@ -22,7 +24,7 @@ win:
   # Sign with the hospital's code-signing certificate to avoid the SmartScreen warning
   # (set CSC_LINK / CSC_KEY_PASSWORD in the build environment; never commit them).
 nsis:
-  # The installer file's name (the installed product name, shortcuts and folder stay "MNH PACS").
+  # The installer file's name (the product is shown as "MNH-MLG PACS").
   artifactName: "MNH-Mloganzila PACS Setup ${version}.${ext}"
   oneClick: false
   perMachine: false
@@ -30,7 +32,7 @@ nsis:
   deleteAppDataOnUninstall: false
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: MNH PACS
+  shortcutName: MNH-MLG PACS
 electronFuses:
   runAsNode: false
   enableCookieEncryption: true
