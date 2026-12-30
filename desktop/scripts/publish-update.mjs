@@ -63,4 +63,5 @@ fs.writeFileSync(path.join(out, 'latest.json'), manifest);
 console.log(`Release ${version} prepared in ${out}`);
 console.log(`  ${name}  ${(installer.length / 1048576).toFixed(1)} MB  sha512 ${sha512.slice(0, 16)}…`);
 console.log('  latest.json, latest.json.sig (signature verified)');
+console.log(`  notes users will see: ${notes ?? '(none)'}`);
 console.log('Copy these three files to the server\'s updates folder (see docs/desktop-updates.md).');

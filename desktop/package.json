@@ -15,7 +15,8 @@
     "pack": "npm run build && npm run renderer && electron-builder --dir",
     "dist": "npm run build && npm run renderer && electron-builder --win nsis",
     "e2e": "npm run build && playwright test",
-    "publish-update": "npm run build && node scripts/publish-update.mjs"
+    "prepublish-update": "npm run build",
+    "publish-update": "node scripts/publish-update.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
