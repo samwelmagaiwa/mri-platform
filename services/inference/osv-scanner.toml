@@ -1,7 +1,0 @@
-# OSV-Scanner applies this file only to the manifests in this directory (requirements.txt and requirements-ci.txt).
-# Each entry needs a reason and an expiry date, so it is assessed again instead of being forgotten.
-
-[[IgnoredVulns]]
-id = "GHSA-rr9w-vmjp-9cg9"
-ignoreUntil = 2027-01-31
-reason = "Pillow has no fixed release (the latest, 13.0.0, is affected). The flaw needs an ImageMath divide or modulo, which neither the service nor its imaging libraries use; tests/test_dependency_advisories.py fails if that changes."
