@@ -1,24 +1,34 @@
 package mnh.mri.common;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+/**
+ * One JSON error shape for the whole API. The base class gives Spring MVC's own errors (wrong method, unsupported
+ * media type, unreadable body, unknown path…) their proper status, which the catch-all below would turn into 500.
+ */
 @RestControllerAdvice
-public class GlobalExceptionHandler {
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
   private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+  private static final String INTERNAL_ERROR = "An internal error occurred";
 
   @ExceptionHandler(ResponseStatusException.class)
   public ResponseEntity<Map<String, Object>> handleResponseStatus(ResponseStatusException ex) {
@@ -26,8 +36,9 @@ public class GlobalExceptionHandler {
         .body(errorBody(ex.getStatusCode().value(), ex.getReason()));
   }
 
-  @ExceptionHandler(MethodArgumentNotValidException.class)
-  public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex) {
+  @Override
+  protected ResponseEntity<Object> handleMethodArgumentNotValid(
+      MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
     Map<String, String> fieldErrors =
         ex.getBindingResult().getFieldErrors().stream()
             .collect(Collectors.toMap(FieldError::getField,
@@ -41,9 +52,19 @@ public class GlobalExceptionHandler {
             "timestamp", Instant.now().toString()));
   }
 
-  @ExceptionHandler(NoResourceFoundException.class)
-  public ResponseEntity<Map<String, Object>> handleNotFound(NoResourceFoundException ex) {
-    return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorBody(404, "Not found"));
+  /** Where the base class ends up for every other Spring MVC error. */
+  @Override
+  protected ResponseEntity<Object> handleExceptionInternal(
+      Exception ex, Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+    if (status.is5xxServerError()) {
+      log.error("Request failed", ex);
+    }
+    HttpHeaders responseHeaders = new HttpHeaders();
+    responseHeaders.putAll(headers); // Allow on a 405, Accept on a 415
+    responseHeaders.setContentType(MediaType.APPLICATION_JSON); // even when the client asked for something else
+    // Spring's own body is discarded: it quotes the request and names classes
+    return super.handleExceptionInternal(
+        ex, errorBody(status.value(), messageFor(status)), responseHeaders, status, request);
   }
 
   @ExceptionHandler(AccessDeniedException.class)
@@ -56,7 +77,17 @@ public class GlobalExceptionHandler {
     // Never expose internal details — log them server-side only
     log.error("Unhandled exception", ex);
     return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-        .body(errorBody(500, "An internal error occurred"));
+        .body(errorBody(500, INTERNAL_ERROR));
+  }
+
+  /** "Method not allowed", "Bad request"…: from the status alone, never from the exception. */
+  private static String messageFor(HttpStatusCode status) {
+    HttpStatus known = HttpStatus.resolve(status.value());
+    if (known == null || known == HttpStatus.INTERNAL_SERVER_ERROR) {
+      return INTERNAL_ERROR;
+    }
+    String phrase = known.getReasonPhrase();
+    return phrase.charAt(0) + phrase.substring(1).toLowerCase(Locale.ROOT);
   }
 
   private Map<String, Object> errorBody(int status, String error) {

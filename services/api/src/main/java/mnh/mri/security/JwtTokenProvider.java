@@ -2,7 +2,6 @@ package mnh.mri.security;
 
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
-import io.jsonwebtoken.security.SignatureException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
@@ -94,8 +93,7 @@ public class JwtTokenProvider {
   public Claims tryParse(String token) {
     try {
       return validateAndParseClaims(token);
-    } catch (ExpiredJwtException | UnsupportedJwtException | MalformedJwtException
-        | SignatureException | IllegalArgumentException e) {
+    } catch (JwtException | IllegalArgumentException e) {
       log.debug("JWT validation failed: {}", e.getMessage());
       return null;
     }

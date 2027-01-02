@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import mnh.mri.mwl.dto.CancelWorklistEntryRequest;
 import mnh.mri.mwl.dto.CreateWorklistEntryRequest;
@@ -31,11 +32,12 @@ import org.springframework.web.server.ResponseStatusException;
 public class ScannerWorklistController {
 
   private final WorklistEntryService service;
-  private final WorklistSyncJob syncJob;
-  private final java.util.Optional<OrthancHealthService> healthService;
+  /** Both are absent when {@code mwl.enabled} is false. */
+  private final Optional<WorklistSyncJob> syncJob;
+  private final Optional<OrthancHealthService> healthService;
 
-  public ScannerWorklistController(WorklistEntryService service, WorklistSyncJob syncJob,
-      java.util.Optional<OrthancHealthService> healthService) {
+  public ScannerWorklistController(WorklistEntryService service, Optional<WorklistSyncJob> syncJob,
+      Optional<OrthancHealthService> healthService) {
     this.service = service;
     this.syncJob = syncJob;
     this.healthService = healthService;
@@ -101,13 +103,16 @@ public class ScannerWorklistController {
           + "waiting for the next scheduled run (every 30 seconds).")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "Summary of what changed"),
+    @ApiResponse(responseCode = "409", description = "Worklist sync is turned off (MWL_ENABLED=false)"),
     @ApiResponse(responseCode = "503", description = "Orthanc unreachable"),
   })
   @PostMapping("/sync")
   @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN')")
   public ResponseEntity<WorklistSyncJob.Result> syncNow() {
+    WorklistSyncJob job = syncJob.orElseThrow(
+        () -> new ResponseStatusException(HttpStatus.CONFLICT, "Worklist sync is turned off"));
     try {
-      return ResponseEntity.ok(syncJob.sync());
+      return ResponseEntity.ok(job.sync());
     } catch (RestClientException e) {
       throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "PACS (Orthanc) is not reachable");
     }
