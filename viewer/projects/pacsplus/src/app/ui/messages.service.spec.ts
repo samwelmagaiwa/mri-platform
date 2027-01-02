@@ -14,4 +14,16 @@ describe('MessageService', () => {
     focused.click();
     expect(await answer).toBeFalse();
   });
+
+  it('puts the focus in a prompt\'s text box, with the suggestion selected, so typing and Enter answer it', async () => {
+    const answer = TestBed.inject(MessageService).prompt('Angle', 'Rotate', '15');
+    await settle();
+    const field = document.activeElement as HTMLInputElement;
+    expect(field.tagName).toBe('INPUT');
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 2]);
+    field.value = '30';
+    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(await answer).toBe('30');
+  });
 });

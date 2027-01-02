@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, inject, viewChild } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { Dialog, DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
 import { Injectable } from '@angular/core';
@@ -23,14 +22,14 @@ interface MessageData {
 /** Electron has no native `prompt()`, and a bare `alert()` would not match the client's look. */
 @Component({
     selector: 'pp-message-dialog',
-    imports: [DialogFrameComponent, FormsModule, TPipe],
+    imports: [DialogFrameComponent, TPipe],
     changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <pp-dialog-frame [title]="data.title" (closed)="ref.close(null)">
       <div class="text">{{ data.text }}</div>
       @if (data.kind === 'prompt') {
-        <input class="pp-input wide" [(ngModel)]="value" [placeholder]="data.placeholder ?? ''"
-               (keydown.enter)="ref.close(value)" #field />
+        <input class="pp-input wide" [value]="data.value ?? ''" [placeholder]="data.placeholder ?? ''"
+               (input)="value = field.value" (keydown.enter)="ref.close(value)" #field />
       }
       <ng-container footer>
         @if (data.kind !== 'alert') {
@@ -77,7 +76,9 @@ export class MessageService {
   }
 
   private show(data: MessageData): Promise<unknown> {
-    const autoFocus = data.preferCancel ? '.pp-btn.cancel' : 'first-tabbable';
+    // A prompt is for typing: left to the default, the title bar's close button takes the focus, so what is typed
+    // is lost and Enter closes the dialog.
+    const autoFocus = data.kind === 'prompt' ? '.pp-input' : data.preferCancel ? '.pp-btn.cancel' : 'first-tabbable';
     const ref = this.dialog.open(MessageDialogComponent, { data, hasBackdrop: true, disableClose: false, autoFocus });
     return firstValueFrom(ref.closed);
   }
