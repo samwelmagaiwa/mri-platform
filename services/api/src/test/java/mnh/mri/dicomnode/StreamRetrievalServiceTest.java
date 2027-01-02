@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -22,17 +23,22 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 import mnh.mri.audit.AuditService;
 import mnh.mri.dicomnode.dto.RetrieveJobDto;
 import mnh.mri.webhook.OrthancClient;
@@ -48,9 +54,15 @@ class StreamRetrievalServiceTest {
   private static final String STUDY = "1.2.3";
 
   private final List<String> asked = new CopyOnWriteArrayList<>();
-  /** What the stub sends for an object, by its UID: "status" alone, or "study object". */
-  private final Map<String, String> objects = new HashMap<>();
-  private final List<Path> files = new ArrayList<>();
+  /** What the stub sends for an object, by its UID: "study object", or nothing at all for an error. */
+  private final Map<String, String> objects = new ConcurrentHashMap<>();
+  private final List<Path> files = new CopyOnWriteArrayList<>();
+  /** Requests the stub is answering at this moment, and the most there ever were. */
+  private final AtomicInteger inFlight = new AtomicInteger();
+  private final AtomicInteger mostInFlight = new AtomicInteger();
+  /** What the stub does before answering for an object. */
+  private volatile Serving serving = uid -> { };
+  private final ExecutorService serverThreads = Executors.newCachedThreadPool();
   private final OrthancClient orthanc = mock(OrthancClient.class);
   private final AuditService audit = mock(AuditService.class);
   private final RemoteCopyStore copies = mock(RemoteCopyStore.class);
@@ -60,19 +72,35 @@ class StreamRetrievalServiceTest {
   private StreamRetrievalService.Source source;
   private ImageStreamClient images;
 
+  private interface Serving {
+    void before(String uid) throws Exception;
+  }
+
   @BeforeEach
   void start() throws IOException {
     server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
     server.createContext("/", exchange -> {
       asked.add(exchange.getRequestURI().toString());
-      String uid = exchange.getRequestURI().getQuery().replaceAll(".*objectUID=([0-9.]+).*", "$1");
+      String query = exchange.getRequestURI().getQuery();
+      String uid = query.replaceAll(".*objectUID=([0-9.]+).*", "$1");
+      String study = query.replaceAll(".*studyUID=([0-9.]+).*", "$1");
+      mostInFlight.accumulateAndGet(inFlight.incrementAndGet(), Math::max);
+      try {
+        serving.before(uid);
+      } catch (Exception e) {
+        throw new IOException(e);
+      } finally {
+        inFlight.decrementAndGet();
+      }
       String object = objects.get(uid);
-      byte[] body = object == null ? new byte[0] : object.getBytes(StandardCharsets.UTF_8);
+      byte[] body = object == null
+          ? new byte[0] : object.replace("{study}", study).getBytes(StandardCharsets.UTF_8);
       exchange.sendResponseHeaders(object == null ? 400 : 200, body.length == 0 ? -1 : body.length);
       try (var out = exchange.getResponseBody()) {
         out.write(body);
       }
     });
+    server.setExecutor(serverThreads);
     server.start();
     source = new StreamRetrievalService.Source(
         "CLV", server.getAddress().getHostString(), server.getAddress().getPort(), "SERVERAE");
@@ -88,17 +116,19 @@ class StreamRetrievalServiceTest {
           : List.of(Map.of("SOPInstanceUID", "1.2.3.2.1"));
     });
     for (String uid : List.of("1.2.3.1.1", "1.2.3.1.2", "1.2.3.2.1")) {
-      objects.put(uid, STUDY + " " + uid);
+      objects.put(uid, "{study} " + uid);
     }
 
     // Our PACS files each image under its own UID and reports the tags found in it.
-    Map<String, Map<String, Object>> stored = new HashMap<>();
+    Map<String, Map<String, Object>> stored = new ConcurrentHashMap<>();
     when(orthanc.storeInstance(any(Path.class))).thenAnswer(call -> {
       Path file = call.getArgument(0);
       files.add(file);
       String[] parts = Files.readString(file).split(" ");
-      stored.put("id-" + parts[1], Map.of("StudyInstanceUID", parts[0], "SOPInstanceUID", parts[1]));
-      return new OrthancClient.StoredInstance("id-" + parts[1], false);
+      // The same object UIDs under another study are other instances.
+      String id = STUDY.equals(parts[0]) || "9.9.9".equals(parts[0]) ? "id-" + parts[1] : "id-" + parts[0] + "-" + parts[1];
+      stored.put(id, Map.of("StudyInstanceUID", parts[0], "SOPInstanceUID", parts[1]));
+      return new OrthancClient.StoredInstance(id, false);
     });
     when(orthanc.instanceTags(anyString())).thenAnswer(call -> stored.get(call.<String>getArgument(0)));
   }
@@ -106,11 +136,33 @@ class StreamRetrievalServiceTest {
   @AfterEach
   void stop() throws IOException {
     server.stop(0);
+    serverThreads.shutdownNow();
     images.close();
   }
 
+  /** One read at a time, so that what happens happens in a known order. */
   private StreamRetrievalService service(Executor executor) {
-    return new StreamRetrievalService(orthanc, images, audit, copies, nodes, executor);
+    return service(executor, 1);
+  }
+
+  private StreamRetrievalService service(Executor executor, int readsAtOnce) {
+    return new StreamRetrievalService(orthanc, images, audit, copies, nodes, executor, readsAtOnce);
+  }
+
+  /** One series of {@code count} images, 1.2.3.1.1 onwards. */
+  private void seriesOf(int count) {
+    List<String> uids = IntStream.rangeClosed(1, count).mapToObj(i -> "1.2.3.1." + i).toList();
+    uids.forEach(uid -> objects.put(uid, "{study} " + uid));
+    when(orthanc.query(eq("CLV"), eq("Series"), anyMap()))
+        .thenReturn(List.of(Map.of("SeriesInstanceUID", "1.2.3.1")));
+    when(orthanc.query(eq("CLV"), eq("Instance"), anyMap()))
+        .thenReturn(uids.stream().map(uid -> Map.<String, Object>of("SOPInstanceUID", uid)).toList());
+  }
+
+  private static Thread startThread(Runnable task) {
+    Thread thread = new Thread(task);
+    thread.start();
+    return thread;
   }
 
   private RetrieveJobDto fetched() {
@@ -265,6 +317,70 @@ class StreamRetrievalServiceTest {
     }
 
     assertThat(ran).containsExactly("after");
+  }
+
+  @Test
+  void severalImagesAreReadAtOnce() {
+    seriesOf(9);
+    // Each answer waits for two more requests to arrive: reading one at a time would never get past this.
+    CyclicBarrier threeTogether = new CyclicBarrier(3);
+    serving = uid -> threeTogether.await(5, TimeUnit.SECONDS);
+    StreamRetrievalService service = service(Runnable::run, 3);
+
+    RetrieveJobDto job = service.status(service.start(source, STUDY, user).jobId()).orElseThrow();
+
+    assertThat(job.state()).isEqualTo("Success");
+    assertThat(job.progress()).isEqualTo(100);
+    assertThat(mostInFlight).hasValue(3);
+    assertThat(asked).hasSize(9);
+    assertThat(files).hasSize(9).noneMatch(Files::exists);
+    verify(copies, times(9)).addImage(eq(STUDY), anyString());
+  }
+
+  @Test
+  void theLimitOnReadsHoldsAcrossStudies() {
+    seriesOf(10);
+    serving = uid -> Thread.sleep(30);
+    StreamRetrievalService service = service(StreamRetrievalServiceTest::startThread, 2);
+
+    String first = service.start(source, STUDY, user).jobId();
+    String second = service.start(source, "1.2.4", user).jobId();
+
+    assertThat(service.await(first, Duration.ofSeconds(20)).state()).isEqualTo("Success");
+    assertThat(service.await(second, Duration.ofSeconds(20)).state()).isEqualTo("Success");
+    assertThat(asked).hasSize(20);
+    assertThat(mostInFlight).hasValue(2);
+  }
+
+  @Test
+  void aFailureStopsTheRestAndRemovesWhatReadsStillRunningBrought() {
+    seriesOf(6);
+    objects.remove("1.2.3.1.1");
+    CountDownLatch others = new CountDownLatch(2);
+    serving = uid -> {
+      if (uid.endsWith(".1")) {
+        others.await(5, TimeUnit.SECONDS);
+      } else {
+        others.countDown();
+        Thread.sleep(500); // still being read when the first one fails
+      }
+    };
+    StreamRetrievalService service = service(Runnable::run, 3);
+
+    RetrieveJobDto job = service.status(service.start(source, STUDY, user).jobId()).orElseThrow();
+
+    assertThat(job.state()).isEqualTo("Failure");
+    assertThat(asked).as("nothing more is asked for after the failure").hasSize(3);
+    verify(orthanc).deleteInstance("id-1.2.3.1.2");
+    verify(orthanc).deleteInstance("id-1.2.3.1.3");
+    verify(copies, never()).completed(STUDY);
+  }
+
+  @Test
+  void aLimitBelowOneStillReads() {
+    StreamRetrievalService service = service(Runnable::run, 0);
+
+    assertThat(service.status(service.start(source, STUDY, user).jobId()).orElseThrow().state()).isEqualTo("Success");
   }
 
   @Test

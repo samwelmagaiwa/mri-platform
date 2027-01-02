@@ -132,6 +132,9 @@ orthanc:
 
 # ── Images read from another server (image streaming) ────────────────────────
 dicom:
+  image-stream:
+    # Images read from an image server at the same time, all studies together (1 to 8).
+    parallel: ${DICOM_IMAGE_STREAM_PARALLEL:4}
   remote-copies:
     # They are a temporary copy: removed when the study has not been opened for this long.
     retention: ${DICOM_REMOTE_COPY_RETENTION:PT24H}

@@ -7,21 +7,31 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Stream;
@@ -32,12 +42,13 @@ import mnh.mri.webhook.OrthancClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Brings a study here over a server's image streaming service: its images are listed with C-FIND, read one by one and
+ * Brings a study here over a server's image streaming service: its images are listed with C-FIND, read a few at a time and
  * stored in our PACS as a temporary copy ({@link RemoteCopyService}). A study arrives whole or not at all, so nobody reads
  * one with images missing.
  *
@@ -50,6 +61,10 @@ public class StreamRetrievalService {
   private static final Pattern UID = Pattern.compile("[0-9.]{1,64}");
   private static final Duration KEEP_FINISHED = Duration.ofHours(1);
   static final String JOB_PREFIX = "stream-";
+  private static final int STUDIES_AT_ONCE = 2;
+  /** The most images that can be set to be read at once: the image server is the hospital's archive, in use all day. */
+  static final int MAX_READS_AT_ONCE = 8;
+  private static final String RESTARTING = "The platform is restarting; ask for the study again in a moment";
 
   /** Where to read from: a registered node with image streaming. */
   public record Source(String node, String host, int port, String aet) {}
@@ -74,6 +89,10 @@ public class StreamRetrievalService {
       done.complete(null);
     }
 
+    private synchronized void reached(int percent) {
+      progress = Math.max(progress, percent);
+    }
+
     private RetrieveJobDto dto() {
       return new RetrieveJobDto(id, state, progress, error, true);
     }
@@ -92,6 +111,10 @@ public class StreamRetrievalService {
   private final RemoteCopyStore copies;
   private final DicomNodeMetadataRepository nodes;
   private final Executor executor;
+  private final int readsAtOnce;
+  /** Images being read from image servers, all studies together. Fair, so a small study is not stuck behind a big one. */
+  private final Semaphore reading;
+  private final ExecutorService readers;
   /** A fetch and the removal of the same study never run at once. */
   private final Lock[] locks = Stream.generate(ReentrantLock::new).limit(64).toArray(Lock[]::new);
   private final Map<String, Job> jobs = new ConcurrentHashMap<>();
@@ -99,20 +122,25 @@ public class StreamRetrievalService {
 
   @Autowired
   public StreamRetrievalService(OrthancClient orthanc, ImageStreamClient images, AuditService audit,
-      RemoteCopyStore copies, DicomNodeMetadataRepository nodes) {
+      RemoteCopyStore copies, DicomNodeMetadataRepository nodes,
+      @Value("${dicom.image-stream.parallel:4}") int readsAtOnce) {
     // Two studies at a time and a short queue: enough for a reading room, gentle on the server being read.
-    this(orthanc, images, audit, copies, nodes,
-        new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(20)));
+    this(orthanc, images, audit, copies, nodes, new ThreadPoolExecutor(STUDIES_AT_ONCE, STUDIES_AT_ONCE, 0,
+        TimeUnit.SECONDS, new ArrayBlockingQueue<>(20)), readsAtOnce);
   }
 
   StreamRetrievalService(OrthancClient orthanc, ImageStreamClient images, AuditService audit, RemoteCopyStore copies,
-      DicomNodeMetadataRepository nodes, Executor executor) {
+      DicomNodeMetadataRepository nodes, Executor executor, int readsAtOnce) {
     this.orthanc = orthanc;
     this.images = images;
     this.audit = audit;
     this.copies = copies;
     this.nodes = nodes;
     this.executor = executor;
+    this.readsAtOnce = Math.clamp(readsAtOnce, 1, MAX_READS_AT_ONCE);
+    this.reading = new Semaphore(this.readsAtOnce, true);
+    this.readers = Executors.newFixedThreadPool(STUDIES_AT_ONCE * this.readsAtOnce,
+        Thread.ofPlatform().name("image-stream-", 0).daemon().factory());
   }
 
   /**
@@ -131,6 +159,7 @@ public class StreamRetrievalService {
         Thread.currentThread().interrupt();
       }
     }
+    readers.shutdown();
   }
 
   /** Starts fetching a study, or answers with the job already fetching it. */
@@ -210,26 +239,25 @@ public class StreamRetrievalService {
 
   private void copy(Job job, Source source, String studyUid, UUID userId) {
     job.state = "Running";
-    List<String> added = new ArrayList<>();
+    Instant began = Instant.now();
+    Queue<String> added = new ConcurrentLinkedQueue<>();
     boolean wasComplete = false;
     try {
-      List<ImageStreamClient.ObjectRef> objects = list(source.node(), studyUid);
+      List<ImageStreamClient.ObjectRef> objects = list(source.node(), studyUid).stream().distinct().toList();
       if (objects.isEmpty()) {
         throw new FetchFailed("The image server lists no images for this study");
       }
       wasComplete = copies.find(studyUid).map(RemoteCopyStore.Copy::complete).orElse(false);
       copies.begin(studyUid, source.node());
-      for (int i = 0; i < objects.size(); i++) {
-        if (stopping) {
-          throw new FetchFailed("The platform is restarting; ask for the study again in a moment");
-        }
-        fetch(source, objects.get(i), added);
-        job.progress = 100 * (i + 1) / objects.size();
-      }
+      fetchAll(job, source, objects, added);
       copies.completed(studyUid);
       job.finish("Success", null);
-      log.info("Study fetched from {} by image streaming: {} images", source.node(), objects.size());
-    } catch (IOException | RuntimeException e) {
+      log.info("Study fetched from {} by image streaming: {} images in {} ms, up to {} at a time",
+          source.node(), objects.size(), Duration.between(began, Instant.now()).toMillis(), readsAtOnce);
+    } catch (IOException | ExecutionException | InterruptedException | RuntimeException e) {
+      if (e instanceof InterruptedException) {
+        Thread.currentThread().interrupt();
+      }
       log.warn("Image streaming from {} failed: {}", source.node(), e.getMessage());
       remove(studyUid, added);
       if (wasComplete) {
@@ -259,10 +287,49 @@ public class StreamRetrievalService {
     return objects;
   }
 
-  private void fetch(Source source, ImageStreamClient.ObjectRef ref, List<String> added) throws IOException {
+  /**
+   * Reads every object, several at a time. The first failure stops the rest, and is thrown only once no read is still
+   * running, so that everything this attempt brought is known and can be removed.
+   */
+  private void fetchAll(Job job, Source source, List<ImageStreamClient.ObjectRef> objects, Collection<String> added)
+      throws IOException, InterruptedException, ExecutionException {
+    Queue<ImageStreamClient.ObjectRef> waiting = new ConcurrentLinkedQueue<>(objects);
+    AtomicReference<Exception> failure = new AtomicReference<>();
+    AtomicInteger arrived = new AtomicInteger();
+    Callable<Void> reader = () -> {
+      for (var ref = waiting.poll(); ref != null && failure.get() == null; ref = waiting.poll()) {
+        try {
+          if (stopping) {
+            throw new FetchFailed(RESTARTING);
+          }
+          fetch(source, ref, added);
+          job.reached(100 * arrived.incrementAndGet() / objects.size());
+        } catch (IOException | RuntimeException e) {
+          failure.compareAndSet(null, e);
+        }
+      }
+      return null;
+    };
+    for (Future<Void> done : readers.invokeAll(Collections.nCopies(readsAtOnce, reader))) {
+      done.get(); // anything the reader did not catch fails the study too
+    }
+    if (failure.get() instanceof IOException e) {
+      throw e;
+    }
+    if (failure.get() instanceof RuntimeException e) {
+      throw e;
+    }
+  }
+
+  private void fetch(Source source, ImageStreamClient.ObjectRef ref, Collection<String> added) throws IOException {
     Path file = Files.createTempFile("stream-", ".dcm");
     try {
-      images.fetch(source.host(), source.port(), source.aet(), ref, file);
+      reading.acquireUninterruptibly();
+      try {
+        images.fetch(source.host(), source.port(), source.aet(), ref, file);
+      } finally {
+        reading.release();
+      }
       OrthancClient.StoredInstance stored = orthanc.storeInstance(file);
       if (!stored.alreadyHeld()) {
         // Noted at once: whatever happens next, what we brought can be removed again.
@@ -280,7 +347,7 @@ public class StreamRetrievalService {
     }
   }
 
-  private void remove(String studyUid, List<String> instanceIds) {
+  private void remove(String studyUid, Collection<String> instanceIds) {
     for (String id : instanceIds) {
       try {
         orthanc.deleteInstance(id);

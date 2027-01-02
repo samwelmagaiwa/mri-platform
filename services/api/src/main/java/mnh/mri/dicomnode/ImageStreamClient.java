@@ -48,6 +48,9 @@ public class ImageStreamClient {
     this.http = HttpClients.custom()
         .disableRedirectHandling()
         .setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create()
+            // Room for every read that may be running at once; the default allows only five per server.
+            .setMaxConnPerRoute(StreamRetrievalService.MAX_READS_AT_ONCE)
+            .setMaxConnTotal(4 * StreamRetrievalService.MAX_READS_AT_ONCE)
             .setDefaultConnectionConfig(ConnectionConfig.custom()
                 .setConnectTimeout(Timeout.ofSeconds(5))
                 // Longest silence while reading, so a stalled server cannot hold a fetch for ever.
