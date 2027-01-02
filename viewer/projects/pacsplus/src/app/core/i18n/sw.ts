@@ -962,6 +962,7 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'ret.get': 'Leta',
   'ret.running': 'Inaleta… {pct}%',
   'ret.done': 'Imeletwa',
+  'ret.banner': 'Inaleta kutoka seva ya picha: {count}. Unaweza kuendelea na kazi.',
   'ret.failed': 'Imeshindikana: {error}',
   'ret.retrieveFail': 'Uchunguzi haukuweza kuletwa.',
   'ret.doneHint': 'Uchunguzi ulioletwa huonekana kwenye orodha ya kazi baada ya muda mfupi wa kuchakatwa.',

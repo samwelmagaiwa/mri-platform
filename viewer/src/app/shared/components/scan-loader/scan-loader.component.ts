@@ -31,6 +31,8 @@ export class ScanLoaderComponent implements OnInit {
   readonly done = input(false);
   /** The real progress (0..100) when the caller knows it, else null. */
   readonly progress = input<number | null>(null);
+  /** A small side-by-side version, for work that runs beside what the user is doing. */
+  readonly compact = input(false);
 
   /** The eased estimate while the work runs. */
   private readonly estimate = signal(0);

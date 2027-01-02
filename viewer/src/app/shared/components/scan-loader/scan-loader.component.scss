@@ -12,6 +12,15 @@ $text:      #e6edf8;
   color: $text;
 }
 
+.sl-root.sl-root--compact {
+  flex-direction: row;
+  gap: 12px;
+
+  .sl-gantry { zoom: .3; margin: 0; }
+  .sl-pulse { display: none; }
+  .sl-status { font-size: 12px; strong { font-size: 13px; } }
+}
+
 // ── Gantry ──────────────────────────────────────────────────────────────────
 .sl-gantry {
   position: relative;
