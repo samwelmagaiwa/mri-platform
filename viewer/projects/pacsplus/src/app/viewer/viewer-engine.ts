@@ -712,8 +712,10 @@ export class ViewerEngine {
 
   deleteSelectedAnnotations(): number {
     this.cancelDrawing();
-    const sel = annotation.selection.getAnnotationsSelected();
+    // Cornerstone keeps a removed annotation in its selection: count only those that still exist, then clear it.
+    const sel = annotation.selection.getAnnotationsSelected().filter((uid) => annotation.state.getAnnotation(uid));
     sel.forEach((uid) => annotation.state.removeAnnotation(uid));
+    annotation.selection.deselectAnnotation();
     this.re?.render();
     return sel.length;
   }

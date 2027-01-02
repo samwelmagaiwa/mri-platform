@@ -347,7 +347,8 @@ export class ViewerCommands {
       case 'edit.hide': e.hideCurrentImage(); break;
       case 'edit.undo': e.undoHidden(); break;
       case 'edit.copy': await this.copyImage(); break;
-      case 'edit.delete-annotations': if (!e.deleteSelectedAnnotations()) e.clearAnnotations(); break;
+      // Del: remove the selected measurements, else hide the image as the Edit menu says. Removing all is its own menu item.
+      case 'edit.delete-annotations': if (!e.deleteSelectedAnnotations()) e.hideCurrentImage(); break;
       case 'edit.clear-annotations': e.clearAnnotations(); break;
       case 'edit.select-all': e.selectAllAnnotations(true); break;
       case 'edit.deselect-all': e.selectAllAnnotations(false); break;

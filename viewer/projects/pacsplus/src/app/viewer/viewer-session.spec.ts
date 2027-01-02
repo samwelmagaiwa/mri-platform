@@ -80,7 +80,7 @@ describe('ReadingSession leaving with unsaved work', () => {
 });
 
 /** The commands over stubs that note, in order, what opening and leaving an exam did. */
-function commands(opts: { mayLeave?: boolean; loadFails?: boolean; confirm?: boolean } = {}) {
+function commands(opts: { mayLeave?: boolean; loadFails?: boolean; confirm?: boolean; selected?: number } = {}) {
   const log: string[] = [];
   TestBed.configureTestingModule({
     providers: [
@@ -91,6 +91,8 @@ function commands(opts: { mayLeave?: boolean; loadFails?: boolean; confirm?: boo
         clearAnnotations: () => log.push('clear'),
         setExams: () => log.push('set'),
         record: () => undefined,
+        deleteSelectedAnnotations: () => { log.push('delete-selected'); return opts.selected ?? 0; },
+        hideCurrentImage: () => log.push('hide'),
       } },
       { provide: ReadingSession, useValue: {
         restore: async () => { log.push('restore'); },
@@ -148,6 +150,20 @@ describe('ViewerCommands opening an exam', () => {
   });
 });
 
+describe('ViewerCommands Del key', () => {
+  it('removes the selected measurement and leaves the image in place', async () => {
+    const { cmd, log } = commands({ selected: 1 });
+    await cmd.exec('edit.delete-annotations');
+    expect(log).toEqual(['delete-selected']);
+  });
+
+  it('hides the image, and keeps every measurement, when none is selected', async () => {
+    const { cmd, log } = commands({ selected: 0 });
+    await cmd.exec('edit.delete-annotations');
+    expect(log).toEqual(['delete-selected', 'hide']); // never 'clear'
+  });
+});
+
 describe('leaving the viewer route', () => {
   const leave = (url: string, mayLeave: boolean) => leaveViewerGuard(
     { mayLeave: async () => mayLeave } as unknown as ViewerComponent,
@@ -165,20 +181,40 @@ describe('leaving the viewer route', () => {
   });
 });
 
+function realEngine(): ViewerEngine {
+  TestBed.configureTestingModule({
+    providers: [
+      ViewerEngine,
+      I18N,
+      { provide: PrefsService, useValue: { prefs: () => ({}) } },
+      { provide: PpAuthService, useValue: {} },
+    ],
+  });
+  return TestBed.inject(ViewerEngine);
+}
+
+const draw = (uid: string) => annotation.state.addAnnotation(
+  { annotationUID: uid, metadata: { toolName: 'Length', FrameOfReferenceUID: 'f' }, data: {} } as never, 'f' as never);
+
+describe('ViewerEngine deleting measurements', () => {
+  afterEach(() => { annotation.selection.deselectAnnotation(); annotation.state.removeAllAnnotations(); });
+
+  it('deletes only the selected one, and does not count it as selected afterwards', () => {
+    const engine = realEngine();
+    draw('a'); draw('b');
+    annotation.selection.setAnnotationSelected('a', true);
+    expect(engine.deleteSelectedAnnotations()).toBe(1);
+    expect(annotation.state.getAllAnnotations().map((x) => x.annotationUID)).toEqual(['b']);
+    expect(engine.deleteSelectedAnnotations()).toBe(0); // so the next Del hides the image instead of doing nothing
+  });
+});
+
 describe('ViewerEngine closing', () => {
   it('leaves no annotation behind for the next exam or the next user', () => {
-    TestBed.configureTestingModule({
-      providers: [
-        ViewerEngine,
-        I18N,
-        { provide: PrefsService, useValue: { prefs: () => ({}) } },
-        { provide: PpAuthService, useValue: {} },
-      ],
-    });
-    annotation.state.addAnnotation(
-      { annotationUID: 'left-over', metadata: { toolName: 'Length', FrameOfReferenceUID: 'f' }, data: {} } as never, 'f' as never);
+    const engine = realEngine();
+    draw('left-over');
     expect(annotation.state.getAllAnnotations().length).toBe(1);
-    TestBed.inject(ViewerEngine).destroy();
+    engine.destroy();
     expect(annotation.state.getAllAnnotations().length).toBe(0);
   });
 });
