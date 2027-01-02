@@ -160,7 +160,7 @@ export const routes: Routes = [
         path: 'ai-analytics',
         loadComponent: () =>
           import('./features/ai-analytics/ai-analytics.component').then((m) => m.AiAnalyticsComponent),
-        canActivate: [roleGuard('ADMIN')],
+        canActivate: [roleGuard('ADMIN', 'RADIOLOGY_HOD')],
       },
       {
         path: 'research-exports',
