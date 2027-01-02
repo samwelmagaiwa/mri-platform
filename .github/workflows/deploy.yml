@@ -67,6 +67,29 @@ jobs:
           ORTHANC_WEBHOOK_SECRET: build-placeholder
           GRAFANA_ADMIN_PASSWORD: build-placeholder
 
+      # "-latest" moves with every release and Watchtower deletes the image it replaces, so each release also gets
+      # tags that never move; the server can be put back on them (docs/runbook.md "Rolling back a release").
+      # An existing release tag is kept: re-running a released commit must not change what it points to.
+      - name: Tag the release for rollback
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          for service in web api ohif inference; do
+            image="samwelmagaiwa/mri-platform:${service}"
+            release="${image}-${HEAD_SHA::7}"
+            if found="$(docker buildx imagetools inspect "$release" 2>&1)"; then
+              echo "$release already exists; keeping it."
+            elif grep -qF "$release: not found" <<<"$found"; then
+              docker buildx imagetools create --tag "$release" "${image}-latest"
+            else
+              # Anything else (login, network, pull limit) must not be mistaken for "no such tag".
+              echo "$found" >&2
+              exit 1
+            fi
+          done
+          echo "Release \`${HEAD_SHA::7}\`: web, api, ohif and inference are tagged for rollback." >> "$GITHUB_STEP_SUMMARY"
+
       # The server is not called from here: Watchtower on it checks Docker Hub every 5 minutes and updates itself.
       - name: Deployment summary
         run: |
