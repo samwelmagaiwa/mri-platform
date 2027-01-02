@@ -35,6 +35,7 @@ function setup() {
   let answerRange: (call: number) => HisWorklistPage = () => ({ content: [], hisAvailable: true, failedDays: [] }) as unknown as HisWorklistPage;
 
   const searching = signal<{ done: number; total: number } | null>(null);
+  const retrieving = signal<ReadonlyMap<string, number>>(new Map());
   // Nobody else has the report unless a test says so.
   const lock = {
     holder: signal(''), freed: new Subject<string>(), watch: () => {}, changed: () => {},
@@ -68,7 +69,7 @@ function setup() {
     set: {
       template: '', templateUrl: undefined, styles: [], styleUrl: undefined, imports: [],
       providers: [
-        { provide: RemoteExams, useValue: { rows: signal([]), servers: signal([]), problems: signal([]), retrieving: signal({}), searching, search: async () => {}, patch: () => {} } },
+        { provide: RemoteExams, useValue: { rows: signal([]), servers: signal([]), problems: signal([]), retrieving, searching, search: async () => {}, patch: () => {} } },
         { provide: ReportLockSession, useValue: lock },
       ],
     },
@@ -83,7 +84,7 @@ function setup() {
     q.complete();
     await settle();
   };
-  return { list, t, answer, lock, searching, studies, ranges, answerRange: (f: typeof answerRange) => { answerRange = f; } };
+  return { list, t, answer, lock, searching, retrieving, studies, ranges, answerRange: (f: typeof answerRange) => { answerRange = f; } };
 }
 
 const settle = () => new Promise<void>((r) => setTimeout(r));
@@ -125,6 +126,18 @@ describe('Worklist: while a list is being fetched', () => {
     s.studies.get('slow')!.complete();
     await settle();
     expect(s.list.rows().length).toBe(2);
+  });
+
+  it('marks the row of a study being retrieved and shows one banner for all of them', async () => {
+    const s = setup();
+    await s.answer([{ ...exam('1'), studyInstanceUid: '1.2.3' }, { ...exam('2'), studyInstanceUid: '1.2.4' }]);
+    expect(s.list.fetchBanner()).toBeNull();
+    s.retrieving.set(new Map([['1.2.3', 0]]));
+    expect(s.list.fetching(s.list.rows()[0])).withContext('nothing has arrived yet, but it is on its way').toBe(0);
+    expect(s.list.fetching(s.list.rows()[1])).toBeNull();
+    s.retrieving.set(new Map([['1.2.3', 45], ['9.9.9', 10]]));
+    expect(s.list.fetchBanner()?.percent).toBe(27);
+    expect(s.list.fetchBanner()?.message).toContain('2');
   });
 
   const askForTwoMonths = async (s: ReturnType<typeof setup>) => {

@@ -161,7 +161,6 @@
             <span class="spacer"></span>
             @if (error() && (listHasRows() || error() !== emptyList().text)) { <span class="err" role="alert" [title]="error()">{{ error() }}</span> }
             @if (source() === 'his' && remote.problems().length) { <span class="err" role="alert" [title]="remote.problems().join(' ')">{{ remote.problems().join(' ') }}</span> }
-            @if (source() === 'his') { @for (coming of remote.retrieving() | keyvalue; track coming.key) { <span class="busy" role="status">{{ 'ret.running' | t: { pct: coming.value } }}</span> } }
             @if (source() === 'his' && remote.searching(); as search) { <span class="busy" role="status">{{ 'img.searching' | t: search }}</span> }
             @if (loading()) { <span class="busy" role="status">{{ progress() && source() === 'orders' ? ('wl.loadingDays' | t: progress()!) : ('wl.loading' | t) }}</span> }
             @for (s of sorts(); track $index; let i = $index) {
@@ -187,8 +186,9 @@
               <cdk-virtual-scroll-viewport #viewport class="vp" [itemSize]="rowHeight" minBufferPx="400" maxBufferPx="800" (scrolledIndexChange)="onScrolled()" (scroll)="syncHeader($event, ghead)">
                 <div *cdkVirtualFor="let r of rows(); let i = index; trackBy: trackRow" class="gr gcols" role="row" [class.alt]="i % 2 === 1"
                      [class.sel]="selectedIds().has(r.id)" [class.focus]="focused()?.id === r.id" [class.stat]="r.priority === 'STAT'" [class.urgent]="r.priority === 'URGENT'" [class.away]="away(r)"
+                     [class.fetching]="fetching(r) !== null" [style.--done.%]="fetching(r)" [attr.aria-busy]="fetching(r) !== null ? true : null"
                      (click)="rowClick(r, i, $event)" (dblclick)="rowDoubleClick()" (contextmenu)="rowMenu($event, r, i)">
-                  <span class="ic"><pp-icon [name]="away(r) ? 'import' : 'image'" /></span>
+                  <span class="ic"><pp-icon [name]="fetching(r) !== null ? 'refresh' : away(r) ? 'import' : 'image'" /></span>
                   @for (c of examVisible(); track c.id) {
                     <span [class.t]="!c.center" [class.c]="c.center" [class.key]="c.key" [class.rep]="!!c.state" [attr.data-state]="c.state ? c.state(r) : null">{{ c.text(r) }}</span>
                   }
@@ -226,6 +226,9 @@
               <div class="list-loading" [class.first]="firstLoad()">
                 <div class="fit"><app-scan-loader [message]="l.message" [progress]="l.percent" /></div>
               </div>
+            }
+            @if (fetchBanner(); as b) {
+              <div class="fetch-banner"><app-scan-loader [compact]="true" [message]="b.message" [progress]="b.percent" /></div>
             }
             <ng-template #emptyRows>
               <div class="empty" [class.problem]="emptyList().problem" [attr.role]="emptyList().problem ? 'alert' : 'status'">

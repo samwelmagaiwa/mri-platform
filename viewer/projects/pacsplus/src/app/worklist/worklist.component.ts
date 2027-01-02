@@ -3,7 +3,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { HttpErrorResponse } from '@angular/common/http';
-import { KeyValuePipe, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
@@ -95,7 +95,7 @@ const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSt
 
 @Component({
     selector: 'pp-worklist',
-    imports: [FormsModule, KeyValuePipe, NgTemplateOutlet, ScrollingModule, DragDropModule, IconComponent, SplitterComponent, TitlebarComponent, CdrTabComponent, BackupTabComponent, ScanLoaderComponent, TPipe],
+    imports: [FormsModule, NgTemplateOutlet, ScrollingModule, DragDropModule, IconComponent, SplitterComponent, TitlebarComponent, CdrTabComponent, BackupTabComponent, ScanLoaderComponent, TPipe],
     changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './worklist.component.html',
     styleUrl: './worklist.component.scss',
@@ -347,6 +347,16 @@ export class WorklistComponent implements OnInit {
       message: !this.loading() && search ? this.i18n.t('img.searching', search) : this.i18n.t(LOADING_TEXT[source]),
       // The days read so far where that is known; until the first answer the loader estimates.
       percent: source === 'orders' && p && p.done > 0 ? Math.floor((p.done / p.total) * 100) : null,
+    };
+  });
+
+  /** The banner over the list while studies are being brought from another server; it blocks nothing. */
+  readonly fetchBanner = computed(() => {
+    const running = [...this.remote.retrieving().values()];
+    if (!running.length) return null;
+    return {
+      message: this.i18n.t('ret.banner', { count: running.length }),
+      percent: Math.floor(running.reduce((sum, percent) => sum + percent, 0) / running.length),
     };
   });
 
@@ -1452,10 +1462,15 @@ export class WorklistComponent implements OnInit {
 
   sex(r: ExamRow): string { return r.remote ? r.remote.sex : this.dicomweb.demographicsFor(r.studyInstanceUid)?.sex ?? ''; }
 
+  /** Percent done of this row's retrieval from another server; null when none is running. */
+  fetching(r: ExamRow): number | null {
+    return this.remote.retrieving().get(r.studyInstanceUid ?? '') ?? null;
+  }
+
   /** The server a study is on, or how far its retrieval has got. */
   private whereabouts(r: ExamRow): string {
-    const percent = this.remote.retrieving().get(r.studyInstanceUid ?? '');
-    return percent === undefined ? r.remote!.server : `${r.remote!.server} ${percent}%`;
+    const percent = this.fetching(r);
+    return percent === null ? r.remote!.server : `${r.remote!.server} ${percent}%`;
   }
 
   close(): void {

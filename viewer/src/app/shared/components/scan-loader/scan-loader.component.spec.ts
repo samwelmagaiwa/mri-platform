@@ -16,4 +16,13 @@ describe('ScanLoaderComponent', () => {
     expect(shown()).toBe('100%');
     fixture.destroy();
   });
+
+  it('has a small version for work that runs beside what the user is doing', () => {
+    const fixture = TestBed.createComponent(ScanLoaderComponent);
+    const root = () => { fixture.detectChanges(); return (fixture.nativeElement as HTMLElement).querySelector('.sl-root')!; };
+    expect(root().classList).not.toContain('sl-root--compact');
+    fixture.componentRef.setInput('compact', true);
+    expect(root().classList).toContain('sl-root--compact');
+    fixture.destroy();
+  });
 });

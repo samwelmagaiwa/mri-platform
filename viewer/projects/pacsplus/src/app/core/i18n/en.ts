@@ -966,6 +966,7 @@ export const EN = {
   'ret.get': 'Retrieve',
   'ret.running': 'Retrieving… {pct}%',
   'ret.done': 'Retrieved',
+  'ret.banner': 'Retrieving from the image server: {count}. You can keep working.',
   'ret.failed': 'Failed: {error}',
   'ret.retrieveFail': 'The study could not be retrieved.',
   'ret.doneHint': 'Retrieved studies appear in the worklist after a short processing delay.',
