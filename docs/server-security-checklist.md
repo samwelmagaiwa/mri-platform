@@ -67,6 +67,7 @@ With the production override, add `-f docker-compose.yml -f docker-compose.prod.
   says `Checking all containers`, stop it (`docker stop mri_watchtower`): the server also runs other applications, and
   it would update them too.
 * Sign in as `admin` and as a doctor, and open one study.
+* The audit log shows each user's own address: see the runbook, section 5, "Client addresses".
 * Releases now wait for approval: GitHub, Actions, the "Deploy" run, "Review deployments".
 
 ## Still open
