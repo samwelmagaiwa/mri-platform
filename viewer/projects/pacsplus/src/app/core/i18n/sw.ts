@@ -467,6 +467,7 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'menu.option': 'Chaguzi',
   'hint.notAvailable': 'Haipatikani kwenye toleo hili.',
   'hint.useCdr': 'Tumia kichupo cha “Fungua DICOM CD-R” kwenye orodha ya kazi.',
+  'hint.desktopOnly': 'Inapatikana kwenye programu ya kompyuta.',
 
   'f.openWorklist': 'Fungua orodha ya kazi',
   'f.save': 'Hifadhi',
@@ -689,6 +690,7 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'vc.noKeyShort': 'Uchunguzi huu bado hauna picha muhimu.',
   'vc.needTwo': 'Fungua uchunguzi miwili (tumia Fungua uchunguzi ( Linganisha ) kwenye orodha ya kazi).',
   'vc.copyFail': 'Picha haikuweza kunakiliwa.',
+  'vc.copyNeedsSecure': 'Kivinjari kinaruhusu kunakili kwenye muunganisho uliosimbwa (https) tu. Tumia Faili ▸ Hifadhi, au programu ya kompyuta.',
   'vc.exportOnlyServer': 'Ni uchunguzi wa seva ya PACS pekee unaoweza kuhamishwa kama kumbukumbu.',
   'vc.exportFail': 'Uchunguzi haukuweza kuhamishwa. Huenda huna ruhusa ya kupakua picha.',
   'vc.sendOnlyServer': 'Ni uchunguzi wa seva ya PACS pekee unaoweza kutumwa.',

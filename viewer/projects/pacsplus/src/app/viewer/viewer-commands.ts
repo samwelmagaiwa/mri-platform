@@ -57,6 +57,7 @@ export class ViewerCommands {
   private readonly reading = inject(ReadingSession);
 
   readonly canManageServers = () => this.auth.hasRole('ADMIN');
+  readonly isDesktop = () => this.bridge.isDesktop;
   readonly loading = signal(false);
   readonly error = signal('');
   readonly fullscreen = signal(false);
@@ -448,7 +449,12 @@ export class ViewerCommands {
   private async copyImage(): Promise<void> {
     const c = this.engine.activeCanvas();
     if (!c) return;
-    try { await this.bridge.clipboardWriteImage(c.toDataURL('image/png')); } catch { await this.messages.alert(this.i18n.t('vc.copyFail')); }
+    try {
+      await this.bridge.clipboardWriteImage(c.toDataURL('image/png'));
+    } catch {
+      // A browser only lends its clipboard to an https page, so on a plain http one the reason is known.
+      await this.messages.alert(this.i18n.t(this.bridge.isDesktop || window.isSecureContext ? 'vc.copyFail' : 'vc.copyNeedsSecure'));
+    }
   }
 
   private async saveImage(): Promise<void> {

@@ -81,7 +81,7 @@ describe('ReadingSession leaving with unsaved work', () => {
 });
 
 /** The commands over stubs that note, in order, what opening and leaving an exam did. */
-function commands(opts: { mayLeave?: boolean; loadFails?: boolean; confirm?: boolean; selected?: number; hidden?: boolean } = {}) {
+function commands(opts: { mayLeave?: boolean; loadFails?: boolean; confirm?: boolean; selected?: number; hidden?: boolean; desktop?: boolean } = {}) {
   const log: string[] = [];
   TestBed.configureTestingModule({
     providers: [
@@ -95,6 +95,7 @@ function commands(opts: { mayLeave?: boolean; loadFails?: boolean; confirm?: boo
         deleteSelectedAnnotations: () => { log.push('delete-selected'); return opts.selected ?? 0; },
         hideCurrentImage: () => log.push('hide'),
         selectTool: (id: string) => log.push(`tool ${id}`),
+        activeCanvas: () => ({ toDataURL: () => 'data:image/png;base64,' }),
       } },
       { provide: ReadingSession, useValue: {
         restore: async () => { log.push('restore'); },
@@ -106,12 +107,12 @@ function commands(opts: { mayLeave?: boolean; loadFails?: boolean; confirm?: boo
         return { series: [] };
       } } },
       { provide: PpAuthService, useValue: { hasRole: () => true, logout: () => log.push('logout') } },
-      { provide: MessageService, useValue: { confirm: async () => opts.confirm ?? true } },
+      { provide: MessageService, useValue: { confirm: async () => opts.confirm ?? true, alert: async (key: string) => { log.push(`alert ${key}`); } } },
       { provide: PrefsService, useValue: {
         prefs: () => ({ overlay: { annotations: !opts.hidden } }),
         patch: (p: { overlay: { annotations: boolean } }) => log.push(`annotations ${p.overlay.annotations}`),
       } },
-      { provide: DesktopBridge, useValue: {} },
+      { provide: DesktopBridge, useValue: { isDesktop: !!opts.desktop, clipboardWriteImage: async () => { throw new Error('refused'); } } },
       { provide: UpdateService, useValue: {} },
       { provide: StudyService, useValue: {} },
       { provide: Router, useValue: {} },
@@ -180,6 +181,22 @@ describe('ViewerCommands choosing a tool while measurements are hidden', () => {
     const { cmd, log } = commands({ hidden: true });
     await cmd.exec('tool', 'zoom');
     expect(log).toEqual(['tool zoom']);
+  });
+});
+
+describe('ViewerCommands copying an image that cannot be copied', () => {
+  it('says why on a browser page that is not encrypted, and what to use instead', async () => {
+    spyOnProperty(window, 'isSecureContext').and.returnValue(false);
+    const { cmd, log } = commands();
+    await cmd.exec('edit.copy');
+    expect(log).toEqual(['alert vc.copyNeedsSecure']);
+  });
+
+  it('does not blame the connection in the desktop application', async () => {
+    spyOnProperty(window, 'isSecureContext').and.returnValue(false);
+    const { cmd, log } = commands({ desktop: true });
+    await cmd.exec('edit.copy');
+    expect(log).toEqual(['alert vc.copyFail']);
   });
 });
 

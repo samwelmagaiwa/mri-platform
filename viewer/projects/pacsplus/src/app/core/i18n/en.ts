@@ -467,6 +467,7 @@ export const EN = {
   'menu.option': 'Option',
   'hint.notAvailable': 'Not available in this version.',
   'hint.useCdr': 'Use the “DICOM CD-R Open” tab of the worklist.',
+  'hint.desktopOnly': 'Available in the desktop application.',
 
   'f.openWorklist': 'Open WorkList',
   'f.save': 'Save',
@@ -703,6 +704,7 @@ export const EN = {
   'vc.noKeyShort': 'This exam has no key images yet.',
   'vc.needTwo': 'Open two exams (use Open Exam ( Compare Exams ) in the worklist).',
   'vc.copyFail': 'The image could not be copied.',
+  'vc.copyNeedsSecure': 'The browser only allows copying on an encrypted (https) connection. Use File ▸ Save, or the desktop application.',
   'vc.exportOnlyServer': 'Only exams from the PACS server can be exported as an archive.',
   'vc.exportFail': 'The exam could not be exported. You may not have permission to download images.',
   'vc.sendOnlyServer': 'Only exams from the PACS server can be sent.',
