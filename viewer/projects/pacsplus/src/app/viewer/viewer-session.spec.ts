@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
 import { Dialog } from '@angular/cdk/dialog';
+import { metaData } from '@cornerstonejs/core';
 import { annotation } from '@cornerstonejs/tools';
 import { StudyService } from '@mri/core/services/study.service';
 import { leaveViewerGuard } from '../app.routes';
@@ -241,6 +242,43 @@ describe('ViewerEngine following the ROI / Annotation setting', () => {
     TestBed.tick();
     expect(engine.annotationsVisible()).toBeFalse();
     expect(engine.tool()).toBe('arrow');
+  });
+});
+
+describe('ViewerEngine life size', () => {
+  const planes: Record<string, unknown> = {
+    'calibrated': { pixelSpacing: [0.5, 0.5], rowPixelSpacing: 0.5, columnPixelSpacing: 0.5 },
+    'no-spacing': { pixelSpacing: undefined, rowPixelSpacing: 1, columnPixelSpacing: 1 },
+  };
+  const provider = (type: string, query: unknown) => {
+    const id = String(query);
+    if (type === 'imagePlaneModule') return planes[id];
+    return type === 'calibratedPixelSpacing' && id === 'calibrated' ? { rowPixelSpacing: 1, columnPixelSpacing: 1 } : undefined;
+  };
+  beforeAll(() => metaData.addProvider(provider, 10000));
+  afterAll(() => metaData.removeProvider(provider));
+
+  /** Applies Real Size to a 400 px high viewport showing `imageId`, and returns what the camera was told. */
+  function applyTo(imageId: string): jasmine.Spy {
+    TestBed.configureTestingModule({
+      providers: [ViewerEngine, I18N, { provide: PrefsService, useValue: { prefs: () => ({ realSizePitchMm: 0.25 }) } }, { provide: PpAuthService, useValue: {} }],
+    });
+    const engine = TestBed.inject(ViewerEngine) as unknown as { applyRealSize(vp: unknown): void };
+    const setCamera = jasmine.createSpy('setCamera');
+    engine.applyRealSize({
+      element: { clientHeight: 400 }, getCurrentImageId: () => imageId, canvasToWorld: (p: number[]) => [p[0], p[1], 0],
+      getCamera: () => ({ focalPoint: [0, 0, 0] }), setCamera,
+    });
+    return setCamera;
+  }
+
+  it('allows for a calibration: twice as large in reality means half as much of the file on the same screen', () => {
+    // 400 px x 0.25 mm = 100 mm of glass; at 2 real mm per file mm that holds 50 file mm, so the half height is 25.
+    expect(applyTo('calibrated').calls.mostRecent().args[0].parallelScale).toBeCloseTo(25, 6);
+  });
+
+  it('leaves an image of unknown pixel size as it is', () => {
+    expect(applyTo('no-spacing')).not.toHaveBeenCalled();
   });
 });
 

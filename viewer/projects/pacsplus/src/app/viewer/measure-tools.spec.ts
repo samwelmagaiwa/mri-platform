@@ -1,4 +1,4 @@
-import { cardiothoracicRatio, isPlausibleSpacing, profileAlong, roiStats, solveAxisScales, spacingScale, windowFromRoi } from './measure-tools';
+import { cardiothoracicRatio, isPlausibleSpacing, profileAlong, roiStats, solveAxisScales, spacingScale, windowFromRoi, calibrationAlong } from './measure-tools';
 
 const ramp = { cols: 10, rows: 10, data: Array.from({ length: 100 }, (_, i) => i % 10) }; // value = column
 
@@ -52,5 +52,25 @@ describe('measure tools', () => {
   it('computes the cardiothoracic ratio', () => {
     expect(cardiothoracicRatio(12, 30)).toBeCloseTo(0.4);
     expect(cardiothoracicRatio(0, 30)).toBeNull();
+  });
+});
+
+describe('calibrationAlong', () => {
+  const x = [1, 0, 0] as const;
+  const y = [0, 1, 0] as const;
+
+  it('stretches each image direction by its own calibration', () => {
+    expect(calibrationAlong([100, 0, 0], x, y, 2, 1.5)).toBeCloseTo(2, 6);
+    expect(calibrationAlong([0, -40, 0], x, y, 2, 1.5)).toBeCloseTo(1.5, 6);
+    expect(calibrationAlong([30, 40, 0], x, y, 2, 1.5)).toBeCloseTo(Math.hypot(60, 60) / 50, 6);
+  });
+
+  it('follows the image axes whatever plane it lies in', () => {
+    // Sagittal: image x runs to posterior (+y), image y to the feet (-z).
+    expect(calibrationAlong([0, 0, -10], [0, 1, 0], [0, 0, -1], 2, 3)).toBeCloseTo(3, 6);
+  });
+
+  it('changes nothing for an empty vector', () => {
+    expect(calibrationAlong([0, 0, 0], x, y, 2, 2)).toBe(1);
   });
 });

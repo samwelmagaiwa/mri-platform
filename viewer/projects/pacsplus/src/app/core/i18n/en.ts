@@ -713,6 +713,7 @@ export const EN = {
   'vc.rotatePrompt': 'Rotation angle in degrees (clockwise, -360 to 360):',
   'vc.rotateRange': 'Enter a number between -360 and 360.',
   'vc.realSizeFirst': 'Set up Real Size first: View ▸ Real Size Display Setting…',
+  'vc.realSizeNoSpacing': 'This image does not say how large its pixels are. Calibrate it first: Annotation ▸ Pixel Calibration.',
   'vc.aboutBody': 'MNH-MLG PACS viewer\nVersion {version}\nServer: {server}\n\nNot a substitute for the certified diagnostic workstation configuration of your department.',
   'en.annotationText': 'Annotation text',
   'en.imageFail': 'An image could not be loaded.',
@@ -733,7 +734,7 @@ export const EN = {
   'en.roiNeedsGray': 'ROI image processing needs a grayscale image.',
   'en.profileNeedsGray': 'Profile needs a grayscale image.',
   'en.ctHeartMarked': 'Chest CT ratio: heart width marked. Now draw the thoracic width.',
-  'en.ctResult': 'Heart width: {heart} mm\nThoracic width: {thorax} mm\nCardiothoracic ratio: {ratio} ({percent} %)',
+  'en.ctResult': 'Heart width: {heart} {unit}\nThoracic width: {thorax} {unit}\nCardiothoracic ratio: {ratio} ({percent} %)',
 
   // ── Reading session (annotations and key images) ─────────────────────────
   'rd.noWrite': 'Your account may view exams but not save annotations or key images.',

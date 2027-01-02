@@ -99,6 +99,17 @@ export const MIN_SPACING_MM = 0.005;
 export const MAX_SPACING_MM = 50;
 export const isPlausibleSpacing = (mm: number): boolean => Number.isFinite(mm) && mm >= MIN_SPACING_MM && mm <= MAX_SPACING_MM;
 
+/**
+ * Real length over drawn length of an in-plane vector `d` on a calibrated image. The viewport keeps drawing in the
+ * file's own pixel spacing, so the user's calibration is applied here: per image axis, as the two may differ.
+ */
+export function calibrationAlong(d: Vec3, rowCosines: Vec3, columnCosines: Vec3, xFactor: number, yFactor: number): number {
+  const x = dot(d, rowCosines);
+  const y = dot(d, columnCosines);
+  const drawn = Math.hypot(x, y);
+  return drawn ? Math.hypot(x * xFactor, y * yFactor) / drawn : 1;
+}
+
 /** Scale factor for pixel spacing so a measured length `measured` becomes the real length `real`. */
 export function spacingScale(measured: number, real: number): number | null {
   return measured > 0 && real > 0 && Number.isFinite(real) && Number.isFinite(measured) ? real / measured : null;

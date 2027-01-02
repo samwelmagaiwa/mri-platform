@@ -373,7 +373,8 @@ export class RealSizeDialogComponent {
 // ── Intensity profile ────────────────────────────────────────────────────────
 export interface ProfileData {
   values: number[];
-  lengthMm: number;
+  length: number;
+  unit: 'mm' | 'px';
 }
 
 @Component({
@@ -387,7 +388,7 @@ export interface ProfileData {
         <polyline [attr.points]="points" fill="none" stroke="#7fe3a0" stroke-width="1.2" />
         <text x="6" y="14" fill="#ddd" font-size="11">{{ max }}</text>
         <text x="6" [attr.y]="h - 6" fill="#ddd" font-size="11">{{ min }}</text>
-        <text [attr.x]="w - 6" [attr.y]="h - 6" fill="#ddd" font-size="11" text-anchor="end">{{ data.lengthMm.toFixed(1) }} mm</text>
+        <text [attr.x]="w - 6" [attr.y]="h - 6" fill="#ddd" font-size="11" text-anchor="end">{{ data.length.toFixed(1) }} {{ data.unit }}</text>
       </svg>
       <p class="hint">{{ 'pf.samples' | t: { n: data.values.length, min: min, max: max, mean: mean } }}</p>
       <ng-container footer>

@@ -408,6 +408,7 @@ export class ViewerCommands {
       void this.messages.alert(this.i18n.t('vc.realSizeFirst')).then(() => void this.exec('view.realsize-setup'));
       return;
     }
+    if (!this.engine.realSize() && !this.engine.sizeKnown()) { void this.messages.alert(this.i18n.t('vc.realSizeNoSpacing')); return; }
     this.engine.setRealSize(!this.engine.realSize());
   }
 

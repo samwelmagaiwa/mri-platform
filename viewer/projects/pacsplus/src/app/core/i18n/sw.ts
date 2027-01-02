@@ -699,6 +699,7 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'vc.rotatePrompt': 'Pembe ya kuzungusha kwa digrii (kulia, -360 hadi 360):',
   'vc.rotateRange': 'Weka namba kati ya -360 na 360.',
   'vc.realSizeFirst': 'Weka Real Size kwanza: Tazama ▸ Mpangilio wa Real Size…',
+  'vc.realSizeNoSpacing': 'Picha hii haisemi ukubwa wa pikseli zake. Irekebishe kwanza: Maelezo ▸ Urekebishaji wa pikseli.',
   'vc.aboutBody': 'Kitazamaji cha MNH-MLG PACS\nToleo {version}\nSeva: {server}\n\nSi mbadala wa usanidi uliothibitishwa wa kituo cha uchunguzi wa idara yako.',
   'en.annotationText': 'Maandishi ya maelezo',
   'en.imageFail': 'Picha haikuweza kupakiwa.',
@@ -719,7 +720,7 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'en.roiNeedsGray': 'Uchakataji wa ROI unahitaji picha ya grayscale.',
   'en.profileNeedsGray': 'Profile inahitaji picha ya grayscale.',
   'en.ctHeartMarked': 'Chest CT ratio: upana wa moyo umewekwa alama. Sasa chora upana wa kifua.',
-  'en.ctResult': 'Upana wa moyo: {heart} mm\nUpana wa kifua: {thorax} mm\nCardiothoracic ratio: {ratio} ({percent} %)',
+  'en.ctResult': 'Upana wa moyo: {heart} {unit}\nUpana wa kifua: {thorax} {unit}\nCardiothoracic ratio: {ratio} ({percent} %)',
 
   // ── Reading session (annotations and key images) ─────────────────────────
   'rd.noWrite': 'Akaunti yako inaweza kutazama uchunguzi lakini haiwezi kuhifadhi maelezo wala picha muhimu.',
