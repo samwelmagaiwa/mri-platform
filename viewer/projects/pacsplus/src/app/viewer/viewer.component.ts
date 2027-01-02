@@ -23,7 +23,7 @@ import { layoutLabel } from './layout';
 import { TOOL_BY_ID, ToolDef, toolLabel } from './tools';
 import { I18nService } from '../core/i18n/i18n.service';
 import { TPipe } from '../core/i18n/t.pipe';
-import { ReadingSession, WRITE_ROLES } from './reading-session.service';
+import { ReadingSession } from './reading-session.service';
 import { Tile, TileInfo, ViewerEngine } from './viewer-engine';
 import { ViewerCommands } from './viewer-commands';
 import { AiFindings } from './ai/ai-findings.service';
@@ -135,6 +135,11 @@ export class ViewerComponent implements OnInit, OnDestroy {
     else await this.cmd.openStudies(studies, mode);
   }
 
+  /** Asked by the route guard: in the browser F2, Back and the worklist all leave this component. */
+  mayLeave(): Promise<boolean> {
+    return this.reading.confirmClose();
+  }
+
   ngOnDestroy(): void {
     this.engine.destroy();
   }
@@ -205,7 +210,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
   /** Closing the window (title-bar X, Alt+F4) with unsaved reading data asks first; the desktop shell shows the question. */
   @HostListener('window:beforeunload', ['$event'])
   onBeforeUnload(ev: BeforeUnloadEvent): void {
-    if (!this.reading.dirty() || !this.auth.hasRole(...WRITE_ROLES)) return;
+    if (!this.reading.atRisk()) return;
     ev.preventDefault();
     ev.returnValue = false as never;
   }

@@ -48,6 +48,16 @@ export class ReadingSession {
     return this.storable().some((e) => this.changed(e));
   });
 
+  /** What the user has already agreed to lose, so that the same question is not asked again on the way out. */
+  private accepted = '';
+
+  private revision(): string { return `${this.engine.annotationRevision()}.${this.engine.keyImageVersion()}`; }
+
+  /** Unsaved work that leaving now would throw away without the user having agreed to it. */
+  atRisk(): boolean {
+    return this.dirty() && this.auth.hasRole(...WRITE_ROLES) && this.accepted !== this.revision();
+  }
+
   private storable(): ViewExam[] {
     return this.engine.exams().filter((e) => !e.local && !!e.studyId);
   }
@@ -165,11 +175,13 @@ export class ReadingSession {
     return e instanceof Error ? e.message : this.i18n.t('rd.couldNotRead');
   }
 
-  /** Before the window closes: offers to save pending changes. Returns false when the user cancels the close. */
+  /** Before the exam is closed, reloaded or left: offers to save pending changes. Returns false when the user cancels. */
   async confirmClose(): Promise<boolean> {
-    if (!this.dirty() || !this.auth.hasRole(...WRITE_ROLES)) return true;
+    if (!this.atRisk()) return true;
     const save = await this.messages.confirm(this.i18n.t('rd.confirmSave'), this.i18n.t('rd.unsavedTitle'), this.i18n.t('common.save'));
     if (save) return this.save();
-    return this.messages.confirm(this.i18n.t('rd.closeNoSaveQ'), this.i18n.t('rd.unsavedTitle'), this.i18n.t('rd.closeNoSave'), true);
+    const discard = await this.messages.confirm(this.i18n.t('rd.closeNoSaveQ'), this.i18n.t('rd.unsavedTitle'), this.i18n.t('rd.closeNoSave'), true);
+    if (discard) this.accepted = this.revision();
+    return discard;
   }
 }

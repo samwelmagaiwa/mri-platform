@@ -1,0 +1,184 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
+import { Dialog } from '@angular/cdk/dialog';
+import { annotation } from '@cornerstonejs/tools';
+import { StudyService } from '@mri/core/services/study.service';
+import { leaveViewerGuard } from '../app.routes';
+import { PpAuthService } from '../core/auth/pp-auth.service';
+import { DesktopBridge } from '../core/desktop-bridge.service';
+import { I18nService } from '../core/i18n/i18n.service';
+import { PrefsService } from '../core/prefs.service';
+import { UpdateService } from '../core/update.service';
+import { MessageService } from '../ui/messages.service';
+import { ExamLoader } from './exam-loader.service';
+import { ReadingSession } from './reading-session.service';
+import { ReadingStore } from './reading-store.service';
+import { ViewerCommands } from './viewer-commands';
+import { ViewerComponent } from './viewer.component';
+import { ViewerEngine } from './viewer-engine';
+
+const I18N = { provide: I18nService, useValue: { t: (k: string) => k } };
+
+/** A reading session over one exam, with whatever `drawn` holds on its only image. */
+function session(answers: boolean[]) {
+  const drawn: unknown[] = [];
+  const annotationRevision = signal(0);
+  const asked: string[] = [];
+  const exam = { key: 'e1', local: false, studyId: '1', series: [{ images: [{ imageId: 'i1' }] }] };
+  TestBed.configureTestingModule({
+    providers: [
+      ReadingSession,
+      I18N,
+      { provide: ViewerEngine, useValue: {
+        annotationRevision, keyImageVersion: signal(0), exams: signal([exam]),
+        annotationsOf: () => drawn, keyImageUids: () => [],
+      } },
+      { provide: ReadingStore, useValue: {} },
+      { provide: PpAuthService, useValue: { hasRole: () => true, user: () => ({ username: 'u' }) } },
+      { provide: MessageService, useValue: { confirm: async (text: string) => { asked.push(text); return answers.shift() ?? false; } } },
+    ],
+  });
+  const draw = (x: number) => {
+    drawn.push({ metadata: { toolName: 'Length', referencedImageId: 'i1' }, data: { handles: { points: [[x, 0, 0], [x, 9, 0]] } } });
+    annotationRevision.update((v) => v + 1);
+  };
+  return { reading: TestBed.inject(ReadingSession), asked, draw };
+}
+
+describe('ReadingSession leaving with unsaved work', () => {
+  it('asks nothing when nothing was drawn', async () => {
+    const { reading, asked } = session([]);
+    expect(await reading.confirmClose()).toBeTrue();
+    expect(asked).toEqual([]);
+  });
+
+  it('stays when both saving and discarding are refused, and keeps asking', async () => {
+    const { reading, asked, draw } = session([false, false]);
+    draw(1);
+    expect(await reading.confirmClose()).toBeFalse();
+    expect(reading.atRisk()).toBeTrue();
+    expect(asked).toEqual(['rd.confirmSave', 'rd.closeNoSaveQ']);
+  });
+
+  it('does not ask twice on the way out once the user agreed to discard', async () => {
+    const { reading, asked, draw } = session([false, true]);
+    draw(1);
+    expect(await reading.confirmClose()).toBeTrue();
+    expect(await reading.confirmClose()).toBeTrue();
+    expect(asked.length).toBe(2);
+    expect(reading.atRisk()).toBeFalse();
+  });
+
+  it('asks again about work drawn after that agreement', async () => {
+    const { reading, draw } = session([false, true]);
+    draw(1);
+    await reading.confirmClose();
+    draw(2);
+    expect(reading.atRisk()).toBeTrue();
+  });
+});
+
+/** The commands over stubs that note, in order, what opening and leaving an exam did. */
+function commands(opts: { mayLeave?: boolean; loadFails?: boolean; confirm?: boolean } = {}) {
+  const log: string[] = [];
+  TestBed.configureTestingModule({
+    providers: [
+      ViewerCommands,
+      I18N,
+      { provide: ViewerEngine, useValue: {
+        exams: signal([{ studyId: '1' }]),
+        clearAnnotations: () => log.push('clear'),
+        setExams: () => log.push('set'),
+        record: () => undefined,
+      } },
+      { provide: ReadingSession, useValue: {
+        restore: async () => { log.push('restore'); },
+        confirmClose: async () => { log.push('ask'); return opts.mayLeave ?? true; },
+      } },
+      { provide: ExamLoader, useValue: { loadStudy: async () => {
+        if (opts.loadFails) throw new Error('offline');
+        log.push('load');
+        return { series: [] };
+      } } },
+      { provide: PpAuthService, useValue: { hasRole: () => true, logout: () => log.push('logout') } },
+      { provide: MessageService, useValue: { confirm: async () => opts.confirm ?? true } },
+      { provide: PrefsService, useValue: { prefs: () => ({}) } },
+      { provide: DesktopBridge, useValue: {} },
+      { provide: UpdateService, useValue: {} },
+      { provide: StudyService, useValue: {} },
+      { provide: Router, useValue: {} },
+      { provide: Dialog, useValue: {} },
+    ],
+  });
+  const cmd = TestBed.inject(ViewerCommands);
+  spyOn(cmd as unknown as { arrange(): void }, 'arrange'); // laying out the viewports is not under test
+  return { cmd, log };
+}
+
+describe('ViewerCommands opening an exam', () => {
+  it('empties the annotation store before restoring, so stored annotations are never doubled', async () => {
+    const { cmd, log } = commands();
+    await cmd.openStudies(['1']);
+    expect(log).toEqual(['load', 'clear', 'set', 'restore']);
+  });
+
+  it('keeps what is on screen when the exam cannot be loaded', async () => {
+    const { cmd, log } = commands({ loadFails: true });
+    await cmd.openStudies(['1']);
+    expect(log).toEqual([]);
+  });
+
+  it('offers to save before a refresh, and reloads nothing when the user cancels', async () => {
+    const { cmd, log } = commands({ mayLeave: false });
+    await cmd.exec('refresh');
+    expect(log).toEqual(['ask']);
+  });
+
+  it('offers to save before logging off, and stays signed in when the user cancels', async () => {
+    const { cmd, log } = commands({ mayLeave: false });
+    await cmd.exec('file.logoff');
+    expect(log).toEqual(['ask']);
+  });
+
+  it('logs off once the work is saved or discarded', async () => {
+    const { cmd, log } = commands();
+    await cmd.exec('file.logoff');
+    expect(log).toEqual(['ask', 'logout']);
+  });
+});
+
+describe('leaving the viewer route', () => {
+  const leave = (url: string, mayLeave: boolean) => leaveViewerGuard(
+    { mayLeave: async () => mayLeave } as unknown as ViewerComponent,
+    {} as ActivatedRouteSnapshot, {} as RouterStateSnapshot, { url } as RouterStateSnapshot,
+  );
+
+  it('follows the user\'s answer on the way to the worklist', async () => {
+    expect(await leave('/worklist', false)).toBeFalse();
+    expect(await leave('/worklist', true)).toBeTrue();
+  });
+
+  it('never holds back a forced sign-out behind a question', () => {
+    expect(leave('/login?reason=idle', false)).toBeTrue();
+    expect(leave('/change-password', false)).toBeTrue();
+  });
+});
+
+describe('ViewerEngine closing', () => {
+  it('leaves no annotation behind for the next exam or the next user', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        ViewerEngine,
+        I18N,
+        { provide: PrefsService, useValue: { prefs: () => ({}) } },
+        { provide: PpAuthService, useValue: {} },
+      ],
+    });
+    annotation.state.addAnnotation(
+      { annotationUID: 'left-over', metadata: { toolName: 'Length', FrameOfReferenceUID: 'f' }, data: {} } as never, 'f' as never);
+    expect(annotation.state.getAllAnnotations().length).toBe(1);
+    TestBed.inject(ViewerEngine).destroy();
+    expect(annotation.state.getAllAnnotations().length).toBe(0);
+  });
+});

@@ -90,6 +90,8 @@ export class ViewerCommands {
         if (prior) exams.push(await this.loader.loadStudy(prior));
         else void this.messages.alert(this.i18n.t('vc.noPrior'));
       }
+      // Annotations live in Cornerstone's own store: anything left over would be shown, and later saved, twice.
+      this.engine.clearAnnotations();
       this.engine.setExams(exams, 0);
       await this.reading.restore(exams); // the user's saved annotations and key images (a failure never blocks reading)
       this.arrange(mode);
@@ -145,6 +147,7 @@ export class ViewerCommands {
       const exams: ViewExam[] = [];
       for (const p of patients) for (const s of p.studies) if (studyUids.includes(s.uid)) exams.push(this.loader.loadLocalStudy(handleId, p, s));
       if (!exams.length) throw new I18nError('vc.notOnDisc');
+      this.engine.clearAnnotations();
       this.engine.setExams(exams, 0);
       this.arrange('normal');
     } catch (e) {
@@ -362,7 +365,7 @@ export class ViewerCommands {
       case 'file.close':
       case 'exam.close': if (await this.reading.confirmClose()) await this.bridge.closeWindow(); break;
       case 'exam.worklist': await this.bridge.openWorklist(); break;
-      case 'file.logoff': if (await this.messages.confirm(this.i18n.t('msg.signOutQ'), this.i18n.t('msg.logOff'), this.i18n.t('msg.signOut'))) this.auth.logout(); break;
+      case 'file.logoff': if (await this.messages.confirm(this.i18n.t('msg.signOutQ'), this.i18n.t('msg.logOff'), this.i18n.t('msg.signOut')) && (await this.reading.confirmClose())) this.auth.logout(); break;
       case 'file.exit': if (await this.messages.confirm(this.i18n.t('msg.exitQ'), this.i18n.t('msg.exit'), this.i18n.t('msg.exit'))) await this.bridge.quit(); break;
       // Options & macros
       case 'opt.prefs': this.dialog.open(PreferencesDialogComponent, { hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop' }); break;
@@ -412,7 +415,7 @@ export class ViewerCommands {
 
   private async reloadExams(): Promise<void> {
     const ids = this.engine.exams().map((x) => x.studyId).filter((x): x is string => !!x);
-    if (ids.length) await this.openStudies(ids, 'normal');
+    if (ids.length && (await this.reading.confirmClose())) await this.openStudies(ids, 'normal');
   }
 
   private header(): void {

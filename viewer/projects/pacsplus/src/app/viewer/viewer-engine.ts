@@ -216,6 +216,7 @@ export class ViewerEngine {
     this.stopCine();
     eventTarget.removeEventListener(csTools.Enums.Events.ANNOTATION_COMPLETED, this.onCompleted);
     for (const ev of ANNOTATION_CHANGE_EVENTS) eventTarget.removeEventListener(ev, this.onAnnotationChanged);
+    annotation.state.removeAllAnnotations(); // a global store: it would outlast this window, and the sign-in
     this.resizeObs?.disconnect();
     for (const off of this.listeners.values()) off();
     this.listeners.clear();
