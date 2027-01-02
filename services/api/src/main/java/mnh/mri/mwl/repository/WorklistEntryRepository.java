@@ -25,6 +25,12 @@ public interface WorklistEntryRepository extends JpaRepository<WorklistEntry, UU
 
   boolean existsByAccessionNumber(String accessionNumber);
 
+  java.util.Optional<WorklistEntry> findByStudyInstanceUidAndStatusIn(
+      String studyInstanceUid, Collection<WorklistStatus> statuses);
+
+  java.util.Optional<WorklistEntry> findFirstByAccessionNumberAndStatusIn(
+      String accessionNumber, Collection<WorklistStatus> statuses);
+
   /** Live (open or completed) entries holding this accession — a reinstatement must not clash. */
   boolean existsByAccessionNumberAndStatusNotIn(String accessionNumber, Collection<WorklistStatus> statuses);
 

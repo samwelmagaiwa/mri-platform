@@ -1,6 +1,7 @@
 package mnh.mri.notification;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import mnh.mri.auth.entity.User;
 import mnh.mri.auth.repository.UserRepository;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 public class NotificationService {
 
   private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
+  private static final Set<String> STAT_RECIPIENT_ROLES = Set.of("ADMIN", "RADIOLOGIST", "RADIOLOGY_HOD");
 
   private final JavaMailSender mailSender;
   private final UserRepository userRepo;
@@ -45,11 +47,14 @@ public class NotificationService {
   /** What the signed-report e-mail says; {@code radiologist} is the author's username. */
   public record ReportSignedNotice(UUID studyId, String patientId, String patientName, String radiologist) {}
 
-  /** Notify all RADIOLOGIST and ADMIN users when a STAT study arrives. */
+  /**
+   * Notify radiologists (head of radiology included) and administrators when a STAT study arrives, unless they have
+   * turned the e-mail off. It names the patient, so no other role receives it.
+   */
   @Async
   public void notifyStatArrived(StatStudyNotice study) {
     List<User> recipients = userRepo.findAll().stream()
-        .filter(u -> u.isActive() && hasStatNotification(u.getId()))
+        .filter(u -> u.isActive() && hasAnyRole(u, STAT_RECIPIENT_ROLES) && hasStatNotification(u.getId()))
         .toList();
     for (User u : recipients) {
       if (u.getEmail() == null || u.getEmail().isBlank()) continue;
@@ -79,6 +84,10 @@ public class NotificationService {
       if (u.getEmail() == null || u.getEmail().isBlank()) continue;
       trySend(u.getEmail(), subject, body);
     }
+  }
+
+  private static boolean hasAnyRole(User user, Set<String> roles) {
+    return user.getRoles().stream().anyMatch(r -> roles.contains(r.getName()));
   }
 
   private boolean hasStatNotification(UUID userId) {

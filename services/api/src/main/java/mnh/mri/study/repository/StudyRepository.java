@@ -1,5 +1,6 @@
 package mnh.mri.study.repository;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -10,7 +11,9 @@ import mnh.mri.study.entity.StudyPriority;
 import mnh.mri.study.entity.StudyStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -20,6 +23,14 @@ public interface StudyRepository
   Optional<Study> findByOrthancId(String orthancId);
 
   boolean existsByOrthancId(String orthancId);
+
+  /**
+   * Records that the study's STAT e-mail is being sent. Returns 1 to the first caller and 0 ever after, also between
+   * concurrent transactions: the second update waits for the first one's row lock. A rollback releases the claim.
+   */
+  @Modifying(flushAutomatically = true)
+  @Query("update Study s set s.statNotifiedAt = :at where s.id = :id and s.statNotifiedAt is null")
+  int claimStatNotification(@Param("id") UUID id, @Param("at") Instant at);
 
   Optional<Study> findByAccessionNumber(String accessionNumber);
 
