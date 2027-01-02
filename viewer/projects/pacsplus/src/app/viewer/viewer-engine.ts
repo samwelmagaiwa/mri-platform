@@ -17,6 +17,7 @@ import { OrientationLabels, canPositionSync, edgeLabels, nearestIndex, signedDis
 import {
   PixelFrame, Profile, cardiothoracicRatio, dist3, profileAlong, roiStats, solveAxisScales, spacingScale, windowFromRoi, isPlausibleSpacing, calibrationAlong } from './measure-tools';
 import { isTemporary } from './mpr/mpr-tools';
+import { blankTestFor } from './roi-tools';
 import { ANNOTATION_TOOLS, CS_TOOL_CLASSES, TOOL_BY_ID, VIEW_TOOLS, drawsAnnotation, toolLabel } from './tools';
 import { I18nService } from '../core/i18n/i18n.service';
 import type { TranslationKey } from '../core/i18n/en';
@@ -1044,7 +1045,7 @@ export class ViewerEngine {
         const frame = this.frameOf(imageId);
         drop();
         if (!frame || pts.length < 2) { this.message.set(this.i18n.t('en.roiNeedsGray')); return; }
-        const stats = roiStats(frame, mode === 'roi-wl-rect' ? 'rect' : 'circle', pts.map((p) => this.toPixel(vp, p)));
+        const stats = roiStats(frame, mode === 'roi-wl-rect' ? 'rect' : 'circle', pts.map((p) => this.toPixel(vp, p)), blankTestFor(imageId));
         if (!stats) return;
         const w = windowFromRoi(stats);
         this.setWindow(w.center, w.width, this.wlTargets());

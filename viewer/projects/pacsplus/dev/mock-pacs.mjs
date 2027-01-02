@@ -44,7 +44,7 @@ function hisOrders(params) {
 // ── Synthetic DICOM data ─────────────────────────────────────────────────────
 const uid = (n) => `1.2.826.0.1.3680043.8.498.${n}`;
 
-function makeSeries({ studyUid, seriesNo, desc, modality, rows, cols, count, plane, sliceThickness, spacing, wc, ww, slope, intercept, pr, kind, base, syntax = TS.explicit, bits = 16, forTag = 9 }) {
+function makeSeries({ studyUid, seriesNo, desc, modality, rows, cols, count, plane, sliceThickness, spacing, wc, ww, slope, intercept, pr, kind, base, syntax = TS.explicit, bits = 16, forTag = 9, padding }) {
   const seriesUid = uid(`${base}.${seriesNo}`);
   const forUid = uid(`${base}.${forTag}`);
   const orient = plane === 'AX' ? [1, 0, 0, 0, 1, 0] : plane === 'SAG' ? [0, 1, 0, 0, 0, -1] : [1, 0, 0, 0, 0, -1];
@@ -62,7 +62,7 @@ function makeSeries({ studyUid, seriesNo, desc, modality, rows, cols, count, pla
       pixels: null,
     });
   }
-  return { studyUid, seriesUid, forUid, seriesNo, desc, modality, rows, cols, plane, sliceThickness, spacing, wc, ww, slope, intercept, pr, kind, orient, instances, syntax, bits };
+  return { studyUid, seriesUid, forUid, seriesNo, desc, modality, rows, cols, plane, sliceThickness, spacing, wc, ww, slope, intercept, pr, kind, orient, instances, syntax, bits, padding };
 }
 
 function phantomPixels(series, idx) {
@@ -113,6 +113,8 @@ function phantomPixels(series, idx) {
         if (Math.abs(nx) < 0.07 && Math.abs(ny) < 0.9) a = 1700; // spine
         v = a + ((x * 11 + y * 7) % 31) - 15;
       }
+      // A CT field is a circle: what lies outside was not scanned and holds the padding value, as on a real scanner.
+      if (series.padding !== undefined && Math.hypot(x - cols / 2, y - rows / 2) > Math.min(rows, cols) / 2) v = series.padding;
       px[y * cols + x] = series.pr ? v : Math.max(0, v); // unsigned data must not wrap
     }
   }
@@ -152,7 +154,7 @@ function buildStudies() {
   const patientA = { id: 'G01-03-09', name: 'DOE^JANE^A', sex: 'F', birth: '19560101' };
   mk(1, patientA, dayAgo(0), 'BRAIN', 'MR', brainSeries);
   mk(2, { id: 'M66-33-35', name: 'ROE^RICHARD', sex: 'M', birth: '19800612' }, dayAgo(0), 'CHEST', 'CT',
-    [{ desc: 'Chest 1.25mm Lung', plane: 'AX', rows: 512, cols: 512, count: 40, sliceThickness: 1.25, spacing: 0.7, wc: -600, ww: 1500, slope: 1, intercept: -1024, pr: 0, kind: 'ct' }]);
+    [{ desc: 'Chest 1.25mm Lung', plane: 'AX', rows: 512, cols: 512, count: 40, sliceThickness: 1.25, spacing: 0.7, wc: -600, ww: 1500, slope: 1, intercept: -1024, pr: 1, padding: -2000, kind: 'ct' }]);
   mk(3, { id: 'G01-09-35', name: 'POE^PAT', sex: 'M', birth: '19940210' }, dayAgo(1), 'CHEST', 'DX',
     [{ desc: 'CHEST PA', plane: 'AX', rows: 768, cols: 768, count: 1, sliceThickness: 1, spacing: 0.3, wc: 1000, ww: 1600, slope: 1, intercept: 0, pr: 0, kind: 'dx' }]);
   mk(4, patientA, dayAgo(400), 'BRAIN (prior)', 'MR', brainSeries.slice(0, 2));
@@ -226,6 +228,7 @@ const instanceJson = (st, se, inst) => ({
   '00281051': T('DS', se.ww),
   '00281052': T('DS', se.intercept),
   '00281053': T('DS', se.slope),
+  ...(se.padding !== undefined ? { '00280120': T(se.pr ? 'SS' : 'US', se.padding) } : {}),
   ...(se.modality === 'PT' ? { '00541001': T('CS', 'BQML') } : {}),
 });
 const ymdOf = (d) => d.toISOString().slice(0, 10).replace(/-/g, '');

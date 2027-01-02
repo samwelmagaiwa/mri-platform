@@ -1,4 +1,5 @@
 import * as csTools from '@cornerstonejs/tools';
+import { CircleRoiTool, EllipticalRoiTool, FreehandRoiTool, RectangleRoiTool } from './roi-tools';
 import type { TranslationKey } from '../core/i18n/en';
 import type { Translate } from '../core/i18n/translate';
 
@@ -79,8 +80,8 @@ export function toolLabel(t: Translate, id: string): string {
 /** Cornerstone classes registered once per window. */
 export const CS_TOOL_CLASSES = [
   csTools.ZoomTool, csTools.MagnifyTool, csTools.PanTool, csTools.WindowLevelTool, csTools.LengthTool, csTools.AngleTool,
-  csTools.CobbAngleTool, csTools.BidirectionalTool, csTools.RectangleROITool, csTools.EllipticalROITool, csTools.CircleROITool,
-  csTools.PlanarFreehandROITool, csTools.ProbeTool, csTools.ArrowAnnotateTool, csTools.ReferenceLinesTool,
+  csTools.CobbAngleTool, csTools.BidirectionalTool, RectangleRoiTool, EllipticalRoiTool, CircleRoiTool,
+  FreehandRoiTool, csTools.ProbeTool, csTools.ArrowAnnotateTool, csTools.ReferenceLinesTool,
 ] as const;
 
 /** Tools that draw annotations: they stay passive (editable) while another tool is active. */

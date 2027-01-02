@@ -5,6 +5,7 @@ import * as csTools from '@cornerstonejs/tools';
 import { ToolGroupManager } from '@cornerstonejs/tools';
 import { I18nError } from '../../core/i18n/i18n.service';
 import { ViewSeries } from '../exam.model';
+import { EllipticalRoiTool, RectangleRoiTool } from '../roi-tools';
 import { destroyRenderingEngine, volumesLostGraphics } from '../graphics';
 import { VoxelGrid, clampIntoGrid } from './volume-bounds';
 import { DEFAULT_VR_QUALITY, VrQuality, sampleMultiplier } from './vr-quality';
@@ -43,8 +44,8 @@ const VOLUME_VIEWPORT_ID = 'mpr-3d';
 const MEASURE_TOOLS: Record<Exclude<MprTool, 'crosshairs'>, { toolName: string }> = {
   length: csTools.LengthTool,
   angle: csTools.AngleTool,
-  rectangle: csTools.RectangleROITool,
-  ellipse: csTools.EllipticalROITool,
+  rectangle: RectangleRoiTool,
+  ellipse: EllipticalRoiTool,
   probe: csTools.ProbeTool,
 };
 
