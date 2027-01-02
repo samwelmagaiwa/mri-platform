@@ -78,13 +78,14 @@ public class OrthancClient {
 
     // ── Separate client for uploads / DICOM bulk transfers (90 s) ────────
     PoolingHttpClientConnectionManager heavyCm = PoolingHttpClientConnectionManagerBuilder.create()
-        .setMaxConnTotal(10)
+        .setMaxConnTotal(24)
         .setDefaultConnectionConfig(ConnectionConfig.custom()
             .setConnectTimeout(Timeout.ofSeconds(5))
             .setSocketTimeout(Timeout.ofSeconds(90))
             .build())
         .build();
-    heavyCm.setDefaultMaxPerRoute(5);
+    // A study fetched by image streaming stores several images at once (at most 16), and searches share this pool.
+    heavyCm.setDefaultMaxPerRoute(24);
 
     this.heavyHttpClient = HttpClients.custom()
         .setConnectionManager(heavyCm)
