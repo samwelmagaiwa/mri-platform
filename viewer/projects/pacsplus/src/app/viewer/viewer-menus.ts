@@ -95,7 +95,7 @@ export function buildMenus(c: ViewerCommands, e: ViewerEngine, prefsSvc: PrefsSe
     item('v.statusBar', 'view.status', undefined, { checked: o().statusBar }),
     SEP,
     item('v.fullScreen', 'view.fullscreen', undefined, { shortcut: 'Ctrl+F', checked: c.fullscreen() }),
-    item('v.nextMonitor', 'view.nextdisplay'),
+    c.isDesktop() ? item('v.nextMonitor', 'view.nextdisplay') : off('v.nextMonitor', 'hint.desktopOnly'),
     item('v.resetWindow', 'view.resetwindow'),
     item('v.popupKey', 'view.popup-key'),
   ];
@@ -258,7 +258,7 @@ export function buildMenus(c: ViewerCommands, e: ViewerEngine, prefsSvc: PrefsSe
   const optionMenu = (): MenuItem[] => [
     item('m.prefs', 'opt.prefs'),
     ...(c.canManageServers() ? [item('m.servers', 'opt.servers')] : []),
-    item('m.conference', 'opt.conference'),
+    c.isDesktop() ? item('m.conference', 'opt.conference') : off('m.conference', 'hint.desktopOnly'),
     item('m.toolbarCfg', 'opt.toolbar'),
     SEP,
     c.updates.enabled() ? item('m.update', 'opt.update') : off('m.update', 'm.updateHint'),

@@ -1,5 +1,5 @@
 import { assignSlots, clampLayout, compareLayout, fitGrid, layoutLabel, MAX_TILES, scrollFirst, totalTiles } from './layout';
-import { directionLabel, nearestIndex, orientationLabels, sliceNormal } from './sync';
+import { directionLabel, edgeLabels, nearestIndex, sliceNormal } from './sync';
 
 describe('layout', () => {
   it('lets every grid offered in the Layout menu through unchanged', () => {
@@ -64,17 +64,15 @@ describe('geometry', () => {
     expect(directionLabel([-1, 1, 0])).toBe('RP');
   });
   it('labels an axial image like a radiologist expects', () => {
-    // Axial: image right = patient left, top = anterior.
-    const l = orientationLabels(axial, 0, false, false);
-    expect(l).toEqual({ right: 'L', left: 'R', bottom: 'P', top: 'A' });
+    // Axial: image right = patient left (+x), image bottom = posterior (+y). Vector length does not matter.
+    expect(edgeLabels([70, 0, 0], [0, 70, 0])).toEqual({ right: 'L', left: 'R', bottom: 'P', top: 'A' });
   });
-  it('mirrors labels when flipped horizontally and rotates by 90 degrees', () => {
-    expect(orientationLabels(axial, 0, true, false).right).toBe('R');
-    const rot = orientationLabels(axial, 90, false, false);
-    expect(rot.top).toBe('R');
-    expect(rot.right).toBe('A');
+  it('labels a mirrored and turned image from where its edges really lie', () => {
+    // Flipped horizontally, then turned 90 degrees clockwise: screen right is anterior, screen bottom is the patient's right.
+    expect(edgeLabels([0, -22, 0], [-22, 0, 0])).toEqual({ right: 'A', left: 'P', bottom: 'R', top: 'L' });
   });
-  it('returns no labels without an orientation', () => {
-    expect(orientationLabels(null, 0, false, false).top).toBe('');
+  it('names both directions of an oblique edge, the stronger first, and ignores a slight tilt', () => {
+    expect(edgeLabels([80, 60, 0], [0, 10, -99]).right).toBe('LP');
+    expect(edgeLabels([80, 60, 0], [0, 10, -99]).bottom).toBe('F');
   });
 });

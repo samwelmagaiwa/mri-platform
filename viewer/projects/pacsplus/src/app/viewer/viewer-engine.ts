@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import {
   Enums as CsEnums, RenderingEngine, cache, eventTarget, getRenderingEngine, imageLoader, metaData, utilities as csUtils, type Types,
 } from '@cornerstonejs/core';
@@ -13,11 +13,11 @@ import { ViewExam, ViewImage, ViewSeries } from './exam.model';
 import {
   LayoutSpec, SINGLE, assignSlots, clampLayout, scrollFirst, slotCount, tilesPerSlot,
 } from './layout';
-import { OrientationLabels, canPositionSync, nearestIndex, orientationLabels, signedDistance, sliceNormal } from './sync';
+import { OrientationLabels, canPositionSync, edgeLabels, nearestIndex, signedDistance, sliceNormal } from './sync';
 import {
-  PixelFrame, Profile, cardiothoracicRatio, dist3, profileAlong, roiStats, solveAxisScales, spacingScale, windowFromRoi, isPlausibleSpacing } from './measure-tools';
+  PixelFrame, Profile, cardiothoracicRatio, dist3, profileAlong, roiStats, solveAxisScales, spacingScale, windowFromRoi, isPlausibleSpacing, calibrationAlong } from './measure-tools';
 import { isTemporary } from './mpr/mpr-tools';
-import { ANNOTATION_TOOLS, CS_TOOL_CLASSES, TOOL_BY_ID, VIEW_TOOLS, toolLabel } from './tools';
+import { ANNOTATION_TOOLS, CS_TOOL_CLASSES, TOOL_BY_ID, VIEW_TOOLS, drawsAnnotation, toolLabel } from './tools';
 import { I18nService } from '../core/i18n/i18n.service';
 import type { TranslationKey } from '../core/i18n/en';
 import { MaskLayer, MaskSource, MaskStyle, PlaneViewport } from './ai/mask-layer';
@@ -87,6 +87,7 @@ export type SyncMode = 'none' | 'number' | 'position';
 const NO_MASK: MaskStyle = { visible: false, opacity: 0, fill: false, outline: false, hidden: new Set(), colors: new Map() };
 
 const EMPTY_LABELS: OrientationLabels = { top: '', bottom: '', left: '', right: '' };
+const sub3 = (a: Types.Point3, b: Types.Point3): Types.Point3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
 /** Percentile window of an image's pixel data, used by "W/L (auto)". */
 function autoWindow(image: { getPixelData(): ArrayLike<number>; slope?: number; intercept?: number; preScale?: { scaled?: boolean }; minPixelValue: number; maxPixelValue: number }): [number, number] {
@@ -142,7 +143,8 @@ export class ViewerEngine {
   readonly tool = signal('wl');
   readonly wlScope = signal<WlScope>('single');
   readonly syncMode = signal<SyncMode>('none');
-  readonly annotationsVisible = signal(true);
+  /** The saved "ROI / Annotation" setting. */
+  readonly annotationsVisible = computed(() => this.prefsSvc.prefs().overlay?.annotations !== false);
   readonly scout = signal(false);
   readonly realSize = signal(false);
   readonly playing = signal(false);
@@ -181,7 +183,7 @@ export class ViewerEngine {
   ui: {
     prompt: (text: string, title: string, value?: string) => Promise<string | null>;
     alert: (text: string, title?: string) => Promise<void>;
-    profile: (p: Profile & { lengthMm: number }) => void;
+    profile: (p: Profile & { length: number; unit: 'mm' | 'px' }) => void;
   } = { prompt: () => Promise.resolve(null), alert: () => Promise.resolve(), profile: () => undefined };
 
   readonly activeSlot = computed(() => Number(this.activeTile().slice(1).split('_')[0]));
@@ -216,6 +218,7 @@ export class ViewerEngine {
     this.stopCine();
     eventTarget.removeEventListener(csTools.Enums.Events.ANNOTATION_COMPLETED, this.onCompleted);
     for (const ev of ANNOTATION_CHANGE_EVENTS) eventTarget.removeEventListener(ev, this.onAnnotationChanged);
+    annotation.state.removeAllAnnotations(); // a global store: it would outlast this window, and the sign-in
     this.resizeObs?.disconnect();
     for (const off of this.listeners.values()) off();
     this.listeners.clear();
@@ -680,7 +683,13 @@ export class ViewerEngine {
     const pitch = this.prefsSvc.prefs().realSizePitchMm;
     if (!pitch) return;
     const cam = vp.getCamera();
-    vp.setCamera({ parallelScale: (vp.element.clientHeight * pitch) / 2, focalPoint: cam.focalPoint });
+    const imageId = vp.getCurrentImageId();
+    if (!this.hasSpacing(imageId)) return; // nothing to be life-size against: left as it is
+    const a = vp.canvasToWorld([0, 0]);
+    const c = vp.canvasToWorld([0, 100]);
+    const scale = this.realScale(imageId, [c[0] - a[0], c[1] - a[1], c[2] - a[2]]);
+    // A calibrated image is larger in reality than its file units say, so fewer of them fit the same glass.
+    vp.setCamera({ parallelScale: (vp.element.clientHeight * pitch) / (2 * scale), focalPoint: cam.focalPoint });
   }
 
   setRealSize(on: boolean): boolean {
@@ -711,8 +720,10 @@ export class ViewerEngine {
 
   deleteSelectedAnnotations(): number {
     this.cancelDrawing();
-    const sel = annotation.selection.getAnnotationsSelected();
+    // Cornerstone keeps a removed annotation in its selection: count only those that still exist, then clear it.
+    const sel = annotation.selection.getAnnotationsSelected().filter((uid) => annotation.state.getAnnotation(uid));
     sel.forEach((uid) => annotation.state.removeAnnotation(uid));
+    annotation.selection.deselectAnnotation();
     this.re?.render();
     return sel.length;
   }
@@ -743,11 +754,16 @@ export class ViewerEngine {
     this.re?.render();
   }
 
-  setAnnotationsVisible(on: boolean): void {
-    this.annotationsVisible.set(on);
-    this.applyToolModes();
-    this.re?.render();
-  }
+  /** Shows or hides measurements whenever the setting changes, from this window or another one. */
+  private readonly followAnnotationSetting = effect(() => {
+    const on = this.annotationsVisible();
+    untracked(() => {
+      // A tool that draws keeps its own measurements on screen, so it cannot stay selected while they are hidden.
+      if (!on && drawsAnnotation(this.tool())) this.selectTool('arrow');
+      else this.applyToolModes();
+      this.re?.render();
+    });
+  });
 
   // ── Key images (held in memory; ReadingSession loads them from and saves them to the server) ──
   private readonly keyImages = new Map<string, Set<string>>();
@@ -883,12 +899,27 @@ export class ViewerEngine {
   }
 
   // ── Calibration ───────────────────────────────────────────────────────────
-  /** Ratio of the user-calibrated column spacing to the one in the DICOM header (1 when not calibrated). */
-  private calibrationFactor(imageId: string | undefined): number {
-    if (!imageId) return 1;
-    const cal = metaData.get('calibratedPixelSpacing', imageId) as { columnPixelSpacing?: number } | undefined;
-    const plane = metaData.get('imagePlaneModule', imageId) as { columnPixelSpacing?: number } | undefined;
-    return cal?.columnPixelSpacing && plane?.columnPixelSpacing ? cal.columnPixelSpacing / plane.columnPixelSpacing : 1;
+  /** Whether the real size of a pixel is known: from the file, or set by the user. Without it 1 pixel is drawn as 1 unit. */
+  private hasSpacing(imageId: string | undefined): boolean {
+    if (!imageId) return false;
+    const plane = metaData.get('imagePlaneModule', imageId) as { pixelSpacing?: number[] | null } | undefined;
+    return !!plane?.pixelSpacing || !!metaData.get('calibratedPixelSpacing', imageId);
+  }
+
+  /** Real millimetres per drawn unit along `d` on this image: 1 unless the user calibrated its pixels. */
+  private realScale(imageId: string | undefined, d: Types.Point3): number {
+    const cal = imageId ? metaData.get('calibratedPixelSpacing', imageId) as { rowPixelSpacing?: number; columnPixelSpacing?: number } | undefined : undefined;
+    if (!imageId || !cal?.rowPixelSpacing || !cal.columnPixelSpacing) return 1;
+    const plane = metaData.get('imagePlaneModule', imageId) as
+      { rowPixelSpacing?: number; columnPixelSpacing?: number; rowCosines?: Types.Point3; columnCosines?: Types.Point3 } | undefined;
+    const row = plane?.rowPixelSpacing || 1;
+    const col = plane?.columnPixelSpacing || row;
+    return calibrationAlong(d, plane?.rowCosines ?? [1, 0, 0], plane?.columnCosines ?? [0, 1, 0], cal.columnPixelSpacing / col, cal.rowPixelSpacing / row);
+  }
+
+  /** Whether the image in the active tile has a known real size. */
+  sizeKnown(): boolean {
+    return this.hasSpacing(this.viewport(this.activeTile())?.getCurrentImageId());
   }
 
   /** Current pixel spacing (mm) of the image shown in a viewport. */
@@ -911,6 +942,7 @@ export class ViewerEngine {
     }
     const vp = this.viewport(this.activeTile());
     vp?.calibrateSpacing(vp.getCurrentImageId());
+    if (this.realSize()) this.forTargets('all', (v) => this.applyRealSize(v));
     this.re?.render();
     this.markInfo(this.activeTile());
   }
@@ -1023,12 +1055,12 @@ export class ViewerEngine {
         if (!frame || pts.length < 2) { this.message.set(this.i18n.t('en.profileNeedsGray')); return; }
         const prof = profileAlong(frame, this.toPixel(vp, pts[0]), this.toPixel(vp, pts[1]));
         if (!prof) return;
-        this.ui.profile({ ...prof, lengthMm: dist3(pts[0], pts[1]) * this.calibrationFactor(imageId) });
+        this.ui.profile({ ...prof, length: dist3(pts[0], pts[1]) * this.realScale(imageId, sub3(pts[1], pts[0])), unit: this.hasSpacing(imageId) ? 'mm' : 'px' });
         return;
       }
       case 'ct-ratio': {
         if (pts.length < 2) return;
-        const len = dist3(pts[0], pts[1]) * this.calibrationFactor(imageId);
+        const len = dist3(pts[0], pts[1]) * this.realScale(imageId, sub3(pts[1], pts[0]));
         if (this.ctHeartWidth === null) {
           this.ctHeartWidth = len;
           this.message.set(this.i18n.t('en.ctHeartMarked'));
@@ -1038,7 +1070,7 @@ export class ViewerEngine {
         this.ctHeartWidth = null;
         const r = cardiothoracicRatio(heart, len);
         this.message.set('');
-        if (r !== null) await this.ui.alert(this.i18n.t('en.ctResult', { heart: heart.toFixed(1), thorax: len.toFixed(1), ratio: r.toFixed(2), percent: (r * 100).toFixed(0) }), toolLabel(this.i18n.t, 'ct-ratio'));
+        if (r !== null) await this.ui.alert(this.i18n.t('en.ctResult', { unit: this.hasSpacing(imageId) ? 'mm' : 'px', heart: heart.toFixed(1), thorax: len.toFixed(1), ratio: r.toFixed(2), percent: (r * 100).toFixed(0) }), toolLabel(this.i18n.t, 'ct-ratio'));
         return;
       }
     }
@@ -1075,16 +1107,23 @@ export class ViewerEngine {
     const img = images[idx];
     const props = vp.getProperties();
     const voi = props.voiRange;
-    const cam = vp.getCamera();
     let mm100: number | null = null;
+    let drawn100: number | null = null;
+    let labels = EMPTY_LABELS;
     try {
       // canvasToWorld takes CSS pixels (not device pixels), so no devicePixelRatio factor here
       const a = vp.canvasToWorld([0, 0]);
       const b = vp.canvasToWorld([100, 0]);
-      mm100 = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * this.calibrationFactor(vp.getCurrentImageId());
+      const c = vp.canvasToWorld([0, 100]);
+      const down: Types.Point3 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      drawn100 = Math.hypot(...down);
+      // The ruler stands upright, and only where the real size of a pixel is known.
+      const imageId = vp.getCurrentImageId();
+      if (this.hasSpacing(imageId)) mm100 = drawn100 * this.realScale(imageId, down);
+      if (s.series.orientation) labels = edgeLabels([b[0] - a[0], b[1] - a[1], b[2] - a[2]], down);
     } catch { /* viewport not ready */ }
     const ps = this.pixelSpacingOf(vp);
-    const zoomPct = mm100 && ps ? Math.round((ps / (mm100 / 100)) * 100) : null;
+    const zoomPct = drawn100 && ps ? Math.round((ps / (drawn100 / 100)) * 100) : null; // calibration does not zoom
     const loc = img.sliceLocation ?? (img.position && s.series.orientation ? signedDistance(img.position, sliceNormal(s.series.orientation) ?? [0, 0, 1]) : null);
     return {
       imageNo: idx + 1, imageCount: images.length, seriesNo: s.series.number, seriesDesc: s.series.description,
@@ -1093,7 +1132,7 @@ export class ViewerEngine {
       location: loc === null ? '' : `${loc.toFixed(1)} mm`,
       thickness: img.sliceThickness ? `${img.sliceThickness.toFixed(1)} mm` : '',
       instance: img.instanceNumber ? String(Math.floor(img.instanceNumber / 1000) || img.instanceNumber) : '',
-      labels: orientationLabels(s.series.orientation, vp.getRotation(), !!cam.flipHorizontal, !!cam.flipVertical),
+      labels,
       key: this.isKeyImage(this.examOf(s.series), img.sopUid), empty: false, invert: !!props.invert, colormap: !!props.colormap,
       exam: this.examOf(s.series),
     };

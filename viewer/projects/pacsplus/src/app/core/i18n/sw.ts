@@ -467,6 +467,7 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'menu.option': 'Chaguzi',
   'hint.notAvailable': 'Haipatikani kwenye toleo hili.',
   'hint.useCdr': 'Tumia kichupo cha “Fungua DICOM CD-R” kwenye orodha ya kazi.',
+  'hint.desktopOnly': 'Inapatikana kwenye programu ya kompyuta.',
 
   'f.openWorklist': 'Fungua orodha ya kazi',
   'f.save': 'Hifadhi',
@@ -689,6 +690,7 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'vc.noKeyShort': 'Uchunguzi huu bado hauna picha muhimu.',
   'vc.needTwo': 'Fungua uchunguzi miwili (tumia Fungua uchunguzi ( Linganisha ) kwenye orodha ya kazi).',
   'vc.copyFail': 'Picha haikuweza kunakiliwa.',
+  'vc.copyNeedsSecure': 'Kivinjari kinaruhusu kunakili kwenye muunganisho uliosimbwa (https) tu. Tumia Faili ▸ Hifadhi, au programu ya kompyuta.',
   'vc.exportOnlyServer': 'Ni uchunguzi wa seva ya PACS pekee unaoweza kuhamishwa kama kumbukumbu.',
   'vc.exportFail': 'Uchunguzi haukuweza kuhamishwa. Huenda huna ruhusa ya kupakua picha.',
   'vc.sendOnlyServer': 'Ni uchunguzi wa seva ya PACS pekee unaoweza kutumwa.',
@@ -699,6 +701,7 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'vc.rotatePrompt': 'Pembe ya kuzungusha kwa digrii (kulia, -360 hadi 360):',
   'vc.rotateRange': 'Weka namba kati ya -360 na 360.',
   'vc.realSizeFirst': 'Weka Real Size kwanza: Tazama ▸ Mpangilio wa Real Size…',
+  'vc.realSizeNoSpacing': 'Picha hii haisemi ukubwa wa pikseli zake. Irekebishe kwanza: Maelezo ▸ Urekebishaji wa pikseli.',
   'vc.aboutBody': 'Kitazamaji cha MNH-MLG PACS\nToleo {version}\nSeva: {server}\n\nSi mbadala wa usanidi uliothibitishwa wa kituo cha uchunguzi wa idara yako.',
   'en.annotationText': 'Maandishi ya maelezo',
   'en.imageFail': 'Picha haikuweza kupakiwa.',
@@ -719,7 +722,7 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'en.roiNeedsGray': 'Uchakataji wa ROI unahitaji picha ya grayscale.',
   'en.profileNeedsGray': 'Profile inahitaji picha ya grayscale.',
   'en.ctHeartMarked': 'Chest CT ratio: upana wa moyo umewekwa alama. Sasa chora upana wa kifua.',
-  'en.ctResult': 'Upana wa moyo: {heart} mm\nUpana wa kifua: {thorax} mm\nCardiothoracic ratio: {ratio} ({percent} %)',
+  'en.ctResult': 'Upana wa moyo: {heart} {unit}\nUpana wa kifua: {thorax} {unit}\nCardiothoracic ratio: {ratio} ({percent} %)',
 
   // ── Reading session (annotations and key images) ─────────────────────────
   'rd.noWrite': 'Akaunti yako inaweza kutazama uchunguzi lakini haiwezi kuhifadhi maelezo wala picha muhimu.',
@@ -734,8 +737,8 @@ export const SW: Readonly<Partial<Record<TranslationKey, string>>> = {
   'rd.rGeneric': 'Seva haikuweza kuhifadhi data. Jaribu tena, na mwambie msimamizi ikiendelea kushindikana.',
   'rd.confirmSave': 'Hifadhi maelezo na picha muhimu ulizoongeza kwenye uchunguzi huu?',
   'rd.unsavedTitle': 'Mabadiliko hayajahifadhiwa',
-  'rd.closeNoSaveQ': 'Funga bila kuhifadhi?',
-  'rd.closeNoSave': 'Funga bila kuhifadhi',
+  'rd.closeNoSaveQ': 'Endelea bila kuhifadhi? Mabadiliko ambayo hayajahifadhiwa yatapotea.',
+  'rd.closeNoSave': 'Endelea bila kuhifadhi',
   'rd.loaded': 'Maelezo {n} yaliyohifadhiwa yamepakiwa',
   'rd.ignored': 'Maelezo {n} yaliyohifadhiwa yameachwa kwa sababu hayafai kwa uchunguzi huu',
   'rd.loadFailed': 'Data ya usomaji iliyohifadhiwa haikuweza kupakiwa kikamilifu ({details}).',

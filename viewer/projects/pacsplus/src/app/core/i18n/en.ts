@@ -467,6 +467,7 @@ export const EN = {
   'menu.option': 'Option',
   'hint.notAvailable': 'Not available in this version.',
   'hint.useCdr': 'Use the “DICOM CD-R Open” tab of the worklist.',
+  'hint.desktopOnly': 'Available in the desktop application.',
 
   'f.openWorklist': 'Open WorkList',
   'f.save': 'Save',
@@ -703,6 +704,7 @@ export const EN = {
   'vc.noKeyShort': 'This exam has no key images yet.',
   'vc.needTwo': 'Open two exams (use Open Exam ( Compare Exams ) in the worklist).',
   'vc.copyFail': 'The image could not be copied.',
+  'vc.copyNeedsSecure': 'The browser only allows copying on an encrypted (https) connection. Use File ▸ Save, or the desktop application.',
   'vc.exportOnlyServer': 'Only exams from the PACS server can be exported as an archive.',
   'vc.exportFail': 'The exam could not be exported. You may not have permission to download images.',
   'vc.sendOnlyServer': 'Only exams from the PACS server can be sent.',
@@ -713,6 +715,7 @@ export const EN = {
   'vc.rotatePrompt': 'Rotation angle in degrees (clockwise, -360 to 360):',
   'vc.rotateRange': 'Enter a number between -360 and 360.',
   'vc.realSizeFirst': 'Set up Real Size first: View ▸ Real Size Display Setting…',
+  'vc.realSizeNoSpacing': 'This image does not say how large its pixels are. Calibrate it first: Annotation ▸ Pixel Calibration.',
   'vc.aboutBody': 'MNH-MLG PACS viewer\nVersion {version}\nServer: {server}\n\nNot a substitute for the certified diagnostic workstation configuration of your department.',
   'en.annotationText': 'Annotation text',
   'en.imageFail': 'An image could not be loaded.',
@@ -733,7 +736,7 @@ export const EN = {
   'en.roiNeedsGray': 'ROI image processing needs a grayscale image.',
   'en.profileNeedsGray': 'Profile needs a grayscale image.',
   'en.ctHeartMarked': 'Chest CT ratio: heart width marked. Now draw the thoracic width.',
-  'en.ctResult': 'Heart width: {heart} mm\nThoracic width: {thorax} mm\nCardiothoracic ratio: {ratio} ({percent} %)',
+  'en.ctResult': 'Heart width: {heart} {unit}\nThoracic width: {thorax} {unit}\nCardiothoracic ratio: {ratio} ({percent} %)',
 
   // ── Reading session (annotations and key images) ─────────────────────────
   'rd.noWrite': 'Your account may view exams but not save annotations or key images.',
@@ -748,8 +751,8 @@ export const EN = {
   'rd.rGeneric': 'The server could not store the data. Try again, and tell an administrator if it keeps failing.',
   'rd.confirmSave': 'Save the annotations and key images you added to this exam?',
   'rd.unsavedTitle': 'Unsaved changes',
-  'rd.closeNoSaveQ': 'Close without saving?',
-  'rd.closeNoSave': 'Close without saving',
+  'rd.closeNoSaveQ': 'Continue without saving? The unsaved changes will be lost.',
+  'rd.closeNoSave': 'Continue without saving',
   'rd.loaded': '{n} saved annotation(s) loaded',
   'rd.ignored': '{n} stored annotation(s) were ignored because they are not valid for this exam',
   'rd.loadFailed': 'Saved reading data could not be fully loaded ({details}).',

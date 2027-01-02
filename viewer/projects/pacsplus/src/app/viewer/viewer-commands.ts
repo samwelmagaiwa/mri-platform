@@ -20,7 +20,7 @@ import { ViewExam, ViewSeries } from './exam.model';
 import { chooseOpening } from './hanging-protocol';
 import { LayoutSpec, SINGLE, clampLayout, compareLayout, fitGrid, slotCount } from './layout';
 import { Slot, ViewerEngine } from './viewer-engine';
-import { TOOL_BY_ID } from './tools';
+import { TOOL_BY_ID, drawsAnnotation } from './tools';
 import { baseFor, overlayCandidates } from './mpr/fusion';
 import { checkMpr } from './mpr/mpr-eligibility';
 import { isMprLayout } from './mpr/mpr-layout';
@@ -57,6 +57,7 @@ export class ViewerCommands {
   private readonly reading = inject(ReadingSession);
 
   readonly canManageServers = () => this.auth.hasRole('ADMIN');
+  readonly isDesktop = () => this.bridge.isDesktop;
   readonly loading = signal(false);
   readonly error = signal('');
   readonly fullscreen = signal(false);
@@ -90,6 +91,8 @@ export class ViewerCommands {
         if (prior) exams.push(await this.loader.loadStudy(prior));
         else void this.messages.alert(this.i18n.t('vc.noPrior'));
       }
+      // Annotations live in Cornerstone's own store: anything left over would be shown, and later saved, twice.
+      this.engine.clearAnnotations();
       this.engine.setExams(exams, 0);
       await this.reading.restore(exams); // the user's saved annotations and key images (a failure never blocks reading)
       this.arrange(mode);
@@ -145,6 +148,7 @@ export class ViewerCommands {
       const exams: ViewExam[] = [];
       for (const p of patients) for (const s of p.studies) if (studyUids.includes(s.uid)) exams.push(this.loader.loadLocalStudy(handleId, p, s));
       if (!exams.length) throw new I18nError('vc.notOnDisc');
+      this.engine.clearAnnotations();
       this.engine.setExams(exams, 0);
       this.arrange('normal');
     } catch (e) {
@@ -276,7 +280,11 @@ export class ViewerCommands {
     const p = this.prefs.prefs();
     switch (cmd) {
       // Tools
-      case 'tool': e.selectTool(String(arg)); break;
+      case 'tool':
+        // Choosing a drawing tool brings hidden measurements back: otherwise the new one could not be seen.
+        if (drawsAnnotation(String(arg)) && p.overlay?.annotations === false) this.toggleOverlay('annotations');
+        e.selectTool(String(arg));
+        break;
       case 'auto-wl': e.autoWl(); break;
       case 'wl.reset': e.resetWl(); break;
       case 'invert': e.toggleInvert(); break;
@@ -321,7 +329,7 @@ export class ViewerCommands {
       case 'refresh': await this.reloadExams(); break;
       // View toggles
       case 'view.overlay': this.toggleOverlay('dicomOverlay'); break;
-      case 'view.annotations': this.toggleOverlay('annotations'); e.setAnnotationsVisible(this.prefs.prefs().overlay.annotations); break;
+      case 'view.annotations': this.toggleOverlay('annotations'); break;
       case 'view.ruler': this.toggleOverlay('ruler'); break;
       case 'view.zoomscale': this.toggleOverlay('zoomScale'); break;
       case 'view.keyimages': this.toggleOverlay('keyImages'); break;
@@ -344,7 +352,8 @@ export class ViewerCommands {
       case 'edit.hide': e.hideCurrentImage(); break;
       case 'edit.undo': e.undoHidden(); break;
       case 'edit.copy': await this.copyImage(); break;
-      case 'edit.delete-annotations': if (!e.deleteSelectedAnnotations()) e.clearAnnotations(); break;
+      // Del: remove the selected measurements, else hide the image as the Edit menu says. Removing all is its own menu item.
+      case 'edit.delete-annotations': if (!e.deleteSelectedAnnotations()) e.hideCurrentImage(); break;
       case 'edit.clear-annotations': e.clearAnnotations(); break;
       case 'edit.select-all': e.selectAllAnnotations(true); break;
       case 'edit.deselect-all': e.selectAllAnnotations(false); break;
@@ -362,7 +371,7 @@ export class ViewerCommands {
       case 'file.close':
       case 'exam.close': if (await this.reading.confirmClose()) await this.bridge.closeWindow(); break;
       case 'exam.worklist': await this.bridge.openWorklist(); break;
-      case 'file.logoff': if (await this.messages.confirm(this.i18n.t('msg.signOutQ'), this.i18n.t('msg.logOff'), this.i18n.t('msg.signOut'))) this.auth.logout(); break;
+      case 'file.logoff': if (await this.messages.confirm(this.i18n.t('msg.signOutQ'), this.i18n.t('msg.logOff'), this.i18n.t('msg.signOut')) && (await this.reading.confirmClose())) this.auth.logout(); break;
       case 'file.exit': if (await this.messages.confirm(this.i18n.t('msg.exitQ'), this.i18n.t('msg.exit'), this.i18n.t('msg.exit'))) await this.bridge.quit(); break;
       // Options & macros
       case 'opt.prefs': this.dialog.open(PreferencesDialogComponent, { hasBackdrop: true, backdropClass: 'cdk-overlay-dark-backdrop' }); break;
@@ -400,6 +409,7 @@ export class ViewerCommands {
       void this.messages.alert(this.i18n.t('vc.realSizeFirst')).then(() => void this.exec('view.realsize-setup'));
       return;
     }
+    if (!this.engine.realSize() && !this.engine.sizeKnown()) { void this.messages.alert(this.i18n.t('vc.realSizeNoSpacing')); return; }
     this.engine.setRealSize(!this.engine.realSize());
   }
 
@@ -412,7 +422,7 @@ export class ViewerCommands {
 
   private async reloadExams(): Promise<void> {
     const ids = this.engine.exams().map((x) => x.studyId).filter((x): x is string => !!x);
-    if (ids.length) await this.openStudies(ids, 'normal');
+    if (ids.length && (await this.reading.confirmClose())) await this.openStudies(ids, 'normal');
   }
 
   private header(): void {
@@ -439,7 +449,12 @@ export class ViewerCommands {
   private async copyImage(): Promise<void> {
     const c = this.engine.activeCanvas();
     if (!c) return;
-    try { await this.bridge.clipboardWriteImage(c.toDataURL('image/png')); } catch { await this.messages.alert(this.i18n.t('vc.copyFail')); }
+    try {
+      await this.bridge.clipboardWriteImage(c.toDataURL('image/png'));
+    } catch {
+      // A browser only lends its clipboard to an https page, so on a plain http one the reason is known.
+      await this.messages.alert(this.i18n.t(this.bridge.isDesktop || window.isSecureContext ? 'vc.copyFail' : 'vc.copyNeedsSecure'));
+    }
   }
 
   private async saveImage(): Promise<void> {

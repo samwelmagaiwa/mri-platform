@@ -90,5 +90,8 @@ export const ANNOTATION_TOOLS: string[] = [
   csTools.PlanarFreehandROITool.toolName, csTools.ProbeTool.toolName, csTools.ArrowAnnotateTool.toolName,
 ];
 
+/** Whether choosing this toolbox entry lets the user draw a measurement or marking. */
+export const drawsAnnotation = (id: string): boolean => ANNOTATION_TOOLS.includes(TOOL_BY_ID.get(id)?.cs ?? '');
+
 /** Plain navigation tools that are switched off while another tool owns the button. */
 export const VIEW_TOOLS: string[] = [csTools.ZoomTool.toolName, csTools.MagnifyTool.toolName, csTools.PanTool.toolName, csTools.WindowLevelTool.toolName];
