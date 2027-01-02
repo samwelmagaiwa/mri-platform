@@ -54,11 +54,48 @@ export interface RoiStats {
   count: number;
 }
 
+/** What an image says about its pixel values, as far as telling tissue from filler needs it. */
+export interface PixelMeaning {
+  modality?: string;
+  /** Pixel Padding Value (0028,0120) and Pixel Padding Range Limit (0028,0121), as stored in the file. */
+  padding?: number;
+  paddingLimit?: number;
+  /** Pixel Representation 1: stored values are two's complement. */
+  signed?: boolean;
+  slope: number;
+  intercept: number;
+  /** Whether slope and intercept are already applied to the values in memory. */
+  scaled: boolean;
+}
+
+/** Nothing scanned is this low on CT (air is -1000 HU); scanners fill what they did not scan with -2000 or less. */
+export const CT_BLANK_BELOW_HU = -1500;
+
+/**
+ * Tells the filler of the part that was never scanned (outside a CT's circular field, behind a collimator) from image
+ * values. Statistics over an ROI that reaches into it would be wrong, so they leave these values out.
+ */
+export function blankValueTest(m: PixelMeaning): (value: number) => boolean {
+  const inMemory = (stored: number): number => {
+    const v = m.signed && stored > 0x7fff ? stored - 0x10000 : stored;
+    return m.scaled ? v * m.slope + m.intercept : v;
+  };
+  let low = NaN, high = NaN;
+  if (m.padding !== undefined && Number.isFinite(m.padding)) {
+    const a = inMemory(m.padding);
+    const b = inMemory(m.paddingLimit ?? m.padding);
+    low = Math.min(a, b) - 1e-3;
+    high = Math.max(a, b) + 1e-3;
+  }
+  const ct = m.modality === 'CT';
+  return (value) => (value >= low && value <= high) || (ct && (m.scaled ? value : value * m.slope + m.intercept) <= CT_BLANK_BELOW_HU);
+}
+
 /**
  * Statistics of the pixels inside an ROI. `rect` uses the bounding box of the given points,
- * `circle` takes the centre first and a point on the circumference second.
+ * `circle` takes the centre first and a point on the circumference second. Pixels `blank` accepts are left out.
  */
-export function roiStats(f: PixelFrame, shape: 'rect' | 'circle', pts: readonly Vec2[]): RoiStats | null {
+export function roiStats(f: PixelFrame, shape: 'rect' | 'circle', pts: readonly Vec2[], blank: (value: number) => boolean = () => false): RoiStats | null {
   if (pts.length < 2 || !pts.every((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]))) return null;
   let x0: number, x1: number, y0: number, y1: number;
   let inside: (x: number, y: number) => boolean;
@@ -79,6 +116,7 @@ export function roiStats(f: PixelFrame, shape: 'rect' | 'circle', pts: readonly 
     for (let x = ix0; x <= ix1; x++) {
       if (!inside(x, y)) continue;
       const v = f.data[y * f.cols + x];
+      if (blank(v)) continue;
       if (v < min) min = v;
       if (v > max) max = v;
       sum += v; sum2 += v * v; count++;
