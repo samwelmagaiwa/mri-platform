@@ -49,24 +49,13 @@ export function directionLabel(v: Vec3, threshold = 0.25): string {
 export interface OrientationLabels { top: string; bottom: string; left: string; right: string }
 
 /**
- * Letters for the four image edges given the image orientation, the display rotation (degrees,
- * clockwise) and flips. Returns empty labels when the orientation is unknown.
+ * Letters for the four image edges, from the patient directions that lie towards the right and the bottom of the
+ * screen (of any length). Taken from what is drawn, so that no combination of flips and turns can mislead.
  */
-export function orientationLabels(iop: number[] | null, rotationDeg: number, flipH: boolean, flipV: boolean): OrientationLabels {
-  const empty = { top: '', bottom: '', left: '', right: '' };
-  if (!iop || iop.length !== 6) return empty;
-  const r = iop.slice(0, 3);
-  const c = iop.slice(3, 6);
-  const th = (rotationDeg * Math.PI) / 180;
-  const cos = Math.cos(th);
-  const sin = Math.sin(th);
-  // Screen vector s → image coordinates (inverse rotation), then → patient direction.
-  const patient = (sx: number, sy: number): number[] => {
-    const fx = flipH ? -sx : sx;
-    const fy = flipV ? -sy : sy;
-    const ix = cos * fx + sin * fy;
-    const iy = -sin * fx + cos * fy;
-    return [0, 1, 2].map((k) => ix * r[k] + iy * c[k]);
+export function edgeLabels(right: Vec3, down: Vec3): OrientationLabels {
+  const towards = (v: Vec3, sign: 1 | -1): string => {
+    const length = Math.hypot(v[0], v[1], v[2]) || 1;
+    return directionLabel([(sign * v[0]) / length, (sign * v[1]) / length, (sign * v[2]) / length]);
   };
-  return { right: directionLabel(patient(1, 0)), left: directionLabel(patient(-1, 0)), bottom: directionLabel(patient(0, 1)), top: directionLabel(patient(0, -1)) };
+  return { right: towards(right, 1), left: towards(right, -1), bottom: towards(down, 1), top: towards(down, -1) };
 }

@@ -13,7 +13,7 @@ import { ViewExam, ViewImage, ViewSeries } from './exam.model';
 import {
   LayoutSpec, SINGLE, assignSlots, clampLayout, scrollFirst, slotCount, tilesPerSlot,
 } from './layout';
-import { OrientationLabels, canPositionSync, nearestIndex, orientationLabels, signedDistance, sliceNormal } from './sync';
+import { OrientationLabels, canPositionSync, edgeLabels, nearestIndex, signedDistance, sliceNormal } from './sync';
 import {
   PixelFrame, Profile, cardiothoracicRatio, dist3, profileAlong, roiStats, solveAxisScales, spacingScale, windowFromRoi, isPlausibleSpacing } from './measure-tools';
 import { isTemporary } from './mpr/mpr-tools';
@@ -1076,13 +1076,17 @@ export class ViewerEngine {
     const img = images[idx];
     const props = vp.getProperties();
     const voi = props.voiRange;
-    const cam = vp.getCamera();
     let mm100: number | null = null;
+    let labels = EMPTY_LABELS;
     try {
       // canvasToWorld takes CSS pixels (not device pixels), so no devicePixelRatio factor here
       const a = vp.canvasToWorld([0, 0]);
       const b = vp.canvasToWorld([100, 0]);
       mm100 = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * this.calibrationFactor(vp.getCurrentImageId());
+      if (s.series.orientation) {
+        const c = vp.canvasToWorld([0, 100]);
+        labels = edgeLabels([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]);
+      }
     } catch { /* viewport not ready */ }
     const ps = this.pixelSpacingOf(vp);
     const zoomPct = mm100 && ps ? Math.round((ps / (mm100 / 100)) * 100) : null;
@@ -1094,7 +1098,7 @@ export class ViewerEngine {
       location: loc === null ? '' : `${loc.toFixed(1)} mm`,
       thickness: img.sliceThickness ? `${img.sliceThickness.toFixed(1)} mm` : '',
       instance: img.instanceNumber ? String(Math.floor(img.instanceNumber / 1000) || img.instanceNumber) : '',
-      labels: orientationLabels(s.series.orientation, vp.getRotation(), !!cam.flipHorizontal, !!cam.flipVertical),
+      labels,
       key: this.isKeyImage(this.examOf(s.series), img.sopUid), empty: false, invert: !!props.invert, colormap: !!props.colormap,
       exam: this.examOf(s.series),
     };
