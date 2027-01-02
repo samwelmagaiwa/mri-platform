@@ -80,7 +80,7 @@ describe('ReadingSession leaving with unsaved work', () => {
 });
 
 /** The commands over stubs that note, in order, what opening and leaving an exam did. */
-function commands(opts: { mayLeave?: boolean; loadFails?: boolean; confirm?: boolean; selected?: number } = {}) {
+function commands(opts: { mayLeave?: boolean; loadFails?: boolean; confirm?: boolean; selected?: number; hidden?: boolean } = {}) {
   const log: string[] = [];
   TestBed.configureTestingModule({
     providers: [
@@ -93,6 +93,7 @@ function commands(opts: { mayLeave?: boolean; loadFails?: boolean; confirm?: boo
         record: () => undefined,
         deleteSelectedAnnotations: () => { log.push('delete-selected'); return opts.selected ?? 0; },
         hideCurrentImage: () => log.push('hide'),
+        selectTool: (id: string) => log.push(`tool ${id}`),
       } },
       { provide: ReadingSession, useValue: {
         restore: async () => { log.push('restore'); },
@@ -105,7 +106,10 @@ function commands(opts: { mayLeave?: boolean; loadFails?: boolean; confirm?: boo
       } } },
       { provide: PpAuthService, useValue: { hasRole: () => true, logout: () => log.push('logout') } },
       { provide: MessageService, useValue: { confirm: async () => opts.confirm ?? true } },
-      { provide: PrefsService, useValue: { prefs: () => ({}) } },
+      { provide: PrefsService, useValue: {
+        prefs: () => ({ overlay: { annotations: !opts.hidden } }),
+        patch: (p: { overlay: { annotations: boolean } }) => log.push(`annotations ${p.overlay.annotations}`),
+      } },
       { provide: DesktopBridge, useValue: {} },
       { provide: UpdateService, useValue: {} },
       { provide: StudyService, useValue: {} },
@@ -164,6 +168,20 @@ describe('ViewerCommands Del key', () => {
   });
 });
 
+describe('ViewerCommands choosing a tool while measurements are hidden', () => {
+  it('shows them again before a drawing tool is selected', async () => {
+    const { cmd, log } = commands({ hidden: true });
+    await cmd.exec('tool', 'measure');
+    expect(log).toEqual(['annotations true', 'tool measure']);
+  });
+
+  it('leaves them hidden for a tool that draws nothing', async () => {
+    const { cmd, log } = commands({ hidden: true });
+    await cmd.exec('tool', 'zoom');
+    expect(log).toEqual(['tool zoom']);
+  });
+});
+
 describe('leaving the viewer route', () => {
   const leave = (url: string, mayLeave: boolean) => leaveViewerGuard(
     { mayLeave: async () => mayLeave } as unknown as ViewerComponent,
@@ -206,6 +224,23 @@ describe('ViewerEngine deleting measurements', () => {
     expect(engine.deleteSelectedAnnotations()).toBe(1);
     expect(annotation.state.getAllAnnotations().map((x) => x.annotationUID)).toEqual(['b']);
     expect(engine.deleteSelectedAnnotations()).toBe(0); // so the next Del hides the image instead of doing nothing
+  });
+});
+
+describe('ViewerEngine following the ROI / Annotation setting', () => {
+  it('puts a drawing tool down when measurements are hidden, so none stays on screen', () => {
+    const prefs = signal({ overlay: { annotations: true } });
+    TestBed.configureTestingModule({
+      providers: [ViewerEngine, I18N, { provide: PrefsService, useValue: { prefs } }, { provide: PpAuthService, useValue: {} }],
+    });
+    const engine = TestBed.inject(ViewerEngine);
+    engine.selectTool('measure');
+    TestBed.tick();
+    expect(engine.tool()).toBe('measure');
+    prefs.set({ overlay: { annotations: false } });
+    TestBed.tick();
+    expect(engine.annotationsVisible()).toBeFalse();
+    expect(engine.tool()).toBe('arrow');
   });
 });
 

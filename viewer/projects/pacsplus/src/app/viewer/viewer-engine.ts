@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import {
   Enums as CsEnums, RenderingEngine, cache, eventTarget, getRenderingEngine, imageLoader, metaData, utilities as csUtils, type Types,
 } from '@cornerstonejs/core';
@@ -17,7 +17,7 @@ import { OrientationLabels, canPositionSync, edgeLabels, nearestIndex, signedDis
 import {
   PixelFrame, Profile, cardiothoracicRatio, dist3, profileAlong, roiStats, solveAxisScales, spacingScale, windowFromRoi, isPlausibleSpacing } from './measure-tools';
 import { isTemporary } from './mpr/mpr-tools';
-import { ANNOTATION_TOOLS, CS_TOOL_CLASSES, TOOL_BY_ID, VIEW_TOOLS, toolLabel } from './tools';
+import { ANNOTATION_TOOLS, CS_TOOL_CLASSES, TOOL_BY_ID, VIEW_TOOLS, drawsAnnotation, toolLabel } from './tools';
 import { I18nService } from '../core/i18n/i18n.service';
 import type { TranslationKey } from '../core/i18n/en';
 import { MaskLayer, MaskSource, MaskStyle, PlaneViewport } from './ai/mask-layer';
@@ -142,7 +142,8 @@ export class ViewerEngine {
   readonly tool = signal('wl');
   readonly wlScope = signal<WlScope>('single');
   readonly syncMode = signal<SyncMode>('none');
-  readonly annotationsVisible = signal(true);
+  /** The saved "ROI / Annotation" setting. */
+  readonly annotationsVisible = computed(() => this.prefsSvc.prefs().overlay?.annotations !== false);
   readonly scout = signal(false);
   readonly realSize = signal(false);
   readonly playing = signal(false);
@@ -746,11 +747,16 @@ export class ViewerEngine {
     this.re?.render();
   }
 
-  setAnnotationsVisible(on: boolean): void {
-    this.annotationsVisible.set(on);
-    this.applyToolModes();
-    this.re?.render();
-  }
+  /** Shows or hides measurements whenever the setting changes, from this window or another one. */
+  private readonly followAnnotationSetting = effect(() => {
+    const on = this.annotationsVisible();
+    untracked(() => {
+      // A tool that draws keeps its own measurements on screen, so it cannot stay selected while they are hidden.
+      if (!on && drawsAnnotation(this.tool())) this.selectTool('arrow');
+      else this.applyToolModes();
+      this.re?.render();
+    });
+  });
 
   // ── Key images (held in memory; ReadingSession loads them from and saves them to the server) ──
   private readonly keyImages = new Map<string, Set<string>>();

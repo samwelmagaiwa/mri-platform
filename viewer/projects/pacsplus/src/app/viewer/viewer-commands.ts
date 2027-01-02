@@ -20,7 +20,7 @@ import { ViewExam, ViewSeries } from './exam.model';
 import { chooseOpening } from './hanging-protocol';
 import { LayoutSpec, SINGLE, clampLayout, compareLayout, fitGrid, slotCount } from './layout';
 import { Slot, ViewerEngine } from './viewer-engine';
-import { TOOL_BY_ID } from './tools';
+import { TOOL_BY_ID, drawsAnnotation } from './tools';
 import { baseFor, overlayCandidates } from './mpr/fusion';
 import { checkMpr } from './mpr/mpr-eligibility';
 import { isMprLayout } from './mpr/mpr-layout';
@@ -279,7 +279,11 @@ export class ViewerCommands {
     const p = this.prefs.prefs();
     switch (cmd) {
       // Tools
-      case 'tool': e.selectTool(String(arg)); break;
+      case 'tool':
+        // Choosing a drawing tool brings hidden measurements back: otherwise the new one could not be seen.
+        if (drawsAnnotation(String(arg)) && p.overlay?.annotations === false) this.toggleOverlay('annotations');
+        e.selectTool(String(arg));
+        break;
       case 'auto-wl': e.autoWl(); break;
       case 'wl.reset': e.resetWl(); break;
       case 'invert': e.toggleInvert(); break;
@@ -324,7 +328,7 @@ export class ViewerCommands {
       case 'refresh': await this.reloadExams(); break;
       // View toggles
       case 'view.overlay': this.toggleOverlay('dicomOverlay'); break;
-      case 'view.annotations': this.toggleOverlay('annotations'); e.setAnnotationsVisible(this.prefs.prefs().overlay.annotations); break;
+      case 'view.annotations': this.toggleOverlay('annotations'); break;
       case 'view.ruler': this.toggleOverlay('ruler'); break;
       case 'view.zoomscale': this.toggleOverlay('zoomScale'); break;
       case 'view.keyimages': this.toggleOverlay('keyImages'); break;
